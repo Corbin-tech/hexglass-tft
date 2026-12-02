@@ -1,0 +1,255 @@
+//! Policy-safe Riot LCU lockfile parser and post-game phase tracker.
+//! Zero process memory access; monitors only the official local lockfile and
+//! EndOfGame transitions to trigger POST http://127.0.0.1:4180/api/reconcile.
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lockfile {
+    pub process_name: String,
+    pub pid: u32,
+    pub port: u16,
+    pub auth_token: String,
+    pub protocol: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameflowPhase {
+    None,
+    Lobby,
+    InProgress,
+    WaitingForStats,
+    PreEndOfGame,
+    EndOfGame,
+    Other,
+}
+
+impl GameflowPhase {
+    pub fn from_lcu_str(raw: &str) -> Self {
+        match raw.trim().trim_matches('"') {
+            "None" => Self::None,
+            "Lobby" => Self::Lobby,
+            "InProgress" => Self::InProgress,
+            "WaitingForStats" => Self::WaitingForStats,
+            "PreEndOfGame" => Self::PreEndOfGame,
+            "EndOfGame" => Self::EndOfGame,
+            _ => Self::Other,
+        }
+    }
+
+    pub fn is_post_game(self) -> bool {
+        matches!(
+            self,
+            Self::WaitingForStats | Self::PreEndOfGame | Self::EndOfGame
+        )
+    }
+}
+
+pub fn parse_lockfile(contents: &str) -> Option<Lockfile> {
+    let parts: Vec<&str> = contents.trim().split(':').collect();
+    if parts.len() != 5 {
+        return None;
+    }
+    let pid = parts[1].parse::<u32>().ok()?;
+    let port = parts[2].parse::<u16>().ok()?;
+    Some(Lockfile {
+        process_name: parts[0].to_string(),
+        pid,
+        port,
+        auth_token: parts[3].to_string(),
+        protocol: parts[4].to_string(),
+    })
+}
+
+#[derive(Debug, Default)]
+pub struct PhaseTracker {
+    saw_in_progress: bool,
+    reconciled_current_match: bool,
+}
+
+impl PhaseTracker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn observe(&mut self, phase: GameflowPhase) -> bool {
+        match phase {
+            GameflowPhase::InProgress => {
+                self.saw_in_progress = true;
+                self.reconciled_current_match = false;
+                false
+            }
+            p if p.is_post_game() => {
+                if self.saw_in_progress && !self.reconciled_current_match {
+                    self.reconciled_current_match = true;
+                    true
+                } else {
+                    false
+                }
+            }
+            GameflowPhase::Lobby | GameflowPhase::None => {
+                self.saw_in_progress = false;
+                self.reconciled_current_match = false;
+                false
+            }
+            _ => false,
+        }
+    }
+}
+
+pub mod augment_ocr;
+pub mod collab_ocr;
+pub mod macos_support;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{Emitter, Manager};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+static CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn set_ocr_opt_in(enabled: bool) -> bool {
+    augment_ocr::set_enabled(enabled);
+    augment_ocr::is_enabled()
+}
+
+#[tauri::command]
+fn get_platform_info() -> (String, String, String) {
+    (
+        macos_support::current_os().to_string(),
+        macos_support::primary_overlay_modifier().to_string(),
+        macos_support::MACOS_DEFAULT_LOCKFILE_PATH.to_string(),
+    )
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![set_ocr_opt_in, get_platform_info])
+        .setup(|app| {
+            let window = app.get_webview_window("overlay").unwrap();
+            #[cfg(target_os = "macos")]
+            {
+                let _ = window.set_visible_on_all_workspaces(true);
+            }
+
+            // Alt+T: Toggle overlay visibility
+            let toggle_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyT);
+            let win_toggle = window.clone();
+            app.global_shortcut()
+                .on_shortcut(toggle_shortcut, move |_app, _sc, ev| {
+                    if ev.state != ShortcutState::Pressed {
+                        return;
+                    }
+                    if win_toggle.is_visible().unwrap_or(false) {
+                        let _ = win_toggle.hide();
+                    } else {
+                        let _ = win_toggle.show();
+                        let _ = win_toggle.set_focus();
+                    }
+                })?;
+
+            // Alt+X: Toggle click-through
+            let pass_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyX);
+            let win_pass = window.clone();
+            app.global_shortcut()
+                .on_shortcut(pass_shortcut, move |_app, _sc, ev| {
+                    if ev.state != ShortcutState::Pressed {
+                        return;
+                    }
+                    let next = !CLICK_THROUGH.load(Ordering::Relaxed);
+                    CLICK_THROUGH.store(next, Ordering::Relaxed);
+                    let _ = win_pass.set_ignore_cursor_events(next);
+                    let _ = win_pass.emit("overlay:click_through", next);
+                })?;
+
+            // Alt+A: Open 1.5s Augment Logger
+            let aug_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyA);
+            let win_aug = window.clone();
+            app.global_shortcut()
+                .on_shortcut(aug_shortcut, move |_app, _sc, ev| {
+                    if ev.state != ShortcutState::Pressed {
+                        return;
+                    }
+                    CLICK_THROUGH.store(false, Ordering::Relaxed);
+                    let _ = win_aug.set_ignore_cursor_events(false);
+                    let _ = win_aug.show();
+                    let _ = win_aug.set_focus();
+                    let _ = win_aug.emit("overlay:open_augment_logger", true);
+                })?;
+
+            // Alt+E: Toggle In-Overlay Data Explorer Drawer
+            let explorer_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyE);
+            let win_exp = window.clone();
+            app.global_shortcut()
+                .on_shortcut(explorer_shortcut, move |_app, _sc, ev| {
+                    if ev.state != ShortcutState::Pressed {
+                        return;
+                    }
+                    CLICK_THROUGH.store(false, Ordering::Relaxed);
+                    let _ = win_exp.set_ignore_cursor_events(false);
+                    let _ = win_exp.show();
+                    let _ = win_exp.set_focus();
+                    let _ = win_exp.emit("overlay:toggle_explorer_drawer", true);
+                })?;
+
+            // Alt+Shift+A: Opt-in user-triggered pure-pixel augment OCR pre-fill
+            let ocr_shortcut =
+                Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyA);
+            let win_ocr = window.clone();
+            app.global_shortcut()
+                .on_shortcut(ocr_shortcut, move |_app, _sc, ev| {
+                    if ev.state != ShortcutState::Pressed || !augment_ocr::is_enabled() {
+                        return;
+                    }
+                    let (screen_w, screen_h) = win_ocr
+                        .current_monitor()
+                        .ok()
+                        .flatten()
+                        .map(|m| {
+                            let sz = m.size();
+                            (sz.width, sz.height)
+                        })
+                        .unwrap_or((1920, 1080));
+                    let rects: Vec<[u32; 4]> =
+                        augment_ocr::compute_augment_title_rects(screen_w, screen_h)
+                            .iter()
+                            .map(|r| [r.x, r.y, r.width, r.height])
+                            .collect();
+                    CLICK_THROUGH.store(false, Ordering::Relaxed);
+                    let _ = win_ocr.set_ignore_cursor_events(false);
+                    let _ = win_ocr.show();
+                    let _ = win_ocr.set_focus();
+                    let _ = win_ocr.emit("overlay:ocr_prefill", rects);
+                })?;
+
+            // Alt+Shift+C: Opt-in pure-pixel Set 19 Collab champion tooltip capture
+            let collab_shortcut =
+                Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyC);
+            let win_collab = window.clone();
+            app.global_shortcut()
+                .on_shortcut(collab_shortcut, move |_app, _sc, ev| {
+                    if ev.state != ShortcutState::Pressed || !augment_ocr::is_enabled() {
+                        return;
+                    }
+                    let (screen_w, screen_h) = win_collab
+                        .current_monitor()
+                        .ok()
+                        .flatten()
+                        .map(|m| {
+                            let sz = m.size();
+                            (sz.width, sz.height)
+                        })
+                        .unwrap_or((1920, 1080));
+                    let r = collab_ocr::compute_collab_panel_rect(screen_w, screen_h);
+                    CLICK_THROUGH.store(false, Ordering::Relaxed);
+                    let _ = win_collab.set_ignore_cursor_events(false);
+                    let _ = win_collab.show();
+                    let _ = win_collab.set_focus();
+                    let _ = win_collab.emit("overlay:collab_prefill", [r.x, r.y, r.width, r.height]);
+                })?;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error running Hexglass overlay");
+}

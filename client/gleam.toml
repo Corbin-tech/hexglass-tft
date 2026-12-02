@@ -1,0 +1,24 @@
+name = "hexglass_client"
+version = "0.1.0"
+target = "javascript"
+
+[dependencies]
+gleam_stdlib = ">= 0.60.0 and < 2.0.0"
+gleam_json = ">= 3.0.0 and < 4.0.0"
+lustre = ">= 5.6.0 and < 6.0.0"
+rsvp = ">= 1.0.0 and < 2.0.0"
+hexglass_shared = { path = "../shared" }
+
+[dev-dependencies]
+lustre_dev_tools = ">= 2.0.0 and < 3.0.0"
+gleeunit = ">= 1.0.0 and < 2.0.0"
+
+[tools.lustre.html]
+title = "Hexglass"
+stylesheets = [
+  { href = "/tokens.css" },
+  { href = "/surface.css" },
+]
+
+[tools.lustre.dev]
+proxy = { from = "/api", to = "http://localhost:4180/api" }

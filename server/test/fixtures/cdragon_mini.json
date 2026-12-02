@@ -1,0 +1,50 @@
+{
+  "champions": [
+    {
+      "apiName": "TFT18_Ahri",
+      "name": "Ahri",
+      "cost": 4,
+      "icon": "ASSETS/UX/TFT/ChampionSplashes/TFT18_Ahri.tex"
+    },
+    {
+      "apiName": "TFT18_Ezreal",
+      "name": "Ezreal",
+      "cost": 3,
+      "icon": "ASSETS/UX/TFT/ChampionSplashes/TFT18_Ezreal.tex"
+    }
+  ],
+  "traits": [
+    {
+      "apiName": "TFT18_Arcanist",
+      "name": "Arcanist",
+      "icon": "ASSETS/UX/TraitIcons/Trait_Icon_Arcanist.tex"
+    }
+  ],
+  "items": [
+    {
+      "apiName": "TFT_Item_SpearOfShojin",
+      "name": "Spear of Shojin",
+      "icon": "ASSETS/Maps/TFT/Icons/Items/Hexcore/TFT_Item_SpearOfShojin.tex"
+    },
+    {
+      "apiName": "TFT18_Augment_PandorasItems",
+      "name": "Pandora's Items",
+      "icon": "ASSETS/Maps/TFT/Icons/Augments/Hexcore/PandorasItems.tex"
+    },
+    {
+      "apiName": "TFT18_Augment_CyberneticUplinkIII",
+      "name": "Cybernetic Uplink III",
+      "icon": "ASSETS/Maps/TFT/Icons/Augments/Hexcore/CyberneticUplink3.tex"
+    },
+    {
+      "apiName": "TFT18_Augment_HealingOrbsII",
+      "name": "Healing Orbs II",
+      "icon": "ASSETS/Maps/TFT/Icons/Augments/Hexcore/HealingOrbs2.tex"
+    },
+    {
+      "apiName": "TFT18_Augment_CursedCrown",
+      "name": "Cursed Crown",
+      "icon": "ASSETS/Maps/TFT/Icons/Augments/Hexcore/CursedCrown.tex"
+    }
+  ]
+}

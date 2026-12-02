@@ -1,0 +1,510 @@
+import gleam/int
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleam/string
+import hexglass/augment_tiers
+import hexglass/domain.{type MatchHistoryEntry, type PlayerProfileResponse}
+import hexglass/player_review.{
+  type ClimbPoint, type PlayedTraitStat, type PlayedUnitStat, type ReviewAxis,
+}
+import lustre/attribute
+import lustre/element.{type Element}
+import lustre/element/html
+import lustre/element/svg
+import lustre/event
+import ui/glyphs.{
+  type Glyph, GlyphConsistency, GlyphEcon, GlyphExec, GlyphFlex, GlyphItems,
+  GlyphTempo,
+}
+import ui/icons
+import ui/mascot.{LumenFocused, LumenObservant, LumenSleeping}
+import ui/primitives
+
+pub type ProfileConfig(msg) {
+  ProfileConfig(
+    riot_id_input: String,
+    region: String,
+    profile: Option(PlayerProfileResponse),
+    loading: Bool,
+    error: Option(String),
+    on_riot_id_input: fn(String) -> msg,
+    on_select_region: fn(String) -> msg,
+    on_connect: msg,
+    on_explore_unit: fn(String) -> msg,
+  )
+}
+
+pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
+  html.section(
+    [
+      attribute.class("hg-comps-wrap"),
+      attribute.attribute("data-test-id", "player-profile-view"),
+    ],
+    [
+      html.div([attribute.class("hg-comps-toolbar")], [
+        html.form(
+          [
+            attribute.class("hg-profile-connect-form"),
+            event.on_submit(fn(_) { cfg.on_connect }),
+          ],
+          [
+            html.span([attribute.class("num hg-section-label")], [
+              html.text("RIOT ACCOUNT"),
+            ]),
+            html.input([
+              attribute.class("hg-cmd-input hg-profile-id-input"),
+              attribute.attribute("data-test-id", "profile-riot-id-input"),
+              attribute.placeholder("GameName#TAG (e.g. HexPlayer#NA1)"),
+              attribute.value(cfg.riot_id_input),
+              event.on_input(cfg.on_riot_id_input),
+            ]),
+            html.button(
+              [
+                attribute.type_("submit"),
+                attribute.class("hg-tab hg-tab--active"),
+                attribute.attribute("data-test-id", "profile-connect-btn"),
+              ],
+              [html.text("CONNECT")],
+            ),
+          ],
+        ),
+        html.div([attribute.class("hg-scope-group")], [
+          primitives.pivot_tab(
+            "NA1",
+            cfg.region == "NA1",
+            cfg.on_select_region("NA1"),
+          ),
+          primitives.pivot_tab(
+            "EUW1",
+            cfg.region == "EUW1",
+            cfg.on_select_region("EUW1"),
+          ),
+          primitives.pivot_tab(
+            "KR",
+            cfg.region == "KR",
+            cfg.on_select_region("KR"),
+          ),
+        ]),
+      ]),
+      html.div([attribute.class("hg-profile-body")], [
+        case cfg.profile {
+          None ->
+            case cfg.loading {
+              True ->
+                primitives.lumen_empty_state(
+                  LumenFocused,
+                  "SYNCING RIOT LEDGER",
+                  "Loading Set 19 match history and 5-axis performance review...",
+                )
+              False ->
+                primitives.lumen_empty_state(
+                  LumenObservant,
+                  "CONNECT RIOT ID",
+                  case cfg.error {
+                    Some(msg) -> msg
+                    None ->
+                      "Enter your Riot ID (GameName#TAG) to load your Set 19 match history ledger."
+                  },
+                )
+            }
+          Some(resp) -> {
+            let review = player_review.analyze(resp.matches, resp.summary.lp)
+            element.fragment([
+              view_summary_strip(resp, review.overall_grade),
+              html.div([attribute.class("hg-review-grid")], [
+                view_review_axes_card(review.axes, review.overall_grade),
+                view_climb_graph_card(review.climb),
+              ]),
+              view_most_played_grid(
+                review.top_units,
+                review.top_traits,
+                cfg.on_explore_unit,
+              ),
+              case resp.matches {
+                [] ->
+                  primitives.lumen_empty_state(
+                    LumenSleeping,
+                    "NO SET 19 MATCHES YET",
+                    "Play a Set 19 game or connect a Riot ID to populate your ledger.",
+                  )
+                matches ->
+                  html.div(
+                    [
+                      attribute.class("hg-comps-list"),
+                      attribute.attribute("data-test-id", "profile-match-list"),
+                    ],
+                    list.map(matches, view_match_card),
+                  )
+              },
+            ])
+          }
+        },
+      ]),
+    ],
+  )
+}
+
+fn view_summary_strip(
+  resp: PlayerProfileResponse,
+  overall_grade: String,
+) -> Element(msg) {
+  let s = resp.summary
+  html.div(
+    [
+      attribute.class("hg-profile-kpi-strip"),
+      attribute.attribute("data-test-id", "profile-summary-strip"),
+    ],
+    [
+      html.div([attribute.class("hg-profile-identity")], [
+        icons.grade_crest(overall_grade),
+        html.span([attribute.class("hg-detail-title")], [
+          html.text(s.game_name <> "#" <> s.tag_line),
+        ]),
+        html.span([attribute.class("num hg-rank-pill")], [
+          html.text(
+            s.region
+            <> " · "
+            <> s.rank_label
+            <> " · "
+            <> int.to_string(s.lp)
+            <> " LP",
+          ),
+        ]),
+      ]),
+      html.div([attribute.class("hg-comp-stats")], [
+        stat_col("GAMES", int.to_string(s.games)),
+        stat_col("AVG", primitives.format_2dp(s.avg_place)),
+        stat_col("TOP4", primitives.format_2dp(s.top4_rate) <> "%"),
+        stat_col("WIN", primitives.format_2dp(s.win_rate) <> "%"),
+      ]),
+    ],
+  )
+}
+
+fn view_review_axes_card(
+  axes: List(ReviewAxis),
+  overall_grade: String,
+) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-detail-card"),
+      attribute.attribute("data-test-id", "profile-review-card"),
+    ],
+    [
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("HEXGLASS REVIEW // 6-AXIS"),
+        ]),
+        html.span([attribute.class("num hg-muted")], [
+          html.text("OVERALL " <> overall_grade),
+        ]),
+      ]),
+      html.div([attribute.class("hg-axis-list")], list.map(axes, view_axis_row)),
+    ],
+  )
+}
+
+fn view_axis_row(axis: ReviewAxis) -> Element(msg) {
+  let filled = int.max(1, int.min(10, axis.score / 10))
+  let segments =
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    |> list.map(fn(i) {
+      let cls = case i <= filled {
+        True ->
+          case axis.grade {
+            "S" -> "hg-pbar-seg hg-pbar-seg--win"
+            "A" | "B" -> "hg-pbar-seg hg-pbar-seg--top4"
+            _ -> "hg-pbar-seg hg-pbar-seg--bot4"
+          }
+        False -> "hg-pbar-seg hg-pbar-seg--bot4"
+      }
+      html.span([attribute.class(cls)], [])
+    })
+
+  html.div([attribute.class("hg-axis-row")], [
+    html.div([attribute.class("hg-axis-head")], [
+      icons.grade_crest(axis.grade),
+      html.span([attribute.class("hg-axis-icon")], [
+        glyphs.icon(axis_glyph(axis.label)),
+      ]),
+      html.span([attribute.class("num hg-comp-name")], [html.text(axis.label)]),
+      html.span([attribute.class("num hg-muted")], [
+        html.text(int.to_string(axis.score) <> "/100"),
+      ]),
+    ]),
+    html.div([attribute.class("hg-axis-right")], [
+      html.span([attribute.class("hg-muted")], [html.text(axis.detail)]),
+      html.span([attribute.class("hg-pbar")], segments),
+    ]),
+  ])
+}
+
+fn view_climb_graph_card(climb: List(ClimbPoint)) -> Element(msg) {
+  let #(min_lp, max_lp, start_lp, end_lp) = case climb {
+    [] -> #(0, 100, 0, 0)
+    [first, ..] -> {
+      let lps = list.map(climb, fn(p) { p.cumulative_lp })
+      let lo = list.fold(lps, first.cumulative_lp, int.min)
+      let hi = list.fold(lps, first.cumulative_lp, int.max)
+      let last_lp = case list.last(lps) {
+        Ok(v) -> v
+        Error(_) -> first.cumulative_lp
+      }
+      #(int.max(0, lo - 20), hi + 20, first.cumulative_lp, last_lp)
+    }
+  }
+  let span = int.max(1, max_lp - min_lp)
+  let count = list.length(climb)
+  let coords =
+    list.index_map(climb, fn(pt, idx) {
+      let x = case count <= 1 {
+        True -> 150
+        False -> 16 + idx * 268 / { count - 1 }
+      }
+      let y = 96 - { pt.cumulative_lp - min_lp } * 80 / span
+      #(x, y, pt)
+    })
+
+  let polyline_points =
+    coords
+    |> list.map(fn(c) { int.to_string(c.0) <> "," <> int.to_string(c.1) })
+    |> string.join(" ")
+
+  let net_delta = end_lp - start_lp
+  let delta_label = case net_delta >= 0 {
+    True -> "+" <> int.to_string(net_delta) <> " LP"
+    False -> int.to_string(net_delta) <> " LP"
+  }
+
+  html.div(
+    [
+      attribute.class("hg-detail-card"),
+      attribute.attribute("data-test-id", "profile-climb-graph"),
+    ],
+    [
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("LP CLIMB GRAPH"),
+        ]),
+        html.span([attribute.class("num hg-rank-pill")], [
+          html.text(delta_label),
+        ]),
+      ]),
+      case climb {
+        [] ->
+          html.span([attribute.class("hg-muted")], [
+            html.text("Play Set 19 games to populate your LP climb curve."),
+          ])
+        _ ->
+          svg.svg(
+            [
+              attribute.class("hg-climb-svg"),
+              attribute.attribute("viewBox", "0 0 300 112"),
+              attribute.attribute("preserveAspectRatio", "none"),
+            ],
+            [
+              svg.polyline([
+                attribute.class("hg-climb-line"),
+                attribute.attribute("fill", "none"),
+                attribute.attribute("points", polyline_points),
+              ]),
+              ..list.map(coords, fn(c) {
+                let #(x, y, pt) = c
+                let dot_cls = case pt.placement {
+                  1 -> "hg-climb-dot hg-climb-dot--win"
+                  p if p <= 4 -> "hg-climb-dot hg-climb-dot--top4"
+                  _ -> "hg-climb-dot hg-climb-dot--bot4"
+                }
+                svg.circle([
+                  attribute.class(dot_cls),
+                  attribute.attribute("cx", int.to_string(x)),
+                  attribute.attribute("cy", int.to_string(y)),
+                  attribute.attribute("r", "3.5"),
+                ])
+              })
+            ],
+          )
+      },
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.span([attribute.class("num hg-muted")], [
+          html.text("START " <> int.to_string(start_lp) <> " LP"),
+        ]),
+        html.span([attribute.class("num hg-muted")], [
+          html.text("NOW " <> int.to_string(end_lp) <> " LP"),
+        ]),
+      ]),
+    ],
+  )
+}
+
+fn view_most_played_grid(
+  units: List(PlayedUnitStat),
+  traits: List(PlayedTraitStat),
+  on_explore_unit: fn(String) -> msg,
+) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-review-grid"),
+      attribute.attribute("data-test-id", "profile-most-played"),
+    ],
+    [
+      html.div([attribute.class("hg-detail-card")], [
+        html.div([attribute.class("hg-hud-card-head")], [
+          html.span([attribute.class("num hg-section-label")], [
+            html.text("MOST-PLAYED UNITS"),
+          ]),
+          html.span([attribute.class("num hg-muted")], [
+            html.text("CLICK TO EXPLORE"),
+          ]),
+        ]),
+        html.div(
+          [attribute.class("hg-most-played-list")],
+          list.map(units, fn(u) {
+            html.button(
+              [
+                attribute.class("hg-played-row"),
+                attribute.attribute("data-test-id", "played-unit-" <> u.unit_id),
+                event.on_click(on_explore_unit(u.unit_id)),
+              ],
+              [
+                html.span([attribute.class("hg-entity-cell")], [
+                  icons.unit_portrait(u.name, "", u.cost, 1),
+                  html.span([attribute.class("hg-comp-name")], [
+                    html.text(u.name),
+                  ]),
+                ]),
+                html.span([attribute.class("num hg-played-metrics")], [
+                  html.text(
+                    int.to_string(u.games)
+                    <> "g · "
+                    <> primitives.format_2dp(u.avg_place)
+                    <> " avg · "
+                    <> primitives.format_2dp(u.top4_rate)
+                    <> "% T4",
+                  ),
+                ]),
+              ],
+            )
+          }),
+        ),
+      ]),
+      html.div([attribute.class("hg-detail-card")], [
+        html.div([attribute.class("hg-hud-card-head")], [
+          html.span([attribute.class("num hg-section-label")], [
+            html.text("MOST-PLAYED TRAITS"),
+          ]),
+        ]),
+        html.div(
+          [attribute.class("hg-most-played-list")],
+          list.map(traits, fn(t) {
+            html.div([attribute.class("hg-played-row")], [
+              html.span([attribute.class("hg-comp-name")], [html.text(t.name)]),
+              html.span([attribute.class("num hg-played-metrics")], [
+                html.text(
+                  int.to_string(t.games)
+                  <> "g · "
+                  <> primitives.format_2dp(t.avg_place)
+                  <> " avg · "
+                  <> primitives.format_2dp(t.top4_rate)
+                  <> "% T4",
+                ),
+              ]),
+            ])
+          }),
+        ),
+      ]),
+    ],
+  )
+}
+
+fn view_match_card(m: MatchHistoryEntry) -> Element(msg) {
+  let place_cls = case m.placement {
+    1 -> "num hg-place-badge hg-place-badge--win"
+    p if p <= 4 -> "num hg-place-badge hg-place-badge--top4"
+    _ -> "num hg-place-badge hg-place-badge--bot4"
+  }
+
+  html.article(
+    [
+      attribute.class("hg-comp-card"),
+      attribute.attribute("data-test-id", "match-row-" <> m.match_id),
+    ],
+    [
+      html.div([attribute.class("hg-match-row")], [
+        html.div([attribute.class("hg-match-meta")], [
+          html.span([attribute.class(place_cls)], [
+            html.text("#" <> int.to_string(m.placement)),
+          ]),
+          html.div([attribute.class("hg-comp-title-block")], [
+            html.span([attribute.class("num hg-comp-name")], [
+              html.text("PATCH " <> m.patch),
+            ]),
+            html.span([attribute.class("num hg-muted")], [
+              html.text(m.match_id),
+            ]),
+          ]),
+        ]),
+        html.div(
+          [attribute.class("hg-comp-units")],
+          list.map(m.units, fn(u) {
+            html.div([attribute.class("hg-comp-unit-col")], [
+              icons.unit_portrait(u.name, "", u.cost, u.star_level),
+              case u.items {
+                [] -> element.none()
+                items ->
+                  icons.bis_item_strip(list.map(items, fn(it) { #(it, "") }))
+              },
+            ])
+          }),
+        ),
+        html.div([attribute.class("hg-match-extras")], [
+          html.div(
+            [attribute.class("hg-comp-traits")],
+            list.map(m.traits, fn(t) {
+              icons.trait_badge(t.name, "", t.tier_level)
+            }),
+          ),
+          case m.augments {
+            [] -> element.none()
+            augs ->
+              html.div(
+                [attribute.class("hg-comp-traits")],
+                list.map(augs, fn(a) {
+                  case augment_tiers.lookup_tier(a) {
+                    Some(entry) -> {
+                      let tier = case entry.rarity {
+                        "prismatic" -> icons.PrismaticBadge
+                        "gold" -> icons.GoldBadge
+                        _ -> icons.SilverBadge
+                      }
+                      icons.augment_badge(entry.name, "", tier)
+                    }
+                    None ->
+                      html.span([attribute.class("hg-pill")], [html.text(a)])
+                  }
+                }),
+              )
+          },
+        ]),
+      ]),
+    ],
+  )
+}
+
+fn axis_glyph(label: String) -> Glyph {
+  case string.uppercase(label) {
+    "ECONOMY" -> GlyphEcon
+    "ITEMS" -> GlyphItems
+    "FLEX" -> GlyphFlex
+    "EXECUTION" -> GlyphExec
+    "CONSISTENCY" -> GlyphConsistency
+    _ -> GlyphTempo
+  }
+}
+
+fn stat_col(label: String, value: String) -> Element(msg) {
+  html.div([attribute.class("hg-comp-stat")], [
+    html.span([attribute.class("num hg-muted")], [html.text(label)]),
+    html.span([attribute.class("num")], [html.text(value)]),
+  ])
+}

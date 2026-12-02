@@ -1,0 +1,63 @@
+# Hexglass State Ledger
+
+Updated: 2026-12-01
+Active Milestone: Phase 14 Complete (`T-053`..`T-058` DONE — Core Fixes, Live UI Audit & All 12 Audit-Driven Fixes Verified)
+
+## Task Status (Phases 0–5: Complete)
+| ID | Task | Track | Status | Owner / Branch | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| T-001..T-013 | Phases 0–4 Core, Explorer, Overlay, OCR, Sync, CI | All | DONE | main | `make check` & `cargo test` passed |
+| T-014 | Live CDragon Icons & Cost-Coded Primitives | B+C | IMPLEMENTED (VERIFY) | main | `cdragon.gleam` icon normalization, `ui/icons.gleam`, `tokens.css`/`surface.css` |
+| T-015 | Comp Clustering, BiS Items & Tier Engine | Shared+A | IMPLEMENTED (VERIFY) | main | `domain`/`stats`/`codec`, `db/comps_sql.gleam`, `GET /api/comps` |
+| T-016 | Meta Comps UI (`S/A/B/C` + BiS Strips) | C | DONE | main | `views/comps.gleam`, `COMPS` tab + Explorer handoff |
+| T-017 | Guided Visual Data Explorer & Filter Picker | C | DONE | main | `views/filter_picker.gleam`, Rank/Min-Sample controls |
+| T-018 | Enriched Explorer Rows, Tooltips & Polish | C | DONE | main | Inline icons, BiS mini-strips, 10-segment `placement_bar`, tooltips |
+
+## AX-Optimized Execution Queue (Phases 6–11)
+| Order | ID | Task | Track | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 0 | T-021 | Set 19: Prismatic Tour Catalog & Unlockables | B | IMPLEMENTED (VERIFY) | 7-cost `--cost-7` tokens, 16+ unlock conditions, `Collab` dynamic trait, Patch `19.1` seed |
+| 1 | T-019 | Brand Identity & Visual Language Spec | Design | DONE | `docs/BRAND_IDENTITY.md`, `DESIGN_SYSTEM.md`, `--bg-elevated`, `--portrait-bevel`, `--tier-s-plus` |
+| 2 | T-031 | Live Riot API & CDragon Integration | A+B | IMPLEMENTED (VERIFY) | `hexglass_http_ffi.erl`, `riot_http.gleam`, `cdragon_http.gleam`, `GET /api/status`, `POST /api/sync/cdragon`, `docs/API_SETUP.md`, `api_integration_test.gleam` |
+| 3 | T-022 | Comp Detail View (Opener, Item Prio, Tips) | Shared+A+C | IMPLEMENTED (VERIFY) | `CompArchetype`/`CompGuide` codecs, `comp_guides.gleam`, `GET /api/comps/guide`, `views/comp_detail.gleam`, `comp_detail_sim_test.gleam` (20/20 client tests, 0 warnings) |
+| 4 | T-023 | Off-Meta & Conditional Comps Hub | A+C | IMPLEMENTED (VERIFY) | `ConditionKind`/`ConditionalComp` codecs, `conditional_comps_sql.gleam`, `GET /api/comps/conditional`, `views/conditional_comps.gleam`, `OFF-META` tab (21/21 client tests, 0 warnings) |
+| 5 | T-026 | Set 19 Collab Detector & Custom Comp Builder | Shared+A+C+D | IMPLEMENTED (VERIFY) | `collab_solver.gleam` (6/6 shared tests Erlang+JS), `collab_ocr.rs` (`Alt+Shift+C`), `views/collab_builder.gleam` (`COLLAB` tab + Sona `0/20` tracker, 22/22 client tests) |
+| 6 | T-020 | Omnibox, DPM.LOL Leaderboard & News Feed | C+A | IMPLEMENTED (VERIFY) | `leaderboard_sql.gleam`, `news_feed.gleam`, `GET /api/leaderboard` & `/api/news`, `views/{leaderboard,news_feed,omnibox}.gleam`, Set 19 cost fixes & auto-seed upgrade (24/24 client tests) |
+| 7 | T-027 | Riot Account Connect & Match History Ledger | Shared+A+C | IMPLEMENTED (VERIFY) | `player_profile_sql.gleam`, `GET /api/player`, `views/player_profile.gleam` (`PROFILE` tab), global `Cmd/Ctrl+K` FFI, 90-unit Collab search/cost filter, Set 18 test data purged |
+| 8 | T-028 | Player Review, Climb Graph & Most-Played | Shared+A+C | IMPLEMENTED (VERIFY) | `player_review.gleam` (5-axis grades, LP climb curve, most-played units/traits), SVG climb graph & review cards in `views/player_profile.gleam`, compact HUD topbar & scroll sizing fix |
+| 9 | T-024 | In-Overlay Data Explorer & Zero-Friction HUD | C+D | IMPLEMENTED (VERIFY) | Collapsible `Alt+E` In-Overlay Explorer Drawer inside HUD, `100%/85%/70%` opacity presets, `⌘K` HUD jump, Tauri `Alt+E` shortcut, `hud_explorer_drawer_sim_test.gleam` |
+| 10 | T-025 | Opt-In Augment Tier & Personal-Stats Popup | C+D | IMPLEMENTED (VERIFY) | `augment_tiers.gleam` (curated Set 19 S/A/B/C tiers), `views/augment_popup.gleam` (3-card popup + personal ledger overlay + one-click pick/log), HUD opt-in pixel OCR toggle, `augment_popup_sim_test.gleam` |
+| 11 | T-029 | Study Group Hub (Playbooks & Group Ledger) | A+C | IMPLEMENTED (VERIFY) | `study_group.gleam`, `views/study_group_hub.gleam` (`STUDY` tab: group ladder, pooled opt-in group augment ledger, shared comp playbooks + Explorer handoff), `study_group_sim_test.gleam` |
+| 12 | T-030 | Collaborative Match Review & Signed Sync | A+C | IMPLEMENTED (VERIFY) | `hexglass_crypto_ffi.erl`, `sync/signed_sync.gleam` (HMAC-SHA256 NDJSON sign/verify), `POST /api/group/verify-sync`, stage-annotated match review & board compare in `STUDY` tab, `signed_sync_test.gleam` |
+| 13 | T-034 | macOS Native Overlay, Keybinding & Notarization Support | D+Mac | IMPLEMENTED (VERIFY) | `macos_support.rs`, `visibleOnAllWorkspaces` + DMG/hardenedRuntime in `tauri.conf.json`, `get_platform_info` Tauri command, `scripts/build_macos_dmg.sh`, `docs/MACOS_SUPPORT.md` |
+| 14 | T-032 | End-to-End Overlay & Feature QA Matrix | D+QA | IMPLEMENTED (VERIFY) | Automated `scripts/smoke_test.sh` (12 live API checks) + `docs/QA_MATRIX.md` covering API, all 7 UI tabs, macOS/Windows overlay hotkeys, OCR & Riot TOS compliance |
+| 15 | T-033 | Full Bug Hunt & Security Hardening Audit | Sec+Core | IMPLEMENTED (VERIFY) | HTTP security headers in `router.gleam`, `https://` allowlist + `noopener noreferrer` in `news_feed.gleam`, parameterized SQL / Riot key / HMAC / TOS audit in `docs/SECURITY_AUDIT.md` |
+| 16 | T-035 | Brand Mascot (Lumen the Prism Owl), Wordmark & Character Sheet | Design+C | DONE | Pure-SVG `ui/mascot.gleam` (`LumenObservant`, `LumenCrowned`, `LumenSleeping`, `LumenFocused`), topbar wordmark lockup, Omnibox & HUD lock integration |
+| 17 | T-036 | Custom Geometric Icon Set & Stylized Tier/Rank Crests | Design+C | DONE | `ui/glyphs.gleam` (11 custom 24x24 hex-chamfered SVGs wired into nav/HUD/search/theme), unified `icons.grade_crest` faceted shield crests (`S+/S/A/B/C/D`) |
+| 18 | T-037 | 3-Theme Color Switcher, Typography & Surface Elevation Pass | Design+C | DONE | Default **Obsidian & Champagne Brass** + 1-click topbar toggle cycling `Obsidian Brass / Nocturne Violet / Graphite Verdigris` via `data-theme` in `tokens.css` |
+| 19 | T-038 | Rectangular Splash Portrait System, Branded Empty States & Stable Nav | C+B | DONE | Fixed-width `176px` topbar lockup (zero nav shift), branded `primitives.lumen_empty_state` across Comps/Off-Meta/Profile/Explorer/Omnibox |
+| 20 | T-041 | TFT Set 19 In-Game Shop Portraits & Face-Zoom Framing | B+C | DONE | Official Riot Data Dragon Set 19 shop art (`TFT19_<Key>.TFT_Set19.png` for all 94 units incl. Smeech/Kobuko/Baron Nashor) + `scale(1.24)` face-zoom |
+| 21 | T-042 | Cross-App Visual Unification (Profile, Study, Explorer, Off-Meta & HUD) | C | DONE | Unified `icons.grade_crest` faceted SVG shields across Profile 5-Axis Review & Augment Popup; fixed Profile match-history flex-shrink collapse |
+| 22 | T-039 | Podium Leaderboard UI (Top-3 Hero Cards & Elevated Rows) | C | DONE | DPM.LOL-style `#1/#2/#3` podium spotlight cards (gold/silver/bronze rank, hero LP + crest, carry portrait, KPI strip) + `#4+` row cards linking to `PROFILE` |
+| 23 | T-040 | Leaderboard Champion/Comp Filter, One-Trick Score & Queue Controls | C | DONE | Live `Search champion or player...`, `Rank | OTP Score` sort toggle, `Ranked | Double Up` queue toggle wired in `leaderboard.gleam` |
+| 24 | T-043 | Paired 3-Item Synergy BiS Engine & Live Item Artwork | Shared+A+C | DONE | 3-item paired trio delta BiS ranking in `comps_sql.gleam` (IE/JG + Guardbreaker synergy) + live Data Dragon TFT item images in `icons.gleam` |
+| 25 | T-044 | Smart Collab Subset Solver (Best 3-of-5 / All-5) & Level 10 Producer Sona | Shared+C | DONE | Evaluates best 3-of-5 vs all-5 Collab units, builds 8-unit Level 8 & 10-unit Level 10 Sona boards, optimizes Sona's Producer trait (+1 breakpoint) |
+| 26 | T-045 | Explorer UI/UX Research & Overhaul | C | DONE | Inline `VIEW BY` pivot switcher, 4 hero baseline KPI tiles, 1-click Set 19 quick-start presets, Riot TOS public-augment recovery & Lumen empty states |
+| 27 | T-046 | Live Portraits, Face Centering, Zero Broken Icons & All-94 Unit Names/Costs | C | DONE | Live Data Dragon splashes, geometric SVG trait hex pips, centered `50% 20%` face-zoom, full 94-unit fallback catalog merge, zero `TFT19_*` raw names |
+| 28 | T-047 | Hardened Client Storage & Zero-Flash Hydration | C | DONE | Allowlisted `storage_ffi.mjs` (zero secrets, 64-char cap, `try/catch`) persisting theme, Riot profile & HUD prefs; zero-flash `—` KPI hydration |
+| 29 | T-048 | Comps Archetypes, Accurate Cost Borders & Star-Level Targets | C | DONE | Client-side Set 19 cost resolution (Ezreal=2g, Yuumi=4g), `LVL 5/6/7 REROLL` / `FAST 8/9/10` badges, `3*` reroll / `2*` fast-8/9/10 carry star targets |
+| 30 | T-049 | 6-Axis Hexglass Player Review & Custom Review Glyphs | Shared+C | DONE | 6-axis Hexglass Review (`Economy`, `Items`, `Flex`, `Execution`, `Consistency`, `Tempo`) + 6 custom 24x24 geometric SVG glyphs in `player_profile.gleam` |
+| 31 | T-050 | Dedicated `NEWS` Tab & Comp-Forcing OTP Leaderboard | C | DONE | Separate full-width `NEWS` tab (`GlyphNews`), full-width Podium `LADDER`, comp-forcing OTP Climb (`Signature Comp`, `Force %`, `+LP Forcing`) |
+| 32 | T-051 | Full Selectable Set 19 Augment Catalog | Shared+C | DONE | 54 selectable Set 19 Silver/Gold/Prismatic augments in `augment_tiers.gleam` wired into Logger (`Alt+A`), Popup, and Explorer Filter Picker |
+| 33 | T-052 | HUD Customization Options & Pinned Comp Items | C | DONE | Persisted HUD module toggles (`COMP BIS` ON default, `RECIPES` OFF default, `AUGS`, `NOTES`) + Selected Comp BiS card in `hud_strip.gleam` |
+| 34 | T-053 | Universal Face-Centered Portraits & Full 8-Unit Personal/Group Comps | A+C | DONE | Switched all League champions to zoomed face-centered Data Dragon `img/champion/<Key>.png`, ignored broken relative `assets/` paths, upgraded `seed.gleam` to full 8-unit boards across all 3 scopes |
+| 35 | T-054 | Explorer Unit Intelligence Panel for All 94 Set 19 Units | Shared+C | DONE | Created `unit_intel.gleam` (partner units, trait breakpoints, paired 3-item BiS combos, best Ornn Artifacts) wired into `explorer.gleam` |
+| 36 | T-055 | Live Gameplay UI Audit (Screenshots Across All 7 Views + HUD) | QA+C | DONE | Live browser walkthrough at `http://localhost:1234` across Explorer, Comps, Collab, Ladder, Profile, News, and HUD; logged 12 concrete visual/UX findings |
+| 37 | T-056 | Audit Fix A — Exact Carry Archetypes, Verified Item/Artifact Art & Clean Pills | Shared+C | DONE | Exact `primary_carry_id` archetype matching (`LVL 6 REROLL` Ezreal / `FAST 8` Ahri), verified live item/artifact icons, clean filter pills (no `TFT19_`), immediate portrait load |
+| 38 | T-057 | Audit Fix B — Deduplicated Topbar, Unit Intel Polish & Profile Augment Badges | C | DONE | Removed duplicate topbar Explorer pivots, cleaned Unit Intel trait chips & partner width, `padding-top: 7px` star badge clearance, Silver/Gold/Prismatic augment badges in Profile match history |
+| 39 | T-058 | Audit Fix C — Ladder Row Ergonomics & HUD Comp BiS Precision | C | DONE | Widened Ladder row col 1 (`260px`) & search input (`340px`), prioritized carries with BiS items in HUD `COMP BIS` card |
+
+## Last Session Handoff
+- Reorganized Phases 6–11 into an AX-optimized execution sequence in `docs/ROADMAP.md` and `STATE.md`.
+- Completed `T-019` (Brand Identity & Visual Language Spec): authored `docs/BRAND_IDENTITY.md`, updated `docs/DESIGN_SYSTEM.md`, added `--bg-elevated`, `--portrait-bevel`, and `--tier-s-plus` tokens in `tokens.css`, and added DPM.LOL-inspired crisp inner bevel framing to `.hg-unit-frame` in `surface.css`.
+- Next up: `T-031` (Live Riot API & CommunityDragon Integration).

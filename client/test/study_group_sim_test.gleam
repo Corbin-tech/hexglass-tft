@@ -1,0 +1,60 @@
+import gleam/list
+import gleeunit/should
+import hexglass/domain.{ByAugment, GroupSynced}
+import hexglass_client.{
+  ExplorerWorkspace, OpenGroupScopeInExplorer, PlaybookNotesChanged,
+  PlaybookTitleChanged, PublishPlaybook, SelectViewMode, StudyGroup,
+}
+import lustre/dev/query
+import lustre/dev/simulate
+
+pub fn study_group_hub_publish_and_group_ledger_handoff_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(StudyGroup))
+
+  let initial_count = list.length(simulate.model(sim).study_group.playbooks)
+
+  let view = simulate.view(sim)
+  query.has(in: view, matching: query.test_id("study-group-view"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("study-group-ladder"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("study-pooled-augments"))
+  |> should.be_true
+
+  let published =
+    sim
+    |> simulate.message(PlaybookTitleChanged("Fast 8 Mecha Ahri"))
+    |> simulate.message(PlaybookNotesChanged("Slam Blue Buff early."))
+    |> simulate.message(PublishPlaybook)
+
+  list.length(simulate.model(published).study_group.playbooks)
+  |> should.equal(initial_count + 1)
+
+  // T-030: Collaborative match review board compare + stage note
+  let annotated =
+    published
+    |> simulate.message(hexglass_client.ReviewStageChanged("5-1"))
+    |> simulate.message(hexglass_client.ReviewCommentChanged(
+      "Corner Yuumi opposite Thresh hook.",
+    ))
+    |> simulate.message(hexglass_client.AddMatchStageNote("rev_na1_s19_001"))
+
+  let rev_view = simulate.view(annotated)
+  query.has(in: rev_view, matching: query.test_id("study-match-reviews"))
+  |> should.be_true
+  query.has(in: rev_view, matching: query.test_id("review-sig-rev_na1_s19_001"))
+  |> should.be_true
+  query.has(
+    in: rev_view,
+    matching: query.text("Corner Yuumi opposite Thresh hook."),
+  )
+  |> should.be_true
+
+  let explored = simulate.message(annotated, OpenGroupScopeInExplorer)
+  let m = simulate.model(explored)
+  m.mode |> should.equal(ExplorerWorkspace)
+  m.query.scope |> should.equal(GroupSynced)
+  m.query.pivot |> should.equal(ByAugment)
+}

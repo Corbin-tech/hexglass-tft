@@ -1,0 +1,237 @@
+import gleam/int
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import hexglass/domain.{
+  type ConditionKind, type ConditionalComp, type ConditionalCompsResponse,
+  type DataScope, ArtifactDependent, GroupSynced, HeroAugmentDependent,
+  LocalPersonal, PublicRiotApi, SpatDependent, TraitAugmentDependent,
+}
+import lustre/attribute
+import lustre/element.{type Element}
+import lustre/element/html
+import lustre/event
+import ui/icons
+import ui/mascot.{LumenFocused, LumenSleeping}
+import ui/primitives
+
+pub type ConditionalConfig(msg) {
+  ConditionalConfig(
+    scope: DataScope,
+    response: ConditionalCompsResponse,
+    kind_filter: Option(ConditionKind),
+    loading: Bool,
+    error: Option(String),
+    on_select_scope: fn(DataScope) -> msg,
+    on_select_kind: fn(Option(ConditionKind)) -> msg,
+    on_open_in_explorer: fn(ConditionalComp) -> msg,
+  )
+}
+
+pub fn view(cfg: ConditionalConfig(msg)) -> Element(msg) {
+  let visible = case cfg.kind_filter {
+    None -> cfg.response.comps
+    Some(target) ->
+      list.filter(cfg.response.comps, fn(c) { c.condition_kind == target })
+  }
+
+  html.section(
+    [
+      attribute.class("hg-comps-wrap"),
+      attribute.attribute("data-test-id", "conditional-comps-view"),
+    ],
+    [
+      view_toolbar(cfg),
+      case cfg.loading, visible {
+        True, [] ->
+          primitives.lumen_empty_state(
+            LumenFocused,
+            "SCANNING OFF-META TRIGGERS",
+            "Evaluating artifact, emblem, and augment lines...",
+          )
+        False, [] ->
+          primitives.lumen_empty_state(
+            LumenSleeping,
+            "NO CONDITIONAL LINES",
+            "No off-meta comps match this trigger or scope. Try ALL triggers or Public Riot.",
+          )
+        _, comps ->
+          html.div(
+            [attribute.class("hg-comps-list")],
+            list.map(comps, fn(c) { view_card(c, cfg) }),
+          )
+      },
+    ],
+  )
+}
+
+fn view_toolbar(cfg: ConditionalConfig(msg)) -> Element(msg) {
+  html.div([attribute.class("hg-comps-toolbar")], [
+    html.div([attribute.class("hg-scope-group")], [
+      kind_btn("ALL", None, cfg.kind_filter, "cond-all", cfg.on_select_kind),
+      kind_btn(
+        "ARTIFACT",
+        Some(ArtifactDependent),
+        cfg.kind_filter,
+        "cond-artifact",
+        cfg.on_select_kind,
+      ),
+      kind_btn(
+        "SPAT / EMBLEM",
+        Some(SpatDependent),
+        cfg.kind_filter,
+        "cond-spat",
+        cfg.on_select_kind,
+      ),
+      kind_btn(
+        "HERO AUGMENT",
+        Some(HeroAugmentDependent),
+        cfg.kind_filter,
+        "cond-hero",
+        cfg.on_select_kind,
+      ),
+      kind_btn(
+        "TRAIT AUGMENT",
+        Some(TraitAugmentDependent),
+        cfg.kind_filter,
+        "cond-trait",
+        cfg.on_select_kind,
+      ),
+    ]),
+    html.div([attribute.class("hg-scope-group")], [
+      scope_btn(
+        "PUBLIC RIOT",
+        PublicRiotApi,
+        cfg.scope,
+        "cond-scope-public",
+        cfg.on_select_scope,
+      ),
+      scope_btn(
+        "LOCAL",
+        LocalPersonal,
+        cfg.scope,
+        "cond-scope-local",
+        cfg.on_select_scope,
+      ),
+      scope_btn(
+        "GROUP",
+        GroupSynced,
+        cfg.scope,
+        "cond-scope-group",
+        cfg.on_select_scope,
+      ),
+    ]),
+  ])
+}
+
+fn view_card(
+  comp: ConditionalComp,
+  cfg: ConditionalConfig(msg),
+) -> Element(msg) {
+  let card_cls = case primitives.low_sample_row_class(comp.sample_size) {
+    "" -> "hg-comp-card"
+    low -> "hg-comp-card " <> low
+  }
+
+  html.article(
+    [
+      attribute.class(card_cls),
+      attribute.attribute("data-test-id", "cond-card-" <> comp.comp_id),
+    ],
+    [
+      html.div([attribute.class("hg-cond-row")], [
+        html.div([attribute.class("hg-comp-identity")], [
+          icons.unit_portrait(comp.carry_name, "", comp.carry_cost, 2),
+          html.div([attribute.class("hg-comp-title-block")], [
+            html.div([attribute.class("hg-cond-title-line")], [
+              html.span([attribute.class("hg-comp-name")], [
+                html.text(comp.name),
+              ]),
+              html.span([attribute.class("num hg-cond-badge")], [
+                html.text(domain.condition_kind_label(comp.condition_kind)),
+              ]),
+            ]),
+            html.div([attribute.class("hg-cond-trigger")], [
+              html.span([attribute.class("num hg-muted")], [
+                html.text("TRIGGER: " <> comp.trigger_label),
+              ]),
+            ]),
+            html.div([attribute.class("hg-cond-note")], [html.text(comp.note)]),
+          ]),
+        ]),
+        html.div([attribute.class("hg-comp-stats")], [
+          stat_pair("AVG", primitives.format_2dp(comp.avg_place)),
+          html.div([attribute.class("hg-comp-stat")], [
+            html.span([attribute.class("hg-muted")], [html.text("DELTA")]),
+            primitives.delta_badge(comp.delta),
+          ]),
+          stat_pair("TOP4", primitives.format_2dp(comp.top4_rate) <> "%"),
+          stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
+          stat_pair("PLAY", primitives.format_2dp(comp.play_rate) <> "%"),
+          stat_pair("N", int.to_string(comp.sample_size)),
+        ]),
+        html.div([attribute.class("hg-comp-actions")], [
+          html.button(
+            [
+              attribute.class("hg-tab hg-tab--active"),
+              attribute.attribute(
+                "data-test-id",
+                "cond-explore-" <> comp.comp_id,
+              ),
+              event.on_click(cfg.on_open_in_explorer(comp)),
+            ],
+            [html.text("EXPLORE")],
+          ),
+        ]),
+      ]),
+    ],
+  )
+}
+
+fn stat_pair(label: String, val: String) -> Element(msg) {
+  html.div([attribute.class("hg-comp-stat")], [
+    html.span([attribute.class("hg-muted")], [html.text(label)]),
+    html.span([attribute.class("num")], [html.text(val)]),
+  ])
+}
+
+fn kind_btn(
+  label: String,
+  target: Option(ConditionKind),
+  active: Option(ConditionKind),
+  test_id: String,
+  on_select: fn(Option(ConditionKind)) -> msg,
+) -> Element(msg) {
+  let cls = case target == active {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.button(
+    [
+      attribute.class(cls),
+      attribute.attribute("data-test-id", test_id),
+      event.on_click(on_select(target)),
+    ],
+    [html.text(label)],
+  )
+}
+
+fn scope_btn(
+  label: String,
+  scope: DataScope,
+  active: DataScope,
+  test_id: String,
+  on_select: fn(DataScope) -> msg,
+) -> Element(msg) {
+  let cls = case scope == active {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.button(
+    [
+      attribute.class(cls),
+      attribute.attribute("data-test-id", test_id),
+      event.on_click(on_select(scope)),
+    ],
+    [html.text(label)],
+  )
+}

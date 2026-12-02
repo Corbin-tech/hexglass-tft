@@ -1,0 +1,123 @@
+import gleam/dynamic/decode
+import gleam/list
+import gleam/result
+import hexglass/domain.{type StagedAugmentPick}
+import sqlight.{type Connection, type Error}
+
+pub type OpenSession {
+  OpenSession(session_id: String, puuid: String, started_at: Int)
+}
+
+/// Persists a live in-game augment selection (picked = 1, unpicked offers = 0)
+/// before a Riot Match-v1 match_id exists.
+pub fn stage_pick(
+  conn: Connection,
+  puuid: String,
+  pick: StagedAugmentPick,
+) -> Result(String, Error) {
+  use _ <- result.try(sqlight.query(
+    "INSERT OR IGNORE INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at) VALUES (?, ?, NULL, ?)",
+    on: conn,
+    with: [
+      sqlight.text(pick.session_id),
+      sqlight.text(puuid),
+      sqlight.int(pick.captured_at_unix),
+    ],
+    expecting: decode.dynamic,
+  ))
+
+  let stage_str = domain.stage_to_string(pick.stage)
+  let all_offers = case
+    list.contains(pick.offered_augment_ids, pick.picked_augment_id)
+  {
+    True -> pick.offered_augment_ids
+    False -> [pick.picked_augment_id, ..pick.offered_augment_ids]
+  }
+
+  use _ <- result.try(
+    list.try_each(all_offers, fn(aug_id) {
+      let picked_int = case aug_id == pick.picked_augment_id {
+        True -> 1
+        False -> 0
+      }
+      sqlight.query(
+        "INSERT OR REPLACE INTO staged_augment_picks (session_id, stage, augment_id, was_picked, captured_at_unix) VALUES (?, ?, ?, ?, ?)",
+        on: conn,
+        with: [
+          sqlight.text(pick.session_id),
+          sqlight.text(stage_str),
+          sqlight.text(aug_id),
+          sqlight.int(picked_int),
+          sqlight.int(pick.captured_at_unix),
+        ],
+        expecting: decode.dynamic,
+      )
+      |> result.replace(Nil)
+    }),
+  )
+
+  Ok(pick.session_id)
+}
+
+/// Finds open (unreconciled) local augment sessions for a player whose start
+/// timestamp falls inside [match_end_unix - 3600, match_end_unix - 300].
+pub fn find_matching_open_sessions(
+  conn: Connection,
+  puuid: String,
+  match_end_unix: Int,
+) -> Result(List(OpenSession), Error) {
+  let window_start = match_end_unix - 3600
+  let window_end = match_end_unix - 300
+  let row_decoder = {
+    use session_id <- decode.field(0, decode.string)
+    use p <- decode.field(1, decode.string)
+    use started_at <- decode.field(2, decode.int)
+    decode.success(OpenSession(session_id:, puuid: p, started_at:))
+  }
+
+  sqlight.query(
+    "SELECT session_id, puuid, started_at
+     FROM local_augment_sessions
+     WHERE puuid = ? AND matched_match_id IS NULL AND started_at BETWEEN ? AND ?
+     ORDER BY started_at DESC",
+    on: conn,
+    with: [
+      sqlight.text(puuid),
+      sqlight.int(window_start),
+      sqlight.int(window_end),
+    ],
+    expecting: row_decoder,
+  )
+}
+
+/// Idempotently copies staged augment picks into match_augments and marks the
+/// session reconciled to match_id.
+pub fn reconcile_session(
+  conn: Connection,
+  session_id: String,
+  match_id: String,
+  puuid: String,
+) -> Result(Nil, Error) {
+  use _ <- result.try(sqlight.query(
+    "INSERT OR IGNORE INTO match_augments (match_id, puuid, stage, augment_id, was_picked)
+     SELECT ?, ?, stage, augment_id, was_picked
+     FROM staged_augment_picks
+     WHERE session_id = ?",
+    on: conn,
+    with: [
+      sqlight.text(match_id),
+      sqlight.text(puuid),
+      sqlight.text(session_id),
+    ],
+    expecting: decode.dynamic,
+  ))
+
+  use _ <- result.try(sqlight.query(
+    "UPDATE local_augment_sessions SET matched_match_id = ? WHERE session_id = ?",
+    on: conn,
+    with: [sqlight.text(match_id), sqlight.text(session_id)],
+    expecting: decode.dynamic,
+  ))
+
+  Ok(Nil)
+}

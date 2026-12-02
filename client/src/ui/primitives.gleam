@@ -1,0 +1,207 @@
+import gleam/float
+import gleam/int
+import hexglass/stats
+import lustre/attribute
+import lustre/element.{type Element}
+import lustre/element/html
+import lustre/event
+import ui/mascot.{type LumenPose}
+
+pub type DeltaTone {
+  StrongGain
+  Gain
+  Neutral
+  Loss
+  HeavyLoss
+}
+
+pub fn classify_delta(delta: Float) -> DeltaTone {
+  case delta {
+    d if d <=. -0.35 -> StrongGain
+    d if d <=. -0.1 -> Gain
+    d if d >=. 0.35 -> HeavyLoss
+    d if d >=. 0.1 -> Loss
+    _ -> Neutral
+  }
+}
+
+pub fn delta_tone_class(tone: DeltaTone) -> String {
+  case tone {
+    StrongGain -> "num hg-delta hg-delta--strong-gain"
+    Gain -> "num hg-delta hg-delta--gain"
+    Neutral -> "num hg-delta hg-delta--neutral"
+    Loss -> "num hg-delta hg-delta--loss"
+    HeavyLoss -> "num hg-delta hg-delta--heavy-loss"
+  }
+}
+
+pub fn delta_badge(delta: Float) -> Element(msg) {
+  let tone = classify_delta(delta)
+  let prefix = case delta >. 0.0 {
+    True -> "+"
+    False -> ""
+  }
+  html.span([attribute.class(delta_tone_class(tone))], [
+    html.text(prefix <> format_2dp(delta)),
+  ])
+}
+
+pub fn stat_cell(value: Float) -> Element(msg) {
+  html.td([attribute.class("num")], [html.text(format_2dp(value))])
+}
+
+pub fn pct_cell(value: Float) -> Element(msg) {
+  html.td([attribute.class("num")], [html.text(format_2dp(value) <> "%")])
+}
+
+pub fn int_cell(value: Int) -> Element(msg) {
+  html.td([attribute.class("num")], [html.text(int.to_string(value))])
+}
+
+pub fn low_sample_row_class(sample_size: Int) -> String {
+  case stats.is_low_sample(sample_size) {
+    True -> "hg-row--low-sample"
+    False -> ""
+  }
+}
+
+pub fn pivot_tab(label: String, active: Bool, on_click: msg) -> Element(msg) {
+  let cls = case active {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.button([attribute.class(cls), event.on_click(on_click)], [
+    html.text(label),
+  ])
+}
+
+pub fn filter_pill(
+  label: String,
+  is_exclude: Bool,
+  on_remove: msg,
+) -> Element(msg) {
+  let cls = case is_exclude {
+    True -> "hg-pill hg-pill--exclude"
+    False -> "hg-pill"
+  }
+  html.span([attribute.class(cls)], [
+    html.text(label),
+    html.button(
+      [
+        attribute.class("hg-pill-close"),
+        attribute.attribute("aria-label", "Remove " <> label),
+        event.on_click(on_remove),
+      ],
+      [html.text("x")],
+    ),
+  ])
+}
+
+pub fn kbd_hint(keys: String) -> Element(msg) {
+  html.kbd([attribute.class("hg-kbd")], [html.text(keys)])
+}
+
+pub fn format_2dp(value: Float) -> String {
+  let scaled = float.round(value *. 100.0)
+  let abs_val = int.absolute_value(scaled)
+  let whole = abs_val / 100
+  let frac = abs_val % 100
+  let sign = case scaled < 0 {
+    True -> "-"
+    False -> ""
+  }
+  let frac_str = case frac < 10 {
+    True -> "0" <> int.to_string(frac)
+    False -> int.to_string(frac)
+  }
+  sign <> int.to_string(whole) <> "." <> frac_str
+}
+
+/// Bayesian-shrunk placement cell with accessible tooltip showing raw vs shrunk math.
+pub fn shrunk_stat_cell(
+  raw_place: Float,
+  shrunk_place: Float,
+  sample_size: Int,
+) -> Element(msg) {
+  let tip =
+    "Raw: "
+    <> format_2dp(raw_place)
+    <> " | Shrunk (n="
+    <> int.to_string(sample_size)
+    <> "): "
+    <> format_2dp(shrunk_place)
+  html.td([attribute.class("num"), attribute.attribute("title", tip)], [
+    html.text(format_2dp(shrunk_place)),
+  ])
+}
+
+/// Quantized 10-segment placement distribution micro-bar (Win / Top4 / Bot4)
+/// using pure CSS token classes (zero inline styles, zero gradients).
+pub fn placement_bar(top4_rate: Float, win_rate: Float) -> Element(msg) {
+  let win_segs = clamp_segs(float.round(win_rate /. 10.0))
+  let top4_total = clamp_segs(float.round(top4_rate /. 10.0))
+  let top4_segs = int.max(top4_total, win_segs)
+  let tip =
+    "Win: "
+    <> format_2dp(win_rate)
+    <> "% | Top 4: "
+    <> format_2dp(top4_rate)
+    <> "%"
+
+  let segs = build_bar_segments(0, win_segs, top4_segs, [])
+  html.span(
+    [attribute.class("hg-pbar"), attribute.attribute("title", tip)],
+    segs,
+  )
+}
+
+fn clamp_segs(n: Int) -> Int {
+  case n {
+    x if x < 0 -> 0
+    x if x > 10 -> 10
+    x -> x
+  }
+}
+
+fn build_bar_segments(
+  idx: Int,
+  win_segs: Int,
+  top4_segs: Int,
+  acc: List(Element(msg)),
+) -> List(Element(msg)) {
+  case idx >= 10 {
+    True -> acc
+    False -> {
+      let cls = case idx < win_segs, idx < top4_segs {
+        True, _ -> "hg-pbar-seg hg-pbar-seg--win"
+        False, True -> "hg-pbar-seg hg-pbar-seg--top4"
+        False, False -> "hg-pbar-seg hg-pbar-seg--bot4"
+      }
+      let next = build_bar_segments(idx + 1, win_segs, top4_segs, acc)
+      [html.span([attribute.class(cls)], []), ..next]
+    }
+  }
+}
+
+/// Branded Lumen empty/loading state card (T-038).
+pub fn lumen_empty_state(
+  pose: LumenPose,
+  title: String,
+  subtitle: String,
+) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-empty-state"),
+      attribute.attribute("data-test-id", "lumen-empty-state"),
+    ],
+    [
+      mascot.lumen_companion(pose),
+      html.div([attribute.class("hg-empty-state-copy")], [
+        html.span([attribute.class("num hg-empty-state-title")], [
+          html.text(title),
+        ]),
+        html.span([attribute.class("hg-muted")], [html.text(subtitle)]),
+      ]),
+    ],
+  )
+}

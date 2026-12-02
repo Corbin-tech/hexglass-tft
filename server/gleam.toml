@@ -1,0 +1,16 @@
+name = "hexglass_server"
+version = "0.1.0"
+target = "erlang"
+
+[dependencies]
+gleam_stdlib = ">= 0.60.0 and < 0.70.0"
+gleam_erlang = ">= 1.0.0 and < 2.0.0"
+gleam_http = ">= 4.0.0 and < 5.0.0"
+gleam_json = ">= 3.0.0 and < 4.0.0"
+wisp = ">= 1.6.0 and < 2.0.0"
+mist = ">= 5.0.0 and < 6.0.0"
+sqlight = ">= 1.0.0 and < 2.0.0"
+hexglass_shared = { path = "../shared" }
+
+[dev-dependencies]
+gleeunit = ">= 1.0.0 and < 2.0.0"

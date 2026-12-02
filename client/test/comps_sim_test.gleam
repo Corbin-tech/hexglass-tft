@@ -1,0 +1,128 @@
+import gleam/list
+import gleam/option.{Some}
+import gleam/string
+import gleeunit/should
+import hexglass/domain.{
+  type CompsResponse, BisItemStat, ByItem, CompTrait, CompUnit, CompsResponse,
+  HasTrait, HasUnit, MetaComp, TierA, TierS,
+}
+import hexglass_client
+import lustre/dev/simulate
+import lustre/element
+
+fn sample_comps() -> CompsResponse {
+  CompsResponse(total_games: 12, comps: [
+    MetaComp(
+      comp_id: "TFT18_Arcanist::TFT18_Ahri",
+      name: "Arcanist Ahri",
+      tier: TierS,
+      sample_size: 4,
+      avg_place: 2.0,
+      shrunk_place: 3.25,
+      top4_rate: 100.0,
+      win_rate: 25.0,
+      play_rate: 33.3,
+      primary_trait_id: "TFT18_Arcanist",
+      primary_carry_id: "TFT18_Ahri",
+      traits: [CompTrait("TFT18_Arcanist", "Arcanist", "", 4)],
+      units: [
+        CompUnit(
+          unit_id: "TFT18_Ahri",
+          display_name: "Ahri",
+          icon_path: "/assets/ahri.png",
+          cost: 4,
+          avg_star: 2.0,
+          is_carry: True,
+          bis_items: [
+            BisItemStat(
+              item_id: "TFT_Item_SpearOfShojin",
+              display_name: "Spear of Shojin",
+              icon_path: "/assets/shojin.png",
+              sample_size: 2,
+              avg_place: 1.5,
+              delta: -0.5,
+            ),
+          ],
+        ),
+      ],
+    ),
+    MetaComp(
+      comp_id: "TFT18_Bruiser::TFT18_Vi",
+      name: "Bruiser Vi",
+      tier: TierA,
+      sample_size: 3,
+      avg_place: 3.67,
+      shrunk_place: 4.14,
+      top4_rate: 66.7,
+      win_rate: 0.0,
+      play_rate: 25.0,
+      primary_trait_id: "TFT18_Bruiser",
+      primary_carry_id: "TFT18_Vi",
+      traits: [CompTrait("TFT18_Bruiser", "Bruiser", "", 4)],
+      units: [
+        CompUnit(
+          unit_id: "TFT18_Vi",
+          display_name: "Vi",
+          icon_path: "",
+          cost: 4,
+          avg_star: 2.0,
+          is_carry: True,
+          bis_items: [],
+        ),
+      ],
+    ),
+  ])
+}
+
+pub fn comps_view_tier_filter_and_bis_drawer_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(hexglass_client.SelectViewMode(
+      hexglass_client.MetaComps,
+    ))
+    |> simulate.message(hexglass_client.CompsLoaded(Ok(sample_comps())))
+
+  let html_all = simulate.view(sim) |> element.to_string
+  string.contains(html_all, "Arcanist Ahri") |> should.be_true
+  string.contains(html_all, "Bruiser Vi") |> should.be_true
+  string.contains(html_all, "hg-tier-badge--s") |> should.be_true
+  string.contains(html_all, "/assets/shojin.png") |> should.be_true
+
+  // Filter to S-tier only
+  let sim_s =
+    sim
+    |> simulate.message(hexglass_client.SelectCompsTierFilter(Some(TierS)))
+  let html_s = simulate.view(sim_s) |> element.to_string
+  string.contains(html_s, "Arcanist Ahri") |> should.be_true
+  string.contains(html_s, "Bruiser Vi") |> should.be_false
+
+  // Expand BiS drawer for Arcanist Ahri
+  let sim_open =
+    sim_s
+    |> simulate.message(hexglass_client.ToggleCompExpanded(
+      "TFT18_Arcanist::TFT18_Ahri",
+    ))
+  let html_open = simulate.view(sim_open) |> element.to_string
+  string.contains(html_open, "Spear of Shojin") |> should.be_true
+  string.contains(html_open, "-0.50") |> should.be_true
+}
+
+pub fn open_comp_in_explorer_handoff_test() {
+  let assert [ahri_comp, ..] = sample_comps().comps
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(hexglass_client.SelectViewMode(
+      hexglass_client.MetaComps,
+    ))
+    |> simulate.message(hexglass_client.OpenCompInExplorer(ahri_comp))
+
+  let model = simulate.model(sim)
+  model.mode |> should.equal(hexglass_client.ExplorerWorkspace)
+  model.query.pivot |> should.equal(ByItem)
+  list.length(model.query.filters) |> should.equal(2)
+
+  let assert [HasTrait(trait_id, _, _), HasUnit(unit_id, _, _, _, _)] =
+    model.query.filters
+  trait_id |> should.equal("TFT18_Arcanist")
+  unit_id |> should.equal("TFT18_Ahri")
+}

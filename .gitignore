@@ -1,0 +1,18 @@
+# Gleam build artifacts
+build/
+*.beam
+erl_crash.dump
+
+# Local SQLite databases (runtime state, never commit)
+server/hexglass.db
+server/hexglass.db-shm
+server/hexglass.db-wal
+
+# Desktop build artifacts
+desktop/src-tauri/target/
+
+# macOS
+.DS_Store
+
+# Sunfire Review local output
+.sunfire/
