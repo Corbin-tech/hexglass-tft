@@ -213,6 +213,9 @@ pub type MetaComp {
     primary_carry_id: String,
     traits: List(CompTrait),
     units: List(CompUnit),
+    tank_bis: List(BisItemStat),
+    utility_items: List(BisItemStat),
+    utility_holder: String,
   )
 }
 

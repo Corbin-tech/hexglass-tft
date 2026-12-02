@@ -421,6 +421,9 @@ pub fn encode_meta_comp(c: MetaComp) -> Json {
     #("primary_carry_id", json.string(c.primary_carry_id)),
     #("traits", json.array(c.traits, encode_comp_trait)),
     #("units", json.array(c.units, encode_comp_unit)),
+    #("tank_bis", json.array(c.tank_bis, encode_bis_item_stat)),
+    #("utility_items", json.array(c.utility_items, encode_bis_item_stat)),
+    #("utility_holder", json.string(c.utility_holder)),
   ])
 }
 
@@ -476,6 +479,17 @@ pub fn meta_comp_decoder() -> Decoder(MetaComp) {
   use primary_carry_id <- decode.field("primary_carry_id", decode.string)
   use traits <- decode.field("traits", decode.list(comp_trait_decoder()))
   use units <- decode.field("units", decode.list(comp_unit_decoder()))
+  use tank_bis <- decode.optional_field(
+    "tank_bis",
+    [],
+    decode.list(bis_item_stat_decoder()),
+  )
+  use utility_items <- decode.optional_field(
+    "utility_items",
+    [],
+    decode.list(bis_item_stat_decoder()),
+  )
+  use utility_holder <- decode.optional_field("utility_holder", "", decode.string)
   decode.success(MetaComp(
     comp_id:,
     name:,
@@ -490,6 +504,9 @@ pub fn meta_comp_decoder() -> Decoder(MetaComp) {
     primary_carry_id:,
     traits:,
     units:,
+    tank_bis:,
+    utility_items:,
+    utility_holder:,
   ))
 }
 

@@ -266,16 +266,8 @@ fn global_keys_effect() -> Effect(Msg) {
 }
 
 pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
-  let initial_query =
-    ExplorerQuery(
-      patch: None,
-      rank_floor: AllRanks,
-      scope: LocalPersonal,
-      filters: [],
-      pivot: ByAugment,
-      min_sample: 1,
-      sort_by: SortByAvgPlace,
-    )
+  let initial_query = load_saved_explorer_query()
+  let saved_mode = parse_route(load_pref("hexglass_route", "home"))
   let empty_resp = ExplorerResponse(0, 4.5, 50.0, 12.5, [])
   let empty_comps = CompsResponse(0, [])
   let empty_cond = ConditionalCompsResponse(4.5, [])
@@ -286,7 +278,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
     validate_region(load_pref("hexglass_profile_region", "NA1"))
   let model =
     Model(
-      mode: HomeView,
+      mode: saved_mode,
       theme: saved_theme,
       click_through: False,
       restore_click_through: False,
@@ -346,7 +338,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       session_id: "session_live_1",
       session_picks: [],
       active_patch: domain.set19_active_patch,
-      selected_patch: None,
+      selected_patch: initial_query.patch,
       loading: True,
       error: None,
     )
@@ -355,8 +347,13 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       global_keys_effect(),
       api.fetch_status(StatusLoaded),
       api.fetch_explorer(initial_query, ExplorerLoaded),
-      api.fetch_comps(LocalPersonal, AllRanks, None, CompsLoaded),
-      api.fetch_conditional_comps(LocalPersonal, ConditionalCompsLoaded),
+      api.fetch_comps(
+        initial_query.scope,
+        initial_query.rank_floor,
+        initial_query.patch,
+        CompsLoaded,
+      ),
+      api.fetch_conditional_comps(initial_query.scope, ConditionalCompsLoaded),
       api.fetch_leaderboard("ALL", LeaderboardLoaded),
       api.fetch_news(NewsLoaded),
       api.fetch_player_profile(saved_riot_id, saved_region, PlayerProfileLoaded),
@@ -382,35 +379,41 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       #(Model(..model, theme: next), effect.none())
     }
 
-    SelectViewMode(next_mode) -> #(
-      Model(
-        ..model,
-        mode: next_mode,
-        selected_comp: None,
-        selected_comp_guide: None,
-      ),
-      case next_mode {
-        MetaComps ->
-          api.fetch_comps(
-            model.query.scope,
-            model.query.rank_floor,
-            model.selected_patch,
-            CompsLoaded,
-          )
-        ConditionalComps ->
-          api.fetch_conditional_comps(model.query.scope, ConditionalCompsLoaded)
-        Leaderboard ->
-          api.fetch_leaderboard(model.leaderboard_region, LeaderboardLoaded)
-        NewsFeed -> api.fetch_news(NewsLoaded)
-        PlayerProfile ->
-          api.fetch_player_profile(
-            model.player_riot_id,
-            model.player_region,
-            PlayerProfileLoaded,
-          )
-        _ -> effect.none()
-      },
-    )
+    SelectViewMode(next_mode) -> {
+      save_route(next_mode)
+      #(
+        Model(
+          ..model,
+          mode: next_mode,
+          selected_comp: None,
+          selected_comp_guide: None,
+        ),
+        case next_mode {
+          MetaComps ->
+            api.fetch_comps(
+              model.query.scope,
+              model.query.rank_floor,
+              model.selected_patch,
+              CompsLoaded,
+            )
+          ConditionalComps ->
+            api.fetch_conditional_comps(
+              model.query.scope,
+              ConditionalCompsLoaded,
+            )
+          Leaderboard ->
+            api.fetch_leaderboard(model.leaderboard_region, LeaderboardLoaded)
+          NewsFeed -> api.fetch_news(NewsLoaded)
+          PlayerProfile ->
+            api.fetch_player_profile(
+              model.player_riot_id,
+              model.player_region,
+              PlayerProfileLoaded,
+            )
+          _ -> effect.none()
+        },
+      )
+    }
 
     ToggleClickThrough -> #(
       Model(..model, click_through: !model.click_through),
@@ -495,6 +498,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectScope(scope) -> {
       let next_query = ExplorerQuery(..model.query, scope: scope)
+      save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
@@ -521,6 +525,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectRankFloor(rank) -> {
       let next_query = ExplorerQuery(..model.query, rank_floor: rank)
+      save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
@@ -552,6 +557,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       // Patch selector (LIVE / ALL): keeps Explorer + Comps in lockstep so
       // stale-patch rows can never silently mix with live-patch meta.
       let next_query = ExplorerQuery(..model.query, patch: patch)
+      save_explorer_query(next_query)
       #(
         Model(..model, query: next_query, selected_patch: patch, loading: True),
         effect.batch([
@@ -1331,6 +1337,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 }
 
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
+  save_route(model.mode)
+  save_explorer_query(model.query)
   #(
     Model(..model, loading: True, error: None),
     api.fetch_explorer(model.query, ExplorerLoaded),
@@ -1395,6 +1403,7 @@ pub fn view(model: Model) -> Element(Msg) {
     HomeView ->
       home.view(home.HomeConfig(
         active_patch: model.active_patch,
+        loading: model.loading,
         response: model.response,
         comps_response: model.comps_response,
         on_open_comps: SelectViewMode(MetaComps),
@@ -1682,6 +1691,119 @@ fn encode_hud_modules(m: HudModules) -> String {
   <> bit(m.show_bookmarks)
 }
 
+pub fn route_to_slug(mode: ViewMode) -> String {
+  case mode {
+    HomeView -> "home"
+    MetaComps -> "comps"
+    ConditionalComps -> "off-meta"
+    CollabBuilder -> "collab"
+    Leaderboard -> "ladder"
+    PlayerProfile -> "profile"
+    StudyGroup -> "study"
+    NewsFeed -> "news"
+    ExplorerWorkspace -> "explorer"
+    CompactOverlayHud -> "home"
+  }
+}
+
+pub fn parse_route(raw: String) -> ViewMode {
+  case string.lowercase(string.trim(raw)) {
+    "comps" -> MetaComps
+    "off-meta" -> ConditionalComps
+    "collab" -> CollabBuilder
+    "ladder" -> Leaderboard
+    "profile" -> PlayerProfile
+    "study" -> StudyGroup
+    "news" -> NewsFeed
+    "explorer" -> ExplorerWorkspace
+    _ -> HomeView
+  }
+}
+
+fn save_route(mode: ViewMode) -> Nil {
+  case mode {
+    CompactOverlayHud -> Nil
+    _ -> save_pref("hexglass_route", route_to_slug(mode))
+  }
+}
+
+fn load_saved_explorer_query() -> ExplorerQuery {
+  let scope = case
+    string.lowercase(load_pref("hexglass_explorer_scope", "local_personal"))
+  {
+    "public_riot" -> domain.PublicRiotApi
+    "group_synced" -> domain.GroupSynced
+    _ -> LocalPersonal
+  }
+  let pivot = case
+    string.lowercase(load_pref("hexglass_explorer_pivot", "augment"))
+  {
+    "unit" -> ByUnit
+    "item" -> ByItem
+    "trait" -> ByTrait
+    _ -> ByAugment
+  }
+  let rank_floor = case
+    string.lowercase(load_pref("hexglass_explorer_rank", "all"))
+  {
+    "emerald" -> domain.EmeraldPlus
+    "diamond" -> domain.DiamondPlus
+    "master" -> domain.MasterPlus
+    "grandmaster" -> domain.GrandmasterPlus
+    "challenger" -> domain.Challenger
+    _ -> AllRanks
+  }
+  let min_sample = case int.parse(load_pref("hexglass_explorer_min", "1")) {
+    Ok(n) if n == 5 || n == 20 || n == 50 -> n
+    _ -> 1
+  }
+  let patch = case string.trim(load_pref("hexglass_explorer_patch", "")) {
+    "" -> None
+    p -> Some(p)
+  }
+  let filters = case string.trim(load_pref("hexglass_explorer_filters", "")) {
+    "" -> []
+    raw -> query_parser.parse_tokens(raw)
+  }
+  ExplorerQuery(
+    patch: patch,
+    rank_floor: rank_floor,
+    scope: scope,
+    filters: filters,
+    pivot: pivot,
+    min_sample: min_sample,
+    sort_by: SortByAvgPlace,
+  )
+}
+
+fn save_explorer_query(q: ExplorerQuery) -> Nil {
+  save_pref("hexglass_explorer_scope", domain.scope_to_string(q.scope))
+  let pivot_str = case q.pivot {
+    ByUnit -> "unit"
+    ByItem -> "item"
+    ByTrait -> "trait"
+    ByAugment -> "augment"
+    ByCarryTrio(_) -> "item"
+  }
+  save_pref("hexglass_explorer_pivot", pivot_str)
+  let rank_str = case q.rank_floor {
+    AllRanks -> "all"
+    domain.EmeraldPlus -> "emerald"
+    domain.DiamondPlus -> "diamond"
+    domain.MasterPlus -> "master"
+    domain.GrandmasterPlus -> "grandmaster"
+    domain.Challenger -> "challenger"
+  }
+  save_pref("hexglass_explorer_rank", rank_str)
+  save_pref("hexglass_explorer_min", int.to_string(q.min_sample))
+  save_pref("hexglass_explorer_patch", option.unwrap(q.patch, ""))
+  let filters_dsl =
+    q.filters
+    |> list.map(query_parser.format_filter)
+    |> string.join(" ")
+  save_pref("hexglass_explorer_filters", filters_dsl)
+}
+
 fn parse_theme(raw: String) -> Theme {
   case string.lowercase(string.trim(raw)) {
     "nocturne" -> ThemeNocturne
@@ -1791,7 +1913,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
         CompactOverlayHud -> "HEXGLASS // HUD"
       }
       html.header([attribute.class("hg-topbar")], [
-        html.div([attribute.class("hg-toolbar")], [
+        html.div([attribute.class("hg-toolbar hg-topbar-nav")], [
           html.span([attribute.class("num hg-brand hg-brand-lockup")], [
             mascot.lumen_mark(),
             html.text(brand_text),
@@ -1862,7 +1984,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
             [glyphs.icon(GlyphSearch), html.text("SEARCH · ⌘K")],
           ),
         ]),
-        html.div([attribute.class("hg-toolbar")], [
+        html.div([attribute.class("hg-toolbar hg-topbar-utils")], [
           html.span(
             [
               attribute.class("hg-patch-badge num"),

@@ -1,8 +1,10 @@
-// Hardened client preference storage for Hexglass (T-047).
+// Hardened client preference storage for Hexglass (T-047 / T-069).
 // Security invariants:
 // 1. Strict key allowlist — only non-sensitive UI preferences (theme, Riot ID,
-//    region, HUD toggles) are ever read or written. No API keys, tokens, or secrets.
-// 2. Input sanitization & length cap (64 chars max, control chars stripped).
+//    region, HUD toggles, active route, and Explorer query state) are ever read
+//    or written. No API keys, tokens, or secrets.
+// 2. Input sanitization & length caps (256 chars for DSL filters, 64 chars for
+//    all other keys, control chars stripped).
 // 3. Safe try/catch + SSR/Node test environment guard.
 
 const ALLOWED_KEYS = new Set([
@@ -10,7 +12,18 @@ const ALLOWED_KEYS = new Set([
   "hexglass_profile_id",
   "hexglass_profile_region",
   "hexglass_hud_prefs",
+  "hexglass_route",
+  "hexglass_explorer_scope",
+  "hexglass_explorer_pivot",
+  "hexglass_explorer_rank",
+  "hexglass_explorer_min",
+  "hexglass_explorer_patch",
+  "hexglass_explorer_filters",
 ]);
+
+function maxLenFor(key) {
+  return key === "hexglass_explorer_filters" ? 256 : 64;
+}
 
 function hasStorage() {
   try {
@@ -26,7 +39,8 @@ export function load_pref(key, fallback) {
   }
   try {
     const raw = window.localStorage.getItem(key);
-    if (typeof raw !== "string" || raw.length === 0 || raw.length > 64) {
+    const limit = maxLenFor(key);
+    if (typeof raw !== "string" || raw.length === 0 || raw.length > limit) {
       return fallback;
     }
     const clean = raw.replace(/[\u0000-\u001F\u007F]/g, "").trim();
@@ -41,12 +55,15 @@ export function save_pref(key, value) {
     return undefined;
   }
   try {
+    const limit = maxLenFor(key);
     const clean = String(value ?? "")
       .replace(/[\u0000-\u001F\u007F]/g, "")
       .trim()
-      .slice(0, 64);
+      .slice(0, limit);
     if (clean.length > 0) {
       window.localStorage.setItem(key, clean);
+    } else {
+      window.localStorage.removeItem(key);
     }
   } catch {
     // Ignore quota or privacy-mode storage errors cleanly.

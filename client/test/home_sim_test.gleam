@@ -129,3 +129,27 @@ pub fn select_patch_message_updates_query_test() {
     |> simulate.message(SelectPatch(Some("19.1")))
   simulate.model(sim).query.patch |> should.equal(Some("19.1"))
 }
+
+/// T-069 acceptance: route slug round-trip preserves every full-app view across
+/// reloads and never traps reload inside CompactOverlayHud.
+pub fn route_slug_roundtrip_test() {
+  hexglass_client.route_to_slug(MetaComps)
+  |> hexglass_client.parse_route
+  |> should.equal(MetaComps)
+
+  hexglass_client.route_to_slug(ExplorerWorkspace)
+  |> hexglass_client.parse_route
+  |> should.equal(ExplorerWorkspace)
+
+  hexglass_client.route_to_slug(hexglass_client.CompactOverlayHud)
+  |> hexglass_client.parse_route
+  |> should.equal(HomeView)
+}
+
+/// T-069 acceptance: initial HOME hydration renders em-dash placeholders rather
+/// than flashing dummy 0 / 4.50 metrics before API data arrives.
+pub fn home_hydration_avoids_zero_flash_test() {
+  let sim = simulate.start(hexglass_client.app(), Nil)
+  let view = simulate.view(sim)
+  query.has(in: view, matching: query.text("—")) |> should.be_true
+}

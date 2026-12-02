@@ -44,6 +44,9 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
           ],
         ),
       ],
+      tank_bis: [],
+      utility_items: [],
+      utility_holder: "Bard",
     )
 
   let guide =

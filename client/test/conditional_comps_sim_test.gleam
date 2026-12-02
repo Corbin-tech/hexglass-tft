@@ -80,7 +80,8 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   let html_all = simulate.view(sim) |> element.to_string
   string.contains(html_all, "Lich Bane K/DA Ahri") |> should.be_true
   string.contains(html_all, "+1 Jazz Emblem Smeech") |> should.be_true
-  string.contains(html_all, "hg-row--low-sample") |> should.be_true
+  string.contains(html_all, "hg-low-n-badge") |> should.be_true
+  string.contains(html_all, "hg-row--low-sample") |> should.be_false
 
   // Filter to Spat/Emblem only
   let sim_spat =

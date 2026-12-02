@@ -17,6 +17,7 @@ import ui/primitives
 pub type HomeConfig(msg) {
   HomeConfig(
     active_patch: String,
+    loading: Bool,
     response: ExplorerResponse,
     comps_response: CompsResponse,
     on_open_comps: msg,
@@ -122,23 +123,32 @@ fn hero_cta(
 
 fn view_kpi_strip(cfg: HomeConfig(msg)) -> Element(msg) {
   let comps_indexed = list.length(cfg.comps_response.comps)
+  let hydrating = cfg.loading && cfg.response.baseline_games == 0
   html.section(
     [
       attribute.class("hg-kpi-strip"),
       attribute.attribute("data-test-id", "home-kpi-strip"),
     ],
-    [
-      kpi_tile("GAMES TRACKED", int.to_string(cfg.response.baseline_games)),
-      kpi_tile(
-        "BASELINE AVG PLACE",
-        primitives.format_2dp(cfg.response.baseline_avg_place),
-      ),
-      kpi_tile(
-        "BASELINE TOP 4",
-        primitives.format_2dp(cfg.response.baseline_top4_rate) <> "%",
-      ),
-      kpi_tile("COMPS INDEXED", int.to_string(comps_indexed)),
-    ],
+    case hydrating {
+      True -> [
+        kpi_tile("GAMES TRACKED", "—"),
+        kpi_tile("BASELINE AVG PLACE", "—"),
+        kpi_tile("BASELINE TOP 4", "—"),
+        kpi_tile("COMPS INDEXED", "—"),
+      ]
+      False -> [
+        kpi_tile("GAMES TRACKED", int.to_string(cfg.response.baseline_games)),
+        kpi_tile(
+          "BASELINE AVG PLACE",
+          primitives.format_2dp(cfg.response.baseline_avg_place),
+        ),
+        kpi_tile(
+          "BASELINE TOP 4",
+          primitives.format_2dp(cfg.response.baseline_top4_rate) <> "%",
+        ),
+        kpi_tile("COMPS INDEXED", int.to_string(comps_indexed)),
+      ]
+    },
   )
 }
 

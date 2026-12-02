@@ -42,6 +42,20 @@ pub fn stats_math_test() {
 
   stats.is_low_sample(50)
   |> should.be_false
+
+  // Place-adjusted delta avoids high-play-rate dilution
+  stats.adjusted_placement_delta(16, 8, 28, 10)
+  |> float.loosely_equals(-4.0, tolerating: 0.0001)
+  |> should.be_true
+
+  // 95% CI & worst-case shrunk placement penalize tiny samples
+  let ci_small = stats.ci95_half_width(4, 10, 2)
+  let ci_large = stats.ci95_half_width(200, 1000, 100)
+  { ci_small >. ci_large } |> should.be_true
+
+  let wc = stats.worst_case_shrunk_place(10, 30, 5, 4.5, 10.0)
+  { wc >. stats.bayesian_shrunk_place(10, 5, 4.5, 10.0) && wc <=. 8.0 }
+  |> should.be_true
 }
 
 pub fn query_parser_dsl_test() {
@@ -177,6 +191,9 @@ pub fn comp_tier_scoring_and_codec_test() {
             ],
           ),
         ],
+        tank_bis: [],
+        utility_items: [],
+        utility_holder: "Neeko",
       ),
     ])
 

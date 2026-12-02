@@ -1041,6 +1041,22 @@
     min-width: 38px;
   }
 
+  .hg-sample-val {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .hg-low-n-badge {
+    font-size: 8px;
+    padding: 0 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    color: var(--ink-muted);
+    background: var(--bg-inset);
+    letter-spacing: 0.04em;
+  }
+
   .hg-comp-actions {
     display: flex;
     align-items: center;
@@ -2277,7 +2293,12 @@
   .hg-hero-mascot {
     display: flex;
     align-items: flex-end;
-    padding-bottom: 4px;
+    padding-bottom: 2px;
+  }
+
+  .hg-hero-mascot .hg-lumen-companion {
+    width: 52px;
+    height: 52px;
   }
 
   .hg-hero-tagline {
@@ -2464,40 +2485,37 @@
     padding: 6px 2px;
   }
 
-  /* --- T-059: footer --- */
+  /* --- T-059 / T-067: compact footer --- */
 
   .hg-footer {
     border-top: 1px solid var(--border-subtle);
     background: var(--bg-panel);
-    padding: 14px 18px 10px;
+    padding: 5px 12px;
     display: flex;
     flex-direction: column;
+    gap: 3px;
+  }
+
+  .hg-footer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 10px;
+    flex-wrap: wrap;
   }
 
-  .hg-footer-cols {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .hg-footer-col {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .hg-footer-col-title {
+  .hg-footer-brand {
     font-size: 9px;
-    letter-spacing: 0.12em;
-    color: var(--accent-brass);
+    letter-spacing: 0.08em;
+    color: var(--ink-secondary);
+    white-space: nowrap;
   }
 
   .hg-footer-links {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .hg-footer-link {
@@ -2506,49 +2524,67 @@
     padding: 0;
     text-align: left;
     color: var(--ink-secondary);
-    font-size: 11px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
     cursor: pointer;
   }
 
   .hg-footer-link:hover {
-    color: var(--ink-primary);
+    color: var(--accent-brass);
   }
 
   .hg-footer-legal {
     margin: 0;
-    font-size: 9px;
-    line-height: 1.5;
-    color: var(--ink-secondary);
-    max-width: 120ch;
-  }
-
-  .hg-footer-legal--sub {
-    color: var(--ink-muted, var(--ink-secondary));
-  }
-
-  .hg-footer-bottom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 9px;
-    letter-spacing: 0.08em;
-    color: var(--ink-secondary);
-    border-top: 1px solid var(--border-subtle);
-    padding-top: 8px;
+    font-size: 8.5px;
+    line-height: 1.3;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .hg-footer-fresh {
-    color: var(--ink-muted, var(--ink-secondary));
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    white-space: nowrap;
   }
 
-  /* --- T-059: nav dividers + patch badge --- */
+  /* --- T-059 / T-067: responsive nav dividers + patch badge --- */
+
+  .hg-topbar {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .hg-topbar-nav {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .hg-topbar-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hg-topbar-nav .hg-tab,
+  .hg-topbar-utils .hg-tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .hg-topbar-utils {
+    flex-shrink: 0;
+  }
 
   .hg-nav-divider {
     width: 1px;
     height: 14px;
     background: var(--border-subtle);
     margin: 0 2px;
+    flex-shrink: 0;
   }
 
   .hg-patch-badge {
@@ -2558,6 +2594,42 @@
     border-radius: var(--radius-xs);
     padding: 2px 7px;
     letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1320px) {
+    .hg-topbar .hg-brand-lockup {
+      min-width: auto;
+    }
+
+    .hg-topbar .hg-toolbar {
+      gap: 4px;
+    }
+
+    .hg-topbar .hg-tab {
+      padding: 2px 5px;
+      font-size: 9.5px;
+    }
+
+    .hg-topbar .hg-tab--glyph {
+      gap: 3px;
+    }
+
+    .hg-nav-divider {
+      margin: 0 1px;
+    }
+  }
+
+  @media (max-width: 1080px) {
+    .hg-topbar-utils .hg-kbd,
+    .hg-footer-fresh {
+      display: none;
+    }
+
+    .hg-patch-badge {
+      padding: 2px 5px;
+      font-size: 9px;
+    }
   }
 
   @media (max-width: 980px) {
@@ -2567,10 +2639,6 @@
 
     .hg-home-grid {
       grid-template-columns: 1fr;
-    }
-
-    .hg-footer-cols {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 }

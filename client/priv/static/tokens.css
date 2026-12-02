@@ -127,9 +127,21 @@
     box-sizing: border-box;
   }
 
+  html,
   body {
     margin: 0;
+    height: 100%;
+    background: var(--bg-canvas);
+    overscroll-behavior: none;
+    overflow: hidden;
+  }
+
+  html:has(.hg-shell--hud),
+  body:has(.hg-shell--hud) {
     background: transparent;
+  }
+
+  body {
     color: var(--ink-primary);
     font-family: var(--font-ui);
     font-size: 12px;

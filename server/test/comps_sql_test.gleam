@@ -28,10 +28,13 @@ pub fn comps_clustering_and_bis_test() {
   { list.length(top_comp.units) >= 1 } |> should.be_true
   { list.length(top_comp.traits) >= 1 } |> should.be_true
 
-  // Primary carry should have at least 1 BiS item populated from match_unit_items
+  // Primary carry should have a complete 3-item BiS list plus tank/utility BiS
   let assert [carry, ..] = top_comp.units
   carry.is_carry |> should.be_true
-  { list.length(carry.bis_items) >= 1 } |> should.be_true
+  list.length(carry.bis_items) |> should.equal(3)
+  list.length(top_comp.tank_bis) |> should.equal(3)
+  list.length(top_comp.utility_items) |> should.equal(3)
+  { top_comp.utility_holder != "" } |> should.be_true
 }
 
 pub fn comps_http_endpoint_roundtrip_test() {

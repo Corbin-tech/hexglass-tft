@@ -127,14 +127,9 @@ fn view_card(
   comp: ConditionalComp,
   cfg: ConditionalConfig(msg),
 ) -> Element(msg) {
-  let card_cls = case primitives.low_sample_row_class(comp.sample_size) {
-    "" -> "hg-comp-card"
-    low -> "hg-comp-card " <> low
-  }
-
   html.article(
     [
-      attribute.class(card_cls),
+      attribute.class("hg-comp-card"),
       attribute.attribute("data-test-id", "cond-card-" <> comp.comp_id),
     ],
     [
@@ -167,7 +162,7 @@ fn view_card(
           stat_pair("TOP4", primitives.format_2dp(comp.top4_rate) <> "%"),
           stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
           stat_pair("PLAY", primitives.format_2dp(comp.play_rate) <> "%"),
-          stat_pair("N", int.to_string(comp.sample_size)),
+          sample_stat_pair(comp.sample_size),
         ]),
         html.div([attribute.class("hg-comp-actions")], [
           html.button(
@@ -192,6 +187,32 @@ fn stat_pair(label: String, val: String) -> Element(msg) {
     html.span([attribute.class("hg-muted")], [html.text(label)]),
     html.span([attribute.class("num")], [html.text(val)]),
   ])
+}
+
+fn sample_stat_pair(n: Int) -> Element(msg) {
+  let is_low = primitives.low_sample_row_class(n) != ""
+  html.div(
+    [
+      attribute.class("hg-comp-stat"),
+      attribute.attribute("title", case is_low {
+        True -> "Low sample size (n < 50) — interpret with caution"
+        False -> "Sample size"
+      }),
+    ],
+    [
+      html.span([attribute.class("hg-muted")], [html.text("N")]),
+      html.span([attribute.class("hg-sample-val")], [
+        html.span([attribute.class("num")], [html.text(int.to_string(n))]),
+        case is_low {
+          True ->
+            html.span([attribute.class("num hg-low-n-badge")], [
+              html.text("LOW"),
+            ])
+          False -> element.none()
+        },
+      ]),
+    ],
+  )
 }
 
 fn kind_btn(

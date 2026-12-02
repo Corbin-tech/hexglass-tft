@@ -3,6 +3,12 @@
 Updated: 2026-12-02
 Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
 
+## 2026-12-02 Storage & Stats Research Session
+- **Research preserved**: `docs/research/STORAGE_IDENTITY.md` (public-lookup vs private-data handling across OP.GG/MetaTFT/lolchess/tactics.tools/tftsense/LCU; Riot has no OAuth for non-production apps — verification ladder = LCU lockfile → BYO dev key → icon challenge; PUUID is the only durable key, Riot IDs are volatile display caches; SQLite hardening (user_version migrations, pragmas, cache.db split, VACUUM INTO backups) + DuckDB sqlite_scanner graduation path; per-group salted HMAC member IDs for study groups) and `docs/research/ADVANCED_STATS.md` (verified formulas: Wilson intervals, BH correction, same-lobby Plackett-Luce/BT ratings, EB 2.0 with data-estimated prior weight (~36 games vs our fixed 10), within-carry Necessity item deltas, pair lift + Fisher, Shapley trio attribution, cap-score reference classes, 5-signal comp Difficulty Index, contest/pool math, luck-vs-skill decomposition, offer-conditional augment analysis).
+- **Key codebase gaps confirmed**: `/api/player` returns ALL local_personal rows regardless of requested Riot ID (player_profile_sql.gleam:33-38 — the "lookup = login" bug); hardcoded `local_player` puuid; bookmarks/ledgers have no owner; `hexglass_profile_id` localStorage doubles as last-lookup + de-facto identity.
+- **Roadmap Phase 14 added**: T-067 (profiles + connected_accounts + scoped_queries — "lookup ≠ login"), T-068 (connect flows), T-069 (SQLite hardening), T-070 (group privacy), T-071 (Wilson/BH/MDE honesty engine), T-072 (PL ratings + EB 2.0 + TierScore), T-073 (item Necessity/lift/Shapley), T-074 (cap score + difficulty index + contest toolkit), T-075 (conditional-logit + augment offer-conditional research track).
+- **Next READY tasks**: T-067 first (unblocks T-068/069/070), T-071 (unlocks T-072/073/074); Phase 13's T-061 (Game Review shell) remains READY and pairs naturally with T-067's scope fix.
+
 ## 2026-12-02 Audit Session Summary
 - **Research** (preserved in `docs/research/`): `COMPETITOR_LANDSCAPE.md` (tactics.tools/MetaTFT/lolchess/dpm.lol/OP.GG/tftsense/tracker.gg/Mobalytics/Blitz + UX patterns + complaints + Riot TOS landscape), `BRAND_EXPANSION.md` (per-brand analysis + Hexglass home/nav/footer/hero plan), `GAME_REVIEW_SPECS.md` (Riot Match-v5 model + 10 prioritized post-game Game Review feature specs + compliance checklist).
 - **Findings report**: `docs/AUDIT_2026-12-02.md`.
@@ -11,7 +17,14 @@ Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME 
 - **Shipped (T-059)**: `HomeView` landing (`views/home.gleam`: kicker, two-tone HEX|GLASS wordmark + Lumen, tagline, CTA trio, trust line, live KPI strip, TOP COMPS + TOP TRENDS); grouped nav w/ hairline dividers + `nav-*` test-ids + live PATCH badge; `views/footer.gleam` w/ Riot boilerplate (hidden in HUD); `GlyphHome`; 5 new sim tests (`home_sim_test.gleam`).
 - **Shipped (T-060)**: PATCH `LIVE 19.1 | ALL` chips in Explorer + Comps (lockstep refetch); `api.fetch_status` + `StatusInfo`; `active_patch` from `/api/status`; `fetch_comps` takes `patch: Option(String)`.
 - **Tests**: `make check` PASS (shared 11+11, server 22, client 36, cargo check); `smoke_test.sh` 12/12. Git repo initialized (`.gitignore` added; Gleam builds + local DB excluded).
-- **Next READY tasks**: `T-061` (Game Review shell + econ debrief) → `T-062` (contested/pivot, max-cap, item audit) → `T-064` (force lists) → `T-066` (openers/holders/max-cap guides) → `T-063` (marketing polish) → `T-065` (Explorer UX pass 2).
+- **Next READY tasks (Phase 14 Categorized & AX-Ordered `T-061`..`T-080` in `docs/ROADMAP.md`)**:
+  1. **Cat 1 — Shell, Contrast & State Stability (DONE — Audit in `docs/CATEGORY_1_AUDIT.md`)**: `T-067` (DONE) → `T-068` (DONE) → `T-069` (DONE)
+  2. **Cat 2 — Core Stats Math, Game Modes & OCE Live (NEXT)**: `T-070` (95% CI, worst-case shrink, duplicate-safe 3-item trio BiS, tank/utility BiS + holder) → `T-071` (`RANKED|NORMAL|DOUBLE UP` game modes + full components/radiants/artifacts/breakpoints/unlockables) → `T-072` (live OCE `oc1`/`sea` Set 19 match crawler)
+  3. **Cat 3 — Comps, Guides & X-Tier BiS**: `T-073` (carousel icons, early unlock callouts incl. Seraphine, 3-item carry+tank+utility BiS) → `T-074` (X-Tier 1g–7g unit BiS) → `T-064` (force lists) → `T-066` (openers/holders/max-cap guides)
+  4. **Cat 4 — Collab Solver & Producer Sona**: `T-075` (3-min gate, frontline/damage balance, minimal negative-delta subset, viability grade) → `T-076` (Sona Producer trait picker, variant BiS, Fast-10 tips, best Collab augments, TFT-original portraits)
+  5. **Cat 5 — Data Explorer Depth & Tab UX**: `T-077` (Regular/Artifact/Radiant/Emblem, Trait tier, Augment tier, Unit cost filters + game modes) → `T-078` (dynamic Quick Start + `Tab` autocomplete) → `T-065` (region selector, Trends, share codes)
+  6. **Cat 6 — Off-Meta Hub & Top-100 Ladder**: `T-079` (all Set 19 Artifact/Spat/Hero/Trait comps, tips, early holders, Artifact+2 BiS Explorer handoff) → `T-080` (Top-20 preview + Load More to Top-100 Ladder)
+  7. **Cat 7 — Post-Game Coaching & Brand Polish**: `T-061` (Game Review shell + advanced 6-Axis Hexglass Review: interest breakpoints, anti-heal/sunder/BiS, stage tempo) → `T-062` (contested/pivot, max-cap, item audit) → `T-063` (HOME below-fold polish + compliance study-hall)
 
 ## Task Status (Phases 0–5: Complete)
 | ID | Task | Track | Status | Owner / Branch | Notes |

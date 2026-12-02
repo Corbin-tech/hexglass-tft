@@ -45,6 +45,9 @@ fn sample_comps() -> CompsResponse {
           ],
         ),
       ],
+      tank_bis: [],
+      utility_items: [],
+      utility_holder: "Neeko",
     ),
     MetaComp(
       comp_id: "TFT18_Bruiser::TFT18_Vi",
@@ -70,6 +73,9 @@ fn sample_comps() -> CompsResponse {
           bis_items: [],
         ),
       ],
+      tank_bis: [],
+      utility_items: [],
+      utility_holder: "Jax",
     ),
   ])
 }

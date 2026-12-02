@@ -1,3 +1,4 @@
+import gleam/float
 import gleam/int
 import hexglass/domain.{type CompTier, TierA, TierB, TierC, TierS}
 
@@ -7,9 +8,81 @@ pub const lobby_prior_mean = 4.5
 /// Default Empirical Bayes pseudo-sample weight (m = 10 games).
 pub const default_prior_weight = 10.0
 
+/// Variance of a discrete uniform 1..8 TFT placement distribution: (8^2 - 1)/12 = 5.25.
+pub const uniform_lobby_variance = 5.25
+
 /// Placement delta: negative is GOOD (e.g. -0.45 means 0.45 places higher than baseline).
 pub fn placement_delta(subset_avg: Float, baseline_avg: Float) -> Float {
   subset_avg -. baseline_avg
+}
+
+/// Place-adjusted delta (Tactics.tools / MetaTFT methodology): compares
+/// `E[place | with condition]` against `E[place | WITHOUT condition]` so high
+/// play-rate items (e.g. built in 80-95% of games) do not dilute their own delta.
+pub fn adjusted_placement_delta(
+  subset_sum: Int,
+  subset_n: Int,
+  total_sum: Int,
+  total_n: Int,
+) -> Float {
+  case subset_n > 0 && total_n > subset_n {
+    True -> {
+      let with_avg = int.to_float(subset_sum) /. int.to_float(subset_n)
+      let without_avg =
+        int.to_float(total_sum - subset_sum)
+        /. int.to_float(total_n - subset_n)
+      with_avg -. without_avg
+    }
+    False ->
+      case subset_n > 0 && total_n > 0 {
+        True ->
+          int.to_float(subset_sum)
+          /. int.to_float(subset_n)
+          -. int.to_float(total_sum)
+          /. int.to_float(total_n)
+        False -> 0.0
+      }
+  }
+}
+
+/// Unbiased sample variance of placements from sufficient statistics `(sum, sum_sq, n)`.
+pub fn sample_variance(
+  sum_placements: Int,
+  sum_sq_placements: Int,
+  sample_size: Int,
+) -> Float {
+  case sample_size <= 1 {
+    True -> uniform_lobby_variance
+    False -> {
+      let n_f = int.to_float(sample_size)
+      let sum_f = int.to_float(sum_placements)
+      let sum_sq_f = int.to_float(sum_sq_placements)
+      let raw = { sum_sq_f -. sum_f *. sum_f /. n_f } /. { n_f -. 1.0 }
+      case raw <. 0.0 {
+        True -> 0.0
+        False -> raw
+      }
+    }
+  }
+}
+
+/// 95% confidence interval half-width (`1.96 * sd / sqrt(n)`) for placement estimates.
+pub fn ci95_half_width(
+  sum_placements: Int,
+  sum_sq_placements: Int,
+  sample_size: Int,
+) -> Float {
+  case sample_size <= 1 {
+    True -> 3.5
+    False -> {
+      let var = sample_variance(sum_placements, sum_sq_placements, sample_size)
+      let se_sq = var /. int.to_float(sample_size)
+      case float.square_root(se_sq) {
+        Ok(se) -> 1.96 *. se
+        Error(_) -> 3.5
+      }
+    }
+  }
 }
 
 /// Empirical Bayes shrinkage toward prior (4.50 or filtered baseline).
@@ -26,6 +99,21 @@ pub fn bayesian_shrunk_place(
     True -> numerator /. denominator
     False -> prior_mean
   }
+}
+
+/// MetaTFT-style conservative upper-bound ("worst-case") placement combining
+/// Empirical Bayes shrinkage with the 95% confidence half-width.
+pub fn worst_case_shrunk_place(
+  sum_placements: Int,
+  sum_sq_placements: Int,
+  sample_size: Int,
+  prior_mean: Float,
+  prior_weight: Float,
+) -> Float {
+  let shrunk =
+    bayesian_shrunk_place(sum_placements, sample_size, prior_mean, prior_weight)
+  let ci = ci95_half_width(sum_placements, sum_sq_placements, sample_size)
+  float.min(8.0, shrunk +. ci *. 0.5)
 }
 
 /// Percentage rate (0.0 .. 100.0), safely returning 0.0 when total == 0.
