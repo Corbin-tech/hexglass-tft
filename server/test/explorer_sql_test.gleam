@@ -4,8 +4,8 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByAugment, ByCarryTrio, ExcludeUnit, ExplorerQuery, HasUnit,
-  IntBounds, LocalPersonal, MasterPlus, SortByDelta,
+  AllRanks, ByAugment, ByCarryTrio, ByUnit, ExcludeUnit, ExplorerQuery, HasUnit,
+  IntBounds, LocalPersonal, MasterPlus, SortByAvgPlace, SortByDelta,
 }
 import sqlight
 
@@ -107,4 +107,55 @@ pub fn explorer_by_carry_trio_with_unit_bounds_and_exclusions_test() {
   trio.entity_id |> should.equal("nashors+rabadons+shojin")
   trio.sample_size |> should.equal(2)
   trio.avg_place |> should.equal(1.5)
+}
+
+/// Regression: ordering must use the Bayesian-shrunk estimate, not the raw
+/// average, so a single-game outlier (raw avg 1.0) cannot outrank a solid
+/// multi-game sample (raw avg 2.0) at the top of the table.
+pub fn explorer_sort_is_not_skewed_by_low_sample_outliers_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO matches VALUES
+        ('O1', 'p1', '19.1', 3, 1, 'local_personal', 100),
+        ('S1', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S2', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S3', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S4', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S5', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S6', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('F1', 'p1', '19.1', 3, 8, 'local_personal', 100);
+
+      INSERT INTO match_units VALUES
+        ('O1', 'p1', 'outlier', 1, 1),
+        ('S1', 'p1', 'solid', 2, 2),
+        ('S2', 'p1', 'solid', 2, 2),
+        ('S3', 'p1', 'solid', 2, 2),
+        ('S4', 'p1', 'solid', 2, 2),
+        ('S5', 'p1', 'solid', 2, 2),
+        ('S6', 'p1', 'solid', 2, 2),
+        ('F1', 'p1', 'filler', 1, 1);
+      ",
+      conn,
+    )
+
+  let query =
+    ExplorerQuery(
+      patch: Some("19.1"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [],
+      pivot: ByUnit,
+      min_sample: 1,
+      sort_by: SortByAvgPlace,
+    )
+
+  let assert Ok(resp) = explorer_sql.execute(conn, query)
+  let assert [first, ..] = resp.rows
+  // Raw ordering would put the 1-game 'outlier' (avg 1.0) on top;
+  // the shrunk estimate ranks the 6-game 'solid' (avg 2.0) first.
+  first.entity_id |> should.equal("solid")
+  first.sample_size |> should.equal(6)
 }

@@ -25,6 +25,48 @@ pub fn health_endpoint_test() {
   resp.status |> should.equal(200)
 }
 
+// --- Loopback origin enforcement (security audit F-1) ---
+
+pub fn dns_rebinding_host_is_blocked_test() {
+  let ctx = test_ctx()
+  let req = testing.get("/api/health", [#("host", "evil.example:4180")])
+  let resp = router.handle_request(req, ctx)
+  resp.status |> should.equal(403)
+}
+
+pub fn cross_site_origin_is_blocked_test() {
+  let ctx = test_ctx()
+  let req =
+    testing.post("/api/explorer", [#("origin", "https://evil.example")], "{}")
+  let resp = router.handle_request(req, ctx)
+  resp.status |> should.equal(403)
+}
+
+pub fn loopback_origin_is_allowed_test() {
+  let ctx = test_ctx()
+  let req =
+    testing.post(
+      "/api/explorer",
+      [
+        #("host", "localhost:4180"),
+        #("origin", "http://localhost:1234"),
+      ],
+      "{}",
+    )
+  let resp = router.handle_request(req, ctx)
+  // Reaches the handler (not 403); the empty-object query fails decode -> 400.
+  resp.status |> should.equal(400)
+}
+
+pub fn non_browser_lcu_watcher_post_is_allowed_test() {
+  let ctx = test_ctx()
+  // LCU watcher posts without Origin and with the loopback Host curl sends.
+  let req = testing.post("/api/reconcile", [#("host", "127.0.0.1:4180")], "")
+  let resp = router.handle_request(req, ctx)
+  // Empty body short-circuits to reconciled:0 inside the handler.
+  resp.status |> should.equal(200)
+}
+
 pub fn explorer_bad_json_returns_400_test() {
   let ctx = test_ctx()
   let req = testing.post("/api/explorer", [], "{not-json")

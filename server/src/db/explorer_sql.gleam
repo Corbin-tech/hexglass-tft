@@ -226,10 +226,21 @@ fn raw_row_decoder() -> decode.Decoder(RawRow) {
   ))
 }
 
+/// Explorer ordering uses the same Empirical Bayes shrink estimate that rows
+/// display (prior = filtered baseline, weight = stats.default_prior_weight),
+/// so a 1-game outlier can never outrank a solid sample at the top of the
+/// table. Shrunk delta is monotone in shrunk place, so both placements and
+/// delta sorts share the expression. Uses explicit aggregates (not output
+/// aliases) so the ORDER BY resolves in any SQL engine.
+fn shrunk_place_expr() -> String {
+  "((b.base_avg * 10.0 + AVG(f.placement) * COUNT(*)) / (10.0 + COUNT(*)))"
+}
+
 fn sort_column_to_sql(sort: SortColumn) -> String {
   case sort {
-    SortByAvgPlace -> "avg_place ASC, n DESC"
-    SortByDelta -> "delta ASC, n DESC"
+    SortByAvgPlace -> shrunk_place_expr() <> " ASC, COUNT(*) DESC"
+    SortByDelta ->
+      "(" <> shrunk_place_expr() <> " - b.base_avg) ASC, COUNT(*) DESC"
     SortByTop4Rate -> "top4_rate DESC, n DESC"
     SortByWinRate -> "win_rate DESC, n DESC"
     SortBySampleSize -> "n DESC, avg_place ASC"

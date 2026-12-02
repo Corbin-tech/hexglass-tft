@@ -25,7 +25,10 @@ pub type CompsConfig(msg) {
     expanded_comp_id: Option(String),
     loading: Bool,
     error: Option(String),
+    selected_patch: Option(String),
+    active_patch: String,
     on_select_scope: fn(DataScope) -> msg,
+    on_select_patch: fn(Option(String)) -> msg,
     on_select_tier: fn(Option(CompTier)) -> msg,
     on_toggle_expand: fn(String) -> msg,
     on_open_guide: fn(MetaComp) -> msg,
@@ -63,8 +66,34 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
   ])
 }
 
+fn patch_btn(
+  label: String,
+  patch: Option(String),
+  active: Option(String),
+  test_id: String,
+  on_select: fn(Option(String)) -> msg,
+) -> Element(msg) {
+  let is_active = case patch, active {
+    Some(p), Some(a) -> p == a
+    None, None -> True
+    _, _ -> False
+  }
+  let cls = case is_active {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.button(
+    [
+      attribute.class(cls),
+      attribute.attribute("data-test-id", test_id),
+      event.on_click(on_select(patch)),
+    ],
+    [html.text(label)],
+  )
+}
+
 fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
-  html.div([attribute.class("hg-comps-toolbar hg-comps-toolbar--3col")], [
+  html.div([attribute.class("hg-comps-toolbar hg-comps-toolbar--4col")], [
     html.div([attribute.class("hg-scope-group")], [
       scope_btn(
         "PUBLIC RIOT",
@@ -123,6 +152,22 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
         cfg.tier_filter,
         "tier-c",
         cfg.on_select_tier,
+      ),
+    ]),
+    html.div([attribute.class("hg-scope-group")], [
+      patch_btn(
+        "LIVE " <> cfg.active_patch,
+        Some(cfg.active_patch),
+        cfg.selected_patch,
+        "comps-patch-live",
+        cfg.on_select_patch,
+      ),
+      patch_btn(
+        "ALL PATCHES",
+        None,
+        cfg.selected_patch,
+        "comps-patch-all",
+        cfg.on_select_patch,
       ),
     ]),
     html.div([attribute.class("hg-baseline-stats")], [

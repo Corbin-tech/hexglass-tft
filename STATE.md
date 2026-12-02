@@ -1,7 +1,17 @@
 # Hexglass State Ledger
 
-Updated: 2026-12-01
-Active Milestone: Phase 14 Complete (`T-053`..`T-058` DONE — Core Fixes, Live UI Audit & All 12 Audit-Driven Fixes Verified)
+Updated: 2026-12-02
+Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
+
+## 2026-12-02 Audit Session Summary
+- **Research** (preserved in `docs/research/`): `COMPETITOR_LANDSCAPE.md` (tactics.tools/MetaTFT/lolchess/dpm.lol/OP.GG/tftsense/tracker.gg/Mobalytics/Blitz + UX patterns + complaints + Riot TOS landscape), `BRAND_EXPANSION.md` (per-brand analysis + Hexglass home/nav/footer/hero plan), `GAME_REVIEW_SPECS.md` (Riot Match-v5 model + 10 prioritized post-game Game Review feature specs + compliance checklist).
+- **Findings report**: `docs/AUDIT_2026-12-02.md`.
+- **Security**: Sunfire surface map at `.sunfire/maps/20261202-021028-04f5cf/` (20 entry points, 14 clean). Fixed **F-1** (no Host/Origin enforcement → DNS-rebinding reads + CSRF writes): `local_origin_allowed` guard in `web/router.gleam` + 4 router tests + live 403/200 verification. `docs/SECURITY_AUDIT.md` updated.
+- **Data integrity**: Explorer `ORDER BY` now uses the Empirical-Bayes shrunk estimate (raw `avg_place`/`delta` let 1-game flukes top the table) — regression test added.
+- **Shipped (T-059)**: `HomeView` landing (`views/home.gleam`: kicker, two-tone HEX|GLASS wordmark + Lumen, tagline, CTA trio, trust line, live KPI strip, TOP COMPS + TOP TRENDS); grouped nav w/ hairline dividers + `nav-*` test-ids + live PATCH badge; `views/footer.gleam` w/ Riot boilerplate (hidden in HUD); `GlyphHome`; 5 new sim tests (`home_sim_test.gleam`).
+- **Shipped (T-060)**: PATCH `LIVE 19.1 | ALL` chips in Explorer + Comps (lockstep refetch); `api.fetch_status` + `StatusInfo`; `active_patch` from `/api/status`; `fetch_comps` takes `patch: Option(String)`.
+- **Tests**: `make check` PASS (shared 11+11, server 22, client 36, cargo check); `smoke_test.sh` 12/12. Git repo initialized (`.gitignore` added; Gleam builds + local DB excluded).
+- **Next READY tasks**: `T-061` (Game Review shell + econ debrief) → `T-062` (contested/pivot, max-cap, item audit) → `T-064` (force lists) → `T-066` (openers/holders/max-cap guides) → `T-063` (marketing polish) → `T-065` (Explorer UX pass 2).
 
 ## Task Status (Phases 0–5: Complete)
 | ID | Task | Track | Status | Owner / Branch | Notes |
@@ -56,6 +66,8 @@ Active Milestone: Phase 14 Complete (`T-053`..`T-058` DONE — Core Fixes, Live 
 | 37 | T-056 | Audit Fix A — Exact Carry Archetypes, Verified Item/Artifact Art & Clean Pills | Shared+C | DONE | Exact `primary_carry_id` archetype matching (`LVL 6 REROLL` Ezreal / `FAST 8` Ahri), verified live item/artifact icons, clean filter pills (no `TFT19_`), immediate portrait load |
 | 38 | T-057 | Audit Fix B — Deduplicated Topbar, Unit Intel Polish & Profile Augment Badges | C | DONE | Removed duplicate topbar Explorer pivots, cleaned Unit Intel trait chips & partner width, `padding-top: 7px` star badge clearance, Silver/Gold/Prismatic augment badges in Profile match history |
 | 39 | T-058 | Audit Fix C — Ladder Row Ergonomics & HUD Comp BiS Precision | C | DONE | Widened Ladder row col 1 (`260px`) & search input (`340px`), prioritized carries with BiS items in HUD `COMP BIS` card |
+| 40 | T-059 | HOME Landing Hero, Grouped Nav, Footer & Riot Boilerplate | C | DONE | `views/{home,footer}.gleam`, `HomeView` default landing, grouped nav + PATCH badge, 5 sim tests |
+| 41 | T-060 | Patch Selector, Shrunk-Order Integrity & Loopback Origin Guard | A+Shared+Sec | DONE | PATCH chips (Explorer+Comps lockstep), shrunk `ORDER BY`, `local_origin_allowed` guard + 4 router tests |
 
 ## Last Session Handoff
 - Reorganized Phases 6–11 into an AX-optimized execution sequence in `docs/ROADMAP.md` and `STATE.md`.

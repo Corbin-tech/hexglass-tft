@@ -17,6 +17,9 @@ pub fn dsl_submit_renders_pills_and_backspace_pops_last_test() {
 
   let sim =
     simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
     |> simulate.input(on: dsl_input, value: "+ahri:2+ !item:bt")
     |> simulate.submit(on: dsl_form, fields: [])
 
@@ -78,6 +81,9 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.click(
       on: query.element(matching: query.test_id("scope-public")),
     )
     |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
@@ -120,6 +126,9 @@ pub fn bookmark_save_and_follow_live_patch_test() {
 
   let sim =
     simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
     |> simulate.input(on: label_input, value: "Ahri Flex")
     |> simulate.submit(on: bm_form, fields: [])
 
@@ -167,6 +176,9 @@ pub fn sort_column_reorders_rows_test() {
 pub fn guided_filter_picker_and_quick_controls_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
     |> simulate.click(
       on: query.element(matching: query.test_id("toggle-filter-picker-btn")),
     )

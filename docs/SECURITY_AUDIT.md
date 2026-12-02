@@ -1,7 +1,20 @@
-# Hexglass Bug Hunt & Security Hardening Audit (T-033)
+# Hexglass Bug Hunt & Security Hardening Audit
 
-Audit Date: 2026-12-01  
+Audit Date: 2026-12-01 (T-033) — updated 2026-12-02 (full surface map + F-1 fix)
 Scope: `shared/`, `server/`, `client/`, `desktop/src-tauri/`, `scripts/`
+
+## 0. 2026-12-02 Surface Map & F-1 Fix (T-060)
+A full attack-surface map (Sunfire, 20 entry points: 17 HTTP, 2 Tauri IPC, 1 LCU job — all reviewed) is saved at `.sunfire/maps/20261202-021028-04f5cf/index.html` (record: `security-map.json`). Summary: 14 clean rows, 1 medium finding, 3 candidates, 2 open questions.
+
+### F-1 (medium) — Local API had no Host/Origin enforcement — FIXED
+- **Risk:** a webpage in the user's browser could reach `127.0.0.1:4180`. DNS rebinding (arbitrary `Host`) allowed reading all local personal data; blind cross-site POST/DELETE could overwrite/delete bookmarks, pollute the augment ledger, and poison the local stats DB via `POST /api/reconcile`. `wisp.require_string_body` accepts any content-type, so JSON bodies ride through as `text/plain`.
+- **Fix:** `local_origin_allowed` guard in `server/src/web/router.gleam` ahead of routing: `Host` (when present) must be a loopback name:port; `Origin` (when present) must be an allowlisted local origin (`http(s)://localhost:1234`, `http(s)://127.0.0.1:1234`, loopback `:4180` names, `tauri://localhost`, `http(s)://tauri.localhost`). Non-browser callers (LCU watcher, curl smoke tests, test harness) send a loopback or absent `Host` and no `Origin`, so they are unaffected.
+- **Tests:** `server/test/router_test.gleam` — `dns_rebinding_host_is_blocked_test`, `cross_site_origin_is_blocked_test`, `loopback_origin_is_allowed_test`, `non_browser_lcu_watcher_post_is_allowed_test`. **Live-verified:** forged Host → 403; forged Origin → 403; local Origin → reaches handler; no-Origin LCU POST → 200; smoke tests 12/12 pass.
+
+### Candidates (tracked, not blocking)
+1. **C-1** Group-sync shared secret travels in the request body and the verify endpoint is an unlimited oracle (`handlers.gleam:265`). HMAC-SHA256 + constant-time compare makes remote guessing impractical; prefer a locally-configured secret over a per-request one when group sync leaves the local machine.
+2. **C-2** `POST /api/reconcile` ingests any well-formed Match-v1 payload without a provenance check; consider validating that ingested matches reference the configured local PUUID when live ingest ships.
+3. **C-3** `docs/ARCHITECTURE.md` references `desktop/src-tauri/src/lcu_watcher.rs` which no longer exists (lockfile code lives in `lib.rs`). Documentation drift only.
 
 ## 1. Audit Summary
 | Domain | Status | Evidence & Controls |

@@ -4,6 +4,7 @@ import lustre/element/svg
 
 /// Hexglass custom 24x24 geometric 1.5px-stroke hex-chamfered icon set (T-036).
 pub type Glyph {
+  GlyphHome
   GlyphComps
   GlyphOffMeta
   GlyphCollab
@@ -26,6 +27,14 @@ pub type Glyph {
 
 pub fn icon(glyph: Glyph) -> Element(msg) {
   let #(name, shapes) = case glyph {
+    GlyphHome -> #("home", [
+      svg.polygon([
+        attribute.attribute(
+          "points",
+          "12,3 20,10 20,20 15,20 15,14 9,14 9,20 4,20 4,10",
+        ),
+      ]),
+    ])
     GlyphComps -> #("comps", [
       svg.polygon([
         attribute.attribute("points", "12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"),

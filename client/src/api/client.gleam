@@ -1,6 +1,6 @@
 import gleam/dynamic/decode
 import gleam/json
-import gleam/option.{type Option, None}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/codec
 import hexglass/domain.{
@@ -45,9 +45,35 @@ pub type CatalogMetadata {
   )
 }
 
+/// Live server status used for the patch badge and patch selector chips.
+pub type StatusInfo {
+  StatusInfo(
+    active_patch: String,
+    riot_api_configured: Bool,
+    cdragon_cached: Bool,
+  )
+}
+
+pub fn fetch_status(
+  on_response: fn(Result(StatusInfo, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let dec = {
+    use active_patch <- decode.field("active_patch", decode.string)
+    use riot_api_configured <- decode.field("riot_api_configured", decode.bool)
+    use cdragon_cached <- decode.field("cdragon_cached", decode.bool)
+    decode.success(StatusInfo(
+      active_patch:,
+      riot_api_configured:,
+      cdragon_cached:,
+    ))
+  }
+  rsvp.get("/api/status", rsvp.expect_json(dec, on_response))
+}
+
 pub fn fetch_comps(
   scope: DataScope,
   rank_floor: RankTier,
+  patch: Option(String),
   on_response: fn(Result(CompsResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   let scope_param = domain.scope_to_string(scope)
@@ -59,7 +85,12 @@ pub fn fetch_comps(
     GrandmasterPlus -> "grandmaster_plus"
     Challenger -> "challenger"
   }
-  let url = "/api/comps?scope=" <> scope_param <> "&rank=" <> rank_param
+  let patch_param = case patch {
+    Some(p) -> "&patch=" <> p
+    None -> ""
+  }
+  let url =
+    "/api/comps?scope=" <> scope_param <> "&rank=" <> rank_param <> patch_param
   rsvp.get(url, rsvp.expect_json(codec.comps_response_decoder(), on_response))
 }
 

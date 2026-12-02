@@ -52,6 +52,9 @@ pub type ViewConfig(msg) {
     on_select_pivot: fn(PivotDimension) -> msg,
     on_select_rank_floor: fn(RankTier) -> msg,
     on_select_min_sample: fn(Int) -> msg,
+    on_select_patch: fn(Option(String)) -> msg,
+    selected_patch: Option(String),
+    active_patch: String,
     on_select_sort: fn(SortColumn) -> msg,
     on_drill_down: fn(String) -> msg,
     on_bookmark_label_input: fn(String) -> msg,
@@ -320,6 +323,32 @@ fn sample_btn(n: Int, active: Int, on_select: fn(Int) -> msg) -> Element(msg) {
   )
 }
 
+fn patch_btn(
+  label: String,
+  patch: Option(String),
+  active: Option(String),
+  test_id: String,
+  on_select: fn(Option(String)) -> msg,
+) -> Element(msg) {
+  let is_active = case patch, active {
+    Some(p), Some(a) -> p == a
+    None, None -> True
+    _, _ -> False
+  }
+  let cls = case is_active {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.button(
+    [
+      attribute.class(cls),
+      attribute.attribute("data-test-id", test_id),
+      event.on_click(on_select(patch)),
+    ],
+    [html.text(label)],
+  )
+}
+
 fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
   html.section([attribute.class("hg-filter-bar")], [
     html.div([attribute.class("hg-controls-bar")], [
@@ -360,6 +389,23 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         sample_btn(5, cfg.query.min_sample, cfg.on_select_min_sample),
         sample_btn(20, cfg.query.min_sample, cfg.on_select_min_sample),
         sample_btn(50, cfg.query.min_sample, cfg.on_select_min_sample),
+      ]),
+      html.div([attribute.class("hg-scope-group")], [
+        html.span([attribute.class("hg-muted")], [html.text("PATCH")]),
+        patch_btn(
+          "LIVE " <> cfg.active_patch,
+          Some(cfg.active_patch),
+          cfg.selected_patch,
+          "patch-live",
+          cfg.on_select_patch,
+        ),
+        patch_btn(
+          "ALL",
+          None,
+          cfg.selected_patch,
+          "patch-all",
+          cfg.on_select_patch,
+        ),
       ]),
     ]),
     html.div([attribute.class("hg-dsl-row")], [

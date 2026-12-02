@@ -399,3 +399,58 @@ CTE SQL    Ingest     UI Primitives             │
 - **Owns Files**: `shared/src/hexglass/collab_solver.gleam`, `client/src/views/collab_builder.gleam`, `shared/test/hexglass_shared_test.gleam`
 - **Interface Contract**: Evaluates all `C(n,3)` 3-unit Collab subsets plus the full 5-unit Collab board to select the highest-synergy 3-Collab or 5-Collab comp, builds a complete **10-unit Level 10 Sona Capstone board**, and explicitly optimizes **Sona's Producer featured trait** to complete the highest-impact band breakpoint (e.g., `5/7 K/DA`, `5/7 Heartsteel`, `5/7 Pentakill`, `5/7 Ionic Spark`, `4/6 Classical`).
 - **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd client && gleam test) && bash scripts/check_invariants.sh`
+
+## Phase 13 — Audit-Driven Landing, Patch Integrity & Post-Game Coaching (`T-059`..`T-066`)
+
+> Driven by the 2026-12-02 full audit (`docs/AUDIT_2026-12-02.md`) and the three research reports under `docs/research/` (competitor landscape, brand expansion, Riot-compliant Game Review specs). All coaching features are strictly **post-game** (Riot-approved use case: "training tools that allow players to view their own match histories and aggregate stats"); augment insights come only from the player's own logged picks (Riot removed augments from the API in Set 13).
+
+### T-059 · HOME Landing Hero, Grouped Nav, Footer & Riot Boilerplate
+- **Track**: C (Frontend) | **Depends On**: T-058 | **Status**: DONE
+- **Owns Files**: `client/src/views/{home,footer}.gleam`, `client/src/hexglass_client.gleam`, `client/src/ui/glyphs.gleam`, `client/priv/static/surface.css`, `client/test/home_sim_test.gleam`
+- **Interface Contract**: New `HomeView` landing (kicker, two-tone HEX|GLASS wordmark + Lumen, tagline, CTA trio, trust line, live KPI strip, TOP COMPS + TOP TRENDS cards); grouped nav (HOME ▏ COMPS · OFF-META · COLLAB ▏ LADDER · PROFILE · STUDY ▏ NEWS · EXPLORER) with hairline dividers, live PATCH badge, and `data-test-id` on every tab; app-wide footer with link columns + verbatim Riot legal boilerplate, hidden in HUD mode.
+- **Verification Gate**: `(cd client && gleam test)` (36 tests) + `bash scripts/check_invariants.sh` + live browser walkthrough.
+
+### T-060 · Patch Selector, Shrunk-Order Integrity & Loopback Origin Guard
+- **Track**: A + Shared + Sec | **Depends On**: T-059 | **Status**: DONE
+- **Owns Files**: `server/src/db/explorer_sql.gleam`, `server/src/web/router.gleam`, `client/src/api/client.gleam`, `client/src/views/{explorer,comps}.gleam`, `client/src/hexglass_client.gleam`, `server/test/{router,explorer_sql}_test.gleam`
+- **Interface Contract**:
+  - **Patch chips (`LIVE 19.1 | ALL`)** in Explorer + Comps filter bars; `SelectPatch` keeps Explorer + Comps in lockstep (`ExplorerQuery.patch`, `?patch=` on `/api/comps`); `active_patch` flows `/api/status` → topbar badge + hero + footer.
+  - **Honest ordering:** Explorer `ORDER BY` now uses the Empirical-Bayes shrunk estimate (prior = filtered baseline, weight 10) instead of raw `avg_place`/`delta`, so low-sample flukes cannot top the table. Regression: `explorer_sort_is_not_skewed_by_low_sample_outliers_test`.
+  - **Security fix F-1:** loopback origin guard (Host allowlist + Origin allowlist) blocks DNS-rebinding reads and browser CSRF writes against `127.0.0.1:4180` while leaving the LCU watcher and curl smoke tests unaffected. 4 router tests + live 403/200 verification.
+- **Verification Gate**: `make check` (server 22, client 36) + `bash scripts/smoke_test.sh` (12/12).
+
+### T-061 · Game Review Shell & Econ Discipline Debrief (P0)
+- **Track**: Shared + A + C | **Depends On**: T-060 | **Status**: READY
+- **Owns Files**: `shared/src/hexglass/game_review.gleam`, `server/src/db/player_profile_sql.gleam` (full lobby boards in match payload), `client/src/views/game_review.gleam`, `shared/test/game_review_test.gleam`
+- **Interface Contract**: Clicking a match in PROFILE opens the Game Review page: header (placement, LP delta via league-v1 diff, duration, exit round decoded from `last_round`, level, gold left, damage, eliminations), your final board with items & trait breakpoints, lobby scoreboard with all 8 final boards, and **econ verdict chips** ("held too long": gold_left ≥ 30 at exit below expected level; "rolled too early": gold_left < 10 from stage 4 with placement ≥ 5; lobby gold/level/exit-round comparison). All from match-v5-style payloads already ingested locally; computed strictly post-game. See `docs/research/GAME_REVIEW_SPECS.md` P0-1/P0-2.
+- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`.
+
+### T-062 · Contested/Pivot, Board-Strength & Max-Cap Review, Item Audit (P1)
+- **Track**: Shared + A + C | **Depends On**: T-061 | **Status**: READY
+- **Owns Files**: `shared/src/hexglass/game_review.gleam` (extended), `client/src/views/game_review.gleam` (extended), `shared/test/game_review_test.gleam`
+- **Interface Contract**: (1) **Contested & pivot**: lobby comp clustering by carry-set overlap + pool-size context (10×4-cost/9×5-cost), "Contested ⚠" badge, 2–3 pivot option cards scored by item fit and zero contest — always multiple options, never a command. (2) **Board strength & max-cap**: board value vs lobby average, level 9/10 attainment vs stage, 2★ 5-cost chase roll-cost math (L9 15%/slot vs L10 25%), trait breakpoint audit with drop/add suggestions. (3) **Item audit**: equipped vs static BiS per carry, flexible-vs-committed classification, un-transferred holder items flagged (items on ≤2-cost units at exit). See specs P1-3/4/5.
+- **Verification Gate**: same as T-061 + review of every insight card for the "multiple choices" Riot policy requirement.
+
+### T-063 · Marketing Polish Below the Fold (Pricing, Comparison, Reviews, Compliance Page)
+- **Track**: C + Content | **Depends On**: T-059 | **Status**: READY
+- **Owns Files**: `client/src/views/home.gleam` (extended), `client/priv/static/surface.css`, `docs/COMPLIANCE.md`
+- **Interface Contract**: HOME below-fold sections (flat, zero-gradient): stat strip, feature grid as hairline-divided cells, "we play the live set ourselves" proof module, verified-reviews module, comparison matrix vs overlay tools (data source / memory reads / Overwolf / platforms / price), set countdown, closing CTA; plus a `/study-hall`-style compliance page quoting the Riot developer policy verbatim (tftsense pattern) and linking the footer boilerplate.
+- **Verification Gate**: `(cd client && gleam test)` + `bash scripts/check_invariants.sh` + legal copy review.
+
+### T-064 · Best Comps to Force (Per-Patch Force Lists with Conditions)
+- **Track**: Shared + A + C | **Depends On**: T-060 | **Status**: READY
+- **Owns Files**: `server/src/db/comps_sql.gleam` (force-condition tags), `shared/src/hexglass/domain.gleam` (+`force_conditions` on `MetaComp` with codec round-trip tests), `client/src/views/comps.gleam`
+- **Interface Contract**: Per-patch "force list" mode on COMPS: top comps by shrunk placement with **force-condition chips** ("uncontested", "items fit", "needs 4-cost hit", "HP-gated"), derived from play-rate/contest data; always presented as a menu of options with conditions (Riot decision-diversity policy), never "always force X".
+- **Verification Gate**: `make check` + shared round-trip tests for the new codec fields.
+
+### T-065 · Explorer UX Pass 2 (Region Selector, Per-Patch Trends, Shareable Views)
+- **Track**: A + C | **Depends On**: T-060 | **Status**: READY
+- **Owns Files**: `client/src/views/explorer.gleam`, `server/src/web/handlers.gleam` (region param), `client/src/api/client.gleam`
+- **Interface Contract**: tactics.tools-style region selector (NA/EUW/KR/…) on Explorer + Leaderboard, a per-patch TRENDS pivot (avg place + delta movement between patches), and bookmarkable/shareable explorer views via short codes (base64url of `ExplorerQuery`).
+- **Verification Gate**: `make check` + sim tests for region + share-code round-trip.
+
+### T-066 · Comp Guide Enrichment (Openers by Delta, Item-Holder Chains, Max-Cap Tables)
+- **Track**: Shared + A + C | **Depends On**: T-061 | **Status**: READY
+- **Owns Files**: `server/src/db/comp_guides.gleam`, `shared/src/hexglass/domain.gleam` (`CompGuide` + `opener_tips`, `holder_chains`, `max_cap_tips` with codec round-trip tests), `client/src/views/comp_detail.gleam`
+- **Interface Contract**: Every comp guide gains: (1) **best openers by delta** — static per-patch opener guidance plus the player's own per-comp avg-placement delta (match-v5 has no stage-2 boards, so own-history deltas are computed on final comps); (2) **early-game item-holder chains** — per-comp holder → carry transfer diagrams, with warnings when items sat on ≤2-cost units at exit; (3) **max-cap tables** — what to drop/add at level 9/10, 2★ 5-cost chase odds, trait breakpoint steppers. Content authored per Set 19 archetype, then verified per comp.
+- **Verification Gate**: `make check` + shared round-trip tests + spot review of 3 comps' guide content.

@@ -29,8 +29,9 @@ import lustre/element/html
 import lustre/event
 import rsvp
 import ui/glyphs.{
-  type Glyph, GlyphCollab, GlyphComps, GlyphExplorer, GlyphHud, GlyphLadder,
-  GlyphNews, GlyphOffMeta, GlyphProfile, GlyphSearch, GlyphStudy, GlyphTheme,
+  type Glyph, GlyphCollab, GlyphComps, GlyphExplorer, GlyphHome, GlyphHud,
+  GlyphLadder, GlyphNews, GlyphOffMeta, GlyphProfile, GlyphSearch, GlyphStudy,
+  GlyphTheme,
 }
 import ui/mascot
 import ui/primitives
@@ -42,6 +43,8 @@ import views/comps
 import views/conditional_comps
 import views/explorer
 import views/filter_picker.{type FilterCategory, CatUnits}
+import views/footer
+import views/home
 import views/hud_strip.{
   type HudModuleToggle, type HudModules, type HudOpacity, HudModules, Opacity100,
   ToggleAugments, ToggleBookmarks, ToggleCompItems, ToggleRecipes,
@@ -68,6 +71,7 @@ fn load_pref(key: String, fallback: String) -> String
 fn save_pref(key: String, value: String) -> Nil
 
 pub type ViewMode {
+  HomeView
   MetaComps
   ConditionalComps
   CollabBuilder
@@ -146,6 +150,8 @@ pub type Model {
     logger_unpicked: List(String),
     session_id: String,
     session_picks: List(StagedAugmentPick),
+    active_patch: String,
+    selected_patch: Option(String),
     loading: Bool,
     error: Option(String),
   )
@@ -169,7 +175,9 @@ pub type Msg {
   SelectScope(DataScope)
   SelectRankFloor(RankTier)
   SelectMinSample(Int)
+  SelectPatch(Option(String))
   SelectSort(SortColumn)
+  StatusLoaded(Result(api.StatusInfo, rsvp.Error))
   DrillDownRow(String)
   SelectCompsTierFilter(Option(CompTier))
   ToggleCompExpanded(String)
@@ -278,7 +286,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
     validate_region(load_pref("hexglass_profile_region", "NA1"))
   let model =
     Model(
-      mode: ExplorerWorkspace,
+      mode: HomeView,
       theme: saved_theme,
       click_through: False,
       restore_click_through: False,
@@ -337,14 +345,17 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       logger_unpicked: [],
       session_id: "session_live_1",
       session_picks: [],
+      active_patch: domain.set19_active_patch,
+      selected_patch: None,
       loading: True,
       error: None,
     )
   let fx =
     effect.batch([
       global_keys_effect(),
+      api.fetch_status(StatusLoaded),
       api.fetch_explorer(initial_query, ExplorerLoaded),
-      api.fetch_comps(LocalPersonal, AllRanks, CompsLoaded),
+      api.fetch_comps(LocalPersonal, AllRanks, None, CompsLoaded),
       api.fetch_conditional_comps(LocalPersonal, ConditionalCompsLoaded),
       api.fetch_leaderboard("ALL", LeaderboardLoaded),
       api.fetch_news(NewsLoaded),
@@ -383,6 +394,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           api.fetch_comps(
             model.query.scope,
             model.query.rank_floor,
+            model.selected_patch,
             CompsLoaded,
           )
         ConditionalComps ->
@@ -496,7 +508,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         next_model,
         effect.batch([
           api.fetch_explorer(next_query, ExplorerLoaded),
-          api.fetch_comps(scope, next_query.rank_floor, CompsLoaded),
+          api.fetch_comps(
+            scope,
+            next_query.rank_floor,
+            model.selected_patch,
+            CompsLoaded,
+          ),
           api.fetch_conditional_comps(scope, ConditionalCompsLoaded),
         ]),
       )
@@ -516,7 +533,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         next_model,
         effect.batch([
           api.fetch_explorer(next_query, ExplorerLoaded),
-          api.fetch_comps(next_query.scope, rank, CompsLoaded),
+          api.fetch_comps(
+            next_query.scope,
+            rank,
+            model.selected_patch,
+            CompsLoaded,
+          ),
         ]),
       )
     }
@@ -525,6 +547,31 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let next_query = ExplorerQuery(..model.query, min_sample: n)
       run_explorer_query(Model(..model, query: next_query))
     }
+
+    SelectPatch(patch) -> {
+      // Patch selector (LIVE / ALL): keeps Explorer + Comps in lockstep so
+      // stale-patch rows can never silently mix with live-patch meta.
+      let next_query = ExplorerQuery(..model.query, patch: patch)
+      #(
+        Model(..model, query: next_query, selected_patch: patch, loading: True),
+        effect.batch([
+          api.fetch_explorer(next_query, ExplorerLoaded),
+          api.fetch_comps(
+            next_query.scope,
+            next_query.rank_floor,
+            patch,
+            CompsLoaded,
+          ),
+        ]),
+      )
+    }
+
+    StatusLoaded(Ok(status)) -> #(
+      Model(..model, active_patch: status.active_patch),
+      effect.none(),
+    )
+
+    StatusLoaded(Error(_)) -> #(model, effect.none())
 
     SelectSort(col) -> {
       let next_query = ExplorerQuery(..model.query, sort_by: col)
@@ -1345,6 +1392,16 @@ pub fn view(model: Model) -> Element(Msg) {
   }
 
   let body = case model.mode {
+    HomeView ->
+      home.view(home.HomeConfig(
+        active_patch: model.active_patch,
+        response: model.response,
+        comps_response: model.comps_response,
+        on_open_comps: SelectViewMode(MetaComps),
+        on_open_explorer: SelectViewMode(ExplorerWorkspace),
+        on_open_profile: SelectViewMode(PlayerProfile),
+        on_open_comp_guide: OpenCompGuide,
+      ))
     MetaComps ->
       case model.selected_comp {
         Some(comp) ->
@@ -1362,6 +1419,9 @@ pub fn view(model: Model) -> Element(Msg) {
             expanded_comp_id: model.expanded_comp_id,
             loading: model.comps_loading,
             error: model.error,
+            selected_patch: model.selected_patch,
+            active_patch: model.active_patch,
+            on_select_patch: SelectPatch,
             on_select_scope: SelectScope,
             on_select_tier: SelectCompsTierFilter,
             on_toggle_expand: ToggleCompExpanded,
@@ -1464,7 +1524,10 @@ pub fn view(model: Model) -> Element(Msg) {
         on_select_pivot: SelectPivot,
         on_select_rank_floor: SelectRankFloor,
         on_select_min_sample: SelectMinSample,
+        on_select_patch: SelectPatch,
         on_select_sort: SelectSort,
+        selected_patch: model.selected_patch,
+        active_patch: model.active_patch,
         on_drill_down: DrillDownRow,
         on_bookmark_label_input: BookmarkLabelChanged,
         on_toggle_bookmark_live: ToggleBookmarkFollowLive,
@@ -1550,6 +1613,22 @@ pub fn view(model: Model) -> Element(Msg) {
     False -> element.none()
   }
 
+  let footer_el = case model.mode {
+    CompactOverlayHud -> element.none()
+    _ ->
+      footer.view(footer.FooterConfig(
+        active_patch: model.active_patch,
+        on_open_comps: SelectViewMode(MetaComps),
+        on_open_off_meta: SelectViewMode(ConditionalComps),
+        on_open_collab: SelectViewMode(CollabBuilder),
+        on_open_ladder: SelectViewMode(Leaderboard),
+        on_open_profile: SelectViewMode(PlayerProfile),
+        on_open_study: SelectViewMode(StudyGroup),
+        on_open_news: SelectViewMode(NewsFeed),
+        on_open_explorer: SelectViewMode(ExplorerWorkspace),
+      ))
+  }
+
   html.div(
     [
       attribute.class(shell_class),
@@ -1558,6 +1637,7 @@ pub fn view(model: Model) -> Element(Msg) {
     [
       view_topbar(model),
       body,
+      footer_el,
       modal,
       omni_modal,
       aug_popup_modal,
@@ -1652,10 +1732,14 @@ fn nav_tab(
     True -> "hg-tab hg-tab--glyph hg-tab--active"
     False -> "hg-tab hg-tab--glyph"
   }
-  html.button([attribute.class(cls), event.on_click(msg)], [
-    glyphs.icon(glyph),
-    html.text(label),
-  ])
+  html.button(
+    [
+      attribute.class(cls),
+      attribute.attribute("data-test-id", "nav-" <> string.lowercase(label)),
+      event.on_click(msg),
+    ],
+    [glyphs.icon(glyph), html.text(label)],
+  )
 }
 
 fn theme_toggle_btn(theme: Theme) -> Element(Msg) {
@@ -1695,6 +1779,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
       )
     _ -> {
       let brand_text = case model.mode {
+        HomeView -> "HEXGLASS // HOME"
         MetaComps -> "HEXGLASS // COMPS"
         ConditionalComps -> "HEXGLASS // OFF-META"
         CollabBuilder -> "HEXGLASS // COLLAB"
@@ -1711,6 +1796,13 @@ fn view_topbar(model: Model) -> Element(Msg) {
             mascot.lumen_mark(),
             html.text(brand_text),
           ]),
+          nav_tab(
+            GlyphHome,
+            "HOME",
+            model.mode == HomeView,
+            SelectViewMode(HomeView),
+          ),
+          html.span([attribute.class("hg-nav-divider")], []),
           nav_tab(
             GlyphComps,
             "COMPS",
@@ -1729,6 +1821,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
             model.mode == CollabBuilder,
             SelectViewMode(CollabBuilder),
           ),
+          html.span([attribute.class("hg-nav-divider")], []),
           nav_tab(
             GlyphLadder,
             "LADDER",
@@ -1747,6 +1840,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
             model.mode == StudyGroup,
             SelectViewMode(StudyGroup),
           ),
+          html.span([attribute.class("hg-nav-divider")], []),
           nav_tab(
             GlyphNews,
             "NEWS",
@@ -1769,6 +1863,14 @@ fn view_topbar(model: Model) -> Element(Msg) {
           ),
         ]),
         html.div([attribute.class("hg-toolbar")], [
+          html.span(
+            [
+              attribute.class("hg-patch-badge num"),
+              attribute.attribute("data-test-id", "patch-badge"),
+              attribute.attribute("title", "Live patch from /api/status"),
+            ],
+            [html.text("PATCH " <> model.active_patch)],
+          ),
           theme_toggle_btn(model.theme),
           nav_tab(GlyphHud, "HUD", False, ToggleViewMode),
           primitives.kbd_hint("Alt+T"),
