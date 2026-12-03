@@ -4,7 +4,7 @@ Updated: 2026-12-03
 Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
 
 ## 2026-12-03 Explorer Step 2 — Holder and Builds
-- Explorer Items binds to the holder when there is exactly one positive unit filter; the caption and item drill-down reflect that scope. Holder-bound pick rate counts each board once per distinct item.
+- Explorer Items binds to the holder when there is exactly one positive unit filter; the caption and item drill-down reflect that scope. Both holder-bound and board-wide item stats count each board once per distinct item.
 - The workspace and HUD expose three-item Builds for one positive unit filter. Unit changes retarget Builds; removing or adding a second unit switches to Items. Browser preferences and bookmarks restore the holder from the saved filters.
 - The main Explorer table displays the API's Pick % after sample size.
 - Builds drill-down preserves repeated item IDs and requires that many copies on the selected unit.

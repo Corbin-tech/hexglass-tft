@@ -190,6 +190,32 @@ pub fn explorer_item_pivot_is_holder_bound_only_for_one_positive_unit_test() {
   list.any(multi.rows, fn(row) { row.entity_id == "bt" }) |> should.be_true
 }
 
+pub fn explorer_board_wide_items_count_each_board_once_per_item_test() {
+  let conn = seed_memory_db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO match_unit_items VALUES ('M3', 'p1', 'lux', 'shojin', 0)",
+      conn,
+    )
+  let query =
+    ExplorerQuery(
+      Some("18.7"),
+      AllRanks,
+      LocalPersonal,
+      [],
+      ByItem,
+      1,
+      SortByDelta,
+    )
+  let assert Ok(resp) = explorer_sql.execute(conn, query)
+  resp.baseline_games |> should.equal(3)
+  let assert Ok(shojin) =
+    list.find(resp.rows, fn(row) { row.entity_id == "shojin" })
+  shojin.sample_size |> should.equal(3)
+  shojin.pick_rate |> should.equal(100.0)
+  shojin.avg_place |> should.equal(3.0)
+}
+
 /// Regression: ordering must use the Bayesian-shrunk estimate, not the raw
 /// average, so a single-game outlier (raw avg 1.0) cannot outrank a solid
 /// multi-game sample (raw avg 2.0) at the top of the table.

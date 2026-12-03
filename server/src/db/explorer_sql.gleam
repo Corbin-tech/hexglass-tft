@@ -78,7 +78,9 @@ pub fn compile(query: ExplorerQuery) -> CompiledQuery {
           [sqlight.text(unit_id)],
         )
         None -> #(
-          "JOIN match_unit_items p ON p.match_id = f.match_id AND p.puuid = f.puuid",
+          "JOIN (
+             SELECT DISTINCT match_id, puuid, item_id FROM match_unit_items
+           ) p ON p.match_id = f.match_id AND p.puuid = f.puuid",
           "p.item_id",
           [],
         )
