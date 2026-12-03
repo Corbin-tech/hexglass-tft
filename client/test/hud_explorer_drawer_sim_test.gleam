@@ -8,6 +8,9 @@ import lustre/dev/query
 import lustre/dev/simulate
 import views/hud_strip.{Opacity70, Opacity85}
 
+@external(javascript, "./tauri_shortcut_test_ffi.mjs", "simulate_native_shortcut")
+fn simulate_native_shortcut(initial: a, toggle: fn(a) -> a) -> #(a, a, a)
+
 pub fn hud_explorer_drawer_and_opacity_presets_test() {
   let resp =
     ExplorerResponse(12, 3.85, 66.7, 25.0, [
@@ -64,5 +67,22 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
 
   // Escape closes HUD Explorer drawer
   let closed = simulate.message(drilled, GlobalEscapePressed)
+  simulate.model(closed).hud_explorer_open |> should.be_false
+}
+
+pub fn tauri_alt_e_toggles_drawer_without_a_duplicate_browser_toggle_test() {
+  let sim = simulate.start(hexglass_client.app(), Nil)
+  let #(opened, after_keydown, closed) =
+    simulate_native_shortcut(sim, fn(sim) {
+      simulate.message(sim, ToggleHudExplorerDrawer)
+    })
+
+  simulate.model(opened).mode |> should.equal(CompactOverlayHud)
+  query.has(
+    in: simulate.view(opened),
+    matching: query.test_id("hud-explorer-drawer"),
+  )
+  |> should.be_true
+  simulate.model(after_keydown).hud_explorer_open |> should.be_true
   simulate.model(closed).hud_explorer_open |> should.be_false
 }

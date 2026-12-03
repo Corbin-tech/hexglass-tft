@@ -14,6 +14,15 @@ export function register_global_keys(
     return;
   }
   registered = true;
+  const tauriEvents = window.__TAURI__?.event;
+  let nativeExplorer = typeof tauriEvents?.listen === "function";
+  if (nativeExplorer) {
+    tauriEvents
+      .listen("overlay:toggle_explorer_drawer", () => onToggleHudExplorer())
+      .catch(() => {
+        nativeExplorer = false;
+      });
+  }
   window.addEventListener("keydown", (event) => {
     const key = (event.key || "").toLowerCase();
     const code = event.code || "";
@@ -27,7 +36,7 @@ export function register_global_keys(
       (key === "e" || code === "KeyE")
     ) {
       event.preventDefault();
-      onToggleHudExplorer();
+      if (!nativeExplorer) onToggleHudExplorer();
     } else if (key === "escape") {
       onEscape();
     }
