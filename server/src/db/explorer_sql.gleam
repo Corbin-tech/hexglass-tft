@@ -74,11 +74,13 @@ pub fn compile_for_mode(
     None -> #(base_clauses, base_params)
   }
 
-  let single_holder =
-    option.map(
-      explorer_query.single_unit_filter_id(query.filters),
-      string.lowercase,
-    )
+  let unit_filter_ids =
+    list.filter_map(query.filters, fn(filter) {
+      case filter {
+        HasUnit(unit_id, ..) -> Ok(string.lowercase(unit_id))
+        _ -> Error(Nil)
+      }
+    })
   let #(where_clauses, filter_params) =
     list.fold(
       query.filters,
@@ -87,7 +89,7 @@ pub fn compile_for_mode(
         let #(clauses, params) = acc
         let bound_to_unit = case filter {
           HasItem(_, Some(holder)) ->
-            single_holder == Some(string.lowercase(holder))
+            list.contains(unit_filter_ids, string.lowercase(holder))
           _ -> False
         }
         case bound_to_unit {
@@ -644,24 +646,18 @@ fn holder_items(
   filters: List(ExplorerFilter),
 ) -> List(String) {
   let unit_id = string.lowercase(unit_id)
-  case
-    option.map(explorer_query.single_unit_filter_id(filters), string.lowercase)
-  {
-    Some(holder) if holder == unit_id ->
-      filters
-      |> list.filter_map(fn(filter) {
-        case filter {
-          HasItem(item_id, Some(holder)) ->
-            case string.lowercase(holder) == unit_id {
-              True -> Ok(string.lowercase(item_id))
-              False -> Error(Nil)
-            }
-          _ -> Error(Nil)
+  filters
+  |> list.filter_map(fn(filter) {
+    case filter {
+      HasItem(item_id, Some(holder)) ->
+        case string.lowercase(holder) == unit_id {
+          True -> Ok(string.lowercase(item_id))
+          False -> Error(Nil)
         }
-      })
-      |> list.unique
-    _ -> []
-  }
+      _ -> Error(Nil)
+    }
+  })
+  |> list.unique
 }
 
 fn compile_filter(

@@ -115,6 +115,51 @@ pub fn holder_item_filter_requires_the_qualifying_unit_copy_test() {
   empty.rows |> should.equal([])
 }
 
+pub fn holder_items_stay_bound_with_teammate_and_repeated_holder_filters_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 7, ["ie"], ["shojin"])
+  ingest_ezreal_copies(conn, "one", 4, ["shojin"], ["ie"])
+  ingest_ezreal_copies(conn, "both", 2, ["shojin"], ["shojin"])
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx)
+       SELECT match_id, puuid, 'jinx', 1, 0, 2 FROM matches",
+      conn,
+    )
+  let unbounded = IntBounds(None, None)
+  let ezreal = fn(stars) {
+    HasUnit("ezreal", IntBounds(Some(stars), Some(stars)), unbounded, [], [])
+  }
+  let filters = [
+    ezreal(2),
+    HasUnit("jinx", unbounded, unbounded, [], []),
+    HasItem("SHOJIN", Some("EZREAL")),
+  ]
+  let query =
+    ExplorerQuery(
+      patch: Some("19.1"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters:,
+      pivot: ByItem,
+      min_sample: 1,
+      sort_by: SortByDelta,
+    )
+
+  let assert Ok(with_teammate) = explorer_sql.execute(conn, query)
+  with_teammate.baseline_games |> should.equal(2)
+  with_teammate.baseline_avg_place |> should.equal(3.0)
+
+  let assert Ok(with_both_holders) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [ezreal(1), ..filters]),
+    )
+  with_both_holders.baseline_games |> should.equal(1)
+  with_both_holders.baseline_avg_place |> should.equal(2.0)
+}
+
 pub fn explorer_constraints_require_one_unit_copy_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
