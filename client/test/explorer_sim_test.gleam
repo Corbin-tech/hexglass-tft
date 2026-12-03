@@ -330,11 +330,26 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
   |> should.be_true
 
   let bounds = IntBounds(None, None)
+  let two_stars = IntBounds(Some(2), Some(2))
+  let item_count = IntBounds(Some(1), Some(3))
+  let item = "TFT_Item_SpearOfShojin"
+  let drill = hexglass_client.DrillDownRow(item)
+  simulate.model(simulate.message(open, drill)).query.filters
+  |> should.equal([HasItem(item, None)])
+
   let bound =
     open
     |> simulate.message(
       hexglass_client.AddGuidedFilter(
-        HasUnit("TFT19_Ezreal", bounds, bounds, [], []),
+        HasUnit(
+          "TFT19_Ezreal",
+          two_stars,
+          item_count,
+          [
+            "TFT_Item_InfinityEdge",
+          ],
+          ["TFT_Item_GuinsoosRageblade"],
+        ),
       ),
     )
   query.has(
@@ -344,12 +359,22 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
   )
   |> should.be_true
   let drilled =
-    simulate.message(
-      bound,
-      hexglass_client.DrillDownRow("TFT_Item_SpearOfShojin"),
-    )
-  list.last(simulate.model(drilled).query.filters)
-  |> should.equal(Ok(HasItem("TFT_Item_SpearOfShojin", Some("TFT19_Ezreal"))))
+    bound
+    |> simulate.message(drill)
+    |> simulate.message(drill)
+  simulate.model(drilled).query.filters
+  |> should.equal([
+    HasUnit(
+      "TFT19_Ezreal",
+      two_stars,
+      item_count,
+      [
+        "TFT_Item_InfinityEdge",
+        item,
+      ],
+      ["TFT_Item_GuinsoosRageblade"],
+    ),
+  ])
 
   let multi =
     bound
@@ -364,6 +389,8 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
       |> query.and(query.text("Items anywhere on board")),
   )
   |> should.be_true
+  list.last(simulate.model(simulate.message(multi, drill)).query.filters)
+  |> should.equal(Ok(HasItem(item, None)))
 }
 
 pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {

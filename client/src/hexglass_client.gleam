@@ -1446,10 +1446,25 @@ fn filters_for_drill_down(
         HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], []),
       )
     ByItem ->
-      append(HasItem(
-        entity_id,
-        explorer_query.single_unit_filter_id(query.filters),
-      ))
+      case explorer_query.single_unit_filter_id(query.filters) {
+        None -> append(HasItem(entity_id, None))
+        Some(holder) ->
+          list.map(query.filters, fn(filter) {
+            case filter {
+              HasUnit(unit_id, stars, item_count, required, excluded)
+                if unit_id == holder
+              ->
+                HasUnit(
+                  unit_id,
+                  stars,
+                  item_count,
+                  merge_required_items(required, [entity_id]),
+                  excluded,
+                )
+              _ -> filter
+            }
+          })
+      }
     ByTrait ->
       append(case string.split(entity_id, ":") {
         [trait_id, tier_str] ->
