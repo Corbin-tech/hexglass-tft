@@ -14,6 +14,7 @@ Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME 
 ## 2026-12-03 CI Baseline Maintenance
 - Aligned the CI and release workflows on Gleam 1.15.0, pinned CI rebar3 for BEAM dependencies, and formatted the shared, server, and client packages.
 - Restored the Windows Tauri resource icon at the default `desktop/src-tauri/icons/icon.ico` path.
+- Pinned rebar3 in the release workflow and covered canonical tank and utility item IDs and seven-cost frontline units in the comp stats tests.
 
 ## 2026-12-03 Explorer P0 — Server Startup
 - Restored `MetaComp` construction in `server/src/db/comps_sql.gleam`: tank and utility BiS use observed gear on the selected holder, with empty fields for cohorts without qualifying observations. `server/test/comps_sql_test.gleam` covers both populated and empty cohorts.

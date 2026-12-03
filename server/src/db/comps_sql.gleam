@@ -14,6 +14,7 @@ import hexglass/domain.{
   CompsResponse, MetaComp,
 }
 import hexglass/stats
+import hexglass/unit_intel
 import ingest/cdragon.{type Catalog}
 import sqlight.{type Connection, type Error}
 
@@ -280,7 +281,10 @@ fn build_meta_comp(
       catalog,
     )
   let frontline_ids =
-    collab_solver.set19_collab_pool()
+    list.append(
+      unit_intel.seven_cost_roster(),
+      collab_solver.set19_collab_pool(),
+    )
     |> list.filter(fn(unit) { unit.role == collab_solver.Frontline })
     |> list.map(fn(unit) { string.lowercase(unit.unit_id) })
   let tank_rows =
@@ -350,7 +354,8 @@ fn is_tank_item(item_id: String) -> Bool {
     | "TFT_Item_Redemption"
     | "TFT_Item_BrambleVest"
     | "TFT_Item_DragonsClaw"
-    | "TFT_Item_SteadfastHeart" -> True
+    | "TFT_Item_SteadfastHeart"
+    | "TFT_Item_NightHarvester" -> True
     _ -> False
   }
 }
@@ -360,8 +365,10 @@ fn is_utility_item(item_id: String) -> Bool {
     "TFT_Item_SunfireCape"
     | "TFT_Item_Morellonomicon"
     | "TFT_Item_RedBuff"
+    | "TFT_Item_RapidFireCannon"
     | "TFT_Item_LastWhisper"
     | "TFT_Item_Evenshroud"
+    | "TFT_Item_SpectralGauntlet"
     | "TFT_Item_IonicSpark"
     | "TFT_Item_StatikkShiv" -> True
     _ -> False
