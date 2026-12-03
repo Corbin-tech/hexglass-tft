@@ -56,10 +56,13 @@ export function save_pref(key, value) {
   }
   try {
     const limit = maxLenFor(key);
-    const clean = String(value ?? "")
+    const sanitized = String(value ?? "")
       .replace(/[\u0000-\u001F\u007F]/g, "")
-      .trim()
-      .slice(0, limit);
+      .trim();
+    const clean =
+      key === "hexglass_explorer_filters" && sanitized.length > limit
+        ? sanitized.slice(0, Math.max(0, sanitized.lastIndexOf(" ", limit)))
+        : sanitized.slice(0, limit);
     if (clean.length > 0) {
       window.localStorage.setItem(key, clean);
     } else {
