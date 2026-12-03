@@ -69,16 +69,19 @@ pub fn compile(query: ExplorerQuery) -> CompiledQuery {
       [],
     )
     ByItem -> {
-      let #(holder_clause, holder_params) = case
+      let #(item_source, holder_params) = case
         explorer_query.single_unit_filter_id(query.filters)
       {
-        Some(unit_id) -> #(" AND unit_id = ?", [sqlight.text(unit_id)])
-        None -> #("", [])
+        Some(unit_id) -> holder_item_source(unit_id, query.filters)
+        None -> #(
+          "FROM match_unit_items
+           WHERE (match_id, puuid) IN (SELECT match_id, puuid FROM filtered)",
+          [],
+        )
       }
       #("JOIN (
            SELECT DISTINCT match_id, puuid, item_id
-           FROM match_unit_items
-           WHERE (match_id, puuid) IN (SELECT match_id, puuid FROM filtered)" <> holder_clause <> "
+           " <> item_source <> "
          ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.item_id", holder_params)
     }
     ByTrait -> #(
@@ -91,29 +94,31 @@ pub fn compile(query: ExplorerQuery) -> CompiledQuery {
       "p.augment_id",
       [],
     )
-    ByCarryTrio(unit_id) -> #(
-      "JOIN (
-         SELECT
-           match_id,
-           puuid,
-           MAX(CASE WHEN rn = 1 THEN item_id END) || '+' ||
-           MAX(CASE WHEN rn = 2 THEN item_id END) || '+' ||
-           MAX(CASE WHEN rn = 3 THEN item_id END) AS trio
+    ByCarryTrio(unit_id) -> {
+      let #(item_source, holder_params) =
+        holder_item_source(unit_id, query.filters)
+      #("JOIN (
+         SELECT DISTINCT match_id, puuid, trio
          FROM (
            SELECT
              match_id,
              puuid,
-             item_id,
-             ROW_NUMBER() OVER (PARTITION BY match_id, puuid ORDER BY item_id ASC, slot_idx ASC) AS rn
-           FROM match_unit_items
-           WHERE unit_id = ?
-         ) ranked
-         GROUP BY match_id, puuid
-         HAVING COUNT(*) = 3
-       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid",
-      "p.trio",
-      [sqlight.text(unit_id)],
-    )
+             MAX(CASE WHEN rn = 1 THEN item_id END) || '+' ||
+             MAX(CASE WHEN rn = 2 THEN item_id END) || '+' ||
+             MAX(CASE WHEN rn = 3 THEN item_id END) AS trio
+           FROM (
+             SELECT match_id, puuid, unit_id, unit_idx, item_id,
+               ROW_NUMBER() OVER (
+                 PARTITION BY match_id, puuid, unit_id, unit_idx
+                 ORDER BY item_id, slot_idx
+               ) AS rn
+             " <> item_source <> "
+           ) ranked
+           GROUP BY match_id, puuid, unit_id, unit_idx
+           HAVING COUNT(*) = 3
+         ) builds
+       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.trio", holder_params)
+    }
   }
 
   let order_by_sql = sort_column_to_sql(query.sort_by)
@@ -256,57 +261,111 @@ fn sort_column_to_sql(sort: SortColumn) -> String {
   }
 }
 
+const same_unit_instance = "i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id AND i.unit_idx = u.unit_idx"
+
+fn holder_item_source(
+  unit_id: String,
+  filters: List(ExplorerFilter),
+) -> #(String, List(Value)) {
+  let #(constraints, params) = case
+    explorer_query.single_unit_filter_id(filters)
+  {
+    Some(id) if id == unit_id ->
+      case
+        list.find(filters, fn(filter) {
+          case filter {
+            HasUnit(_, ..) -> True
+            _ -> False
+          }
+        })
+      {
+        Ok(HasUnit(_, stars, item_count, required, excluded)) ->
+          unit_constraints(stars, item_count, required, excluded)
+        _ -> #([], [])
+      }
+    _ -> #([], [])
+  }
+  let unit_match = case constraints {
+    [] -> ""
+    _ -> " AND " <> string.join(constraints, " AND ")
+  }
+  #("FROM match_unit_items i
+     WHERE (i.match_id, i.puuid) IN (SELECT match_id, puuid FROM filtered)
+       AND i.unit_id = ?
+       AND EXISTS (SELECT 1 FROM match_units u WHERE " <> same_unit_instance <> unit_match <> ")", [
+    sqlight.text(unit_id),
+    ..params
+  ])
+}
+
+fn unit_constraints(
+  stars: domain.IntBounds,
+  item_count: domain.IntBounds,
+  required_items: List(String),
+  excluded_items: List(String),
+) -> #(List(String), List(Value)) {
+  let #(unit_conds, unit_params) = #([], [])
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.star_level >=", stars.min)
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.star_level <=", stars.max)
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.item_count >=", item_count.min)
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.item_count <=", item_count.max)
+
+  let #(req_clauses, req_params) =
+    list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
+      let #(cs, ps) = acc
+      let count = list.count(required_items, fn(item) { item == item_id })
+      #(
+        list.append(cs, [
+          "(SELECT COUNT(*) FROM match_unit_items i WHERE "
+          <> same_unit_instance
+          <> " AND i.item_id = ?) >= ?",
+        ]),
+        list.append(ps, [
+          sqlight.text(item_id),
+          sqlight.int(count),
+        ]),
+      )
+    })
+
+  let #(exc_clauses, exc_params) =
+    list.fold(excluded_items, #([], []), fn(acc, item_id) {
+      let #(cs, ps) = acc
+      #(
+        list.append(cs, [
+          "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE "
+          <> same_unit_instance
+          <> " AND i.item_id = ?)",
+        ]),
+        list.append(ps, [sqlight.text(item_id)]),
+      )
+    })
+
+  let all_clauses = list.flatten([unit_conds, req_clauses, exc_clauses])
+  let all_params = list.flatten([unit_params, req_params, exc_params])
+  #(all_clauses, all_params)
+}
+
 fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
   case filter {
     HasUnit(unit_id, stars, item_count, required_items, excluded_items) -> {
-      let #(unit_conds, unit_params) = #(
-        ["u.match_id = m.match_id", "u.puuid = m.puuid", "u.unit_id = ?"],
-        [sqlight.text(unit_id)],
-      )
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.star_level >=", stars.min)
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.star_level <=", stars.max)
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.item_count >=", item_count.min)
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.item_count <=", item_count.max)
-
-      let base_exists =
+      let #(constraints, params) =
+        unit_constraints(stars, item_count, required_items, excluded_items)
+      let conditions = [
+        "u.match_id = m.match_id",
+        "u.puuid = m.puuid",
+        "u.unit_id = ?",
+        ..constraints
+      ]
+      #(
         "EXISTS (SELECT 1 FROM match_units u WHERE "
-        <> string.join(unit_conds, " AND ")
-        <> ")"
-
-      let #(req_clauses, req_params) =
-        list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
-          let #(cs, ps) = acc
-          let count = list.count(required_items, fn(item) { item == item_id })
-          #(
-            list.append(cs, [
-              "(SELECT COUNT(*) FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?) >= ?",
-            ]),
-            list.append(ps, [
-              sqlight.text(unit_id),
-              sqlight.text(item_id),
-              sqlight.int(count),
-            ]),
-          )
-        })
-
-      let #(exc_clauses, exc_params) =
-        list.fold(excluded_items, #([], []), fn(acc, item_id) {
-          let #(cs, ps) = acc
-          #(
-            list.append(cs, [
-              "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?)",
-            ]),
-            list.append(ps, [sqlight.text(unit_id), sqlight.text(item_id)]),
-          )
-        })
-
-      let all_clauses = list.flatten([[base_exists], req_clauses, exc_clauses])
-      let all_params = list.flatten([unit_params, req_params, exc_params])
-      #("(" <> string.join(all_clauses, " AND ") <> ")", all_params)
+          <> string.join(conditions, " AND ")
+          <> ")",
+        [sqlight.text(unit_id), ..params],
+      )
     }
 
     ExcludeUnit(unit_id) -> #(

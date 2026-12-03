@@ -125,9 +125,12 @@ fn insert_synced_match(
   ))
 
   use _ <- result.try(
-    list.try_each(m.units, fn(u) {
+    m.units
+    |> list.index_map(fn(unit, unit_idx) { #(unit, unit_idx) })
+    |> list.try_each(fn(pair) {
+      let #(u, unit_idx) = pair
       use _ <- result.try(sqlight.query(
-        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
         on: conn,
         with: [
           sqlight.text(m.match_id),
@@ -135,6 +138,7 @@ fn insert_synced_match(
           sqlight.text(u.unit_id),
           sqlight.int(u.star_level),
           sqlight.int(list.length(u.items)),
+          sqlight.int(unit_idx),
         ],
         expecting: decode.dynamic,
       ))
@@ -144,7 +148,7 @@ fn insert_synced_match(
       |> list.try_each(fn(pair) {
         let #(item_id, slot_idx) = pair
         sqlight.query(
-          "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES (?, ?, ?, ?, ?)",
+          "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
           on: conn,
           with: [
             sqlight.text(m.match_id),
@@ -152,6 +156,7 @@ fn insert_synced_match(
             sqlight.text(u.unit_id),
             sqlight.text(item_id),
             sqlight.int(slot_idx),
+            sqlight.int(unit_idx),
           ],
           expecting: decode.dynamic,
         )

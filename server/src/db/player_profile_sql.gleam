@@ -108,11 +108,12 @@ fn load_match_units(
   let dec = {
     use unit_id <- decode.field(0, decode.string)
     use star_level <- decode.field(1, decode.int)
-    decode.success(#(unit_id, star_level))
+    use unit_idx <- decode.field(2, decode.int)
+    decode.success(#(unit_id, star_level, unit_idx))
   }
   case
     sqlight.query(
-      "SELECT unit_id, star_level FROM match_units
+      "SELECT unit_id, star_level, unit_idx FROM match_units
        WHERE match_id = ? AND puuid = ?
        ORDER BY star_level DESC, item_count DESC, unit_id ASC",
       on: conn,
@@ -122,9 +123,9 @@ fn load_match_units(
   {
     Ok(rows) ->
       list.map(rows, fn(r) {
-        let #(unit_id, star_level) = r
+        let #(unit_id, star_level, unit_idx) = r
         let #(name, cost) = lookup_unit_meta(unit_id)
-        let items = load_unit_items(conn, match_id, puuid, unit_id)
+        let items = load_unit_items(conn, match_id, puuid, unit_id, unit_idx)
         MatchHistoryUnit(unit_id:, name:, cost:, star_level:, items:)
       })
     Error(_) -> []
@@ -136,18 +137,20 @@ fn load_unit_items(
   match_id: String,
   puuid: String,
   unit_id: String,
+  unit_idx: Int,
 ) -> List(String) {
   let dec = decode.at([0], decode.string)
   case
     sqlight.query(
       "SELECT item_id FROM match_unit_items
-       WHERE match_id = ? AND puuid = ? AND unit_id = ?
+       WHERE match_id = ? AND puuid = ? AND unit_id = ? AND unit_idx = ?
        ORDER BY slot_idx ASC",
       on: conn,
       with: [
         sqlight.text(match_id),
         sqlight.text(puuid),
         sqlight.text(unit_id),
+        sqlight.int(unit_idx),
       ],
       expecting: dec,
     )

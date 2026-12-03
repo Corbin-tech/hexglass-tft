@@ -3,6 +3,11 @@
 Updated: 2026-12-03
 Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
 
+## 2026-12-03 Unit Instance IDs
+- Riot ingest, group import, and demo seed persist zero-based board unit positions; group NDJSON already preserves position through its ordered units array.
+- Explorer unit filters, holder Items and Builds, comp BiS trios, and player match history use per-copy item ownership. Explorer counts each board once per item or identical build; Builds still requires exactly three equipped items.
+- Startup upgrades existing databases in place. Legacy rows default to `unit_idx = 0`; if a historical board had multiple copies of the same champion, their original item ownership cannot be recovered from those rows.
+
 ## 2026-12-03 Explorer Step 2 — Holder and Builds
 - Explorer Items binds to the holder when there is exactly one positive unit filter; the caption and item drill-down reflect that scope. Both holder-bound and board-wide item stats count each board once per distinct item.
 - The workspace and HUD expose three-item Builds for one positive unit filter. Unit changes retarget Builds; removing or adding a second unit switches to Items. Browser preferences and bookmarks restore the holder from the saved filters.

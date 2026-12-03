@@ -1,3 +1,5 @@
+import gleam/dynamic/decode
+import gleam/result
 import sqlight.{type Connection, type Error}
 
 pub const schema_sql = "
@@ -21,7 +23,8 @@ CREATE TABLE IF NOT EXISTS match_units (
   puuid      TEXT NOT NULL,
   unit_id    TEXT NOT NULL,
   star_level INTEGER NOT NULL,
-  item_count INTEGER NOT NULL
+  item_count INTEGER NOT NULL,
+  unit_idx   INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS match_unit_items (
@@ -29,7 +32,8 @@ CREATE TABLE IF NOT EXISTS match_unit_items (
   puuid    TEXT NOT NULL,
   unit_id  TEXT NOT NULL,
   item_id  TEXT NOT NULL,
-  slot_idx INTEGER NOT NULL DEFAULT 0
+  slot_idx INTEGER NOT NULL DEFAULT 0,
+  unit_idx INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS match_traits (
@@ -89,5 +93,37 @@ CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puui
 "
 
 pub fn up(conn: Connection) -> Result(Nil, Error) {
-  sqlight.exec(schema_sql, conn)
+  use _ <- result.try(sqlight.exec(schema_sql, conn))
+  use _ <- result.try(ensure_unit_idx(
+    conn,
+    "match_units",
+    "ALTER TABLE match_units ADD COLUMN unit_idx INTEGER NOT NULL DEFAULT 0",
+  ))
+  use _ <- result.try(ensure_unit_idx(
+    conn,
+    "match_unit_items",
+    "ALTER TABLE match_unit_items ADD COLUMN unit_idx INTEGER NOT NULL DEFAULT 0",
+  ))
+  sqlight.exec(
+    "CREATE INDEX IF NOT EXISTS idx_items_unit_instance
+     ON match_unit_items(match_id, puuid, unit_id, unit_idx, item_id)",
+    conn,
+  )
+}
+
+fn ensure_unit_idx(
+  conn: Connection,
+  table: String,
+  alter: String,
+) -> Result(Nil, Error) {
+  use columns <- result.try(sqlight.query(
+    "SELECT name FROM pragma_table_info(?) WHERE name = 'unit_idx'",
+    on: conn,
+    with: [sqlight.text(table)],
+    expecting: decode.at([0], decode.string),
+  ))
+  case columns {
+    [] -> sqlight.exec(alter, conn)
+    _ -> Ok(Nil)
+  }
 }

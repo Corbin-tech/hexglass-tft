@@ -48,6 +48,7 @@ type ItemRow {
     unit_id: String,
     item_id: String,
     placement: Int,
+    unit_idx: Int,
   )
 }
 
@@ -140,7 +141,7 @@ pub fn list_comps(
       ))
 
       let item_sql =
-        "SELECT i.match_id, i.puuid, i.unit_id, i.item_id, m.placement "
+        "SELECT i.match_id, i.puuid, i.unit_id, i.item_id, m.placement, i.unit_idx "
         <> "FROM match_unit_items i JOIN matches m ON m.match_id = i.match_id AND m.puuid = i.puuid "
         <> where_sql
       let item_dec = {
@@ -149,12 +150,14 @@ pub fn list_comps(
         use unit_id <- decode.field(2, decode.string)
         use item_id <- decode.field(3, decode.string)
         use placement <- decode.field(4, decode.int)
+        use unit_idx <- decode.field(5, decode.int)
         decode.success(ItemRow(
           match_id:,
           puuid:,
           unit_id:,
           item_id:,
           placement:,
+          unit_idx:,
         ))
       }
       use item_rows <- result.try(sqlight.query(
@@ -483,9 +486,10 @@ fn aggregate_bis_items(
     })
     |> dict.from_list
 
-  // Group equipped items by (match_id, puuid) to evaluate 3-item paired trios
   let per_game_sets =
-    list.group(item_rows, fn(i) { i.match_id <> "|" <> i.puuid })
+    list.group(item_rows, fn(i) {
+      #(i.match_id, i.puuid, i.unit_id, i.unit_idx)
+    })
     |> dict.values
     |> list.filter_map(fn(rows) {
       let ids =

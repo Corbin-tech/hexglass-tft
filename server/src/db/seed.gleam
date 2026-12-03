@@ -257,11 +257,13 @@ fn insert_board_match(
     ],
     expecting: decode.dynamic,
   ))
+  let indexed_units =
+    list.index_map(board_units, fn(u, idx) { #(u.0, u.1, u.2, idx) })
   use _ <- result.try(
-    list.try_each(board_units, fn(u) {
-      let #(uid, stars, icount) = u
+    list.try_each(indexed_units, fn(u) {
+      let #(uid, stars, icount, unit_idx) = u
       sqlight.query(
-        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
         on: conn,
         with: [
           sqlight.text(match_id),
@@ -269,30 +271,34 @@ fn insert_board_match(
           sqlight.text(uid),
           sqlight.int(stars),
           sqlight.int(icount),
+          sqlight.int(unit_idx),
         ],
         expecting: decode.dynamic,
       )
       |> result.replace(Nil)
     }),
   )
-  use _ <- result.try(
-    list.index_map(carry_items, fn(item_id, slot) { #(item_id, slot) })
-    |> list.try_each(fn(pair) {
-      sqlight.query(
-        "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES (?, ?, ?, ?, ?)",
-        on: conn,
-        with: [
-          sqlight.text(match_id),
-          sqlight.text(puuid),
-          sqlight.text(carry_id),
-          sqlight.text(pair.0),
-          sqlight.int(pair.1),
-        ],
-        expecting: decode.dynamic,
-      )
-      |> result.replace(Nil)
-    }),
-  )
+  use _ <- result.try(case list.find(indexed_units, fn(u) { u.0 == carry_id }) {
+    Ok(unit) ->
+      list.index_map(carry_items, fn(item_id, slot) { #(item_id, slot) })
+      |> list.try_each(fn(pair) {
+        sqlight.query(
+          "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
+          on: conn,
+          with: [
+            sqlight.text(match_id),
+            sqlight.text(puuid),
+            sqlight.text(carry_id),
+            sqlight.text(pair.0),
+            sqlight.int(pair.1),
+            sqlight.int(unit.3),
+          ],
+          expecting: decode.dynamic,
+        )
+        |> result.replace(Nil)
+      })
+    Error(_) -> Ok(Nil)
+  })
   list.try_each(traits, fn(tr) {
     let #(tid, tier_level) = tr
     sqlight.query(

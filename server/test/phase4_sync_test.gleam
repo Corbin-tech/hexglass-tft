@@ -1,10 +1,11 @@
 import db/duckdb_adapter.{DuckDbBackend, SqliteBackend}
 import db/explorer_sql
 import db/migrate
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByAugment, ExplorerQuery, GroupSynced, SortByDelta,
+  AllRanks, ByAugment, ByCarryTrio, ExplorerQuery, GroupSynced, HasUnit,
+  IntBounds, SortByDelta,
 }
 import sqlight
 import sync/group_sync.{AnonymizedMatch, SyncedAugment, SyncedTrait, SyncedUnit}
@@ -25,7 +26,10 @@ pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
         rank_tier: 3,
         placement: 1,
         played_at: 1_795_720_000,
-        units: [SyncedUnit("ahri", 2, ["shojin", "rabadons", "nashors"])],
+        units: [
+          SyncedUnit("ahri", 2, ["shojin", "rabadons", "nashors"]),
+          SyncedUnit("ahri", 1, ["bt"]),
+        ],
         traits: [SyncedTrait("arcanist", 4)],
         augments: [
           SyncedAugment("2-1", "pandoras", True),
@@ -63,4 +67,19 @@ pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
     duckdb_adapter.execute(DuckDbBackend(conn), query)
   sqlite_resp |> should.equal(duckdb_resp)
   sqlite_resp.baseline_games |> should.equal(1)
+
+  let two = IntBounds(Some(2), Some(2))
+  let assert Ok(builds) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        ..query,
+        filters: [
+          HasUnit("ahri", two, IntBounds(None, None), [], ["bt"]),
+        ],
+        pivot: ByCarryTrio("ahri"),
+      ),
+    )
+  let assert [trio] = builds.rows
+  trio.entity_id |> should.equal("nashors+rabadons+shojin")
 }

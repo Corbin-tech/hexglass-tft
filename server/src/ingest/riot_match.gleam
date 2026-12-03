@@ -132,9 +132,9 @@ fn insert_participant(
   scope: DataScope,
   participant: RiotParticipant,
 ) -> Result(Nil, Error) {
-  use _ <- result.try(sqlight.query(
+  use inserted <- result.try(sqlight.query(
     "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)",
+     VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING match_id",
     on: conn,
     with: [
       sqlight.text(match_id),
@@ -145,13 +145,27 @@ fn insert_participant(
       sqlight.text(domain.scope_to_string(scope)),
       sqlight.int(played_at),
     ],
-    expecting: decode.dynamic,
+    expecting: decode.at([0], decode.string),
   ))
 
+  case inserted {
+    [] -> Ok(Nil)
+    _ -> insert_board(conn, match_id, participant)
+  }
+}
+
+fn insert_board(
+  conn: Connection,
+  match_id: String,
+  participant: RiotParticipant,
+) -> Result(Nil, Error) {
   use _ <- result.try(
-    list.try_each(participant.units, fn(u) {
+    participant.units
+    |> list.index_map(fn(unit, unit_idx) { #(unit, unit_idx) })
+    |> list.try_each(fn(pair) {
+      let #(u, unit_idx) = pair
       use _ <- result.try(sqlight.query(
-        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
         on: conn,
         with: [
           sqlight.text(match_id),
@@ -159,6 +173,7 @@ fn insert_participant(
           sqlight.text(u.character_id),
           sqlight.int(u.tier),
           sqlight.int(list.length(u.item_names)),
+          sqlight.int(unit_idx),
         ],
         expecting: decode.dynamic,
       ))
@@ -168,7 +183,7 @@ fn insert_participant(
       |> list.try_each(fn(pair) {
         let #(item_id, slot_idx) = pair
         sqlight.query(
-          "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES (?, ?, ?, ?, ?)",
+          "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
           on: conn,
           with: [
             sqlight.text(match_id),
@@ -176,6 +191,7 @@ fn insert_participant(
             sqlight.text(u.character_id),
             sqlight.text(item_id),
             sqlight.int(slot_idx),
+            sqlight.int(unit_idx),
           ],
           expecting: decode.dynamic,
         )
