@@ -68,23 +68,19 @@ pub fn compile(query: ExplorerQuery) -> CompiledQuery {
       "p.unit_id",
       [],
     )
-    ByItem ->
-      case explorer_query.single_unit_filter_id(query.filters) {
-        Some(unit_id) -> #(
-          "JOIN (
-             SELECT DISTINCT match_id, puuid, unit_id, item_id FROM match_unit_items
-           ) p ON p.match_id = f.match_id AND p.puuid = f.puuid AND p.unit_id = ?",
-          "p.item_id",
-          [sqlight.text(unit_id)],
-        )
-        None -> #(
-          "JOIN (
-             SELECT DISTINCT match_id, puuid, item_id FROM match_unit_items
-           ) p ON p.match_id = f.match_id AND p.puuid = f.puuid",
-          "p.item_id",
-          [],
-        )
+    ByItem -> {
+      let #(holder_clause, holder_params) = case
+        explorer_query.single_unit_filter_id(query.filters)
+      {
+        Some(unit_id) -> #(" AND unit_id = ?", [sqlight.text(unit_id)])
+        None -> #("", [])
       }
+      #("JOIN (
+           SELECT DISTINCT match_id, puuid, item_id
+           FROM match_unit_items
+           WHERE (match_id, puuid) IN (SELECT match_id, puuid FROM filtered)" <> holder_clause <> "
+         ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.item_id", holder_params)
+    }
     ByTrait -> #(
       "JOIN match_traits p ON p.match_id = f.match_id AND p.puuid = f.puuid",
       "p.trait_id || ':' || p.tier_level",
