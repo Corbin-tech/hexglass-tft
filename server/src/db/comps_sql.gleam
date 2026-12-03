@@ -486,7 +486,7 @@ fn aggregate_bis_items(
     })
     |> dict.from_list
 
-  let per_game_sets =
+  let board_trios =
     list.group(item_rows, fn(i) {
       #(i.match_id, i.puuid, i.unit_id, i.unit_idx)
     })
@@ -498,20 +498,22 @@ fn aggregate_bis_items(
         |> list.unique
         |> list.sort(string.compare)
       case list.length(ids) >= 3, rows {
-        True, [first, ..] -> Ok(#(list.take(ids, 3), first.placement))
+        True, [first, ..] ->
+          Ok(#(list.take(ids, 3), first.match_id, first.puuid, first.placement))
         _, _ -> Error(Nil)
       }
     })
+    |> list.unique
 
   let trio_groups =
-    list.group(per_game_sets, fn(pair) { string.join(pair.0, "|") })
+    list.group(board_trios, fn(trio) { trio.0 })
     |> dict.to_list
     |> list.filter_map(fn(entry) {
       let #(_key, games) = entry
       case games {
-        [#(ids, _), ..] -> {
+        [#(ids, _, _, _), ..] -> {
           let n = list.length(games)
-          let sum_place = list.fold(games, 0, fn(acc, g) { acc + g.1 })
+          let sum_place = list.fold(games, 0, fn(acc, g) { acc + g.3 })
           let avg_place = int.to_float(sum_place) /. int.to_float(n)
           let paired_delta = stats.placement_delta(avg_place, comp_avg_place)
           let synergy_bonus = paired_synergy_bonus(ids)
