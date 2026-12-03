@@ -489,7 +489,11 @@ pub fn meta_comp_decoder() -> Decoder(MetaComp) {
     [],
     decode.list(bis_item_stat_decoder()),
   )
-  use utility_holder <- decode.optional_field("utility_holder", "", decode.string)
+  use utility_holder <- decode.optional_field(
+    "utility_holder",
+    "",
+    decode.string,
+  )
   decode.success(MetaComp(
     comp_id:,
     name:,

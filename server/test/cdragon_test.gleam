@@ -5,8 +5,7 @@ import gleeunit/should
 import ingest/cdragon.{Gold, Prismatic, Silver}
 import sqlight
 
-const mini_json =
-  "
+const mini_json = "
 {
   \"champions\": [
     {\"apiName\": \"TFT18_Ahri\", \"name\": \"Ahri\", \"cost\": 4, \"icon\": \"ahri.tex\"}

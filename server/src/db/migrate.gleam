@@ -1,7 +1,6 @@
 import sqlight.{type Connection, type Error}
 
-pub const schema_sql =
-  "
+pub const schema_sql = "
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = ON;

@@ -3,6 +3,10 @@
 Updated: 2026-12-03
 Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
 
+## 2026-12-03 CI Baseline Maintenance
+- Aligned the CI and release workflows on Gleam 1.15.0, pinned CI rebar3 for BEAM dependencies, and formatted the shared, server, and client packages.
+- Restored the Windows Tauri resource icon at the default `desktop/src-tauri/icons/icon.ico` path.
+
 ## 2026-12-03 Explorer P0 — Server Startup
 - Restored `MetaComp` construction in `server/src/db/comps_sql.gleam`: tank and utility BiS use observed gear on the selected holder, with empty fields for cohorts without qualifying observations. `server/test/comps_sql_test.gleam` covers both populated and empty cohorts.
 - Explorer DSL resolves typed filters against the picker catalog, preserves canonical ID spelling in saved queries, and reports unresolved tokens in both views. Coverage lives in `client/test/explorer_sim_test.gleam` and `shared/test/hexglass_shared_test.gleam`.
