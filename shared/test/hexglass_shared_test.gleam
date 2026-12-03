@@ -2,11 +2,13 @@ import gleam/float
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleeunit
 import gleeunit/should
 import hexglass/augment_tiers
 import hexglass/codec
 import hexglass/collab_solver
+import hexglass/comp_roles
 import hexglass/domain.{
   ByCarryTrio, DiamondPlus, ExcludeAugment, ExcludeItem, ExcludeTrait,
   ExcludeUnit, ExplorerQuery, ExplorerResponse, HasAugment, HasItem, HasTrait,
@@ -15,8 +17,11 @@ import hexglass/domain.{
 }
 import hexglass/player_review
 import hexglass/query_parser
+import hexglass/riot_ids
+import hexglass/set19_catalog
 import hexglass/stats
 import hexglass/study_group
+import hexglass/unit_intel
 
 pub fn main() {
   gleeunit.main()
@@ -121,6 +126,8 @@ pub fn codec_roundtrip_test() {
         72.2,
         22.2,
         15.0,
+        0.42,
+        4.06,
       ),
     ])
   let resp_json = codec.encode_explorer_response(resp) |> json.to_string
@@ -143,10 +150,13 @@ pub fn codec_roundtrip_test() {
 }
 
 pub fn comp_tier_scoring_and_codec_test() {
-  stats.assign_comp_tier(3.5, 68.0, 12) |> should.equal(domain.TierS)
-  stats.assign_comp_tier(4.1, 54.0, 12) |> should.equal(domain.TierA)
-  stats.assign_comp_tier(4.5, 44.0, 12) |> should.equal(domain.TierB)
-  stats.assign_comp_tier(5.1, 30.0, 12) |> should.equal(domain.TierC)
+  stats.assign_comp_tier(3.5, 68.0, 25) |> should.equal(domain.TierS)
+  stats.assign_comp_tier(4.1, 54.0, 25) |> should.equal(domain.TierA)
+  stats.assign_comp_tier(4.5, 44.0, 25) |> should.equal(domain.TierB)
+  stats.assign_comp_tier(5.1, 30.0, 25) |> should.equal(domain.TierC)
+  // T-094: below n = 20 a comp can never be S or A, however strong.
+  stats.assign_comp_tier(2.0, 100.0, 4) |> should.equal(domain.TierB)
+  stats.assign_comp_tier(3.5, 68.0, 19) |> should.equal(domain.TierB)
   stats.assign_comp_tier(2.0, 100.0, 2) |> should.equal(domain.TierC)
 
   let comps_resp =
@@ -173,6 +183,9 @@ pub fn comp_tier_scoring_and_codec_test() {
         ],
         units: [
           domain.CompUnit(
+            star_target: 0,
+            is_tank: False,
+            role: "",
             unit_id: "TFT18_Ahri",
             display_name: "Ahri",
             icon_path: "assets/ahri.png",
@@ -194,12 +207,40 @@ pub fn comp_tier_scoring_and_codec_test() {
         tank_bis: [],
         utility_items: [],
         utility_holder: "Neeko",
+        thiefs_gloves: Some(domain.ItemInsight(
+          item_id: "TFT_Item_ThiefsGloves",
+          holder_id: "TFT19_Ziggs",
+          holder_name: "Ziggs",
+          sample_size: 12,
+          avg_place: 3.5,
+          delta: -0.5,
+        )),
+        force_conditions: ["UNCONTESTED", "NEEDS 4-COST HIT @ 4-2"],
       ),
     ])
 
   let encoded = codec.encode_comps_response(comps_resp) |> json.to_string
   let assert Ok(decoded) = json.parse(encoded, codec.comps_response_decoder())
   decoded |> should.equal(comps_resp)
+
+  let guide =
+    domain.CompGuide(
+      comp_id: "TFT19_KDA::TFT19_Ahri",
+      archetype: domain.Fast8,
+      tempo_window: "Roll 4-2 @ Lvl 8",
+      starting_board: ["Lillia", "Seraphine"],
+      item_holder: "Seraphine",
+      item_priority: ["Tear of the Goddess", "Needlessly Large Rod"],
+      tips: ["Stage 2: Slam Shojin on Seraphine."],
+      unlock_notes: ["Seraphine (2-cost): Cast 12 spells."],
+      opener_tips: ["Best Opener: 3 K/DA + 2 Bodyguard."],
+      holder_chains: ["Seraphine (2g) -> Ahri (4g)."],
+      max_cap_tips: ["Level 9: Add K/DA Akali."],
+    )
+  let guide_json = codec.encode_comp_guide(guide) |> json.to_string
+  let assert Ok(guide_decoded) =
+    json.parse(guide_json, codec.comp_guide_decoder())
+  guide_decoded |> should.equal(guide)
 }
 
 pub fn player_review_climb_and_most_played_test() {
@@ -296,4 +337,518 @@ pub fn set19_trait_breakpoints_test() {
   // K/DA & Pentakill require 3
   collab_solver.active_breakpoint("K/DA", 2) |> should.equal(0)
   collab_solver.active_breakpoint("K/DA", 3) |> should.equal(3)
+}
+
+pub fn set19_catalog_and_game_modes_test() {
+  domain.game_mode_to_queue_id(domain.RankedMode) |> should.equal(Some(1100))
+  domain.game_mode_to_queue_id(domain.NormalMode) |> should.equal(Some(1090))
+  domain.game_mode_to_queue_id(domain.DoubleUpMode) |> should.equal(Some(1160))
+  domain.game_mode_to_queue_id(domain.AllModes) |> should.equal(None)
+  domain.game_mode_from_string("double_up") |> should.equal(domain.DoubleUpMode)
+
+  list.length(set19_catalog.base_components()) |> should.equal(10)
+  list.length(set19_catalog.regular_items()) |> should.equal(36)
+  list.length(set19_catalog.artifact_items()) |> should.equal(32)
+  list.length(set19_catalog.radiant_items()) |> should.equal(36)
+
+  set19_catalog.classify_item(
+    "TFT5_Item_SpearOfShojinRadiant",
+    "Radiant Spear of Shojin",
+  )
+  |> should.equal(set19_catalog.RadiantItem)
+  set19_catalog.classify_item(
+    "TFT4_Item_OrnnZhonyasParadox",
+    "Zhonya's Paradox",
+  )
+  |> should.equal(set19_catalog.ArtifactItem)
+  set19_catalog.classify_item("TFT_Item_BFSword", "B.F. Sword")
+  |> should.equal(set19_catalog.ComponentItem)
+
+  set19_catalog.trait_tier_for_count("K/DA", 2)
+  |> should.equal(set19_catalog.TraitInactive)
+  set19_catalog.trait_tier_for_count("K/DA", 3)
+  |> should.equal(set19_catalog.TraitBronze)
+  set19_catalog.trait_tier_for_count("K/DA", 7)
+  |> should.equal(set19_catalog.TraitGold)
+  // K/DA has 7 live tiers (3/5/7/10/13/15/21): 10 is Gold, 21 is Prismatic.
+  set19_catalog.trait_tier_for_count("K/DA", 10)
+  |> should.equal(set19_catalog.TraitGold)
+  set19_catalog.trait_tier_for_count("K/DA", 21)
+  |> should.equal(set19_catalog.TraitPrismatic)
+
+  case set19_catalog.lookup_unlock_condition("Seraphine") {
+    Some(_) -> should.be_true(True)
+    None -> should.be_true(False)
+  }
+}
+
+/// Wilson score interval (ADVANCED_STATS.md §5.1) — verified reference numbers.
+/// z = 1.96; 12/30 -> [0.246, 0.577]; 3/8 -> [0.137, 0.694];
+/// 57/100 -> [0.472, 0.663]; 120/200 -> [0.531, 0.665].
+pub fn wilson_interval_verified_numbers_test() {
+  let #(lo, hi) = stats.wilson_interval(12, 30)
+  float.loosely_equals(lo, 0.246, tolerating: 0.001) |> should.be_true
+  float.loosely_equals(hi, 0.577, tolerating: 0.001) |> should.be_true
+
+  let #(lo2, hi2) = stats.wilson_interval(3, 8)
+  float.loosely_equals(lo2, 0.137, tolerating: 0.001) |> should.be_true
+  float.loosely_equals(hi2, 0.694, tolerating: 0.001) |> should.be_true
+
+  let #(lo3, hi3) = stats.wilson_interval(57, 100)
+  float.loosely_equals(lo3, 0.472, tolerating: 0.001) |> should.be_true
+  float.loosely_equals(hi3, 0.663, tolerating: 0.001) |> should.be_true
+
+  let #(lo4, hi4) = stats.wilson_interval(120, 200)
+  float.loosely_equals(lo4, 0.531, tolerating: 0.001) |> should.be_true
+  float.loosely_equals(hi4, 0.665, tolerating: 0.001) |> should.be_true
+
+  // Degenerate denominates stay total (never NaN / crash on either target).
+  stats.wilson_interval(0, 0) |> should.equal(#(0.0, 0.0))
+
+  // All-picked edge: p̂ = 1 clamps the upper bound to exactly 1.0.
+  let #(lo_all, hi_all) = stats.wilson_interval(5, 5)
+  float.loosely_equals(hi_all, 1.0, tolerating: 0.0001) |> should.be_true
+  float.loosely_equals(lo_all, 0.5656, tolerating: 0.001) |> should.be_true
+
+  let #(lo_zero, hi_zero) = stats.wilson_interval(0, 30)
+  { lo_zero >=. 0.0 && hi_zero >. 0.0 } |> should.be_true
+}
+
+/// T-081 ledger-driven augment tier list: AugmentTiersResponse codec round-trip.
+pub fn augment_tiers_response_roundtrip_test() {
+  let response =
+    domain.AugmentTiersResponse(scope: "personal", patch: "19.1", rows: [
+      domain.AugmentTierStats(
+        augment_id: "tft19_augment_pandorasitems",
+        name: "Pandora's Items",
+        rarity: "gold",
+        curated_tier: "S",
+        stage_hint: "2-1",
+        note: "Free item rerolls every stage.",
+        stage: "all",
+        offers_n: 30,
+        picks_n: 12,
+        pick_rate: 40.0,
+        pick_rate_wilson: #(0.246, 0.577),
+        avg_place_picked: 3.9,
+        avg_place_declined: 4.8,
+        offer_conditional_delta: -0.9,
+        shrunk_delta: -0.41,
+        sample_size: 30,
+        is_low_sample: True,
+      ),
+      domain.AugmentTierStats(
+        augment_id: "tft19_augment_cursedcrown",
+        name: "Cursed Crown",
+        rarity: "prismatic",
+        curated_tier: "S",
+        stage_hint: "2-1 / 3-2",
+        note: "+2 team size.",
+        stage: "2-1",
+        offers_n: 0,
+        picks_n: 0,
+        pick_rate: 0.0,
+        pick_rate_wilson: #(0.0, 0.0),
+        avg_place_picked: 0.0,
+        avg_place_declined: 0.0,
+        offer_conditional_delta: 0.0,
+        shrunk_delta: 0.0,
+        sample_size: 0,
+        is_low_sample: True,
+      ),
+    ])
+
+  let encoded = codec.encode_augment_tiers_response(response) |> json.to_string
+  let assert Ok(decoded) =
+    json.parse(encoded, codec.augment_tiers_response_decoder())
+  decoded |> should.equal(response)
+}
+
+/// T-083 recommended comp positioning: CompPositioning codec round-trip
+/// covering both provenances, all three roles, and optional consensus %.
+pub fn comp_positioning_roundtrip_test() {
+  let positioning =
+    domain.CompPositioning(
+      comp_id: "TFT19_Jazz::TFT19_Smeech",
+      variants: [
+        domain.PositioningVariant(
+          name: "STANDARD",
+          sample_n: 24,
+          positioned_units: [
+            domain.PositionedUnit(
+              unit_id: "TFT19_Smeech",
+              name: "Smeech",
+              board_row: 0,
+              board_col: 0,
+              star_target: 2,
+              role: domain.Carry,
+              consensus_pct: Some(75.0),
+            ),
+            domain.PositionedUnit(
+              unit_id: "TFT19_Vi",
+              name: "Vi",
+              board_row: 3,
+              board_col: 3,
+              star_target: 2,
+              role: domain.Frontline,
+              consensus_pct: Some(50.0),
+            ),
+            domain.PositionedUnit(
+              unit_id: "TFT19_Bard",
+              name: "Bard",
+              board_row: 1,
+              board_col: 1,
+              star_target: 2,
+              role: domain.Utility,
+              consensus_pct: None,
+            ),
+          ],
+        ),
+        domain.PositioningVariant(
+          name: "CORNER",
+          sample_n: 0,
+          positioned_units: [
+            domain.PositionedUnit(
+              unit_id: "TFT19_Smeech",
+              name: "Smeech",
+              board_row: 0,
+              board_col: 6,
+              star_target: 2,
+              role: domain.Carry,
+              consensus_pct: None,
+            ),
+          ],
+        ),
+      ],
+      sample_games: 24,
+      provenance: domain.ConsensusData,
+    )
+
+  let encoded = codec.encode_comp_positioning(positioning) |> json.to_string
+  let assert Ok(decoded) = json.parse(encoded, codec.comp_positioning_decoder())
+  decoded |> should.equal(positioning)
+
+  // Template provenance round-trips too.
+  let template =
+    domain.CompPositioning(..positioning, provenance: domain.TemplateOnly)
+  let template_json = codec.encode_comp_positioning(template) |> json.to_string
+  let assert Ok(template_decoded) =
+    json.parse(template_json, codec.comp_positioning_decoder())
+  template_decoded |> should.equal(template)
+}
+
+pub fn collab_verified_traits_reroll_and_six_unit_subset_test() {
+  let pool = collab_solver.set19_collab_pool()
+  let assert Ok(taric) = list.find(pool, fn(u) { u.unit_id == "TFT19_Taric" })
+  list.contains(taric.traits, "Beach Pop") |> should.be_true
+  let assert Ok(zoe) = list.find(pool, fn(u) { u.unit_id == "TFT19_Zoe" })
+  list.contains(zoe.traits, "Beach Pop") |> should.be_true
+  let assert Ok(galio) = list.find(pool, fn(u) { u.unit_id == "TFT19_Galio" })
+  list.contains(galio.traits, "Jazz") |> should.be_true
+  let assert Ok(vayne) = list.find(pool, fn(u) { u.unit_id == "TFT19_Vayne" })
+  list.contains(vayne.traits, "Rock") |> should.be_true
+  let assert Ok(zac) = list.find(pool, fn(u) { u.unit_id == "TFT19_Zac" })
+  list.contains(zac.traits, "Beach Pop") |> should.be_true
+
+  // Low-cost Collab roster produces a Reroll Line alongside Fast 8 & Fast 10 Sona
+  let reroll_comps =
+    collab_solver.build_custom_comps([
+      "TFT19_Ezreal",
+      "TFT19_Neeko",
+      "TFT19_Lillia",
+    ])
+  list.any(reroll_comps, fn(c) {
+    c.archetype_label == "LVL 6 REROLL · 3 Collab"
+  })
+  |> should.be_true
+
+  // 6 scattered Collab units can choose 3 Collab instead of forcing 5 if 3 builds a stronger board
+  let six_scattered =
+    collab_solver.build_custom_comps([
+      "TFT19_Ahri",
+      "TFT19_Neeko",
+      "TFT19_Leona",
+      "TFT19_Gnar",
+      "TFT19_Illaoi",
+      "TFT19_Samira",
+    ])
+  let assert Ok(tempo) =
+    list.find(six_scattered, fn(c) {
+      c.primary_carry_id != "TFT19_Sona"
+      && c.archetype_label != "LVL 5 REROLL · 3 Collab"
+      && c.archetype_label != "LVL 6 REROLL · 3 Collab"
+      && c.archetype_label != "LVL 7 REROLL · 3 Collab"
+    })
+  {
+    list.length(tempo.collab_units) == 3 || list.length(tempo.collab_units) == 5
+  }
+  |> should.be_true
+}
+
+// T-097: live Riot `DA_` identifiers map to internal catalog identifiers.
+pub fn riot_ids_unit_mapping_test() {
+  riot_ids.unit_id("DA_KSante19") |> should.equal("TFT19_KSante")
+  riot_ids.unit_id("DA_19_Ahri") |> should.equal("TFT19_Ahri")
+  riot_ids.unit_id("DA_Seraphine19_Indie") |> should.equal("TFT19_Seraphine")
+  riot_ids.unit_id("DA_Akali_TrueDamage19") |> should.equal("TFT19_AkaliTD")
+  riot_ids.unit_id("DA_Kaisa19") |> should.equal("TFT19_KaiSa")
+  riot_ids.unit_id("TFT19_Ezreal") |> should.equal("TFT19_Ezreal")
+}
+
+pub fn riot_ids_trait_mapping_test() {
+  riot_ids.trait_id("DA_Bodyguard19") |> should.equal("TFT19_Bodyguard")
+  riot_ids.trait_id("DA_Mosher19") |> should.equal("TFT19_Slayer")
+  riot_ids.trait_id("DA_Garen19_UniqueTrait")
+  |> should.equal("TFT19_Garen_UniqueTrait")
+  riot_ids.trait_id("TFT19_KDA") |> should.equal("TFT19_KDA")
+}
+
+pub fn riot_ids_item_mapping_test() {
+  riot_ids.item_id("DA_Bloodthirster") |> should.equal("TFT_Item_Bloodthirster")
+  riot_ids.item_id("DA_EdgeOfNight") |> should.equal("TFT_Item_GuardianAngel")
+  riot_ids.item_id("DA_EdgeOfNightRadiant")
+  |> should.equal("TFT5_Item_GuardianAngelRadiant")
+  riot_ids.item_id("DA_RabadonsDeathcap_Radiant")
+  |> should.equal("TFT5_Item_RabadonsDeathcapRadiant")
+  riot_ids.item_id("DA_Mosher19_Emblem")
+  |> should.equal("TFT19_Item_SlayerEmblemItem")
+  riot_ids.item_id("DA_Artifact_Manazane")
+  |> should.equal("TFT4_Item_OrnnMuramana")
+  riot_ids.item_id("DA_Item_Artifact_TalismanOfAscension")
+  |> should.equal("TFT_Item_Artifact_TalismanOfAscension")
+  riot_ids.item_id("DA_Component_GiantsBelt")
+  |> should.equal("TFT_Item_GiantsBelt")
+  // Unknown set-specific specials pass through unchanged.
+  riot_ids.item_id("DA_Heavenscale19_HeavenlyPrayer")
+  |> should.equal("DA_Heavenscale19_HeavenlyPrayer")
+  riot_ids.item_id("TFT_Item_InfinityEdge")
+  |> should.equal("TFT_Item_InfinityEdge")
+}
+
+// T-117: catalog reconciled with Riot Data Dragon 16.23.1 and 70 live Set 19
+// matches (560 boards).
+pub fn set19_catalog_matches_live_data_test() {
+  let name_of = fn(api) {
+    let assert Ok(item) =
+      list.find(set19_catalog.all_set19_items(), fn(i) { i.api_name == api })
+    item.name
+  }
+  name_of("TFT_Item_StatikkShiv") |> should.equal("Void Staff")
+  name_of("TFT_Item_PowerGauntlet") |> should.equal("Striker's Flail")
+  name_of("TFT_Item_Redemption") |> should.equal("Spirit Visage")
+  name_of("TFT_Item_RunaansHurricane") |> should.equal("Kraken's Fury")
+  name_of("TFT5_Item_StatikkShivRadiant") |> should.equal("Radiant Void Staff")
+  name_of("TFT19_Item_RenegadeEmblemItem") |> should.equal("Renegade Emblem")
+  name_of("TFT_Item_TacticiansRing") |> should.equal("Tactician's Cape")
+
+  let traits_of = fn(id) {
+    let assert Ok(u) =
+      list.find(unit_intel.all_set19_units(), fn(u) { u.unit_id == id })
+    u.traits
+  }
+  traits_of("TFT19_Garen") |> should.equal(["Synthwave", "Choreographer"])
+  traits_of("TFT19_Graves") |> should.equal(["Beach Pop", "Renegade"])
+  traits_of("TFT19_KaiSa") |> should.equal(["K/DA", "Trickshot"])
+  traits_of("TFT19_Locke") |> should.equal(["Rock", "Swiftstriker"])
+  traits_of("TFT19_Yasuo") |> should.equal(["True Damage", "Slayer"])
+}
+
+pub fn riot_ids_data_dragon_aliases_test() {
+  riot_ids.trait_id("DA_GlitterBomb19") |> should.equal("TFT19_Hyperpop")
+  riot_ids.trait_id("DA_Heavenscale19") |> should.equal("TFT19_GuFeng")
+  riot_ids.item_id("DA_Oceansong19_Emblem")
+  |> should.equal("TFT19_Item_BeachPopEmblemItem")
+  riot_ids.item_id("DA_IllBeats19_Emblem")
+  |> should.equal("TFT19_Item_IllbeatsEmblemItem")
+  riot_ids.item_id("DA_TacticiansCape")
+  |> should.equal("TFT_Item_TacticiansRing")
+  riot_ids.item_id("DA_Artifact_DeathsDefiance")
+  |> should.equal("TFT4_Item_OrnnDeathsDefiance")
+  riot_ids.item_id("DA_Artifact_StatikkShiv")
+  |> should.equal("TFT_Item_Artifact_StatikkShiv")
+}
+
+// T-091: leaderboard source round-trips, and old payloads default to "riot".
+pub fn leaderboard_source_roundtrip_test() {
+  let resp =
+    domain.LeaderboardResponse(region: "NA1", entries: [], source: "demo")
+  let assert Ok(back) =
+    codec.encode_leaderboard_response(resp)
+    |> json.to_string
+    |> json.parse(codec.leaderboard_response_decoder())
+  back |> should.equal(resp)
+  let assert Ok(old) =
+    json.parse(
+      "{\"region\":\"KR\",\"entries\":[]}",
+      codec.leaderboard_response_decoder(),
+    )
+  old.source |> should.equal("riot")
+}
+
+// T-092: the curated feed carries its as-of date; old payloads decode to "".
+pub fn news_as_of_roundtrip_test() {
+  let resp = domain.NewsResponse(items: [], as_of: "2026-12-03")
+  let assert Ok(back) =
+    codec.encode_news_response(resp)
+    |> json.to_string
+    |> json.parse(codec.news_response_decoder())
+  back |> should.equal(resp)
+}
+
+// Comps page: live breakpoints (70 ranked matches, tier_total checked).
+pub fn live_trait_breakpoints_test() {
+  collab_solver.trait_breakpoints("K/DA")
+  |> should.equal([3, 5, 7, 10, 13, 15, 21])
+  collab_solver.trait_breakpoints("Collab") |> should.equal([3, 5])
+  collab_solver.active_breakpoint("K/DA", 14) |> should.equal(13)
+}
+
+// Comps page: trait IDs render as their in-game names; unique traits are
+// recognised so comp cards can hide them.
+pub fn trait_display_names_test() {
+  set19_catalog.trait_display_name("TFT19_RnB") |> should.equal("R&B")
+  set19_catalog.trait_display_name("TFT19_IonicSpark")
+  |> should.equal("Ionic Spark")
+  set19_catalog.trait_display_name("TFT19_KDA") |> should.equal("K/DA")
+  set19_catalog.trait_display_name("TFT19_Choreographer")
+  |> should.equal("Choreographer")
+  set19_catalog.is_unique_trait("TFT19_Garen_UniqueTrait") |> should.be_true
+  set19_catalog.is_unique_trait("TFT19_Seraphine_SuperstarTrait")
+  |> should.be_true
+  set19_catalog.is_unique_trait("TFT19_Bodyguard") |> should.be_false
+}
+
+// Comps page: only key units get a star target. Fast-8 comps star the
+// carries and the main tank at 2; reroll comps star their reroll targets at
+// 3; K/DA reroll stars every <=3-cost K/DA unit at 3 (the trait counts stars).
+pub fn star_targets_test() {
+  let u = fn(id, cost, star, items, carry) {
+    comp_roles.UnitStats(
+      unit_id: id,
+      cost: cost,
+      avg_star: star,
+      avg_items: items,
+      is_carry: carry,
+      is_tank: id == "TFT19_Leona" || id == "TFT19_Sett",
+    )
+  }
+  // Fast 8: 4-cost carry with items, a 4-cost tank, filler.
+  let fast8 = [
+    u("TFT19_Jinx", 4, 2.0, 3.0, True),
+    u("TFT19_Leona", 4, 2.0, 1.0, False),
+    u("TFT19_Lillia", 1, 2.0, 0.0, False),
+  ]
+  comp_roles.star_targets(fast8, "Ionic Spark")
+  |> should.equal([
+    #("TFT19_Jinx", 2),
+    #("TFT19_Leona", 2),
+    #("TFT19_Lillia", 0),
+  ])
+  // Reroll: 2-cost carry at ~3 stars.
+  let reroll = [
+    u("TFT19_Ezreal", 2, 2.9, 3.0, True),
+    u("TFT19_Sett", 1, 2.0, 0.0, False),
+  ]
+  comp_roles.star_targets(reroll, "Heartsteel")
+  |> should.equal([#("TFT19_Ezreal", 3), #("TFT19_Sett", 2)])
+  // K/DA reroll: every cheap K/DA unit wants 3 stars.
+  let kda = [
+    u("TFT19_Evelynn", 3, 2.8, 3.0, True),
+    u("TFT19_Lillia", 1, 2.9, 0.0, False),
+    u("TFT19_Neeko", 1, 2.9, 0.0, False),
+    u("TFT19_Leona", 4, 2.0, 1.0, False),
+  ]
+  comp_roles.star_targets(kda, "K/DA")
+  |> list.map(fn(p) { p.1 })
+  |> should.equal([3, 3, 3, 2])
+}
+
+// Comp guide: the game plan comes from the comp's star targets.
+pub fn comp_game_plan_test() {
+  let unit = fn(id, name, cost, target, carry) {
+    domain.CompUnit(
+      unit_id: id,
+      display_name: name,
+      icon_path: "",
+      cost: cost,
+      avg_star: 2.0,
+      is_carry: carry,
+      bis_items: [],
+      star_target: target,
+      is_tank: False,
+      role: "",
+    )
+  }
+  let reroll =
+    comp_roles.game_plan(
+      [
+        unit("TFT19_Evelynn", "Evelynn", 3, 3, True),
+        unit("TFT19_Lillia", "Lillia", 1, 3, False),
+        unit("TFT19_Leona", "Leona", 4, 2, False),
+      ],
+      "TFT19_KDA",
+    )
+  // Rolls start at the cheapest target group (Lillia, 1-cost: level 5).
+  reroll.level_label |> should.equal("LVL 5 REROLL")
+  list.any(reroll.steps, fn(s) { string.starts_with(s, "Level 7: slow-roll") })
+  |> should.be_true
+  reroll.star_targets
+  |> should.equal(["Evelynn 3★", "Lillia 3★", "Leona 2★"])
+  list.any(reroll.steps, fn(s) { string.contains(s, "star levels") })
+  |> should.be_true
+  list.contains(reroll.early_units, "Neeko") |> should.be_true
+
+  let fast =
+    comp_roles.game_plan(
+      [unit("TFT19_Jinx", "Jinx", 4, 2, True)],
+      "TFT19_IonicSpark",
+    )
+  fast.level_label |> should.equal("FAST 8")
+}
+
+// Comp roles come from what units build: damage builds are carries (AP or
+// AD by item type), defensive builds are tanks, even for a "frontline"
+// bruiser like Jax.
+pub fn roles_follow_item_builds_test() {
+  set19_catalog.item_kind("TFT_Item_InfinityEdge")
+  |> should.equal(set19_catalog.AdItem)
+  set19_catalog.item_kind("TFT_Item_JeweledGauntlet")
+  |> should.equal(set19_catalog.ApItem)
+  // Hybrid items never decide AD versus AP.
+  set19_catalog.item_kind("TFT_Item_SpearOfShojin")
+  |> should.equal(set19_catalog.FlexItem)
+  set19_catalog.item_kind("TFT_Item_WarmogsArmor")
+  |> should.equal(set19_catalog.DefenseItem)
+  set19_catalog.item_kind("TFT_Item_TitansResolve")
+  |> should.equal(set19_catalog.FlexItem)
+  let p = fn(id, games, ad, ap, flex, def) {
+    comp_roles.ItemProfile(
+      unit_id: id,
+      games: games,
+      ad: ad,
+      ap: ap,
+      flex: flex,
+      defense: def,
+    )
+  }
+  comp_roles.assign_roles(
+    [
+      // Jax: Bloodthirster + Gunblade + Titan's in each of 10 games.
+      p("TFT19_Jax", 10, 10.0, 0.0, 20.0, 0.0),
+      // Renata: Blue Buff + Void Staff + Gunblade.
+      p("TFT19_RenataGlasc", 10, 0.0, 20.0, 10.0, 0.0),
+      // Nasus: Dragon's Claw + Spirit Visage + Warmog's.
+      p("TFT19_Nasus", 10, 0.0, 0.0, 0.0, 30.0),
+      p("TFT19_Lillia", 10, 0.0, 0.0, 0.0, 1.0),
+      p("TFT19_Bard", 10, 0.0, 0.0, 0.0, 0.0),
+    ],
+    10,
+  )
+  |> should.equal([
+    #("TFT19_Jax", "ad_carry"),
+    #("TFT19_RenataGlasc", "ap_carry"),
+    #("TFT19_Nasus", "tank"),
+    #("TFT19_Lillia", ""),
+    #("TFT19_Bard", "util"),
+  ])
 }

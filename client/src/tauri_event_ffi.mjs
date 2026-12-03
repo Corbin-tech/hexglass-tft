@@ -1,0 +1,104 @@
+// UX-2 + UX-3 + UX-5: Tauri v2 desktop IPC bridge and platform helpers.
+// Safely no-ops in plain browser builds and headless Node test runs where
+// `window.__TAURI__` is undefined.
+
+let listenersRegistered = false;
+
+function tauriInternals() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return window.__TAURI__ || null;
+}
+
+export function is_tauri_shell() {
+  return tauriInternals() !== null;
+}
+
+export function is_mac_platform() {
+  try {
+    if (typeof navigator === "undefined") {
+      return true;
+    }
+    const plat = (
+      navigator.userAgentData?.platform ||
+      navigator.platform ||
+      navigator.userAgent ||
+      ""
+    ).toLowerCase();
+    return plat.includes("mac");
+  } catch {
+    return true;
+  }
+}
+
+export function register_tauri_overlay_events(
+  onToggleDrawer,
+  onOpenLogger,
+  onOcrPrefill,
+  onCollabPrefill,
+  onClickThrough,
+  onOverlayConfig,
+) {
+  const tauri = tauriInternals();
+  if (!tauri || listenersRegistered) {
+    return;
+  }
+  listenersRegistered = true;
+
+  const listen = tauri.event && tauri.event.listen;
+  if (typeof listen === "function") {
+    listen("overlay:toggle_explorer_drawer", () => onToggleDrawer());
+    listen("overlay:open_augment_logger", () => onOpenLogger());
+    listen("overlay:ocr_prefill", () => onOcrPrefill());
+    listen("overlay:collab_prefill", () => onCollabPrefill());
+    listen("overlay:click_through", (ev) => {
+      onClickThrough(Boolean(ev && ev.payload));
+    });
+  }
+
+  const invoke = tauri.core && tauri.core.invoke;
+  if (typeof invoke === "function") {
+    invoke("get_overlay_config")
+      .then((cfg) => {
+        if (Array.isArray(cfg) && cfg.length >= 4) {
+          const [port, _origin, clickThrough, ocrEnabled] = cfg;
+          if (typeof window !== "undefined" && port) {
+            window.__HEXGLASS_API_PORT__ = String(port);
+          }
+          onOverlayConfig(
+            Number(port) || 4180,
+            Boolean(clickThrough),
+            Boolean(ocrEnabled),
+          );
+        }
+      })
+      .catch(() => {
+        // Ignore when running outside the packaged Tauri shell.
+      });
+  }
+}
+
+export function invoke_set_click_through(enabled, onConfirmed) {
+  const tauri = tauriInternals();
+  const invoke = tauri && tauri.core && tauri.core.invoke;
+  if (typeof invoke === "function") {
+    invoke("set_click_through", { enabled: Boolean(enabled) })
+      .then((confirmed) => onConfirmed(Boolean(confirmed)))
+      .catch(() => onConfirmed(Boolean(enabled)));
+  } else {
+    onConfirmed(Boolean(enabled));
+  }
+}
+
+export function invoke_set_ocr_opt_in(enabled, onConfirmed) {
+  const tauri = tauriInternals();
+  const invoke = tauri && tauri.core && tauri.core.invoke;
+  if (typeof invoke === "function") {
+    invoke("set_ocr_opt_in", { enabled: Boolean(enabled) })
+      .then((confirmed) => onConfirmed(Boolean(confirmed)))
+      .catch(() => onConfirmed(Boolean(enabled)));
+  } else {
+    onConfirmed(Boolean(enabled));
+  }
+}

@@ -2,6 +2,7 @@ import api/client.{
   type AugmentOption, type CatalogMetadata, type ItemOption, type TraitOption,
   type UnitOption, CatalogMetadata, ItemOption, TraitOption, UnitOption,
 }
+import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
@@ -10,9 +11,11 @@ import hexglass/domain.{
   type ExplorerFilter, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
   HasAugment, HasItem, HasTrait, HasUnit, IntBounds, Stage21,
 }
+import hexglass/set19_catalog
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/element/svg
 import lustre/event
 import ui/icons.{GoldBadge, PrismaticBadge, SilverBadge}
 import views/augment_logger
@@ -75,22 +78,35 @@ pub fn fallback_catalog() -> CatalogMetadata {
   ]
   let pool_units =
     list.map(collab_solver.set19_collab_pool(), fn(u) {
-      UnitOption(u.unit_id, u.name, u.cost, "", u.traits, None)
+      UnitOption(
+        u.unit_id,
+        u.name,
+        u.cost,
+        "",
+        u.traits,
+        set19_catalog.lookup_unlock_condition(u.unit_id),
+      )
+    })
+  let all_traits =
+    list.map(set19_catalog.all_set19_trait_names(), fn(t) {
+      let api_id =
+        "TFT19_"
+        <> {
+          t
+          |> string.replace(" ", "")
+          |> string.replace("/", "")
+          |> string.replace("&", "")
+        }
+      TraitOption(api_id, t, "", t == "Collab")
+    })
+  let all_items =
+    list.map(set19_catalog.all_set19_items(), fn(it) {
+      ItemOption(it.api_name, it.name, "")
     })
   CatalogMetadata(
     units: list.append(seven_costs, pool_units),
-    traits: [
-      TraitOption("TFT19_Collab", "Collab", "", True),
-      TraitOption("TFT19_KDA", "K/DA", "", False),
-      TraitOption("TFT19_Jazz", "Jazz", "", False),
-      TraitOption("TFT19_EDM", "EDM", "", False),
-    ],
-    items: [
-      ItemOption("TFT_Item_SpearOfShojin", "Spear of Shojin", ""),
-      ItemOption("TFT_Item_GuinsoosRageblade", "Guinsoo's Rageblade", ""),
-      ItemOption("TFT_Item_JeweledGauntlet", "Jeweled Gauntlet", ""),
-      ItemOption("TFT_Item_WarmogsArmor", "Warmog's Armor", ""),
-    ],
+    traits: all_traits,
+    items: all_items,
     augments: augment_logger.fallback_augments(),
   )
 }
@@ -117,6 +133,7 @@ pub fn view(cfg: PickerConfig(msg)) -> Element(msg) {
         ]),
         html.button(
           [
+            attribute.type_("button"),
             attribute.class("hg-tab"),
             attribute.attribute("data-test-id", "picker-close-btn"),
             event.on_click(cfg.on_close),
@@ -127,30 +144,97 @@ pub fn view(cfg: PickerConfig(msg)) -> Element(msg) {
       html.input([
         attribute.class("hg-cmd-input hg-bookmark-input"),
         attribute.attribute("data-test-id", "picker-search-input"),
+        attribute.attribute(
+          "aria-label",
+          "Search units, items, traits, or augments",
+        ),
         attribute.placeholder("Search units, items, traits, or augments..."),
         attribute.value(cfg.query),
         event.on_input(cfg.on_query_input),
       ]),
-      html.div([attribute.class("hg-picker-list")], case cfg.category {
-        CatUnits ->
-          filter_units(cfg.catalog.units, cfg.query)
-          |> list.take(8)
-          |> list.map(fn(u) { view_unit_row(u, cfg.on_add_filter) })
-        CatItems ->
-          filter_items(cfg.catalog.items, cfg.query)
-          |> list.take(8)
-          |> list.map(fn(i) { view_item_row(i, cfg.on_add_filter) })
-        CatTraits ->
-          filter_traits(cfg.catalog.traits, cfg.query)
-          |> list.take(8)
-          |> list.map(fn(t) { view_trait_row(t, cfg.on_add_filter) })
-        CatAugments ->
-          filter_augments(cfg.catalog.augments, cfg.query)
-          |> list.take(8)
-          |> list.map(fn(a) { view_augment_row(a, cfg.on_add_filter) })
-      }),
+      view_picker_results(cfg),
     ],
   )
+}
+
+fn view_picker_results(cfg: PickerConfig(msg)) -> Element(msg) {
+  let #(total, rows) = case cfg.category {
+    CatUnits -> {
+      let matched = filter_units(cfg.catalog.units, cfg.query)
+      #(
+        list.length(matched),
+        matched
+          |> list.take(8)
+          |> list.map(fn(u) { view_unit_row(u, cfg.on_add_filter) }),
+      )
+    }
+    CatItems -> {
+      let matched = filter_items(cfg.catalog.items, cfg.query)
+      #(
+        list.length(matched),
+        matched
+          |> list.take(8)
+          |> list.map(fn(i) { view_item_row(i, cfg.on_add_filter) }),
+      )
+    }
+    CatTraits -> {
+      let matched = filter_traits(cfg.catalog.traits, cfg.query)
+      #(
+        list.length(matched),
+        matched
+          |> list.take(8)
+          |> list.map(fn(t) { view_trait_row(t, cfg.on_add_filter) }),
+      )
+    }
+    CatAugments -> {
+      let matched = filter_augments(cfg.catalog.augments, cfg.query)
+      #(
+        list.length(matched),
+        matched
+          |> list.take(8)
+          |> list.map(fn(a) { view_augment_row(a, cfg.on_add_filter) }),
+      )
+    }
+  }
+  let shown = list.length(rows)
+  case rows {
+    [] ->
+      html.div(
+        [
+          attribute.class("hg-picker-list"),
+          attribute.attribute("data-test-id", "picker-empty"),
+        ],
+        [
+          html.span([attribute.class("num hg-muted")], [
+            html.text("NO MATCHING FILTERS FOR \"" <> cfg.query <> "\""),
+          ]),
+        ],
+      )
+    _ ->
+      html.div(
+        [attribute.class("hg-picker-list")],
+        list.append(rows, case total > shown {
+          True -> [
+            html.span(
+              [
+                attribute.class("num hg-muted"),
+                attribute.attribute("data-test-id", "picker-cap-note"),
+              ],
+              [
+                html.text(
+                  "Showing "
+                  <> int.to_string(shown)
+                  <> " of "
+                  <> int.to_string(total)
+                  <> " — refine search to narrow",
+                ),
+              ],
+            ),
+          ]
+          False -> []
+        }),
+      )
+  }
 }
 
 fn cat_tab(
@@ -166,7 +250,12 @@ fn cat_tab(
   }
   html.button(
     [
+      attribute.type_("button"),
       attribute.class(cls),
+      attribute.attribute("aria-pressed", case cat == active {
+        True -> "true"
+        False -> "false"
+      }),
       attribute.attribute("data-test-id", test_id),
       event.on_click(cfg.on_select_category(cat)),
     ],
@@ -209,7 +298,11 @@ fn view_unit_row(
 ) -> Element(msg) {
   html.div([attribute.class("hg-picker-row")], [
     html.div([attribute.class("hg-picker-entity")], [
-      icons.unit_portrait(u.name, u.icon, u.cost, 1),
+      // Decorative beside the adjacent name text: hide the portrait's
+      // duplicated alt from the accessibility tree (audit R4-6).
+      html.span([attribute.attribute("aria-hidden", "true")], [
+        icons.unit_portrait(u.name, u.icon, u.cost, 1),
+      ]),
       html.span([], [html.text(u.name)]),
       case u.unlock_condition {
         Some(cond) -> icons.unlock_tag(cond)
@@ -295,13 +388,48 @@ fn view_item_row(
   ])
 }
 
+/// Trait badge for picker rows. Unlike `icons.trait_badge` it renders no tier
+/// number: the picker offers several thresholds per trait (+2+, +4+) and none
+/// is selected, so a hardcoded level would fabricate a "2" beside every row
+/// (audit R4-4). Mirrors the badge chrome so rows stay visually consistent.
+fn picker_trait_badge(name: String, icon_url: String) -> Element(msg) {
+  let trimmed = string.trim(icon_url)
+  let icon = case string.starts_with(trimmed, "https://") {
+    True ->
+      html.img([
+        attribute.class("hg-trait-img"),
+        attribute.src(trimmed),
+        // The badge's own name text is adjacent: the image is decorative.
+        attribute.alt(""),
+        attribute.attribute("loading", "lazy"),
+      ])
+    False ->
+      svg.svg(
+        [
+          attribute.class("hg-trait-pip"),
+          attribute.attribute("viewBox", "0 0 12 12"),
+          attribute.attribute("aria-hidden", "true"),
+        ],
+        [
+          svg.polygon([
+            attribute.attribute("points", "6,1 11,3.5 11,8.5 6,11 1,8.5 1,3.5"),
+          ]),
+        ],
+      )
+  }
+  html.span(
+    [attribute.class("hg-trait-badge"), attribute.attribute("title", name)],
+    [icon, html.span([], [html.text(name)])],
+  )
+}
+
 fn view_trait_row(
   t: TraitOption,
   on_add: fn(ExplorerFilter) -> msg,
 ) -> Element(msg) {
   html.div([attribute.class("hg-picker-row")], [
     html.div([attribute.class("hg-picker-entity")], [
-      icons.trait_badge(t.name, t.icon, 2),
+      picker_trait_badge(t.name, t.icon),
       case t.is_dynamic {
         True -> icons.dynamic_trait_tag()
         False -> element.none()
@@ -378,6 +506,7 @@ fn action_btn(
   }
   html.button(
     [
+      attribute.type_("button"),
       attribute.class(cls),
       attribute.attribute("data-test-id", test_id),
       event.on_click(msg),

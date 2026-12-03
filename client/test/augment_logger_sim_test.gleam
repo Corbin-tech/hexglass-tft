@@ -1,12 +1,15 @@
-import gleam/json
-import gleam/list
-import gleeunit/should
-import hexglass/domain.{Stage21, Stage32, Stage42}
-import hexglass_client.{
+import app/model.{
   CompactOverlayHud, OpenAugmentLogger, ToggleClickThrough, ToggleViewMode,
 }
+import gleam/json
+import gleam/list
+import gleam/string
+import gleeunit/should
+import hexglass/domain.{Stage21, Stage32, Stage42}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/element
 
 pub fn augment_logger_2_1_to_4_2_keyboard_sequence_test() {
   let search_input =
@@ -81,10 +84,38 @@ pub fn augment_logger_2_1_to_4_2_keyboard_sequence_test() {
   pick3.picked_augment_id |> should.equal("tft19_augment_cyberneticuplinkiii")
 }
 
+pub fn augment_logger_results_live_region_and_stage_group_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(ToggleViewMode)
+    |> simulate.message(OpenAugmentLogger)
+
+  let html = simulate.view(sim) |> element.to_string
+  // P3: the results region announces query updates politely.
+  string.contains(html, "aria-live=\"polite\"") |> should.be_true
+  // P1: the 2-1/3-2/4-2 chips are a labelled group with pressed states.
+  string.contains(html, "aria-label=\"Augment stage\"") |> should.be_true
+  string.contains(html, "aria-pressed=\"true\"") |> should.be_true
+  string.contains(html, "aria-pressed=\"false\"") |> should.be_true
+
+  let escaped =
+    sim
+    |> simulate.event(
+      on: query.element(matching: query.test_id("logger-search-input")),
+      name: "keydown",
+      data: [#("key", json.string("Escape"))],
+    )
+  simulate.model(escaped).logger_open |> should.be_false
+  list.length(simulate.model(escaped).session_picks) |> should.equal(0)
+}
+
 pub fn hud_recipe_lookup_and_escape_close_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.message(ToggleViewMode)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("hud-lumen-toggle")),
+    )
     |> simulate.click(
       on: query.element(matching: query.test_id("hud-mod-recipes")),
     )

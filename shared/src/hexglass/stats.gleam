@@ -1,5 +1,6 @@
 import gleam/float
 import gleam/int
+import gleam/result
 import hexglass/domain.{type CompTier, TierA, TierB, TierC, TierS}
 
 /// Default TFT average placement prior across an 8-player lobby.
@@ -29,8 +30,7 @@ pub fn adjusted_placement_delta(
     True -> {
       let with_avg = int.to_float(subset_sum) /. int.to_float(subset_n)
       let without_avg =
-        int.to_float(total_sum - subset_sum)
-        /. int.to_float(total_n - subset_n)
+        int.to_float(total_sum - subset_sum) /. int.to_float(total_n - subset_n)
       with_avg -. without_avg
     }
     False ->
@@ -142,13 +142,15 @@ pub fn assign_comp_tier(
   top4_rate: Float,
   sample_size: Int,
 ) -> CompTier {
+  // T-094: S and A need at least 20 games; smaller samples cap at B.
+  let can_rank_high = sample_size >= 20
   case sample_size < 3 {
     True -> TierC
     False ->
-      case shrunk_place <=. 3.85 && top4_rate >=. 60.0 {
+      case can_rank_high && shrunk_place <=. 3.85 && top4_rate >=. 60.0 {
         True -> TierS
         False ->
-          case shrunk_place <=. 4.25 && top4_rate >=. 50.0 {
+          case can_rank_high && shrunk_place <=. 4.25 && top4_rate >=. 50.0 {
             True -> TierA
             False ->
               case shrunk_place <=. 4.65 {
@@ -157,5 +159,30 @@ pub fn assign_comp_tier(
               }
           }
       }
+  }
+}
+
+/// Wilson score interval (95%, z = 1.96) for a binomial rate `k / n`, returned
+/// as fractions in [0, 1] (ADVANCED_STATS.md §5.1). Verified against Evan
+/// Miller's published numbers: 12/30 -> #(0.246, 0.577), 3/8 -> #(0.137, 0.694),
+/// 57/100 -> #(0.472, 0.663), 120/200 -> #(0.531, 0.665). Total on degenerate
+/// denominators: 0/0 -> #(0.0, 0.0); k = n clamps the upper bound to 1.0.
+pub fn wilson_interval(k: Int, n: Int) -> #(Float, Float) {
+  case n <= 0 {
+    True -> #(0.0, 0.0)
+    False -> {
+      let z = 1.96
+      let z2 = z *. z
+      let n_f = int.to_float(n)
+      // Clamp p to [0, 1] so out-of-range inputs stay total.
+      let p = float.clamp(int.to_float(k) /. n_f, min: 0.0, max: 1.0)
+      let centre = p +. z2 /. { 2.0 *. n_f }
+      let variance = p *. { 1.0 -. p } /. n_f +. z2 /. { 4.0 *. n_f *. n_f }
+      let margin = z *. result.unwrap(float.square_root(variance), 0.0)
+      let denom = 1.0 +. z2 /. n_f
+      let lo = { centre -. margin } /. denom
+      let hi = { centre +. margin } /. denom
+      #(float.max(0.0, lo), float.min(1.0, hi))
+    }
   }
 }

@@ -1,5 +1,36 @@
 # Hexglass Live API Setup (Riot Games API & CommunityDragon)
 
+## 0. Local-First Development Workflow
+
+Hexglass runs local-first: with no configuration at all it binds `127.0.0.1:4180`,
+seeds a Set 19 demo database, and only accepts loopback browser origins.
+Everything is controlled by environment variables (copy `.env.example` to `.env`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `HEXGLASS_HOST` | `127.0.0.1` | Bind interface. `0.0.0.0` only for LAN/public, together with trusted origins. |
+| `HEXGLASS_PORT` | `4180` | API port (the client dev proxy assumes the default). |
+| `HEXGLASS_TRUSTED_ORIGINS` | *(empty = local-only)* | Comma-separated browser origins allowed to call the API, e.g. `http://192.168.1.50:1234` or `https://hexglass.gg`. |
+| `HEXGLASS_RIOT_KEY` | *(unset = demo mode)* | Riot Developer Portal key; enables `/api/sync/live`. |
+
+One command for the full local stack:
+
+```bash
+make dev            # sources .env, starts API (:4180) + dev client (:1234)
+make smoke          # 12 end-to-end API checks against the running server
+```
+
+**Testing on a LAN device** (phone/tablet against your dev machine):
+
+```bash
+HEXGLASS_HOST=0.0.0.0 HEXGLASS_TRUSTED_ORIGINS="http://192.168.1.50:1234" make dev
+```
+
+**Deployment mode** (public site): bind `0.0.0.0` and set
+`HEXGLASS_TRUSTED_ORIGINS=https://hexglass.gg` — the same binary and origin
+guard move from local-only to public with zero code changes. Non-browser
+callers (curl, the desktop overlay) never send `Origin` and are unaffected.
+
 ## 1. Riot Games API Configuration
 Hexglass uses official Riot Games endpoints only:
 - **Account-v1** (`americas` / `europe` / `asia` / `sea`): resolves `GameName#TAG` to `puuid`.
@@ -23,9 +54,16 @@ curl -s http://localhost:4180/api/status
 curl -s -X POST http://localhost:4180/api/sync/cdragon
 ```
 
+`GET /api/status` reports `riot_api_configured` and `cdragon_cached` — use it to
+confirm which mode the server is in.
+
 ## 3. Verification
 Run the full local suite:
 
 ```bash
 make check
 ```
+
+## Packaged desktop overlay (T-103)
+The packaged overlay loads from `tauri://localhost` (macOS/Linux) or `http://tauri.localhost` (Windows). The client detects these origins and calls the API at `http://127.0.0.1:4180`. The server answers CORS and preflight only for origins that pass the origin guard.
+**Required launch step (the sidecar bundle is deferred):** start the API before opening the overlay: `cd server && gleam run` (or `make dev-server`). A packaged overlay without a running server shows "API OFFLINE".

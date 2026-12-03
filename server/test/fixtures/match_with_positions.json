@@ -1,0 +1,71 @@
+{
+  "metadata": {
+    "match_id": "NA1_POS_1",
+    "participants": ["local_player"]
+  },
+  "info": {
+    "game_datetime": 1795702400000,
+    "game_version": "Version 19.1.543.2100 (Dec 01 2026)",
+    "queue_id": 1100,
+    "tft_set_number": 19,
+    "participants": [
+      {
+        "puuid": "local_player",
+        "placement": 1,
+        "gold_left": 12,
+        "last_round": 39,
+        "level": 9,
+        "players_eliminated": 4,
+        "time_eliminated": 2100.5,
+        "total_damage_to_players": 188,
+        "riot_id_game_name": "HexPlayer",
+        "riot_id_tagline": "NA1",
+        "units": [
+          {
+            "character_id": "TFT19_Ahri",
+            "name": "Ahri",
+            "rarity": 4,
+            "tier": 2,
+            "itemNames": ["TFT_Item_SpearOfShojin", "TFT_Item_JeweledGauntlet", "TFT_Item_Leviathan"],
+            "position": { "x": 0, "y": 0 }
+          },
+          {
+            "character_id": "TFT19_Leona",
+            "name": "Leona",
+            "rarity": 4,
+            "tier": 2,
+            "itemNames": [],
+            "position": { "x": 3, "y": 3 }
+          },
+          {
+            "character_id": "TFT19_Gragas",
+            "name": "Gragas",
+            "rarity": 3,
+            "tier": 2,
+            "itemNames": [],
+            "position": { "x": 4, "y": 2 }
+          },
+          {
+            "character_id": "TFT19_Neeko",
+            "name": "Neeko",
+            "rarity": 1,
+            "tier": 3,
+            "itemNames": ["TFT_Item_WarmogsArmor"],
+            "position": { "x": 99, "y": 99 }
+          },
+          {
+            "character_id": "TFT19_Lillia",
+            "name": "Lillia",
+            "rarity": 1,
+            "tier": 2,
+            "itemNames": []
+          }
+        ],
+        "traits": [
+          { "name": "TFT19_KDA", "num_units": 7, "tier_current": 4, "style": 3 }
+        ],
+        "companion": { "content_ID": "910e655a-e0cf-4f30-b31f-aa555ac1bd4b", "skin_ID": 15, "species": 1 }
+      }
+    ]
+  }
+}

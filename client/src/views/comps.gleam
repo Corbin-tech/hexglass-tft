@@ -3,12 +3,16 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
-import hexglass/collab_solver
+import hexglass/collab_solver.{type CollabCandidate}
+import hexglass/comp_roles
 import hexglass/domain.{
   type BisItemStat, type CompTier, type CompUnit, type CompsResponse,
-  type DataScope, type MetaComp, GroupSynced, LocalPersonal, PublicRiotApi,
-  TierA, TierB, TierC, TierS,
+  type DataScope, type GameMode, type MetaComp, AllModes, DoubleUpMode,
+  GroupSynced, LocalPersonal, NormalMode, PublicRiotApi, RankedMode, TierA,
+  TierB, TierC, TierS,
 }
+import hexglass/set19_catalog
+import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -22,47 +26,88 @@ pub type CompsConfig(msg) {
     scope: DataScope,
     response: CompsResponse,
     tier_filter: Option(CompTier),
+    x_tier_only: Bool,
+    force_list_only: Bool,
     expanded_comp_id: Option(String),
     loading: Bool,
     error: Option(String),
     selected_patch: Option(String),
     active_patch: String,
+    game_mode: GameMode,
+    on_select_mode: fn(GameMode) -> msg,
     on_select_scope: fn(DataScope) -> msg,
     on_select_patch: fn(Option(String)) -> msg,
     on_select_tier: fn(Option(CompTier)) -> msg,
+    on_select_x_tier: msg,
+    on_toggle_force_list: msg,
     on_toggle_expand: fn(String) -> msg,
     on_open_guide: fn(MetaComp) -> msg,
     on_open_in_explorer: fn(MetaComp) -> msg,
+    on_explore_unit: fn(String) -> msg,
   )
 }
 
 pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
-  let visible_comps = case cfg.tier_filter {
+  let tier_filtered = case cfg.tier_filter {
     None -> cfg.response.comps
     Some(tier) -> list.filter(cfg.response.comps, fn(c) { c.tier == tier })
+  }
+  let visible_comps = case cfg.force_list_only {
+    False -> tier_filtered
+    True ->
+      tier_filtered
+      |> list.filter(fn(c) { c.tier == TierS || c.tier == TierA })
+      |> list.sort(fn(a, b) { float.compare(a.shrunk_place, b.shrunk_place) })
+  }
+
+  let force_banner = case cfg.force_list_only {
+    True -> [
+      html.div(
+        [
+          attribute.class("hg-force-banner"),
+          attribute.attribute("data-test-id", "comps-force-banner"),
+        ],
+        [
+          html.span([attribute.class("num hg-section-label")], [
+            html.text("PER-PATCH FORCE MENU"),
+          ]),
+          html.span([attribute.class("hg-muted")], [
+            html.text(
+              "Ranked by shrunk placement — evaluate each line's contest, item fit, and HP conditions before committing.",
+            ),
+          ]),
+        ],
+      ),
+    ]
+    False -> []
+  }
+
+  let comp_cards = case cfg.loading, visible_comps {
+    True, [] -> [
+      primitives.lumen_empty_state(
+        LumenFocused,
+        "CALIBRATING META LINES",
+        "Clustering Set 19 boards and BiS items...",
+      ),
+    ]
+    False, [] -> [
+      primitives.lumen_empty_state(
+        LumenSleeping,
+        "NO MATCHING COMPS",
+        "No comps match the active scope or tier filter. Try switching to Public Riot or ALL tiers.",
+      ),
+    ]
+    _, comps -> list.map(comps, fn(comp) { view_comp_card(comp, cfg) })
+  }
+
+  let list_children = case cfg.x_tier_only {
+    True -> [view_x_tier_section(cfg)]
+    False -> list.flatten([force_banner, comp_cards])
   }
 
   html.section([attribute.class("hg-comps-wrap")], [
     view_toolbar(cfg),
-    case cfg.loading, visible_comps {
-      True, [] ->
-        primitives.lumen_empty_state(
-          LumenFocused,
-          "CALIBRATING META LINES",
-          "Clustering Set 19 boards and BiS items...",
-        )
-      False, [] ->
-        primitives.lumen_empty_state(
-          LumenSleeping,
-          "NO MATCHING COMPS",
-          "No comps match the active scope or tier filter. Try switching to Public Riot or ALL tiers.",
-        )
-      _, comps ->
-        html.div(
-          [attribute.class("hg-comps-list")],
-          list.map(comps, fn(comp) { view_comp_card(comp, cfg) }),
-        )
-    },
+    html.div([attribute.class("hg-comps-list")], list_children),
   ])
 }
 
@@ -85,6 +130,7 @@ fn patch_btn(
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(is_active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(patch)),
     ],
@@ -92,8 +138,30 @@ fn patch_btn(
   )
 }
 
+fn mode_btn(
+  label: String,
+  mode: GameMode,
+  active: GameMode,
+  test_id: String,
+  on_select: fn(GameMode) -> msg,
+) -> Element(msg) {
+  let cls = case mode == active {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.button(
+    [
+      attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(mode == active)),
+      attribute.attribute("data-test-id", test_id),
+      event.on_click(on_select(mode)),
+    ],
+    [html.text(label)],
+  )
+}
+
 fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
-  html.div([attribute.class("hg-comps-toolbar hg-comps-toolbar--4col")], [
+  html.div([attribute.class("hg-comps-toolbar hg-comps-toolbar--modes")], [
     html.div([attribute.class("hg-scope-group")], [
       scope_btn(
         "PUBLIC RIOT",
@@ -117,11 +185,38 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
         cfg.on_select_scope,
       ),
     ]),
+    // Game-mode chips (Category 2 audit polish item 1): one shared
+    // RANKED | NORMAL | DOUBLE UP filter persisted across reloads.
+    html.div([attribute.class("hg-scope-group")], [
+      mode_btn("ALL", AllModes, cfg.game_mode, "mode-all", cfg.on_select_mode),
+      mode_btn(
+        "RANKED",
+        RankedMode,
+        cfg.game_mode,
+        "mode-ranked",
+        cfg.on_select_mode,
+      ),
+      mode_btn(
+        "NORMAL",
+        NormalMode,
+        cfg.game_mode,
+        "mode-normal",
+        cfg.on_select_mode,
+      ),
+      mode_btn(
+        "DOUBLE UP",
+        DoubleUpMode,
+        cfg.game_mode,
+        "mode-double-up",
+        cfg.on_select_mode,
+      ),
+    ]),
     html.div([attribute.class("hg-scope-group")], [
       tier_filter_btn(
         "ALL",
         None,
         cfg.tier_filter,
+        cfg.x_tier_only,
         "tier-all",
         cfg.on_select_tier,
       ),
@@ -129,6 +224,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
         "S",
         Some(TierS),
         cfg.tier_filter,
+        cfg.x_tier_only,
         "tier-s",
         cfg.on_select_tier,
       ),
@@ -136,6 +232,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
         "A",
         Some(TierA),
         cfg.tier_filter,
+        cfg.x_tier_only,
         "tier-a",
         cfg.on_select_tier,
       ),
@@ -143,6 +240,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
         "B",
         Some(TierB),
         cfg.tier_filter,
+        cfg.x_tier_only,
         "tier-b",
         cfg.on_select_tier,
       ),
@@ -150,8 +248,36 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
         "C",
         Some(TierC),
         cfg.tier_filter,
+        cfg.x_tier_only,
         "tier-c",
         cfg.on_select_tier,
+      ),
+      html.button(
+        [
+          attribute.class(case cfg.x_tier_only {
+            True -> "hg-tab hg-tab--active"
+            False -> "hg-tab"
+          }),
+          attribute.attribute("aria-pressed", bool_str(cfg.x_tier_only)),
+          attribute.attribute("data-test-id", "tier-x"),
+          event.on_click(cfg.on_select_x_tier),
+        ],
+        [html.text("X")],
+      ),
+      html.button(
+        [
+          attribute.class(case cfg.force_list_only && !cfg.x_tier_only {
+            True -> "hg-tab hg-tab--active"
+            False -> "hg-tab"
+          }),
+          attribute.attribute(
+            "aria-pressed",
+            bool_str(cfg.force_list_only && !cfg.x_tier_only),
+          ),
+          attribute.attribute("data-test-id", "comps-force-list-btn"),
+          event.on_click(cfg.on_toggle_force_list),
+        ],
+        [html.text("FORCE LIST")],
       ),
     ]),
     html.div([attribute.class("hg-scope-group")], [
@@ -197,7 +323,9 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
 
   html.article(
     [
-      attribute.class("hg-comp-card"),
+      attribute.class(
+        "hg-comp-card " <> primitives.low_sample_row_class(comp.sample_size),
+      ),
       attribute.attribute("data-test-id", "comp-card-" <> comp.comp_id),
     ],
     [
@@ -206,7 +334,8 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
           icons.tier_badge(comp.tier),
           html.div([attribute.class("hg-comp-title-block")], [
             html.div([attribute.class("hg-cond-title-line")], [
-              html.div([attribute.class("hg-comp-name")], [
+              // h2: each comp card is a peer section of the list view.
+              html.h2([attribute.class("hg-comp-name")], [
                 html.text(comp.name),
               ]),
               html.span(
@@ -226,6 +355,18 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
                 icons.trait_badge(t.display_name, t.icon_path, t.tier_level)
               }),
             ),
+            case cfg.force_list_only, comp.force_conditions {
+              True, [_, ..] ->
+                html.div(
+                  [attribute.class("hg-force-chips")],
+                  list.map(comp.force_conditions, fn(cond) {
+                    html.span([attribute.class("num hg-force-chip")], [
+                      html.text(cond),
+                    ])
+                  }),
+                )
+              _, _ -> element.none()
+            },
           ]),
         ]),
         html.div(
@@ -252,6 +393,7 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
           html.button(
             [
               attribute.class("hg-tab"),
+              attribute.attribute("aria-pressed", bool_str(is_expanded)),
               attribute.attribute(
                 "data-test-id",
                 "comp-expand-" <> comp.comp_id,
@@ -308,96 +450,187 @@ fn resolve_set19_cost(unit: CompUnit) -> Int {
 }
 
 fn comp_archetype_label(comp: MetaComp) -> String {
-  let primary = case
-    list.find(comp.units, fn(u) {
-      string.lowercase(u.unit_id) == string.lowercase(comp.primary_carry_id)
-    })
-  {
-    Ok(u) -> Ok(u)
-    Error(_) -> list.find(comp.units, fn(u) { u.is_carry })
-  }
-  let carry_cost = case primary {
-    Ok(u) -> resolve_set19_cost(u)
-    Error(_) -> 4
-  }
-  case carry_cost {
-    1 -> "LVL 5 REROLL"
-    2 -> "LVL 6 REROLL"
-    3 -> "LVL 7 REROLL"
-    4 -> "FAST 8"
-    5 -> "FAST 9"
-    _ -> "FAST 10"
-  }
+  comp_roles.game_plan(comp.units, comp.primary_trait_id).level_label
 }
 
 fn view_comp_unit(unit: CompUnit) -> Element(msg) {
   let cost = resolve_set19_cost(unit)
-  let base_star = float.round(unit.avg_star)
-  let star_int = case unit.is_carry, cost {
-    True, c if c <= 3 -> int.max(3, base_star)
-    True, _ -> int.max(2, base_star)
-    False, _ -> base_star
-  }
+  // Only units the comp must upgrade get a star badge (comp_roles).
+  let star_int = unit.star_target
+  let regular_bis = filter_regular_meta_items(unit.bis_items)
   let bis_pairs =
-    list.map(unit.bis_items, fn(item) { #(item.display_name, item.icon_path) })
+    list.map(regular_bis, fn(item) { #(item.display_name, item.icon_path) })
 
-  html.div([attribute.class("hg-comp-unit-col")], [
+  let role_class = case unit.role {
+    "" -> ""
+    role -> " hg-role--" <> role
+  }
+  html.div([attribute.class("hg-comp-unit-col" <> role_class)], [
     icons.unit_portrait(unit.display_name, unit.icon_path, cost, star_int),
-    case unit.is_carry && bis_pairs != [] {
+    // Carries and the main tank show their BiS strip; the role tag sits below
+    // the items so the colored top bar lines up with the item row edges.
+    case { unit.is_carry || unit.is_tank } && bis_pairs != [] {
       True -> icons.bis_item_strip(bis_pairs)
       False -> element.none()
     },
+    primitives.role_tag(unit.role),
   ])
 }
 
+fn is_regular_meta_item(item: BisItemStat) -> Bool {
+  let lower_id = string.lowercase(item.item_id)
+  let lower_name = string.lowercase(item.display_name)
+  let is_conditional =
+    string.contains(lower_id, "ornn")
+    || string.contains(lower_id, "artifact")
+    || string.contains(lower_id, "radiant")
+    || string.contains(lower_id, "emblem")
+    || string.contains(lower_id, "spatula")
+    || string.contains(lower_id, "fryingpan")
+    || string.contains(lower_id, "tactician")
+    || string.contains(lower_name, "radiant")
+    || string.contains(lower_name, "emblem")
+    || string.contains(lower_name, "artifact")
+    || string.contains(lower_name, "spatula")
+    || string.contains(lower_name, "tactician")
+  case is_conditional {
+    True -> False
+    False ->
+      set19_catalog.classify_item(item.item_id, item.display_name)
+      == set19_catalog.RegularItem
+  }
+}
+
+fn filter_regular_meta_items(items: List(BisItemStat)) -> List(BisItemStat) {
+  list.filter(items, is_regular_meta_item)
+}
+
 fn view_bis_drawer(comp: MetaComp) -> Element(msg) {
-  let carries_with_items = list.filter(comp.units, fn(u) { u.bis_items != [] })
+  let carries_with_items =
+    comp.units
+    |> list.filter_map(fn(u) {
+      let regular = filter_regular_meta_items(u.bis_items)
+      case regular {
+        [] -> Error(Nil)
+        items -> Ok(#(u, items))
+      }
+    })
+  let carry_groups =
+    list.map(carries_with_items, fn(pair) {
+      let #(carry, items) = pair
+      html.div([attribute.class("hg-bis-group")], [
+        html.div([attribute.class("hg-bis-header")], [
+          html.span([attribute.class("num hg-section-label")], [
+            html.text(
+              carry.display_name
+              <> " · CARRY BIS ("
+              <> int.to_string(list.length(items))
+              <> ")",
+            ),
+          ]),
+        ]),
+        html.div(
+          [attribute.class("hg-bis-list")],
+          list.map(items, view_bis_item_row),
+        ),
+      ])
+    })
+
+  let tank_group = case filter_regular_meta_items(comp.tank_bis) {
+    [] -> []
+    items -> [
+      html.div(
+        [
+          attribute.class("hg-bis-group"),
+          attribute.attribute("data-test-id", "comp-tank-bis-" <> comp.comp_id),
+        ],
+        [
+          html.div([attribute.class("hg-bis-header")], [
+            html.span([attribute.class("num hg-section-label")], [
+              html.text("FRONTLINE · TANK BIS"),
+            ]),
+          ]),
+          html.div(
+            [attribute.class("hg-bis-list")],
+            list.map(items, view_bis_item_row),
+          ),
+        ],
+      ),
+    ]
+  }
+
+  let utility_group = case filter_regular_meta_items(comp.utility_items) {
+    [] -> []
+    items -> [
+      html.div(
+        [
+          attribute.class("hg-bis-group"),
+          attribute.attribute(
+            "data-test-id",
+            "comp-utility-bis-" <> comp.comp_id,
+          ),
+        ],
+        [
+          html.div([attribute.class("hg-bis-header")], [
+            html.span([attribute.class("num hg-section-label")], [
+              html.text(case comp.utility_holder {
+                "" -> "UTILITY · SHRED & ANTI-HEAL"
+                holder -> "UTILITY · BEST HOLDER: " <> holder
+              }),
+            ]),
+          ]),
+          html.div(
+            [attribute.class("hg-bis-list")],
+            list.map(items, view_bis_item_row),
+          ),
+        ],
+      ),
+    ]
+  }
+
+  let sections = list.flatten([carry_groups, tank_group, utility_group])
 
   html.div(
     [
       attribute.class("hg-comp-drawer"),
       attribute.attribute("data-test-id", "comp-drawer-" <> comp.comp_id),
     ],
-    case carries_with_items {
+    case sections {
       [] -> [
         html.span([attribute.class("hg-muted")], [
           html.text("No item telemetry recorded for this comp yet."),
         ]),
       ]
-      carries ->
-        list.map(carries, fn(carry) {
-          html.div([attribute.class("hg-bis-group")], [
-            html.div([attribute.class("hg-bis-header")], [
-              html.span([attribute.class("num hg-section-label")], [
-                html.text(carry.display_name <> " · BIS ITEMS"),
-              ]),
-            ]),
-            html.div(
-              [attribute.class("hg-bis-list")],
-              list.map(carry.bis_items, view_bis_item_row),
-            ),
-          ])
-        })
+      groups -> groups
     },
   )
 }
 
 fn view_bis_item_row(item: BisItemStat) -> Element(msg) {
-  html.div([attribute.class("hg-bis-row")], [
-    html.div([attribute.class("hg-bis-name")], [
-      icons.item_icon(item.display_name, item.icon_path),
-      html.span([], [html.text(item.display_name)]),
-    ]),
-    html.div([attribute.class("hg-bis-metrics")], [
-      html.span([attribute.class("num")], [
-        html.text(primitives.format_2dp(item.avg_place)),
+  html.div(
+    [
+      attribute.class(
+        "hg-bis-row " <> primitives.low_sample_row_class(item.sample_size),
+      ),
+    ],
+    [
+      html.div([attribute.class("hg-bis-name")], [
+        icons.item_icon(item.display_name, item.icon_path),
+        html.span([], [html.text(item.display_name)]),
       ]),
-      primitives.delta_badge(item.delta),
-      html.span([attribute.class("num hg-muted")], [
-        html.text("n=" <> int.to_string(item.sample_size)),
+      html.div([attribute.class("hg-bis-metrics")], [
+        html.span([attribute.class("num")], [
+          html.text(primitives.format_2dp(item.avg_place)),
+        ]),
+        primitives.delta_badge(item.delta),
+        html.span([attribute.class("num hg-muted")], [
+          html.text("n=" <> int.to_string(item.sample_size)),
+        ]),
+        // DESIGN_SYSTEM §6: crisp LOW badge beside n on sub-50-sample rows.
+        primitives.low_n_badge(item.sample_size),
       ]),
-    ]),
-  ])
+    ],
+  )
 }
 
 fn stat_pair(label: String, val: String) -> Element(msg) {
@@ -447,6 +680,7 @@ fn scope_btn(
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(scope == active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(scope)),
     ],
@@ -458,19 +692,127 @@ fn tier_filter_btn(
   label: String,
   target: Option(CompTier),
   active: Option(CompTier),
+  x_tier_only: Bool,
   test_id: String,
   on_select: fn(Option(CompTier)) -> msg,
 ) -> Element(msg) {
-  let cls = case target == active {
+  let is_active = !x_tier_only && target == active
+  let cls = case is_active {
     True -> "hg-tab hg-tab--active"
     False -> "hg-tab"
   }
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(is_active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(target)),
     ],
     [html.text(label)],
   )
+}
+
+fn view_x_tier_section(cfg: CompsConfig(msg)) -> Element(msg) {
+  let costs = [1, 2, 3, 4, 5, 7]
+  let observed_units =
+    cfg.response.comps
+    |> list.flat_map(fn(c) { c.units })
+    |> list.filter(fn(u) { u.bis_items != [] })
+
+  html.section(
+    [
+      attribute.class("hg-xtier-section"),
+      attribute.attribute("data-test-id", "x-tier-section"),
+    ],
+    [
+      html.div([attribute.class("hg-xtier-head")], [
+        html.h2([attribute.class("num hg-section-label")], [
+          html.text("X-TIER · SET 19 PER-COST UNIT BIS BY DELTA"),
+        ]),
+        html.span([attribute.class("num hg-muted")], [
+          html.text("CLICK ANY UNIT TO OPEN IN EXPLORER"),
+        ]),
+      ]),
+      ..list.map(costs, fn(cost) {
+        view_x_tier_cost_card(cost, observed_units, cfg.on_explore_unit)
+      })
+    ],
+  )
+}
+
+fn view_x_tier_cost_card(
+  cost: Int,
+  observed_units: List(CompUnit),
+  on_explore_unit: fn(String) -> msg,
+) -> Element(msg) {
+  let units = unit_intel.units_by_cost(cost)
+  let title = int.to_string(cost) <> "-COST BIS"
+
+  html.article(
+    [
+      attribute.class("hg-xtier-card"),
+      attribute.attribute("data-test-id", "x-tier-cost-" <> int.to_string(cost)),
+    ],
+    [
+      html.div([attribute.class("hg-xtier-card-head")], [
+        html.div([attribute.class("hg-xtier-card-title")], [
+          icons.grade_crest("X"),
+          html.h3([attribute.class("num")], [html.text(title)]),
+        ]),
+        html.span([attribute.class("num hg-muted")], [
+          html.text(int.to_string(list.length(units)) <> " UNITS"),
+        ]),
+      ]),
+      html.div(
+        [attribute.class("hg-xtier-grid")],
+        list.map(units, fn(u) {
+          view_x_tier_unit_tile(u, observed_units, on_explore_unit)
+        }),
+      ),
+    ],
+  )
+}
+
+fn view_x_tier_unit_tile(
+  unit: CollabCandidate,
+  observed_units: List(CompUnit),
+  on_explore_unit: fn(String) -> msg,
+) -> Element(msg) {
+  let lower_id = string.lowercase(unit.unit_id)
+  let lower_name = string.lowercase(unit.name)
+  let matched =
+    list.find(observed_units, fn(obs) {
+      string.lowercase(obs.unit_id) == lower_id
+      || string.lowercase(obs.display_name) == lower_name
+    })
+
+  let bis_pairs = case matched {
+    Ok(obs) ->
+      list.map(obs.bis_items, fn(item) { #(item.display_name, item.icon_path) })
+    Error(_) -> list.map(unit.bis_items, fn(name) { #(name, "") })
+  }
+
+  html.button(
+    [
+      attribute.class("hg-xtier-unit"),
+      attribute.attribute("data-test-id", "x-tier-unit-" <> unit.unit_id),
+      event.on_click(on_explore_unit(unit.unit_id)),
+    ],
+    [
+      icons.unit_portrait(unit.name, "", unit.cost, 1),
+      html.div([attribute.class("hg-xtier-unit-meta")], [
+        html.span([attribute.class("hg-xtier-unit-name")], [
+          html.text(unit.name),
+        ]),
+        icons.bis_item_strip(bis_pairs),
+      ]),
+    ],
+  )
+}
+
+fn bool_str(b: Bool) -> String {
+  case b {
+    True -> "true"
+    False -> "false"
+  }
 }

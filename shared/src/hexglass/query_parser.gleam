@@ -20,11 +20,26 @@ import hexglass/domain.{
 ///   "aug:2-1:pandoras" -> HasAugment("pandoras", Some(Stage21))
 ///   "!aug:pandoras"    -> ExcludeAugment("pandoras")
 pub fn parse_tokens(input: String) -> List(ExplorerFilter) {
+  let #(filters, _) = parse_tokens_strict(input)
+  filters
+}
+
+/// Parses DSL tokens while also returning any invalid/unrecognized tokens
+/// so the UI can surface inline feedback instead of silently dropping them.
+pub fn parse_tokens_strict(
+  input: String,
+) -> #(List(ExplorerFilter), List(String)) {
   input
   |> string.trim
   |> string.split(" ")
   |> list.filter(fn(t) { t != "" })
-  |> list.filter_map(parse_single_token)
+  |> list.fold(#([], []), fn(acc, tok) {
+    let #(ok_list, bad_list) = acc
+    case parse_single_token(tok) {
+      Ok(f) -> #(list.append(ok_list, [f]), bad_list)
+      Error(_) -> #(ok_list, list.append(bad_list, [tok]))
+    }
+  })
 }
 
 /// Canonical string form for filter pills and URL/bookmark serialization.

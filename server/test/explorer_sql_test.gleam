@@ -1,12 +1,16 @@
 import db/explorer_sql
 import db/migrate
+import gleam/float
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByAugment, ByCarryTrio, ByUnit, ExcludeUnit, ExplorerQuery, HasUnit,
-  IntBounds, LocalPersonal, MasterPlus, SortByAvgPlace, SortByDelta,
+  AllRanks, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, ExcludeUnit,
+  ExplorerQuery, HasUnit, IntBounds, LocalPersonal, MasterPlus, SortByAvgPlace,
+  SortByDelta,
 }
+import hexglass/stats
 import sqlight
 
 fn seed_memory_db() -> sqlight.Connection {
@@ -15,13 +19,13 @@ fn seed_memory_db() -> sqlight.Connection {
   let assert Ok(Nil) =
     sqlight.exec(
       "
-      INSERT INTO matches VALUES
-        ('M1', 'p1', '18.7', 3, 1, 'local_personal', 100),
-        ('M2', 'p1', '18.7', 3, 2, 'local_personal', 200),
-        ('M3', 'p1', '18.7', 3, 6, 'local_personal', 300),
-        ('M4', 'p1', '18.6', 3, 8, 'local_personal', 50);
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, queue_id) VALUES
+        ('M1', 'p1', '18.7', 3, 1, 'local_personal', 100, 1100),
+        ('M2', 'p1', '18.7', 3, 2, 'local_personal', 200, 1100),
+        ('M3', 'p1', '18.7', 3, 6, 'local_personal', 300, 1090),
+        ('M4', 'p1', '18.6', 3, 8, 'local_personal', 50, 1160);
 
-      INSERT INTO match_units VALUES
+      INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES
         ('M1', 'p1', 'ahri', 2, 3),
         ('M2', 'p1', 'ahri', 2, 3),
         ('M3', 'p1', 'ahri', 1, 2),
@@ -118,7 +122,7 @@ pub fn explorer_sort_is_not_skewed_by_low_sample_outliers_test() {
   let assert Ok(Nil) =
     sqlight.exec(
       "
-      INSERT INTO matches VALUES
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at) VALUES
         ('O1', 'p1', '19.1', 3, 1, 'local_personal', 100),
         ('S1', 'p1', '19.1', 3, 2, 'local_personal', 100),
         ('S2', 'p1', '19.1', 3, 2, 'local_personal', 100),
@@ -128,7 +132,7 @@ pub fn explorer_sort_is_not_skewed_by_low_sample_outliers_test() {
         ('S6', 'p1', '19.1', 3, 2, 'local_personal', 100),
         ('F1', 'p1', '19.1', 3, 8, 'local_personal', 100);
 
-      INSERT INTO match_units VALUES
+      INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES
         ('O1', 'p1', 'outlier', 1, 1),
         ('S1', 'p1', 'solid', 2, 2),
         ('S2', 'p1', 'solid', 2, 2),
@@ -158,4 +162,263 @@ pub fn explorer_sort_is_not_skewed_by_low_sample_outliers_test() {
   // the shrunk estimate ranks the 6-game 'solid' (avg 2.0) first.
   first.entity_id |> should.equal("solid")
   first.sample_size |> should.equal(6)
+}
+
+pub fn explorer_filters_by_game_mode_test() {
+  let conn = seed_memory_db()
+  let base_query =
+    ExplorerQuery(
+      patch: Some("18.7"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [],
+      pivot: ByUnit,
+      min_sample: 1,
+      sort_by: SortByDelta,
+    )
+
+  let assert Ok(ranked) =
+    explorer_sql.execute_for_mode(conn, base_query, domain.RankedMode)
+  ranked.baseline_games |> should.equal(2)
+
+  // 95% CI + worst-case shrunk place flow through the payload
+  // (Category 2 audit polish item 4). Ahri's two ranked placements (1, 2)
+  // give sample variance 0.5 -> CI half-width ~0.98; worst case adds half
+  // the CI on top of the shrunk estimate.
+  let assert [ahri, ..] = ranked.rows
+  ahri.sample_size |> should.equal(2)
+  { ahri.ci95 >. 0.97 && ahri.ci95 <. 0.99 } |> should.be_true
+  { ahri.worst_case >=. ahri.shrunk_place } |> should.be_true
+  { ahri.worst_case <=. 8.0 } |> should.be_true
+
+  let assert Ok(normal) =
+    explorer_sql.execute_for_mode(conn, base_query, domain.NormalMode)
+  normal.baseline_games |> should.equal(1)
+
+  let assert Ok(double_up) =
+    explorer_sql.execute_for_mode(
+      conn,
+      ExplorerQuery(..base_query, patch: None),
+      domain.DoubleUpMode,
+    )
+  double_up.baseline_games |> should.equal(1)
+}
+
+pub fn explorer_by_item_catalog_and_by_trait_breakpoint_snapping_test() {
+  let conn = seed_memory_db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO match_traits (match_id, puuid, trait_id, tier_level) VALUES
+        ('M1', 'p1', 'TFT19_KDA', 4),
+        ('M2', 'p1', 'TFT19_KDA', 4);
+      ",
+      conn,
+    )
+
+  let item_query =
+    ExplorerQuery(
+      patch: Some("18.7"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [],
+      pivot: ByItem,
+      min_sample: 1,
+      sort_by: SortByAvgPlace,
+    )
+  let assert Ok(item_resp) = explorer_sql.execute(conn, item_query)
+  { list.length(item_resp.rows) >= 120 } |> should.be_true
+
+  let trait_query =
+    ExplorerQuery(
+      patch: Some("18.7"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [],
+      pivot: ByTrait,
+      min_sample: 1,
+      sort_by: SortByAvgPlace,
+    )
+  let assert Ok(trait_resp) = explorer_sql.execute(conn, trait_query)
+  list.any(trait_resp.rows, fn(r) { r.entity_id == "TFT19_KDA:3" })
+  |> should.be_true
+  list.any(trait_resp.rows, fn(r) { r.entity_id == "TFT19_KDA:4" })
+  |> should.be_false
+}
+
+// T-113: the SQL sort and the shown shrunk value use one prior weight.
+pub fn sort_prior_matches_shared_prior_weight_test() {
+  let q =
+    explorer_sql.compile(ExplorerQuery(
+      patch: None,
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [],
+      pivot: ByUnit,
+      min_sample: 1,
+      sort_by: SortByAvgPlace,
+    ))
+  let prior = float.to_string(stats.default_prior_weight)
+  string.contains(q.sql, "b.base_avg * " <> prior) |> should.be_true
+  string.contains(q.sql, "(" <> prior <> " + COUNT(*))") |> should.be_true
+}
+
+// T-110: ByAugment rows carry the curated display name, never the raw ID.
+pub fn by_augment_rows_use_display_names_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
+       VALUES ('M1', 'p', '19.1', 0, 2, 'local_personal', 1);
+       INSERT INTO match_augments (match_id, puuid, stage, augment_id, was_picked)
+       VALUES ('M1', 'p', '2-1', 'tft19_augment_spoilsofwari', 1);",
+      conn,
+    )
+  let assert Ok(resp) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        patch: None,
+        rank_floor: AllRanks,
+        scope: LocalPersonal,
+        filters: [],
+        pivot: ByAugment,
+        min_sample: 1,
+        sort_by: SortByAvgPlace,
+      ),
+    )
+  let assert [row] = resp.rows
+  row.entity_id |> should.equal("tft19_augment_spoilsofwari")
+  row.display_name |> should.equal("Spoils of War I")
+}
+
+// UX-1 (b): lowercase DSL tokens match mixed-case ledger IDs.
+pub fn explorer_case_insensitive_filter_matches_mixed_case_ids_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
+      VALUES ('M1', 'p1', '19.1', 3, 1, 'local_personal', 100);
+      INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count)
+      VALUES ('M1', 'p1', 'TFT19_Ahri', 2, 1);
+      INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+      VALUES ('M1', 'p1', 'TFT19_Ahri', 'TFT_Item_Bloodthirster', 0);
+      ",
+      conn,
+    )
+
+  let assert Ok(resp) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        patch: Some("19.1"),
+        rank_floor: AllRanks,
+        scope: LocalPersonal,
+        filters: [
+          HasUnit(
+            "tft19_ahri",
+            IntBounds(None, None),
+            IntBounds(None, None),
+            [],
+            [],
+          ),
+        ],
+        pivot: ByUnit,
+        min_sample: 1,
+        sort_by: SortByAvgPlace,
+      ),
+    )
+  resp.baseline_games |> should.equal(1)
+  let assert [row] = resp.rows
+  row.entity_id |> should.equal("TFT19_Ahri")
+}
+
+// UX-1 (a): ByTrait pivot preserves shrunk ordering so a 1-game outlier
+// cannot outrank a solid multi-game trait.
+pub fn explorer_by_trait_sort_uses_shrunk_estimate_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at) VALUES
+        ('O1', 'p1', '19.1', 3, 1, 'local_personal', 100),
+        ('S1', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S2', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S3', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S4', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S5', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S6', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('F1', 'p1', '19.1', 3, 8, 'local_personal', 100);
+      INSERT INTO match_traits (match_id, puuid, trait_id, tier_level) VALUES
+        ('O1', 'p1', 'TFT19_Pentakill', 3),
+        ('S1', 'p1', 'TFT19_KDA', 3),
+        ('S2', 'p1', 'TFT19_KDA', 3),
+        ('S3', 'p1', 'TFT19_KDA', 3),
+        ('S4', 'p1', 'TFT19_KDA', 3),
+        ('S5', 'p1', 'TFT19_KDA', 3),
+        ('S6', 'p1', 'TFT19_KDA', 3),
+        ('F1', 'p1', 'TFT19_Heartsteel', 3);
+      ",
+      conn,
+    )
+
+  let assert Ok(resp) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        patch: Some("19.1"),
+        rank_floor: AllRanks,
+        scope: LocalPersonal,
+        filters: [],
+        pivot: ByTrait,
+        min_sample: 1,
+        sort_by: SortByAvgPlace,
+      ),
+    )
+  let assert [first, ..] = resp.rows
+  first.entity_id |> should.equal("TFT19_KDA:3")
+}
+
+pub fn explorer_by_item_excludes_placeholder_and_trait_items_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
+      VALUES ('M1', 'p1', '19.1', 3, 2, 'local_personal', 100);
+      INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES
+        ('M1', 'p1', 'TFT19_Ahri', 'TFT_Item_Bloodthirster', 0),
+        ('M1', 'p1', 'TFT19_Ahri', 'TFT_Emblem_CHANGEME', 1),
+        ('M1', 'p1', 'TFT19_Ahri', 'DA_Heavenscale19_DangerousItem', 2),
+        ('M1', 'p1', 'TFT19_Ahri', 'DA_Heavenscale19_HeavenlyPrayer', 3),
+        ('M1', 'p1', 'TFT19_Ahri', 'DA_Bard19_UniqueItem', 4);
+      ",
+      conn,
+    )
+
+  let assert Ok(resp) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        patch: Some("19.1"),
+        rank_floor: AllRanks,
+        scope: LocalPersonal,
+        filters: [],
+        pivot: ByItem,
+        min_sample: 1,
+        sort_by: SortByAvgPlace,
+      ),
+    )
+
+  let ids = list.map(resp.rows, fn(r) { r.entity_id })
+  list.contains(ids, "TFT_Item_Bloodthirster") |> should.be_true
+  list.contains(ids, "TFT_Emblem_CHANGEME") |> should.be_false
+  list.contains(ids, "DA_Heavenscale19_DangerousItem") |> should.be_false
+  list.contains(ids, "DA_Heavenscale19_HeavenlyPrayer") |> should.be_false
+  list.contains(ids, "DA_Bard19_UniqueItem") |> should.be_false
 }

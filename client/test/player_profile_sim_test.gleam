@@ -1,16 +1,19 @@
+import app/model.{
+  CloseOmnibox, CollabCostFilterSelected, CollabSearchChanged, ConnectPlayer,
+  OpenOmnibox, PlayerProfile, PlayerProfileLoaded, PlayerRegionSelected,
+  PlayerRiotIdChanged, SelectViewMode,
+} as app_model
 import gleam/option
+import gleam/string
 import gleeunit/should
 import hexglass/domain.{
   type PlayerProfileResponse, MatchHistoryEntry, MatchHistoryTrait,
   MatchHistoryUnit, PlayerProfileResponse, PlayerSummary,
 }
-import hexglass_client.{
-  CloseOmnibox, CollabCostFilterSelected, CollabSearchChanged, ConnectPlayer,
-  OpenOmnibox, PlayerProfile, PlayerProfileLoaded, PlayerRegionSelected,
-  PlayerRiotIdChanged, SelectViewMode,
-}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/element
 
 fn sample_profile() -> PlayerProfileResponse {
   PlayerProfileResponse(
@@ -80,7 +83,7 @@ pub fn player_profile_connect_and_render_test() {
   |> should.be_true
 
   // Compact HUD renders dedicated compact topbar (no overflow nav tabs)
-  let hud_sim = simulate.message(sim, hexglass_client.ToggleViewMode)
+  let hud_sim = simulate.message(sim, app_model.ToggleViewMode)
   let hud_view = simulate.view(hud_sim)
   query.has(in: hud_view, matching: query.test_id("hud-topbar"))
   |> should.be_true
@@ -100,7 +103,7 @@ pub fn collab_search_and_omnibox_toggle_test() {
 
   let filtered =
     closed
-    |> simulate.message(SelectViewMode(hexglass_client.CollabBuilder))
+    |> simulate.message(SelectViewMode(app_model.CollabBuilder))
     |> simulate.message(CollabSearchChanged("yuumi"))
     |> simulate.message(CollabCostFilterSelected(option.Some(4)))
 
@@ -108,5 +111,46 @@ pub fn collab_search_and_omnibox_toggle_test() {
     in: simulate.view(filtered),
     matching: query.test_id("collab-pick-TFT19_Yuumi"),
   )
+  |> should.be_true
+}
+
+/// A zero-game profile has no measured averages: the summary strip must show
+/// em-dashes, never fabricated 0.00 precision (finding 3).
+pub fn zero_game_profile_shows_em_dash_not_fake_zeros_test() {
+  let zero = sample_profile()
+  let zero_summary =
+    PlayerProfileResponse(
+      ..zero,
+      summary: PlayerSummary(..zero.summary, games: 0),
+    )
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(PlayerProfile))
+    |> simulate.message(PlayerRiotIdChanged("HexPlayer#NA1"))
+    |> simulate.message(ConnectPlayer)
+    |> simulate.message(PlayerProfileLoaded(Ok(zero_summary)))
+
+  let html = simulate.view(sim) |> element.to_string
+  string.contains(html, ">0.00<") |> should.be_false
+  string.contains(html, ">0.00%<") |> should.be_false
+  // GAMES keeps its true count of 0; AVG/TOP4/WIN read as unknown.
+  string.contains(html, ">0<") |> should.be_true
+  string.contains(html, ">—<") |> should.be_true
+}
+
+/// Finding 5/8: text inputs carry accessible names; the climb graph is a
+/// named image, not an anonymous stretched svg.
+pub fn profile_inputs_and_climb_graph_have_accessible_names_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(PlayerProfile))
+    |> simulate.message(PlayerRiotIdChanged("HexPlayer#NA1"))
+    |> simulate.message(ConnectPlayer)
+    |> simulate.message(PlayerProfileLoaded(Ok(sample_profile())))
+
+  let html = simulate.view(sim) |> element.to_string
+  string.contains(html, "aria-label=\"Riot ID\"") |> should.be_true
+  string.contains(html, "role=\"img\"") |> should.be_true
+  string.contains(html, "aria-label=\"Estimated LP trend across 1 games")
   |> should.be_true
 }

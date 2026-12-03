@@ -30,7 +30,13 @@ pub type ProfileConfig(msg) {
     on_riot_id_input: fn(String) -> msg,
     on_select_region: fn(String) -> msg,
     on_connect: msg,
+    /// T-100: the stored local player, and the action that stores the
+    /// current Riot ID as the local player.
+    local_profile: Option(String),
+    on_set_local: msg,
     on_explore_unit: fn(String) -> msg,
+    on_review_match: fn(MatchHistoryEntry) -> msg,
+    on_open_manual_section: fn(String) -> msg,
   )
 }
 
@@ -54,6 +60,7 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             html.input([
               attribute.class("hg-cmd-input hg-profile-id-input"),
               attribute.attribute("data-test-id", "profile-riot-id-input"),
+              attribute.attribute("aria-label", "Riot ID"),
               attribute.placeholder("GameName#TAG (e.g. HexPlayer#NA1)"),
               attribute.value(cfg.riot_id_input),
               event.on_input(cfg.on_riot_id_input),
@@ -66,6 +73,26 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
               ],
               [html.text("CONNECT")],
             ),
+            html.button(
+              [
+                attribute.type_("button"),
+                attribute.class("hg-tab"),
+                attribute.attribute("data-test-id", "profile-set-local"),
+                attribute.attribute(
+                  "title",
+                  "Use this Riot ID for your personal ledger (augment picks, reconcile)",
+                ),
+                event.on_click(cfg.on_set_local),
+              ],
+              [html.text("SET AS MY PROFILE")],
+            ),
+            case cfg.local_profile {
+              Some(name) ->
+                html.span([attribute.class("num hg-muted")], [
+                  html.text("MY PROFILE · " <> name),
+                ])
+              None -> element.none()
+            },
           ],
         ),
         html.div([attribute.class("hg-scope-group")], [
@@ -112,7 +139,11 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             element.fragment([
               view_summary_strip(resp, review.overall_grade),
               html.div([attribute.class("hg-review-grid")], [
-                view_review_axes_card(review.axes, review.overall_grade),
+                view_review_axes_card(
+                  review.axes,
+                  review.overall_grade,
+                  cfg.on_open_manual_section,
+                ),
                 view_climb_graph_card(review.climb),
               ]),
               view_most_played_grid(
@@ -133,7 +164,9 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                       attribute.class("hg-comps-list"),
                       attribute.attribute("data-test-id", "profile-match-list"),
                     ],
-                    list.map(matches, view_match_card),
+                    list.map(matches, fn(m) {
+                      view_match_card(m, cfg.on_review_match)
+                    }),
                   )
               },
             ])
@@ -161,21 +194,35 @@ fn view_summary_strip(
           html.text(s.game_name <> "#" <> s.tag_line),
         ]),
         html.span([attribute.class("num hg-rank-pill")], [
-          html.text(
-            s.region
-            <> " · "
-            <> s.rank_label
-            <> " · "
-            <> int.to_string(s.lp)
-            <> " LP",
-          ),
+          // T-090: rank and LP come only from Riot; "—" means unknown.
+          html.text(case s.rank_label {
+            "—" -> s.region <> " · UNRANKED / UNKNOWN"
+            label ->
+              s.region
+              <> " · "
+              <> label
+              <> " · "
+              <> int.to_string(s.lp)
+              <> " LP"
+          }),
         ]),
       ]),
       html.div([attribute.class("hg-comp-stats")], [
         stat_col("GAMES", int.to_string(s.games)),
-        stat_col("AVG", primitives.format_2dp(s.avg_place)),
-        stat_col("TOP4", primitives.format_2dp(s.top4_rate) <> "%"),
-        stat_col("WIN", primitives.format_2dp(s.win_rate) <> "%"),
+        // Zero games has no measured AVG/TOP4/WIN: render em-dashes, not
+        // fabricated 0.00 precision (matches the HOME zero-cohort rule).
+        stat_col("AVG", case s.games == 0 {
+          True -> "—"
+          False -> primitives.format_2dp(s.avg_place)
+        }),
+        stat_col("TOP4", case s.games == 0 {
+          True -> "—"
+          False -> primitives.format_2dp(s.top4_rate) <> "%"
+        }),
+        stat_col("WIN", case s.games == 0 {
+          True -> "—"
+          False -> primitives.format_2dp(s.win_rate) <> "%"
+        }),
       ]),
     ],
   )
@@ -184,6 +231,7 @@ fn view_summary_strip(
 fn view_review_axes_card(
   axes: List(ReviewAxis),
   overall_grade: String,
+  on_open_manual_section: fn(String) -> msg,
 ) -> Element(msg) {
   html.div(
     [
@@ -199,13 +247,32 @@ fn view_review_axes_card(
           html.text("OVERALL " <> overall_grade),
         ]),
       ]),
-      html.div([attribute.class("hg-axis-list")], list.map(axes, view_axis_row)),
+      html.div(
+        [attribute.class("hg-axis-list")],
+        list.map(axes, fn(axis) { view_axis_row(axis, on_open_manual_section) }),
+      ),
     ],
   )
 }
 
-fn view_axis_row(axis: ReviewAxis) -> Element(msg) {
+fn axis_manual_section(label: String) -> String {
+  case string.uppercase(label) {
+    "ECONOMY" -> "01"
+    "TEMPO" -> "02"
+    "ITEMS" -> "10"
+    "FLEX" -> "08"
+    "EXECUTION" -> "05"
+    "CONSISTENCY" -> "07"
+    _ -> "01"
+  }
+}
+
+fn view_axis_row(
+  axis: ReviewAxis,
+  on_open_manual_section: fn(String) -> msg,
+) -> Element(msg) {
   let filled = int.max(1, int.min(10, axis.score / 10))
+  let section_idx = axis_manual_section(axis.label)
   let segments =
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     |> list.map(fn(i) {
@@ -235,6 +302,22 @@ fn view_axis_row(axis: ReviewAxis) -> Element(msg) {
     html.div([attribute.class("hg-axis-right")], [
       html.span([attribute.class("hg-muted")], [html.text(axis.detail)]),
       html.span([attribute.class("hg-pbar")], segments),
+      html.button(
+        [
+          attribute.type_("button"),
+          attribute.class("hg-tab num"),
+          attribute.attribute(
+            "data-test-id",
+            "axis-manual-" <> string.lowercase(axis.label),
+          ),
+          attribute.attribute(
+            "title",
+            "Open Field Manual section " <> section_idx,
+          ),
+          event.on_click(on_open_manual_section(section_idx)),
+        ],
+        [html.text("MANUAL")],
+      ),
     ]),
   ])
 }
@@ -284,7 +367,7 @@ fn view_climb_graph_card(climb: List(ClimbPoint)) -> Element(msg) {
     [
       html.div([attribute.class("hg-hud-card-head")], [
         html.span([attribute.class("num hg-section-label")], [
-          html.text("LP CLIMB GRAPH"),
+          html.text("EST. LP TREND · FROM PLACEMENTS"),
         ]),
         html.span([attribute.class("num hg-rank-pill")], [
           html.text(delta_label),
@@ -293,14 +376,21 @@ fn view_climb_graph_card(climb: List(ClimbPoint)) -> Element(msg) {
       case climb {
         [] ->
           html.span([attribute.class("hg-muted")], [
-            html.text("Play Set 19 games to populate your LP climb curve."),
+            html.text("Play Set 19 games to see an estimated LP trend."),
           ])
         _ ->
           svg.svg(
             [
               attribute.class("hg-climb-svg"),
               attribute.attribute("viewBox", "0 0 300 112"),
-              attribute.attribute("preserveAspectRatio", "none"),
+              attribute.attribute("role", "img"),
+              attribute.attribute(
+                "aria-label",
+                "Estimated LP trend across "
+                  <> int.to_string(count)
+                  <> " games: "
+                  <> delta_label,
+              ),
             ],
             [
               svg.polyline([
@@ -327,10 +417,10 @@ fn view_climb_graph_card(climb: List(ClimbPoint)) -> Element(msg) {
       },
       html.div([attribute.class("hg-hud-card-head")], [
         html.span([attribute.class("num hg-muted")], [
-          html.text("START " <> int.to_string(start_lp) <> " LP"),
+          html.text("START ~" <> int.to_string(start_lp) <> " LP"),
         ]),
         html.span([attribute.class("num hg-muted")], [
-          html.text("NOW " <> int.to_string(end_lp) <> " LP"),
+          html.text("NOW ~" <> int.to_string(end_lp) <> " LP"),
         ]),
       ]),
     ],
@@ -362,7 +452,9 @@ fn view_most_played_grid(
           list.map(units, fn(u) {
             html.button(
               [
-                attribute.class("hg-played-row"),
+                attribute.class(
+                  "hg-played-row " <> primitives.low_sample_row_class(u.games),
+                ),
                 attribute.attribute("data-test-id", "played-unit-" <> u.unit_id),
                 event.on_click(on_explore_unit(u.unit_id)),
               ],
@@ -397,19 +489,26 @@ fn view_most_played_grid(
         html.div(
           [attribute.class("hg-most-played-list")],
           list.map(traits, fn(t) {
-            html.div([attribute.class("hg-played-row")], [
-              html.span([attribute.class("hg-comp-name")], [html.text(t.name)]),
-              html.span([attribute.class("num hg-played-metrics")], [
-                html.text(
-                  int.to_string(t.games)
-                  <> "g · "
-                  <> primitives.format_2dp(t.avg_place)
-                  <> " avg · "
-                  <> primitives.format_2dp(t.top4_rate)
-                  <> "% T4",
+            html.div(
+              [
+                attribute.class(
+                  "hg-played-row " <> primitives.low_sample_row_class(t.games),
                 ),
-              ]),
-            ])
+              ],
+              [
+                html.span([attribute.class("hg-comp-name")], [html.text(t.name)]),
+                html.span([attribute.class("num hg-played-metrics")], [
+                  html.text(
+                    int.to_string(t.games)
+                    <> "g · "
+                    <> primitives.format_2dp(t.avg_place)
+                    <> " avg · "
+                    <> primitives.format_2dp(t.top4_rate)
+                    <> "% T4",
+                  ),
+                ]),
+              ],
+            )
           }),
         ),
       ]),
@@ -417,7 +516,10 @@ fn view_most_played_grid(
   )
 }
 
-fn view_match_card(m: MatchHistoryEntry) -> Element(msg) {
+fn view_match_card(
+  m: MatchHistoryEntry,
+  on_review_match: fn(MatchHistoryEntry) -> msg,
+) -> Element(msg) {
   let place_cls = case m.placement {
     1 -> "num hg-place-badge hg-place-badge--win"
     p if p <= 4 -> "num hg-place-badge hg-place-badge--top4"
@@ -442,6 +544,17 @@ fn view_match_card(m: MatchHistoryEntry) -> Element(msg) {
             html.span([attribute.class("num hg-muted")], [
               html.text(m.match_id),
             ]),
+            html.button(
+              [
+                attribute.class("hg-tab"),
+                attribute.attribute(
+                  "data-test-id",
+                  "review-match-" <> m.match_id,
+                ),
+                event.on_click(on_review_match(m)),
+              ],
+              [html.text("REVIEW ->")],
+            ),
           ]),
         ]),
         html.div(

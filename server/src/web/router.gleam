@@ -1,17 +1,60 @@
-import gleam/http.{Delete, Get, Post}
+import config
+import gleam/bit_array
+import gleam/http.{Delete, Get, Options, Post}
 import gleam/http/request
+import gleam/int
 import gleam/json
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/string
 import web/handlers.{type Context}
 import wisp.{type Request, type Response}
 
+@external(erlang, "hexglass_crypto_ffi", "constant_time_eq")
+fn ffi_constant_time_eq(a: BitArray, b: BitArray) -> Bool
+
 pub fn handle_request(req: Request, ctx: Context) -> Response {
-  let resp = case local_origin_allowed(req) {
-    True -> route(req, ctx)
+  case origin_allowed(req, ctx.config) {
+    True ->
+      case req.method {
+        Options -> wisp.response(204) |> with_preflight_headers
+        _ ->
+          case write_auth_check(req, ctx.config) {
+            Ok(Nil) -> route(req, ctx)
+            Error(#(status, msg)) -> auth_error(status, msg)
+          }
+      }
+      |> with_cors(req)
     False -> origin_forbidden()
   }
-  with_security_headers(resp)
+  |> with_security_headers
+}
+
+/// T-103: the packaged overlay loads from `tauri://localhost` (or
+/// `http://tauri.localhost` on Windows) and calls the local API, which is a
+/// cross-origin request. Only requests that passed `origin_allowed` reach
+/// this point, so echoing their Origin never opens the API to other sites.
+fn with_cors(resp: Response, req: Request) -> Response {
+  case request.get_header(req, "origin") {
+    Ok(origin) ->
+      resp
+      |> wisp.set_header("access-control-allow-origin", origin)
+      |> wisp.set_header("vary", "Origin")
+    Error(_) -> resp
+  }
+}
+
+fn with_preflight_headers(resp: Response) -> Response {
+  resp
+  |> wisp.set_header(
+    "access-control-allow-methods",
+    "GET, POST, DELETE, OPTIONS",
+  )
+  |> wisp.set_header(
+    "access-control-allow-headers",
+    "content-type, authorization, x-hexglass-token",
+  )
+  |> wisp.set_header("access-control-max-age", "600")
 }
 
 fn route(req: Request, ctx: Context) -> Response {
@@ -19,14 +62,22 @@ fn route(req: Request, ctx: Context) -> Response {
     Get, ["api", "health"] -> handlers.health()
     Get, ["api", "status"] -> handlers.handle_status(ctx)
     Post, ["api", "sync", "cdragon"] -> handlers.handle_sync_cdragon(ctx)
+    Post, ["api", "sync", "live"] -> handlers.handle_sync_live(req, ctx)
+    Get, ["api", "sync", "status"] -> handlers.handle_sync_status()
     Post, ["api", "explorer"] -> handlers.handle_explorer(req, ctx)
     Get, ["api", "comps"] -> handlers.handle_comps(req, ctx)
     Get, ["api", "comps", "guide"] -> handlers.handle_comp_guide(req)
+    Get, ["api", "comps", "positioning"] ->
+      handlers.handle_comp_positioning(req, ctx)
     Get, ["api", "comps", "conditional"] ->
       handlers.handle_conditional_comps(req, ctx)
-    Get, ["api", "leaderboard"] -> handlers.handle_leaderboard(req)
+    Get, ["api", "augments", "tiers"] -> handlers.handle_augment_tiers(req, ctx)
+    Get, ["api", "leaderboard"] -> handlers.handle_leaderboard(req, ctx)
     Get, ["api", "news"] -> handlers.handle_news()
     Get, ["api", "player"] -> handlers.handle_player_profile(req, ctx)
+    Get, ["api", "profile", "local"] -> handlers.handle_get_local_profile(ctx)
+    Post, ["api", "profile", "local"] ->
+      handlers.handle_set_local_profile(req, ctx)
     Get, ["api", "metadata"] -> handlers.handle_metadata(ctx)
     Get, ["api", "bookmarks"] -> handlers.handle_list_bookmarks(ctx)
     Post, ["api", "bookmarks"] -> handlers.handle_upsert_bookmark(req, ctx)
@@ -34,34 +85,180 @@ fn route(req: Request, ctx: Context) -> Response {
     Post, ["api", "augments", "stage"] ->
       handlers.handle_stage_augment(req, ctx)
     Post, ["api", "reconcile"] -> handlers.handle_reconcile(req, ctx)
+    Post, ["api", "reconcile", "latest"] ->
+      handlers.handle_reconcile_latest(ctx)
     Post, ["api", "group", "verify-sync"] ->
-      handlers.handle_verify_group_sync(req)
+      handlers.handle_verify_group_sync(req, ctx)
     _, _ -> wisp.not_found()
   }
 }
 
-/// Loopback origin enforcement (security audit F-1: CWE-352 / DNS rebinding).
-///
-/// The server binds 127.0.0.1, but nothing previously verified the Host or
-/// Origin of arriving requests, so a webpage open in the user's browser could
-/// read local data via DNS rebinding (forged Host) or mutate it via blind
-/// cross-site POST/DELETE (CSRF). Browsers always set both headers and cannot
-/// forge an allowlisted Origin; non-browser callers (LCU watcher, curl smoke
-/// tests, wisp test harness) send a loopback or absent Host and no Origin, so
-/// they are unaffected.
-fn local_origin_allowed(req: Request) -> Bool {
-  host_is_loopback(req) && origin_is_local(req)
+/// Identifies state-mutating and crawl-trigger endpoints (CWE-306).
+/// `POST /api/explorer` is a read-only analytical query and stays open to
+/// read-only clients.
+fn is_write_route(req: Request) -> Bool {
+  case req.method, wisp.path_segments(req) {
+    Post, ["api", "bookmarks"] -> True
+    Delete, ["api", "bookmarks", _] -> True
+    Post, ["api", "reconcile"] -> True
+    Post, ["api", "reconcile", "latest"] -> True
+    Post, ["api", "profile", "local"] -> True
+    Post, ["api", "augments", "stage"] -> True
+    Post, ["api", "sync", "live"] -> True
+    Post, ["api", "sync", "cdragon"] -> True
+    _, _ -> False
+  }
 }
 
-fn host_is_loopback(req: Request) -> Bool {
+/// Constant-time bearer / header token check for mutating routes:
+/// - If `HEXGLASS_API_TOKEN` is set (local or trusted mode), every mutating
+///   route requires a matching `Authorization: Bearer <token>` or
+///   `X-Hexglass-Token: <token>` header.
+/// - If `HEXGLASS_TRUSTED_ORIGINS` is set (LAN/public mode) and no token is
+///   configured, all mutating routes fail closed with 403.
+/// - In strict local-only mode without a token, loopback origin/host guards
+///   govern access.
+fn write_auth_check(
+  req: Request,
+  cfg: config.Config,
+) -> Result(Nil, #(Int, String)) {
+  case is_write_route(req) {
+    False -> Ok(Nil)
+    True ->
+      case cfg.api_token, cfg.trusted_origins {
+        Some(expected), _ ->
+          case has_valid_api_token(req, expected) {
+            True -> Ok(Nil)
+            False -> Error(#(401, "unauthorized: valid API token required"))
+          }
+        None, [] -> Ok(Nil)
+        None, _ ->
+          Error(#(
+            403,
+            "write endpoints require HEXGLASS_API_TOKEN when HEXGLASS_TRUSTED_ORIGINS is set",
+          ))
+      }
+  }
+}
+
+fn has_valid_api_token(req: Request, expected: String) -> Bool {
+  let presented = case request.get_header(req, "authorization") {
+    Ok(auth) -> {
+      let trimmed = string.trim(auth)
+      case string.split_once(trimmed, " ") {
+        Ok(#(scheme, token)) ->
+          case string.lowercase(scheme) == "bearer" {
+            True -> Some(string.trim(token))
+            False -> None
+          }
+        Error(_) -> None
+      }
+    }
+    Error(_) ->
+      case request.get_header(req, "x-hexglass-token") {
+        Ok(tok) -> Some(string.trim(tok))
+        Error(_) -> None
+      }
+  }
+  case presented {
+    Some(tok) if tok != "" ->
+      ffi_constant_time_eq(
+        bit_array.from_string(expected),
+        bit_array.from_string(tok),
+      )
+    _ -> False
+  }
+}
+
+fn request_has_valid_configured_token(
+  req: Request,
+  cfg: config.Config,
+) -> Bool {
+  case cfg.api_token {
+    Some(expected) -> has_valid_api_token(req, expected)
+    None -> False
+  }
+}
+
+/// Origin guard, driven by `config.Config` on the request context.
+///
+/// Local mode (no `HEXGLASS_TRUSTED_ORIGINS`, the default):
+/// - Host must be loopback (including `cfg.port`).
+/// - Origin (if present) must be a local dev/Tauri origin.
+/// - When Origin is absent, cross-site browser requests are still blocked via
+///   `Sec-Fetch-Site: cross-site` and untrusted `Referer` checks.
+///
+/// Trusted mode (`HEXGLASS_TRUSTED_ORIGINS` set, for LAN/public deploy):
+/// - Host must exactly match a trusted origin's host (missing Host rejected).
+/// - Cross-site `Sec-Fetch-Site` or untrusted `Referer` are rejected.
+/// - Non-safe methods (`POST`, `DELETE`) require an explicit trusted `Origin`
+///   header unless authenticated with a valid `HEXGLASS_API_TOKEN`.
+fn origin_allowed(req: Request, cfg: config.Config) -> Bool {
+  case sec_fetch_is_cross_site(req) {
+    True -> False
+    False ->
+      case cfg.trusted_origins {
+        [] ->
+          host_is_loopback(req, cfg.port)
+          && origin_is_local(req, cfg.port)
+          && referer_is_local(req, cfg.port)
+        _ ->
+          case request.get_header(req, "host") {
+            Error(_) -> False
+            Ok(host) ->
+              config.host_trusted(cfg, host)
+              && referer_is_trusted(req, cfg)
+              && case request.get_header(req, "origin") {
+                Ok(origin) -> config.origin_trusted(cfg, origin)
+                Error(_) ->
+                  case req.method {
+                    Get | Options -> True
+                    _ -> request_has_valid_configured_token(req, cfg)
+                  }
+              }
+          }
+      }
+  }
+}
+
+fn sec_fetch_is_cross_site(req: Request) -> Bool {
+  case request.get_header(req, "sec-fetch-site") {
+    Ok(val) -> string.lowercase(string.trim(val)) == "cross-site"
+    Error(_) -> False
+  }
+}
+
+fn referer_origin(raw: String) -> String {
+  let trimmed = string.lowercase(string.trim(raw))
+  case string.split_once(trimmed, "://") {
+    Ok(#(scheme, rest)) ->
+      case string.split_once(rest, "/") {
+        Ok(#(authority, _)) -> scheme <> "://" <> authority
+        Error(_) -> scheme <> "://" <> rest
+      }
+    Error(_) -> trimmed
+  }
+}
+
+fn host_is_loopback(req: Request, port: Int) -> Bool {
   case request.get_header(req, "host") {
     Error(_) -> True
     Ok(host) -> {
       let h = string.lowercase(string.trim(host))
+      let p = int.to_string(port)
+      let loop = config.default_host
       list.contains(
         [
-          "127.0.0.1:4180", "localhost:4180", "[::1]:4180", "127.0.0.1",
-          "localhost", "127.0.0.1:1234", "localhost:1234",
+          loop <> ":4180",
+          "localhost:4180",
+          "[::1]:4180",
+          loop <> ":" <> p,
+          "localhost:" <> p,
+          "[::1]:" <> p,
+          loop,
+          "localhost",
+          loop <> ":1234",
+          "localhost:1234",
         ],
         h,
       )
@@ -69,22 +266,47 @@ fn host_is_loopback(req: Request) -> Bool {
   }
 }
 
-fn origin_is_local(req: Request) -> Bool {
+fn local_allowed_origins(port: Int) -> List(String) {
+  let p = int.to_string(port)
+  let loop = config.default_host
+  [
+    "http://localhost:1234",
+    "http://" <> loop <> ":1234",
+    "http://localhost:4180",
+    "http://" <> loop <> ":4180",
+    "http://localhost:" <> p,
+    "http://" <> loop <> ":" <> p,
+    "https://localhost:1234",
+    "https://" <> loop <> ":1234",
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+  ]
+}
+
+fn origin_is_local(req: Request, port: Int) -> Bool {
   case request.get_header(req, "origin") {
     Error(_) -> True
-    Ok(origin) -> {
-      let o = string.lowercase(string.trim(origin))
+    Ok(origin) ->
       list.contains(
-        [
-          "http://localhost:1234", "http://127.0.0.1:1234",
-          "http://localhost:4180", "http://127.0.0.1:4180",
-          "https://localhost:1234", "https://127.0.0.1:1234",
-          "tauri://localhost", "http://tauri.localhost",
-          "https://tauri.localhost",
-        ],
-        o,
+        local_allowed_origins(port),
+        string.lowercase(string.trim(origin)),
       )
-    }
+  }
+}
+
+fn referer_is_local(req: Request, port: Int) -> Bool {
+  case request.get_header(req, "referer") {
+    Error(_) -> True
+    Ok(referer) ->
+      list.contains(local_allowed_origins(port), referer_origin(referer))
+  }
+}
+
+fn referer_is_trusted(req: Request, cfg: config.Config) -> Bool {
+  case request.get_header(req, "referer") {
+    Error(_) -> True
+    Ok(referer) -> config.origin_trusted(cfg, referer_origin(referer))
   }
 }
 
@@ -92,6 +314,12 @@ fn origin_forbidden() -> Response {
   json.object([#("error", json.string("origin not allowed"))])
   |> json.to_string_tree
   |> wisp.json_response(403)
+}
+
+fn auth_error(status: Int, message: String) -> Response {
+  json.object([#("error", json.string(message))])
+  |> json.to_string_tree
+  |> wisp.json_response(status)
 }
 
 fn with_security_headers(resp: Response) -> Response {

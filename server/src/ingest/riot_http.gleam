@@ -79,22 +79,33 @@ pub fn platform_to_host(platform: Platform) -> String {
   riot_host(sub)
 }
 
-pub fn platform_from_string(raw: String) -> Platform {
+/// Parses a platform name or short alias (`euw`, `EUW1`, `oc1`). An unknown
+/// value is an error so that callers can reject it (T-098).
+pub fn parse_platform(raw: String) -> Result(Platform, Nil) {
   case string.lowercase(string.trim(raw)) {
-    "euw" | "euw1" -> Euw1
-    "eune" | "eun1" -> Eun1
-    "kr" -> Kr
-    "jp" | "jp1" -> Jp1
-    "br" | "br1" -> Br1
-    "lan" | "la1" -> La1
-    "las" | "la2" -> La2
-    "oce" | "oc1" -> Oc1
-    "tr" | "tr1" -> Tr1
-    "ru" -> Ru
-    "sg" | "sg2" -> Sg2
-    "tw" | "tw2" -> Tw2
-    "vn" | "vn2" -> Vn2
-    _ -> Na1
+    "na" | "na1" -> Ok(Na1)
+    "euw" | "euw1" -> Ok(Euw1)
+    "eune" | "eun1" -> Ok(Eun1)
+    "kr" -> Ok(Kr)
+    "jp" | "jp1" -> Ok(Jp1)
+    "br" | "br1" -> Ok(Br1)
+    "lan" | "la1" -> Ok(La1)
+    "las" | "la2" -> Ok(La2)
+    "oce" | "oc1" -> Ok(Oc1)
+    "tr" | "tr1" -> Ok(Tr1)
+    "ru" -> Ok(Ru)
+    "sg" | "sg2" -> Ok(Sg2)
+    "tw" | "tw2" -> Ok(Tw2)
+    "vn" | "vn2" -> Ok(Vn2)
+    _ -> Error(Nil)
+  }
+}
+
+/// Lenient form of `parse_platform` that defaults to NA1.
+pub fn platform_from_string(raw: String) -> Platform {
+  case parse_platform(raw) {
+    Ok(platform) -> platform
+    Error(Nil) -> Na1
   }
 }
 
@@ -130,6 +141,13 @@ pub fn account_by_riot_id_url(
   <> percent_encode_segment(tag_line)
 }
 
+pub fn account_by_puuid_url(region: Region, puuid: String) -> String {
+  "https://"
+  <> region_to_host(region)
+  <> "/riot/account/v1/accounts/by-puuid/"
+  <> percent_encode_segment(puuid)
+}
+
 pub fn match_ids_by_puuid_url(
   region: Region,
   puuid: String,
@@ -159,6 +177,38 @@ pub fn challenger_league_url(platform: Platform) -> String {
   "https://"
   <> platform_to_host(platform)
   <> "/tft/league/v1/challenger?queue=RANKED_TFT"
+}
+
+pub fn grandmaster_league_url(platform: Platform) -> String {
+  "https://"
+  <> platform_to_host(platform)
+  <> "/tft/league/v1/grandmaster?queue=RANKED_TFT"
+}
+
+pub fn master_league_url(platform: Platform) -> String {
+  "https://"
+  <> platform_to_host(platform)
+  <> "/tft/league/v1/master?queue=RANKED_TFT"
+}
+
+pub fn league_entries_url(
+  platform: Platform,
+  tier: String,
+  division: String,
+  page: Int,
+) -> String {
+  let safe_page = case page <= 0 {
+    True -> 1
+    False -> page
+  }
+  "https://"
+  <> platform_to_host(platform)
+  <> "/tft/league/v1/entries/"
+  <> percent_encode_segment(string.uppercase(tier))
+  <> "/"
+  <> percent_encode_segment(string.uppercase(division))
+  <> "?queue=RANKED_TFT&page="
+  <> int.to_string(safe_page)
 }
 
 pub fn league_entries_by_puuid_url(
@@ -228,6 +278,14 @@ pub fn fetch_account_by_riot_id(
   riot_get(account_by_riot_id_url(region, game_name, tag_line))
 }
 
+/// T-091: Riot ID (`gameName`, `tagLine`) for a PUUID.
+pub fn fetch_account_by_puuid(
+  platform: Platform,
+  puuid: String,
+) -> Result(String, RiotHttpError) {
+  riot_get(account_by_puuid_url(platform_to_region(platform), puuid))
+}
+
 pub fn fetch_match_ids(
   platform: Platform,
   puuid: String,
@@ -245,10 +303,39 @@ pub fn fetch_match_by_id(
   riot_get(match_detail_url(region, match_id))
 }
 
+/// T-090: raw league-v1 entries JSON for a PUUID (all queues).
+pub fn fetch_league_entries_by_puuid(
+  platform: Platform,
+  puuid: String,
+) -> Result(String, RiotHttpError) {
+  riot_get(league_entries_by_puuid_url(platform, puuid))
+}
+
 pub fn fetch_challenger_league(
   platform: Platform,
 ) -> Result(String, RiotHttpError) {
   riot_get(challenger_league_url(platform))
+}
+
+pub fn fetch_grandmaster_league(
+  platform: Platform,
+) -> Result(String, RiotHttpError) {
+  riot_get(grandmaster_league_url(platform))
+}
+
+pub fn fetch_master_league(
+  platform: Platform,
+) -> Result(String, RiotHttpError) {
+  riot_get(master_league_url(platform))
+}
+
+pub fn fetch_league_entries(
+  platform: Platform,
+  tier: String,
+  division: String,
+  page: Int,
+) -> Result(String, RiotHttpError) {
+  riot_get(league_entries_url(platform, tier, division, page))
 }
 
 pub fn find_header(

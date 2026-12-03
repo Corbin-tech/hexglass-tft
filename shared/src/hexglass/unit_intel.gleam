@@ -47,6 +47,19 @@ fn seven_cost_roster() -> List(CollabCandidate) {
   ]
 }
 
+/// Returns all 94 Set 19 champions (90 standard 1g–5g + 4 seven-cost capstones).
+pub fn all_set19_units() -> List(CollabCandidate) {
+  list.append(collab_solver.set19_collab_pool(), seven_cost_roster())
+}
+
+/// Returns every Set 19 champion of a given gold cost (1, 2, 3, 4, 5, or 7),
+/// sorted alphabetically by name.
+pub fn units_by_cost(cost: Int) -> List(CollabCandidate) {
+  all_set19_units()
+  |> list.filter(fn(u) { u.cost == cost })
+  |> list.sort(fn(a, b) { string.compare(a.name, b.name) })
+}
+
 /// Computes instant Set 19 partner units, trait breakpoints, paired 3-item BiS
 /// trios, and best Ornn Artifacts for any of the 94 Set 19 champions.
 pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
@@ -105,7 +118,7 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
           [
             #("Manazane", "Instant double-cast opener for burst AP wipes"),
             #("Zhonya's Paradox", "Stasis immunity to survive backline dive"),
-            #("Sniper's Focus", "+1 hex range & distance-scaling spell amp"),
+            #("Blighting Jewel", "Magic damage shreds MR, then refunds mana"),
           ],
         )
         AdCarry -> #(
@@ -123,7 +136,7 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
             ]),
           ],
           [
-            #("Sniper's Focus", "+1 hex range & distance-scaling damage amp"),
+            #("Rapid Firecannon", "+1 attack range that grows on each kill"),
             #("Gold Collector", "Execute threshold + extra gold snowball"),
             #("Death's Defiance", "Anti-burst bleed + omnivamp for AD carries"),
           ],
@@ -134,7 +147,7 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
             #("Main Tank Trio", [
               "Warmog's Armor",
               "Gargoyle Stoneplate",
-              "Redemption",
+              "Spirit Visage",
             ]),
             #("Anti-Burst Trio", [
               "Bramble Vest",
@@ -154,12 +167,12 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
             #("Shred & Burn Trio", [
               "Spear of Shojin",
               "Morellonomicon",
-              "Statikk Shiv",
+              "Void Staff",
             ]),
             #("Support Tempo Trio", [
               "Blue Buff",
               "Adaptive Helm",
-              "Redemption",
+              "Spirit Visage",
             ]),
           ],
           [
@@ -168,7 +181,10 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
               "Zhonya's Paradox",
               "Guarantees second cast through backline dive",
             ),
-            #("Sniper's Focus", "Safe corner range + bonus damage amp"),
+            #(
+              "Lightshield Crest",
+              "Shields the lowest-Health ally from your resists",
+            ),
           ],
         )
       }

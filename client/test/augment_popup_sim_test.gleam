@@ -1,12 +1,16 @@
-import gleam/list
-import gleeunit/should
-import hexglass/domain.{ExplorerResponse, Stage21, Stage32, StatBucket}
-import hexglass_client.{
+import app/model.{
   CloseAugmentPopup, ExplorerLoaded, OpenAugmentPopup, PopupPickAugment,
   ToggleOcrOptIn, ToggleViewMode,
 }
+import gleam/int
+import gleam/list
+import gleam/string
+import gleeunit/should
+import hexglass/domain.{ExplorerResponse, Stage21, Stage32, StatBucket}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/element
 
 pub fn augment_tier_popup_ocr_opt_in_and_pick_test() {
   let personal =
@@ -21,6 +25,8 @@ pub fn augment_tier_popup_ocr_opt_in_and_pick_test() {
         75.0,
         25.0,
         40.0,
+        0.85,
+        4.03,
       ),
     ])
 
@@ -54,8 +60,37 @@ pub fn augment_tier_popup_ocr_opt_in_and_pick_test() {
     matching: query.test_id("popup-card-tft19_augment_cursedcrown"),
   )
   |> should.be_true
+  // T-106: in game the popup only logs the pick. No tier crest and no
+  // personal stats are shown while the player chooses (Hard Invariant #1).
   query.has(in: view, matching: query.text("3.25 avg · 4g"))
+  |> should.be_false
+  let html = element.to_string(view)
+  string.contains(html, "hg-tier-crest") |> should.be_false
+  string.contains(html, "PERSONAL LEDGER") |> should.be_false
+  // Real OCR offers are live data: no SAMPLE marker, and LOG PICK uses the
+  // dedicated action class instead of borrowed tab classes (scoped to the
+  // popup modal; the HUD behind renders its own tab-classed buttons).
+  string.contains(html, "popup-sample-note") |> should.be_false
+  string.contains(html, "hg-sample-tag") |> should.be_false
+  view
+  |> query.find_all(matching: query.descendant(
+    of: query.element(matching: query.test_id("augment-tier-popup")),
+    matching: query.and(query.class("hg-tab"), query.text("LOG PICK")),
+  ))
+  |> list.is_empty
   |> should.be_true
+  view
+  |> query.find_all(matching: query.descendant(
+    of: query.element(matching: query.test_id("augment-tier-popup")),
+    matching: query.and(
+      query.test_id("popup-pick-tft19_augment_cursedcrown"),
+      query.class("hg-log-cta"),
+    ),
+  ))
+  |> list.length
+  |> should.equal(1)
+  // OCR toggle is a pressed-state toggle button, not a class-only tab.
+  string.contains(html, "aria-pressed=\"true\"") |> should.be_true
 
   // Picking Cursed Crown logs it at 2-1, tags the other 2 as offered, and closes popup
   let picked =
@@ -76,4 +111,27 @@ pub fn augment_tier_popup_ocr_opt_in_and_pick_test() {
     |> simulate.message(OpenAugmentPopup([]))
     |> simulate.message(CloseAugmentPopup)
   simulate.model(closed).augment_popup_open |> should.be_false
+}
+
+pub fn augment_popup_sample_offers_are_marked_test() {
+  // Opening with no OCR offers falls back to default_sample_offers. Those
+  // are demo data, not live offers: a visible SAMPLE note + per-card tags
+  // make them impossible to mistake for (and log as) real picks.
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(ToggleViewMode)
+    |> simulate.message(OpenAugmentPopup([]))
+
+  let view = simulate.view(sim)
+  query.has(in: view, matching: query.test_id("popup-sample-note"))
+  |> should.be_true
+  let html = element.to_string(view)
+  string.contains(html, "SAMPLE") |> should.be_true
+  // The note tag + all three sample cards carry the tag (count = 4).
+  html
+  |> string.split("hg-sample-tag")
+  |> list.length
+  |> int.subtract(1)
+  |> should.equal(4)
+  string.contains(html, "hg-log-cta") |> should.be_true
 }

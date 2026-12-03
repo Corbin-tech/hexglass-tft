@@ -19,6 +19,7 @@ const ALLOWED_KEYS = new Set([
   "hexglass_explorer_min",
   "hexglass_explorer_patch",
   "hexglass_explorer_filters",
+  "hexglass_explorer_mode",
 ]);
 
 function maxLenFor(key) {

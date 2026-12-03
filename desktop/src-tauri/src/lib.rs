@@ -1,14 +1,30 @@
 //! Policy-safe Riot LCU lockfile parser and post-game phase tracker.
 //! Zero process memory access; monitors only the official local lockfile and
-//! EndOfGame transitions to trigger POST http://127.0.0.1:4180/api/reconcile.
+//! EndOfGame transitions to trigger POST /api/reconcile/latest on the configured
+//! local Hexglass API port.
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+use std::fmt;
+
+#[derive(Clone, PartialEq, Eq)]
 pub struct Lockfile {
     pub process_name: String,
     pub pid: u32,
     pub port: u16,
     pub auth_token: String,
     pub protocol: String,
+}
+
+/// UX-6(c): Redact auth_token in Debug output so diagnostic logs never leak it.
+impl fmt::Debug for Lockfile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Lockfile")
+            .field("process_name", &self.process_name)
+            .field("pid", &self.pid)
+            .field("port", &self.port)
+            .field("auth_token", &"[REDACTED]")
+            .field("protocol", &self.protocol)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,15 +75,38 @@ pub fn parse_lockfile(contents: &str) -> Option<Lockfile> {
     })
 }
 
+/// Consecutive failed/missing LCU polls required before clearing `saw_in_progress`.
+pub const UNKNOWN_POLL_RESET_THRESHOLD: u8 = 3;
+
 #[derive(Debug, Default)]
 pub struct PhaseTracker {
     saw_in_progress: bool,
     reconciled_current_match: bool,
+    consecutive_unknown_polls: u8,
 }
 
 impl PhaseTracker {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// UX-6(a): Observe a poll result where `None` means a transient LCU poll
+    /// error or missing lockfile rather than a confirmed lobby reset.
+    pub fn observe_poll(&mut self, poll: Option<GameflowPhase>) -> bool {
+        match poll {
+            Some(phase) => {
+                self.consecutive_unknown_polls = 0;
+                self.observe(phase)
+            }
+            None => {
+                self.consecutive_unknown_polls = self.consecutive_unknown_polls.saturating_add(1);
+                if self.consecutive_unknown_polls >= UNKNOWN_POLL_RESET_THRESHOLD {
+                    self.saw_in_progress = false;
+                    self.reconciled_current_match = false;
+                }
+                false
+            }
+        }
     }
 
     pub fn observe(&mut self, phase: GameflowPhase) -> bool {
@@ -97,18 +136,43 @@ impl PhaseTracker {
 
 pub mod augment_ocr;
 pub mod collab_ocr;
+pub mod lcu_watcher;
 pub mod macos_support;
+pub use lcu_watcher::{api_origin, api_port};
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 static CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
+
+/// UX-2(b): Single-owner shell command for overlay click-through state.
+#[tauri::command]
+fn set_click_through(app: AppHandle, enabled: bool) -> bool {
+    CLICK_THROUGH.store(enabled, Ordering::Relaxed);
+    if let Some(window) = app.get_webview_window("overlay") {
+        let _ = window.set_ignore_cursor_events(enabled);
+        let _ = window.emit("overlay:click_through", enabled);
+    }
+    CLICK_THROUGH.load(Ordering::Relaxed)
+}
 
 #[tauri::command]
 fn set_ocr_opt_in(enabled: bool) -> bool {
     augment_ocr::set_enabled(enabled);
     augment_ocr::is_enabled()
+}
+
+/// UX-3: Report the active local Hexglass API port and origin to the webview.
+#[tauri::command]
+fn get_overlay_config() -> (u16, String, bool, bool) {
+    let port = lcu_watcher::api_port();
+    (
+        port,
+        lcu_watcher::api_origin(port),
+        CLICK_THROUGH.load(Ordering::Relaxed),
+        augment_ocr::is_enabled(),
+    )
 }
 
 #[tauri::command]
@@ -124,9 +188,18 @@ fn get_platform_info() -> (String, String, String) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![set_ocr_opt_in, get_platform_info])
+        .invoke_handler(tauri::generate_handler![
+            set_click_through,
+            set_ocr_opt_in,
+            get_overlay_config,
+            get_platform_info
+        ])
         .setup(|app| {
-            let window = app.get_webview_window("overlay").unwrap();
+            // T-102: official lockfile + LCU gameflow polling only.
+            lcu_watcher::spawn();
+            let window = app
+                .get_webview_window("overlay")
+                .expect("Hexglass overlay webview window 'overlay' missing from tauri.conf.json");
             #[cfg(target_os = "macos")]
             {
                 let _ = window.set_visible_on_all_workspaces(true);
