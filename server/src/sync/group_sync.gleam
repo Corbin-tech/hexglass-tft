@@ -1,3 +1,4 @@
+import db/transaction
 import gleam/dynamic/decode
 import gleam/int
 import gleam/json
@@ -72,45 +73,25 @@ pub fn import_ndjson(conn: Connection, raw: String) -> Result(Int, String) {
   )
 
   list.try_fold(matches, 0, fn(inserted, m) {
-    use already_exists <- result.try(
-      match_exists(conn, m.match_id, m.anon_player_hash)
-      |> result.map_error(fn(_) { "Database lookup failed" }),
-    )
-    case already_exists {
-      True -> Ok(inserted)
-      False ->
-        insert_synced_match(conn, m)
-        |> result.map(fn(_) { inserted + 1 })
-        |> result.map_error(fn(_) { "Database insert failed" })
-    }
+    insert_synced_match(conn, m)
+    |> result.map(fn(is_new) {
+      case is_new {
+        True -> inserted + 1
+        False -> inserted
+      }
+    })
+    |> result.map_error(fn(_) { "Database insert failed" })
   })
-}
-
-fn match_exists(
-  conn: Connection,
-  match_id: String,
-  puuid: String,
-) -> Result(Bool, Error) {
-  let dec = decode.field(0, decode.int, decode.success)
-  use rows <- result.try(sqlight.query(
-    "SELECT COUNT(*) FROM matches WHERE match_id = ? AND puuid = ?",
-    on: conn,
-    with: [sqlight.text(match_id), sqlight.text(puuid)],
-    expecting: dec,
-  ))
-  case rows {
-    [count, ..] -> Ok(count > 0)
-    [] -> Ok(False)
-  }
 }
 
 fn insert_synced_match(
   conn: Connection,
   m: AnonymizedMatch,
-) -> Result(Nil, Error) {
-  use _ <- result.try(sqlight.query(
+) -> Result(Bool, Error) {
+  use conn <- transaction.write(conn)
+  use inserted <- result.try(sqlight.query(
     "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)",
+     VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING match_id",
     on: conn,
     with: [
       sqlight.text(m.match_id),
@@ -121,9 +102,16 @@ fn insert_synced_match(
       sqlight.text(domain.scope_to_string(GroupSynced)),
       sqlight.int(m.played_at),
     ],
-    expecting: decode.dynamic,
+    expecting: decode.at([0], decode.string),
   ))
 
+  case inserted {
+    [] -> Ok(False)
+    _ -> insert_board(conn, m) |> result.replace(True)
+  }
+}
+
+fn insert_board(conn: Connection, m: AnonymizedMatch) -> Result(Nil, Error) {
   use _ <- result.try(
     m.units
     |> list.index_map(fn(unit, unit_idx) { #(unit, unit_idx) })

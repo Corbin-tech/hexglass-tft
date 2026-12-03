@@ -1,4 +1,5 @@
 import db/augment_store
+import db/transaction
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
@@ -132,6 +133,7 @@ fn insert_participant(
   scope: DataScope,
   participant: RiotParticipant,
 ) -> Result(Nil, Error) {
+  use conn <- transaction.write(conn)
   use inserted <- result.try(sqlight.query(
     "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
      VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING match_id",

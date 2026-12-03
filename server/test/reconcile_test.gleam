@@ -90,3 +90,40 @@ pub fn stage_and_idempotent_reconcile_test() {
     #("tft18_augment_pandorasitems", 1),
   ])
 }
+
+pub fn riot_ingest_rolls_back_a_failed_board_and_can_retry_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(payload) = riot_match.decode_match_json(sample_match_json)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "CREATE TRIGGER reject_item BEFORE INSERT ON match_unit_items
+       WHEN NEW.slot_idx = 1 BEGIN SELECT RAISE(ABORT, 'test failure'); END;",
+      conn,
+    )
+  let ingest = fn() {
+    riot_match.ingest_and_reconcile(
+      conn,
+      payload,
+      "local_player",
+      MasterPlus,
+      LocalPersonal,
+    )
+  }
+  let counts = fn() {
+    sqlight.query(
+      "SELECT COUNT(*) FROM matches
+       UNION ALL SELECT COUNT(*) FROM match_units
+       UNION ALL SELECT COUNT(*) FROM match_unit_items",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  }
+  let assert Error(_) = ingest()
+  counts() |> should.equal(Ok([0, 0, 0]))
+  let assert Ok(Nil) = sqlight.exec("DROP TRIGGER reject_item", conn)
+  ingest() |> should.equal(Ok(0))
+  ingest() |> should.equal(Ok(0))
+  counts() |> should.equal(Ok([1, 1, 3]))
+}
