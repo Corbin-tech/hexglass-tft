@@ -14,6 +14,7 @@ import hexglass/domain.{
   CompsResponse, MetaComp,
 }
 import hexglass/stats
+import hexglass/unit_intel
 import ingest/cdragon.{type Catalog}
 import sqlight.{type Connection, type Error}
 
@@ -280,7 +281,10 @@ fn build_meta_comp(
       catalog,
     )
   let frontline_ids =
-    collab_solver.set19_collab_pool()
+    list.append(
+      unit_intel.seven_cost_roster(),
+      collab_solver.set19_collab_pool(),
+    )
     |> list.filter(fn(unit) { unit.role == collab_solver.Frontline })
     |> list.map(fn(unit) { string.lowercase(unit.unit_id) })
   let tank_rows =

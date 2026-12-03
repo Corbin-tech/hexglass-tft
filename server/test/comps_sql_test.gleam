@@ -122,6 +122,38 @@ pub fn comps_classifies_canonical_item_ids_test() {
   |> should.equal(["TFT_Item_RapidFireCannon", "TFT_Item_SpectralGauntlet"])
 }
 
+pub fn comps_includes_seven_cost_frontline_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(_) = seed.seed_demo_if_empty(conn)
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count)
+       SELECT match_id, puuid, 'TFT19_BaronNashor', 1, 1
+       FROM match_units
+       WHERE match_id = 'NA1_S19_01' AND unit_id = 'TFT19_Leona'",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+       SELECT match_id, puuid, unit_id, 'TFT_Item_WarmogsArmor', 0
+       FROM match_units
+       WHERE match_id = 'NA1_S19_01' AND unit_id = 'TFT19_BaronNashor'",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let assert [top_comp, ..] = resp.comps
+  list.map(top_comp.tank_bis, fn(item) { item.item_id })
+  |> should.equal(["TFT_Item_WarmogsArmor"])
+}
+
 pub fn comps_http_endpoint_roundtrip_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
