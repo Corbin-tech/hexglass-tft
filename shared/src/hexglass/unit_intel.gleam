@@ -20,7 +20,7 @@ pub type UnitIntel {
   )
 }
 
-fn seven_cost_roster() -> List(CollabCandidate) {
+pub fn seven_cost_roster() -> List(CollabCandidate) {
   [
     collab_solver.sona_capstone(),
     CollabCandidate("TFT19_Smeech", "Smeech", 7, ["Jazz", "Slayer"], AdCarry, [
