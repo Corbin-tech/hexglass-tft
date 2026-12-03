@@ -249,6 +249,22 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
   query.find(in: simulate.view(sim), matching: low_row)
   |> should.be_ok
 
+  query.has(
+    in: simulate.view(sim),
+    matching: query.tag("th") |> query.and(query.text("Pick %")),
+  )
+  |> should.be_true
+  query.find(
+    in: simulate.view(sim),
+    matching: query.descendant(
+      of: low_row,
+      matching: query.tag("td")
+        |> query.and(query.class("num"))
+        |> query.and(query.text("15.00%")),
+    ),
+  )
+  |> should.be_ok
+
   // High-sample row (n=64 >= 50) does NOT carry hg-row--low-sample
   let high_row_low_cls =
     query.element(

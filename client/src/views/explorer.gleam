@@ -831,6 +831,7 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
                 cfg.query.sort_by,
                 cfg.on_select_sort,
               ),
+              html.th([], [html.text("Pick %")]),
             ]),
           ]),
           html.tbody([], list.map(rows, fn(row) { view_stat_row(row, cfg) })),
@@ -882,6 +883,7 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
       primitives.pct_cell(row.win_rate),
       html.td([], [primitives.placement_bar(row.top4_rate, row.win_rate)]),
       primitives.int_cell(row.sample_size),
+      primitives.pct_cell(row.pick_rate),
     ],
   )
 }
