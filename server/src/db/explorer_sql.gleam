@@ -167,7 +167,8 @@ pub fn compile_for_mode(
         COALESCE(AVG(CASE WHEN placement <= 4 THEN 100.0 ELSE 0.0 END), 0.0) AS base_top4,
         COALESCE(AVG(CASE WHEN placement = 1  THEN 100.0 ELSE 0.0 END), 0.0) AS base_win
       FROM filtered
-    )
+    ),
+    pivot_rows AS (
     SELECT
       " <> entity_expr <> " AS entity_id,
       COUNT(*) AS n,
@@ -177,17 +178,21 @@ pub fn compile_for_mode(
       AVG(f.placement) - b.base_avg AS delta,
       AVG(CASE WHEN f.placement <= 4 THEN 100.0 ELSE 0.0 END) AS top4_rate,
       AVG(CASE WHEN f.placement = 1  THEN 100.0 ELSE 0.0 END) AS win_rate,
-      b.total_games,
-      b.base_avg,
-      b.base_top4,
-      b.base_win
+      ROW_NUMBER() OVER (ORDER BY " <> order_by_sql <> ") AS row_order
     FROM filtered f
     " <> pivot_join <> "
     CROSS JOIN baseline b
     GROUP BY entity_id
     HAVING COUNT(*) >= ?
-    ORDER BY " <> order_by_sql <> "
+    ORDER BY row_order
     LIMIT 150
+    )
+    SELECT p.entity_id, p.n, p.sum_place, p.sum_sq_place, p.avg_place,
+      p.delta, p.top4_rate, p.win_rate,
+      b.total_games, b.base_avg, b.base_top4, b.base_win
+    FROM baseline b
+    LEFT JOIN pivot_rows p ON TRUE
+    ORDER BY p.row_order
     "
 
   CompiledQuery(
@@ -217,19 +222,26 @@ pub fn execute_for_mode(
     compiled.sql,
     on: conn,
     with: compiled.params,
-    expecting: raw_row_decoder(),
+    expecting: response_row_decoder(),
   ))
 
   case raw_rows {
     [] -> Ok(ExplorerResponse(0, stats.lobby_prior_mean, 0.0, 0.0, []))
-    [first, ..] -> {
+    [#(total_games, base_avg, base_top4, base_win, _), ..] -> {
+      let rows =
+        list.filter_map(raw_rows, fn(row) {
+          case row.4 {
+            Some(r) -> Ok(r)
+            None -> Error(Nil)
+          }
+        })
       let normalized_rows = case query.pivot {
-        ByTrait -> snap_and_merge_trait_rows(raw_rows, query.sort_by)
+        ByTrait -> snap_and_merge_trait_rows(rows, query.sort_by)
         ByItem ->
-          list.filter(raw_rows, fn(r) {
+          list.filter(rows, fn(r) {
             !set19_catalog.is_excluded_item(r.entity_id)
           })
-        _ -> raw_rows
+        _ -> rows
       }
       let buckets =
         list.map(normalized_rows, fn(r) {
@@ -263,16 +275,21 @@ pub fn execute_for_mode(
             ),
           )
         })
-      let final_buckets = case query.pivot, query.filters, query.min_sample {
-        ByItem, [], min_n if min_n <= 1 ->
-          merge_missing_set19_items(buckets, first.base_avg)
-        _, _, _ -> buckets
+      let final_buckets = case
+        query.pivot,
+        query.filters,
+        query.min_sample,
+        rows
+      {
+        ByItem, [], min_n, [_, ..] if min_n <= 1 ->
+          merge_missing_set19_items(buckets, base_avg)
+        _, _, _, _ -> buckets
       }
       Ok(ExplorerResponse(
-        baseline_games: first.total_games,
-        baseline_avg_place: first.base_avg,
-        baseline_top4_rate: first.base_top4,
-        baseline_win_rate: first.base_win,
+        baseline_games: total_games,
+        baseline_avg_place: base_avg,
+        baseline_top4_rate: base_top4,
+        baseline_win_rate: base_win,
         rows: final_buckets,
       ))
     }
@@ -424,33 +441,46 @@ fn clean_trait_display(trait_id: String) -> String {
   }
 }
 
-fn raw_row_decoder() -> decode.Decoder(RawRow) {
-  use entity_id <- decode.field(0, decode.string)
-  use n <- decode.field(1, decode.int)
-  use sum_place <- decode.field(2, decode.int)
-  use sum_sq_place <- decode.field(3, decode.int)
-  use avg_place <- decode.field(4, decode.float)
-  use delta <- decode.field(5, decode.float)
-  use top4_rate <- decode.field(6, decode.float)
-  use win_rate <- decode.field(7, decode.float)
+fn response_row_decoder() -> decode.Decoder(
+  #(Int, Float, Float, Float, option.Option(RawRow)),
+) {
   use total_games <- decode.field(8, decode.int)
   use base_avg <- decode.field(9, decode.float)
   use base_top4 <- decode.field(10, decode.float)
   use base_win <- decode.field(11, decode.float)
-  decode.success(RawRow(
-    entity_id:,
-    n:,
-    sum_place:,
-    sum_sq_place:,
-    avg_place:,
-    delta:,
-    top4_rate:,
-    win_rate:,
-    total_games:,
-    base_avg:,
-    base_top4:,
-    base_win:,
-  ))
+  use entity_id <- decode.field(0, decode.optional(decode.string))
+  case entity_id {
+    None -> decode.success(#(total_games, base_avg, base_top4, base_win, None))
+    Some(entity_id) -> {
+      use n <- decode.field(1, decode.int)
+      use sum_place <- decode.field(2, decode.int)
+      use sum_sq_place <- decode.field(3, decode.int)
+      use avg_place <- decode.field(4, decode.float)
+      use delta <- decode.field(5, decode.float)
+      use top4_rate <- decode.field(6, decode.float)
+      use win_rate <- decode.field(7, decode.float)
+      decode.success(#(
+        total_games,
+        base_avg,
+        base_top4,
+        base_win,
+        Some(RawRow(
+          entity_id:,
+          n:,
+          sum_place:,
+          sum_sq_place:,
+          avg_place:,
+          delta:,
+          top4_rate:,
+          win_rate:,
+          total_games:,
+          base_avg:,
+          base_top4:,
+          base_win:,
+        )),
+      ))
+    }
+  }
 }
 
 /// Explorer ordering uses the same Empirical Bayes shrink estimate that rows
@@ -474,9 +504,11 @@ fn sort_column_to_sql(sort: SortColumn) -> String {
     SortByAvgPlace -> shrunk_place_expr() <> " ASC, COUNT(*) DESC"
     SortByDelta ->
       "(" <> shrunk_place_expr() <> " - b.base_avg) ASC, COUNT(*) DESC"
-    SortByTop4Rate -> "top4_rate DESC, n DESC"
-    SortByWinRate -> "win_rate DESC, n DESC"
-    SortBySampleSize -> "n DESC, avg_place ASC"
+    SortByTop4Rate ->
+      "AVG(CASE WHEN f.placement <= 4 THEN 100.0 ELSE 0.0 END) DESC, COUNT(*) DESC"
+    SortByWinRate ->
+      "AVG(CASE WHEN f.placement = 1 THEN 100.0 ELSE 0.0 END) DESC, COUNT(*) DESC"
+    SortBySampleSize -> "COUNT(*) DESC, AVG(f.placement) ASC"
   }
 }
 

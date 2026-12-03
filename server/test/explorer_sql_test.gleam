@@ -43,6 +43,30 @@ fn ingest_ezreal_copies(
   Nil
 }
 
+pub fn explorer_empty_holder_items_keep_filtered_baseline_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "win", 1, [], ["ie"])
+  ingest_ezreal_copies(conn, "loss", 7, [], ["shojin"])
+  let two_stars = IntBounds(Some(2), Some(2))
+  let query =
+    ExplorerQuery(
+      patch: Some("19.1"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [HasUnit("ezreal", two_stars, IntBounds(None, None), [], [])],
+      pivot: ByItem,
+      min_sample: 1,
+      sort_by: SortByDelta,
+    )
+  let assert Ok(response) = explorer_sql.execute(conn, query)
+  response.baseline_games |> should.equal(2)
+  response.baseline_avg_place |> should.equal(4.0)
+  response.baseline_top4_rate |> should.equal(50.0)
+  response.baseline_win_rate |> should.equal(50.0)
+  response.rows |> should.equal([])
+}
+
 pub fn explorer_constraints_require_one_unit_copy_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
