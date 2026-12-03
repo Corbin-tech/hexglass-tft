@@ -350,7 +350,8 @@ fn is_tank_item(item_id: String) -> Bool {
     | "TFT_Item_Redemption"
     | "TFT_Item_BrambleVest"
     | "TFT_Item_DragonsClaw"
-    | "TFT_Item_SteadfastHeart" -> True
+    | "TFT_Item_SteadfastHeart"
+    | "TFT_Item_NightHarvester" -> True
     _ -> False
   }
 }
@@ -360,8 +361,10 @@ fn is_utility_item(item_id: String) -> Bool {
     "TFT_Item_SunfireCape"
     | "TFT_Item_Morellonomicon"
     | "TFT_Item_RedBuff"
+    | "TFT_Item_RapidFireCannon"
     | "TFT_Item_LastWhisper"
     | "TFT_Item_Evenshroud"
+    | "TFT_Item_SpectralGauntlet"
     | "TFT_Item_IonicSpark"
     | "TFT_Item_StatikkShiv" -> True
     _ -> False

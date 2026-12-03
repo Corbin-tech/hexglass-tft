@@ -5,6 +5,7 @@ import gleam/dynamic/decode
 import gleam/json
 import gleam/list
 import gleam/option.{None}
+import gleam/string
 import gleeunit/should
 import hexglass/codec
 import hexglass/domain.{AllRanks, LocalPersonal}
@@ -88,6 +89,37 @@ pub fn comps_without_tank_or_utility_observations_test() {
   top_comp.tank_bis |> should.equal([])
   top_comp.utility_items |> should.equal([])
   top_comp.utility_holder |> should.equal("")
+}
+
+pub fn comps_classifies_canonical_item_ids_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(_) = seed.seed_demo_if_empty(conn)
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+       SELECT u.match_id, u.puuid, u.unit_id, items.item_id, items.slot_idx
+       FROM match_units u
+       JOIN (
+         SELECT 'TFT19_Leona' AS unit_id, 'TFT_Item_NightHarvester' AS item_id, 0 AS slot_idx
+         UNION ALL SELECT 'TFT19_AkaliKDA', 'TFT_Item_SpectralGauntlet', 0
+         UNION ALL SELECT 'TFT19_AkaliKDA', 'TFT_Item_RapidFireCannon', 1
+       ) items ON items.unit_id = u.unit_id
+       WHERE u.match_id = 'NA1_S19_01'",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let assert [top_comp, ..] = resp.comps
+  list.map(top_comp.tank_bis, fn(item) { item.item_id })
+  |> should.equal(["TFT_Item_NightHarvester"])
+  top_comp.utility_holder |> should.equal("Akali (K/DA)")
+  list.map(top_comp.utility_items, fn(item) { item.item_id })
+  |> list.sort(string.compare)
+  |> should.equal(["TFT_Item_RapidFireCannon", "TFT_Item_SpectralGauntlet"])
 }
 
 pub fn comps_http_endpoint_roundtrip_test() {
