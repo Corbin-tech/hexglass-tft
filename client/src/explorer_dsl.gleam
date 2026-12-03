@@ -1,0 +1,99 @@
+import api/client.{type CatalogMetadata}
+import gleam/list
+import gleam/option.{None, Some}
+import gleam/result
+import gleam/string
+import hexglass/domain.{
+  type ExplorerFilter, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
+  HasAugment, HasItem, HasTrait, HasUnit,
+}
+import hexglass/query_parser
+
+pub fn resolve(
+  input: String,
+  catalog: CatalogMetadata,
+) -> #(List(ExplorerFilter), List(String)) {
+  let units = list.map(catalog.units, fn(u) { #(u.api_name, u.name) })
+  let items = list.map(catalog.items, fn(i) { #(i.api_name, i.name) })
+  let traits = list.map(catalog.traits, fn(t) { #(t.api_name, t.name) })
+  let augments = list.map(catalog.augments, fn(a) { #(a.api_name, a.name) })
+
+  query_parser.parse_commands(input)
+  |> list.fold(#([], []), fn(acc, command) {
+    let #(filters, unresolved) = acc
+    let #(token, parsed) = command
+    let resolved = {
+      use filter <- result.try(parsed)
+      case filter {
+        HasUnit(id, ..) ->
+          resolve_id(id, units)
+          |> result.map(fn(id) { HasUnit(..filter, unit_id: id) })
+        ExcludeUnit(id) -> resolve_id(id, units) |> result.map(ExcludeUnit)
+        HasItem(id, None) ->
+          resolve_id(id, items) |> result.map(fn(id) { HasItem(id, None) })
+        HasItem(id, Some(holder)) -> {
+          use id <- result.try(resolve_id(id, items))
+          use holder <- result.try(resolve_id(holder, units))
+          Ok(HasItem(id, Some(holder)))
+        }
+        ExcludeItem(id) -> resolve_id(id, items) |> result.map(ExcludeItem)
+        HasTrait(id, ..) ->
+          resolve_id(id, traits)
+          |> result.map(fn(id) { HasTrait(..filter, trait_id: id) })
+        ExcludeTrait(id) -> resolve_id(id, traits) |> result.map(ExcludeTrait)
+        HasAugment(id, ..) ->
+          resolve_id(id, augments)
+          |> result.map(fn(id) { HasAugment(..filter, augment_id: id) })
+        ExcludeAugment(id) ->
+          resolve_id(id, augments) |> result.map(ExcludeAugment)
+      }
+    }
+    case resolved {
+      Ok(filter) -> #([filter, ..filters], unresolved)
+      Error(_) -> #(filters, [token, ..unresolved])
+    }
+  })
+  |> fn(acc) { #(list.reverse(acc.0), list.reverse(acc.1)) }
+}
+
+fn resolve_id(
+  input: String,
+  options: List(#(String, String)),
+) -> Result(String, Nil) {
+  let key = string.lowercase(input)
+  case list.find(options, fn(option) { string.lowercase(option.0) == key }) {
+    Ok(option) -> Ok(option.0)
+    Error(_) ->
+      case matching_ids(options, fn(_, name) { name == key }) {
+        [id] -> Ok(id)
+        [] ->
+          case
+            matching_ids(options, fn(id, name) {
+              string.starts_with(id, key)
+              || string.starts_with(name, key)
+              || list.any(string.split(name, " "), fn(word) {
+                string.starts_with(word, key)
+              })
+            })
+          {
+            [id] -> Ok(id)
+            _ -> Error(Nil)
+          }
+        _ -> Error(Nil)
+      }
+  }
+}
+
+fn matching_ids(
+  options: List(#(String, String)),
+  matches: fn(String, String) -> Bool,
+) -> List(String) {
+  options
+  |> list.filter_map(fn(option) {
+    case matches(string.lowercase(option.0), string.lowercase(option.1)) {
+      True -> Ok(option.0)
+      False -> Error(Nil)
+    }
+  })
+  |> list.unique
+}

@@ -21,10 +21,43 @@ import hexglass/domain.{
 ///   "!aug:pandoras"    -> ExcludeAugment("pandoras")
 pub fn parse_tokens(input: String) -> List(ExplorerFilter) {
   input
-  |> string.trim
-  |> string.split(" ")
-  |> list.filter(fn(t) { t != "" })
-  |> list.filter_map(parse_single_token)
+  |> parse_commands
+  |> list.filter_map(fn(command) { command.1 })
+}
+
+pub fn parse_commands(
+  input: String,
+) -> List(#(String, Result(ExplorerFilter, Nil))) {
+  let #(tokens, last, _) =
+    string.to_graphemes(input)
+    |> list.fold(#([], "", False), fn(state, char) {
+      let #(tokens, token, quoted) = state
+      case char, quoted, token {
+        "\"", _, _ -> #(tokens, token <> char, !quoted)
+        " ", False, "" | "\t", False, "" | "\n", False, "" | "\r", False, "" ->
+          state
+        " ", False, _ | "\t", False, _ | "\n", False, _ | "\r", False, _ -> #(
+          [token, ..tokens],
+          "",
+          False,
+        )
+        _, _, _ -> #(tokens, token <> char, quoted)
+      }
+    })
+  let parsed = case last {
+    "" -> tokens
+    _ -> [last, ..tokens]
+  }
+  parsed
+  |> list.reverse
+  |> list.map(fn(token) {
+    let parts = string.split(token, "\"")
+    let result = case int.is_even(list.length(parts)) {
+      True -> Error(Nil)
+      False -> parts |> string.join("") |> parse_single_token
+    }
+    #(token, result)
+  })
 }
 
 /// Canonical string form for filter pills and URL/bookmark serialization.
@@ -50,23 +83,26 @@ pub fn format_filter(filter: ExplorerFilter) -> String {
 }
 
 fn parse_single_token(token: String) -> Result(ExplorerFilter, Nil) {
-  let lowered = string.lowercase(token)
-  case lowered {
+  case token {
     "!" <> rest -> parse_exclusion(rest)
     "+" <> rest -> parse_unit(rest)
-    "item:" <> rest -> parse_item(rest)
-    "trait:" <> rest -> parse_trait(rest)
-    "aug:" <> rest -> parse_augment(rest)
-    _ -> parse_unit(lowered)
+    _ ->
+      case string.lowercase(token) {
+        "item:" <> _ -> parse_item(string.drop_start(token, 5))
+        "trait:" <> _ -> parse_trait(string.drop_start(token, 6))
+        "aug:" <> _ -> parse_augment(string.drop_start(token, 4))
+        _ -> parse_unit(token)
+      }
   }
 }
 
 fn parse_exclusion(rest: String) -> Result(ExplorerFilter, Nil) {
-  case rest {
-    "item:" <> id if id != "" -> Ok(ExcludeItem(id))
-    "trait:" <> id if id != "" -> Ok(ExcludeTrait(id))
-    "aug:" <> id if id != "" -> Ok(ExcludeAugment(id))
-    id if id != "" -> Ok(ExcludeUnit(id))
+  case string.lowercase(rest) {
+    "item:" <> id if id != "" -> Ok(ExcludeItem(string.drop_start(rest, 5)))
+    "trait:" <> id if id != "" -> Ok(ExcludeTrait(string.drop_start(rest, 6)))
+    "aug:" <> id if id != "" -> Ok(ExcludeAugment(string.drop_start(rest, 4)))
+    "item:" | "trait:" | "aug:" -> Error(Nil)
+    id if id != "" -> Ok(ExcludeUnit(rest))
     _ -> Error(Nil)
   }
 }
@@ -125,7 +161,8 @@ fn parse_trait(rest: String) -> Result(ExplorerFilter, Nil) {
   case string.split(rest, ":") {
     [id, tier_str] if id != "" ->
       case int.parse(tier_str) {
-        Ok(tier) if tier >= 1 -> Ok(HasTrait(id, min_tier: tier, max_tier: None))
+        Ok(tier) if tier >= 1 ->
+          Ok(HasTrait(id, min_tier: tier, max_tier: None))
         _ -> Error(Nil)
       }
     [id] if id != "" -> Ok(HasTrait(id, min_tier: 1, max_tier: None))

@@ -60,7 +60,7 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
   let m2 = simulate.model(drilled)
   m2.hud_opacity |> should.equal(Opacity85)
   m2.query.pivot |> should.equal(ByItem)
-  let assert [HasUnit("ezreal", _, _, _, _)] = m2.query.filters
+  let assert [HasUnit("TFT19_Ezreal", _, _, _, _)] = m2.query.filters
 
   // Escape closes HUD Explorer drawer
   let closed = simulate.message(drilled, GlobalEscapePressed)

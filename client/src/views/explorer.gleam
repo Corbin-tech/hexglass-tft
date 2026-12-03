@@ -26,6 +26,7 @@ import views/filter_picker.{type FilterCategory}
 pub type ViewConfig(msg) {
   ViewConfig(
     command_input: String,
+    command_error: Option(String),
     query: ExplorerQuery,
     loaded_pivot: PivotDimension,
     response: ExplorerResponse,
@@ -431,7 +432,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "dsl-input"),
             attribute.placeholder(
-              "Filter DSL: +ahri:2+ !item:bt trait:arcanist:4 aug:2-1:pandoras  [Enter]",
+              "Filter DSL: +ezreal !item:shojin trait:collab:4  [Enter]",
             ),
             attribute.value(cfg.command_input),
             event.on_input(cfg.on_command_input),
@@ -452,6 +453,18 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           )
       },
     ]),
+    case cfg.command_error {
+      Some(message) ->
+        html.p(
+          [
+            attribute.class("num hg-muted"),
+            attribute.attribute("role", "status"),
+            attribute.attribute("data-test-id", "dsl-error"),
+          ],
+          [html.text(message)],
+        )
+      None -> element.none()
+    },
     case cfg.picker_open {
       True ->
         filter_picker.view(filter_picker.PickerConfig(

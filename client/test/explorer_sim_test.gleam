@@ -1,13 +1,14 @@
+import api/client as api
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByUnit, ExcludeItem, ExplorerQuery, ExplorerResponse, HasAugment,
-  HasUnit, IntBounds, PublicRiotApi, SavedBookmark, SortByAvgPlace, SortByDelta,
-  StatBucket,
+  AllRanks, ByUnit, ExcludeItem, ExcludeUnit, ExplorerQuery, ExplorerResponse,
+  HasAugment, HasItem, HasTrait, HasUnit, IntBounds, PublicRiotApi,
+  SavedBookmark, SortByAvgPlace, SortByDelta, Stage21, StatBucket,
 }
-import hexglass_client.{ExplorerLoaded, LoadBookmark}
+import hexglass_client.{CatalogLoaded, ExplorerLoaded, LoadBookmark}
 import lustre/dev/query
 import lustre/dev/simulate
 
@@ -20,14 +21,20 @@ pub fn dsl_submit_renders_pills_and_backspace_pops_last_test() {
     |> simulate.click(
       on: query.element(matching: query.test_id("nav-explorer")),
     )
-    |> simulate.input(on: dsl_input, value: "+ahri:2+ !item:bt")
+    |> simulate.input(on: dsl_input, value: "+ahri:2+ !item:shojin")
     |> simulate.submit(on: dsl_form, fields: [])
 
   let model = simulate.model(sim)
   model.query.filters
   |> should.equal([
-    HasUnit("ahri", IntBounds(Some(2), None), IntBounds(None, None), [], []),
-    ExcludeItem("bt"),
+    HasUnit(
+      "TFT19_Ahri",
+      IntBounds(Some(2), None),
+      IntBounds(None, None),
+      [],
+      [],
+    ),
+    ExcludeItem("TFT_Item_SpearOfShojin"),
   ])
 
   let view = simulate.view(sim)
@@ -43,6 +50,85 @@ pub fn dsl_submit_renders_pills_and_backspace_pops_last_test() {
 
   list.length(simulate.model(popped).query.filters)
   |> should.equal(1)
+}
+
+pub fn dsl_resolves_catalog_commands_and_preserves_bookmark_ids_test() {
+  let dsl_input = query.element(matching: query.test_id("dsl-input"))
+  let dsl_form = query.element(matching: query.test_id("dsl-form"))
+  let catalog =
+    api.CatalogMetadata(
+      units: [
+        api.UnitOption("Unit_Other", "TFT19_Ezreal", 1, "", [], None),
+        api.UnitOption("Unit_Prefix", "Ezreal Academy", 1, "", [], None),
+      ],
+      items: [],
+      traits: [api.TraitOption("Trait_Xylophone", "Xylophone", "", False)],
+      augments: [api.AugmentOption("Aug_MixedCase", "Golden Gift", "gold")],
+    )
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(CatalogLoaded(Ok(catalog)))
+    |> simulate.input(
+      on: dsl_input,
+      value: "+tft19_ezreal !ezreal ITEM:shojin@ezreal trait:x aug:2-1:\"Golden Gift\"",
+    )
+    |> simulate.submit(on: dsl_form, fields: [])
+
+  let filters = [
+    HasUnit(
+      "TFT19_Ezreal",
+      IntBounds(None, None),
+      IntBounds(None, None),
+      [],
+      [],
+    ),
+    ExcludeUnit("TFT19_Ezreal"),
+    HasItem("TFT_Item_SpearOfShojin", Some("TFT19_Ezreal")),
+    HasTrait("Trait_Xylophone", 1, None),
+    HasAugment("Aug_MixedCase", Some(Stage21)),
+  ]
+  simulate.model(sim).query.filters |> should.equal(filters)
+  let saved =
+    sim
+    |> simulate.message(hexglass_client.BookmarkLabelChanged("Canonical"))
+    |> simulate.message(hexglass_client.SaveCurrentBookmark)
+  let assert [bookmark] = simulate.model(saved).bookmarks
+  let loaded =
+    saved
+    |> simulate.message(hexglass_client.ClearAllFilters)
+    |> simulate.message(LoadBookmark(bookmark))
+  simulate.model(loaded).query.filters |> should.equal(filters)
+}
+
+pub fn dsl_reports_unresolved_tokens_inline_test() {
+  let dsl_input = query.element(matching: query.test_id("dsl-input"))
+  let dsl_form = query.element(matching: query.test_id("dsl-form"))
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.submit(on: dsl_form, fields: [])
+  simulate.model(sim).query.filters |> should.equal([])
+  simulate.model(sim).command_error |> should.equal(None)
+  let submitted =
+    sim
+    |> simulate.input(
+      on: dsl_input,
+      value: "+ezreal !missing +a item:shojin@unknown +",
+    )
+    |> simulate.submit(on: dsl_form, fields: [])
+
+  list.length(simulate.model(submitted).query.filters) |> should.equal(1)
+  simulate.model(submitted).command_input
+  |> should.equal("!missing +a item:shojin@unknown +")
+  simulate.model(submitted).command_error
+  |> should.equal(Some("Couldn't resolve: !missing, +a, item:shojin@unknown, +"))
+  query.has(in: simulate.view(submitted), matching: query.test_id("dsl-error"))
+  |> should.be_true
 }
 
 pub fn pivot_scope_drilldown_and_low_sample_test() {

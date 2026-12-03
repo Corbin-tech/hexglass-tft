@@ -1,4 +1,5 @@
 import api/client.{type AugmentOption, type CatalogMetadata} as api
+import explorer_dsl
 import gleam/float
 import gleam/int
 import gleam/list
@@ -96,6 +97,7 @@ pub type Model {
     click_through: Bool,
     restore_click_through: Bool,
     command_input: String,
+    command_error: Option(String),
     query: ExplorerQuery,
     loaded_pivot: PivotDimension,
     response: ExplorerResponse,
@@ -283,6 +285,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       click_through: False,
       restore_click_through: False,
       command_input: "",
+      command_error: None,
       query: initial_query,
       loaded_pivot: initial_query.pivot,
       response: empty_resp,
@@ -421,7 +424,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     CommandInputChanged(val) -> #(
-      Model(..model, command_input: val),
+      Model(..model, command_input: val, command_error: None),
       effect.none(),
     )
 
@@ -438,15 +441,24 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     CommandKeyDown(_) -> #(model, effect.none())
 
     SubmitCommandFilters -> {
-      let parsed = query_parser.parse_tokens(model.command_input)
+      let #(parsed, unresolved) =
+        explorer_dsl.resolve(model.command_input, model.catalog)
+      let command_error = case unresolved {
+        [] -> None
+        _ -> Some("Couldn't resolve: " <> string.join(unresolved, ", "))
+      }
+      let model =
+        Model(
+          ..model,
+          command_input: string.join(unresolved, " "),
+          command_error:,
+        )
       case parsed {
-        [] -> #(Model(..model, command_input: ""), effect.none())
+        [] -> #(model, effect.none())
         _ -> {
           let next_filters = list.append(model.query.filters, parsed)
           let next_query = ExplorerQuery(..model.query, filters: next_filters)
-          run_explorer_query(
-            Model(..model, command_input: "", query: next_query),
-          )
+          run_explorer_query(Model(..model, query: next_query))
         }
       }
     }
@@ -1507,6 +1519,7 @@ pub fn view(model: Model) -> Element(Msg) {
     ExplorerWorkspace ->
       explorer.view(explorer.ViewConfig(
         command_input: model.command_input,
+        command_error: model.command_error,
         query: model.query,
         loaded_pivot: model.loaded_pivot,
         response: model.response,
@@ -1553,6 +1566,7 @@ pub fn view(model: Model) -> Element(Msg) {
         explorer_drawer_open: model.hud_explorer_open,
         ocr_opt_in: model.ocr_opt_in,
         command_input: model.command_input,
+        command_error: model.command_error,
         query: model.query,
         response: model.response,
         session_picks: model.session_picks,
@@ -1844,12 +1858,7 @@ fn theme_label(theme: Theme) -> String {
   }
 }
 
-fn nav_tab(
-  glyph: Glyph,
-  label: String,
-  active: Bool,
-  msg: Msg,
-) -> Element(Msg) {
+fn nav_tab(glyph: Glyph, label: String, active: Bool, msg: Msg) -> Element(Msg) {
   let cls = case active {
     True -> "hg-tab hg-tab--glyph hg-tab--active"
     False -> "hg-tab hg-tab--glyph"

@@ -77,6 +77,32 @@ pub fn query_parser_dsl_test() {
   ])
 }
 
+pub fn persisted_dsl_preserves_canonical_case_test() {
+  let assert [unit, item, trait, augment] =
+    query_parser.parse_tokens(
+      "+TFT19_Ezreal ITEM:TFT_Item_SpearOfShojin@TFT19_Ezreal !TRAIT:TFT19_EDM aug:Aug_MixedCase",
+    )
+  unit
+  |> should.equal(
+    HasUnit(
+      "TFT19_Ezreal",
+      IntBounds(None, None),
+      IntBounds(None, None),
+      [],
+      [],
+    ),
+  )
+  item |> should.equal(HasItem("TFT_Item_SpearOfShojin", Some("TFT19_Ezreal")))
+  trait |> should.equal(ExcludeTrait("TFT19_EDM"))
+  augment |> should.equal(HasAugment("Aug_MixedCase", None))
+  [unit, item, trait, augment]
+  |> list.each(fn(filter) {
+    query_parser.format_filter(filter)
+    |> query_parser.parse_tokens
+    |> should.equal([filter])
+  })
+}
+
 pub fn codec_roundtrip_test() {
   let query =
     ExplorerQuery(

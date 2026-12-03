@@ -68,6 +68,7 @@ pub type HudConfig(msg) {
     explorer_drawer_open: Bool,
     ocr_opt_in: Bool,
     command_input: String,
+    command_error: Option(String),
     query: ExplorerQuery,
     response: ExplorerResponse,
     session_picks: List(StagedAugmentPick),
@@ -525,6 +526,18 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                 },
               ],
             ),
+            case cfg.command_error {
+              Some(message) ->
+                html.p(
+                  [
+                    attribute.class("num hg-muted"),
+                    attribute.attribute("role", "status"),
+                    attribute.attribute("data-test-id", "hud-dsl-error"),
+                  ],
+                  [html.text(message)],
+                )
+              None -> element.none()
+            },
             html.div([attribute.class("hg-hud-card-head")], [
               html.div([attribute.class("hg-scope-group")], [
                 primitives.pivot_tab(
@@ -630,10 +643,7 @@ fn stage_badge(
   html.span([attribute.class(cls)], [html.text(domain.stage_to_string(stage))])
 }
 
-fn filter_recipes(
-  recipes: List(ItemRecipe),
-  query: String,
-) -> List(ItemRecipe) {
+fn filter_recipes(recipes: List(ItemRecipe), query: String) -> List(ItemRecipe) {
   let needle = string.lowercase(string.trim(query))
   case needle {
     "" -> recipes
