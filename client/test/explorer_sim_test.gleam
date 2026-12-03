@@ -132,6 +132,30 @@ pub fn dsl_reports_unresolved_tokens_inline_test() {
   |> should.be_true
 }
 
+pub fn dsl_accepts_uncataloged_canonical_ids_without_rewriting_them_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.input(
+      on: query.element(matching: query.test_id("dsl-input")),
+      value: "trait:TFT19_Bodyguard:2 item:TFT_Item_Example@tFt20_NewUnit trait:bodyguard trait:TFT19_",
+    )
+    |> simulate.submit(
+      on: query.element(matching: query.test_id("dsl-form")),
+      fields: [],
+    )
+
+  simulate.model(sim).query.filters
+  |> should.equal([
+    HasTrait("TFT19_Bodyguard", 2, None),
+    HasItem("TFT_Item_Example", Some("tFt20_NewUnit")),
+  ])
+  simulate.model(sim).command_error
+  |> should.equal(Some("Couldn't resolve: trait:bodyguard, trait:TFT19_"))
+}
+
 pub fn pivot_scope_drilldown_and_low_sample_test() {
   let sample_resp =
     ExplorerResponse(

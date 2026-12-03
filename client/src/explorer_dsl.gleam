@@ -77,11 +77,40 @@ fn resolve_id(
             })
           {
             [id] -> Ok(id)
+            [] ->
+              case is_canonical_id(key) {
+                True -> Ok(input)
+                False -> Error(Nil)
+              }
             _ -> Error(Nil)
           }
         _ -> Error(Nil)
       }
   }
+}
+
+fn is_canonical_id(id: String) -> Bool {
+  case id {
+    "tft_item_" <> suffix -> is_id_suffix(suffix)
+    "tft" <> rest ->
+      case string.split_once(rest, "_") {
+        Ok(#(set, suffix)) ->
+          set != ""
+          && list.all(string.to_graphemes(set), fn(char) {
+            string.contains("0123456789", char)
+          })
+          && is_id_suffix(suffix)
+        Error(_) -> False
+      }
+    _ -> False
+  }
+}
+
+fn is_id_suffix(suffix: String) -> Bool {
+  suffix != ""
+  && list.all(string.to_graphemes(suffix), fn(char) {
+    string.contains("abcdefghijklmnopqrstuvwxyz0123456789_", char)
+  })
 }
 
 fn matching_ids(
