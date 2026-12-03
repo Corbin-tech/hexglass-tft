@@ -1,3 +1,4 @@
+import app/model as app_model
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -38,9 +39,7 @@ fn assert_bundled_unit_art(html: String) -> Nil {
 pub fn collab_builder_uses_bundled_unit_art_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.CollabBuilder,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.CollabBuilder))
   let html = simulate.view(sim) |> element.to_string
   assert_bundled_unit_art(html)
   string.contains(html, "/img/units/") |> should.be_true
@@ -49,19 +48,15 @@ pub fn collab_builder_uses_bundled_unit_art_test() {
 pub fn omnibox_and_filter_picker_use_bundled_unit_art_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.OpenOmnibox)
+    |> simulate.message(app_model.OpenOmnibox)
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "/img/units/") |> should.be_true
 
   let sim2 =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.ExplorerWorkspace,
-    ))
-    |> simulate.message(hexglass_client.ToggleFilterPicker)
-    |> simulate.message(hexglass_client.SelectPickerCategory(
-      filter_picker.CatUnits,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.ExplorerWorkspace))
+    |> simulate.message(app_model.ToggleFilterPicker)
+    |> simulate.message(app_model.SelectPickerCategory(filter_picker.CatUnits))
   let html2 = simulate.view(sim2) |> element.to_string
   string.contains(html2, "hg-unit-tile") |> should.be_true
   string.contains(html2, "/img/units/") |> should.be_true
@@ -70,9 +65,7 @@ pub fn omnibox_and_filter_picker_use_bundled_unit_art_test() {
 pub fn hud_strip_uses_bundled_unit_art_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.CompactOverlayHud,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.CompactOverlayHud))
   let html = simulate.view(sim) |> element.to_string
   case string.contains(html, "hg-unit-tile") {
     True -> string.contains(html, "/img/units/") |> should.be_true

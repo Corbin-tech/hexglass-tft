@@ -22,3 +22,6 @@ Hexglass is designed to comply strictly with Riot Games' TFT Developer Policies 
 ## 5. Local-First Privacy & Security
 - All personal match ledgers and bookmarks are stored locally in SQLite on `127.0.0.1:4180` with loopback `Host`/`Origin` enforcement (`local_origin_allowed`).
 - Riot API keys (`HEXGLASS_RIOT_KEY`) are read only from server environment variables and are never serialized to client storage or responses.
+
+## In-game augment selection (T-106, decided 2026-12-03)
+While the player chooses an augment, the overlay is a **logger only**: it shows the offered augments' names and rarity and a LOG PICK button. It shows no tier crest, no editorial note and no personal or group stats, so it never makes a real-time "pick this now" recommendation (AGENTS.md Hard Invariant #1). Curated tiers and ledger stats are shown only after the game, on the AUGMENTS page.

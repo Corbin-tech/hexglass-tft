@@ -3,6 +3,7 @@ import gleam/option.{None}
 import gleam/string
 import gleeunit/should
 
+import app/model as app_model
 import hexglass/domain
 import hexglass_client
 import lustre/dev/simulate
@@ -58,12 +59,8 @@ fn sample_response() -> domain.AugmentTiersResponse {
 pub fn augment_tiers_view_renders_sections_stats_and_chips_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.AugmentsView,
-    ))
-    |> simulate.message(
-      hexglass_client.AugmentTiersLoaded(Ok(sample_response())),
-    )
+    |> simulate.message(app_model.SelectViewMode(app_model.AugmentsView))
+    |> simulate.message(app_model.AugmentTiersLoaded(Ok(sample_response())))
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "augment-tiers-view") |> should.be_true
@@ -96,13 +93,9 @@ pub fn augment_tiers_view_renders_sections_stats_and_chips_test() {
 pub fn augment_tiers_rarity_segment_switch_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.AugmentsView,
-    ))
-    |> simulate.message(
-      hexglass_client.AugmentTiersLoaded(Ok(sample_response())),
-    )
-    |> simulate.message(hexglass_client.SelectAugmentsRarity("prismatic"))
+    |> simulate.message(app_model.SelectViewMode(app_model.AugmentsView))
+    |> simulate.message(app_model.AugmentTiersLoaded(Ok(sample_response())))
+    |> simulate.message(app_model.SelectAugmentsRarity("prismatic"))
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "Level Up!") |> should.be_true
@@ -114,20 +107,16 @@ pub fn augment_tiers_rarity_segment_switch_test() {
 pub fn augment_tiers_stage_and_scope_filters_update_model_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.AugmentsView,
-    ))
-    |> simulate.message(
-      hexglass_client.AugmentTiersLoaded(Ok(sample_response())),
-    )
-    |> simulate.message(hexglass_client.SelectAugmentsStage("2-1"))
+    |> simulate.message(app_model.SelectViewMode(app_model.AugmentsView))
+    |> simulate.message(app_model.AugmentTiersLoaded(Ok(sample_response())))
+    |> simulate.message(app_model.SelectAugmentsStage("2-1"))
 
   let model = simulate.model(sim)
   model.augment_tiers_stage |> should.equal("2-1")
 
   let sim2 =
     sim
-    |> simulate.message(hexglass_client.SelectAugmentsScope(domain.GroupSynced))
+    |> simulate.message(app_model.SelectAugmentsScope(domain.GroupSynced))
   let model2 = simulate.model(sim2)
   model2.augment_tiers_scope |> should.equal(domain.GroupSynced)
 
@@ -135,7 +124,7 @@ pub fn augment_tiers_stage_and_scope_filters_update_model_test() {
   let sim3 =
     sim2
     |> simulate.message(
-      hexglass_client.AugmentTiersLoaded(
+      app_model.AugmentTiersLoaded(
         Ok(domain.AugmentTiersResponse(scope: "group", patch: "all", rows: [])),
       ),
     )
@@ -159,10 +148,8 @@ pub fn augment_tiers_cold_start_empty_state_test() {
     ])
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.AugmentsView,
-    ))
-    |> simulate.message(hexglass_client.AugmentTiersLoaded(Ok(response)))
+    |> simulate.message(app_model.SelectViewMode(app_model.AugmentsView))
+    |> simulate.message(app_model.AugmentTiersLoaded(Ok(response)))
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "lumen-empty-state") |> should.be_true
@@ -175,19 +162,15 @@ pub fn augment_tiers_cold_start_empty_state_test() {
 pub fn augment_tiers_open_in_explorer_handoff_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.AugmentsView,
-    ))
-    |> simulate.message(
-      hexglass_client.AugmentTiersLoaded(Ok(sample_response())),
-    )
-    |> simulate.message(hexglass_client.OpenAugmentInExplorer(
+    |> simulate.message(app_model.SelectViewMode(app_model.AugmentsView))
+    |> simulate.message(app_model.AugmentTiersLoaded(Ok(sample_response())))
+    |> simulate.message(app_model.OpenAugmentInExplorer(
       "tft19_augment_pandorasitems",
     ))
 
   let model = simulate.model(sim)
   model.mode
-  |> should.equal(hexglass_client.ExplorerWorkspace)
+  |> should.equal(app_model.ExplorerWorkspace)
   // The Explorer query pivots on augments with the HasAugment filter preset.
   model.query.pivot |> should.equal(domain.ByAugment)
   model.query.filters
@@ -199,9 +182,7 @@ pub fn augment_tiers_loading_and_error_states_test() {
   // Before the first AugmentTiersLoaded resolves, the loading marker renders.
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.AugmentsView,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.AugmentsView))
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "augment-tiers-loading") |> should.be_true
 
@@ -209,7 +190,7 @@ pub fn augment_tiers_loading_and_error_states_test() {
   let sim2 =
     sim
     |> simulate.message(
-      hexglass_client.AugmentTiersLoaded(Error(rsvp.BadUrl("offline"))),
+      app_model.AugmentTiersLoaded(Error(rsvp.BadUrl("offline"))),
     )
   let html2 = simulate.view(sim2) |> element.to_string
   string.contains(html2, "failed to load") |> should.be_true

@@ -1,14 +1,15 @@
+import app/model.{
+  CloseOmnibox, CollabCostFilterSelected, CollabSearchChanged, ConnectPlayer,
+  OpenOmnibox, PlayerProfile, PlayerProfileLoaded, PlayerRegionSelected,
+  PlayerRiotIdChanged, SelectViewMode,
+} as app_model
 import gleam/option
 import gleeunit/should
 import hexglass/domain.{
   type PlayerProfileResponse, MatchHistoryEntry, MatchHistoryTrait,
   MatchHistoryUnit, PlayerProfileResponse, PlayerSummary,
 }
-import hexglass_client.{
-  CloseOmnibox, CollabCostFilterSelected, CollabSearchChanged, ConnectPlayer,
-  OpenOmnibox, PlayerProfile, PlayerProfileLoaded, PlayerRegionSelected,
-  PlayerRiotIdChanged, SelectViewMode,
-}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 
@@ -80,7 +81,7 @@ pub fn player_profile_connect_and_render_test() {
   |> should.be_true
 
   // Compact HUD renders dedicated compact topbar (no overflow nav tabs)
-  let hud_sim = simulate.message(sim, hexglass_client.ToggleViewMode)
+  let hud_sim = simulate.message(sim, app_model.ToggleViewMode)
   let hud_view = simulate.view(hud_sim)
   query.has(in: hud_view, matching: query.test_id("hud-topbar"))
   |> should.be_true
@@ -100,7 +101,7 @@ pub fn collab_search_and_omnibox_toggle_test() {
 
   let filtered =
     closed
-    |> simulate.message(SelectViewMode(hexglass_client.CollabBuilder))
+    |> simulate.message(SelectViewMode(app_model.CollabBuilder))
     |> simulate.message(CollabSearchChanged("yuumi"))
     |> simulate.message(CollabCostFilterSelected(option.Some(4)))
 

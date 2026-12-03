@@ -1,9 +1,10 @@
+import app/model.{
+  ExplorerWorkspace, Fundamentals, HomeView, MetaComps, PlayerProfile,
+} as app_model
 import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
-import hexglass_client.{
-  ExplorerWorkspace, Fundamentals, HomeView, MetaComps, PlayerProfile,
-}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 
@@ -105,7 +106,7 @@ pub fn fundamentals_leveling_archetype_and_odds_tables_render_test() {
 pub fn fundamentals_topic_jump_and_toc_filter_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.OpenFundamentalsSection("04"))
+    |> simulate.message(app_model.OpenFundamentalsSection("04"))
 
   simulate.model(sim).mode |> should.equal(Fundamentals)
   simulate.model(sim).fundamentals_section |> should.equal(Some("04"))

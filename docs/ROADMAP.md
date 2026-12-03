@@ -140,12 +140,13 @@ M7 Perf, Lean & Docs (parallel; T-114 commit hygiene FIRST)
 - **Result**: riot_match.reconcile_latest(conn, puuid, fetch_latest) decodes the official Match-v1 envelope (closes A-31 for this path) and runs ingest_and_reconcile into local_personal. NEW POST /api/reconcile/latest: 503 with no key, 409 with no local profile; otherwise match-v1 by-puuid ids?count=1, then the match by id, then reconcile; 502 with a reason on fetch failure. Test reconcile_latest_is_idempotent_test (real fixture: 1 then 0, plus the error path). Gate PASS (server 106).
 
 #### T-102 · Desktop LCU Watcher Runtime (A-05b)
-- **Track**: D (desktop) | **Depends On**: T-101 | **Status**: READY
+- **Track**: D (desktop) | **Depends On**: T-101 | **Status**: DONE (2026-12-02)
 - **Owns Files**: `desktop/src-tauri/src/lib.rs`, `desktop/src-tauri/Cargo.toml` (add a minimal HTTP client; **ask before adding the dependency**)
 - **Interface Contract**: Read the official lockfile. Poll `/lol-gameflow/v1/gameflow-phase` over the LCU local HTTPS endpoint every 5 s, and only while the client runs. On the existing `observe()` → `true` edge, call `POST http://127.0.0.1:4180/api/reconcile/latest` with retry and backoff. No memory APIs, and no capture.
 - **Verification Gate**: `cargo test` covers the lockfile → URL/auth build and the edge-trigger debounce. `bash scripts/check_invariants.sh`.
 
 ### Milestone M4 — Desktop Distribution (P0/P1)
+- **Result**: Dependency approved by the user: reqwest 0.13 (blocking + native-tls; the OS TLS stack on macOS/Windows; rustls was rejected because it pulled aws-lc-sys/cmake and quinn). NEW src/lcu_watcher.rs started from setup(): reads the official lockfile (Windows/macOS defaults, HEXGLASS_LOCKFILE override; does nothing while the client is closed), polls https://127.0.0.1:<port>/lol-gameflow/v1/gameflow-phase every 5s with riot:<token> basic auth (self-signed LCU cert accepted for that loopback client only), and feeds the existing PhaseTracker. On the post-game edge, POST /api/reconcile/latest is retried after 45/60/120/240s until reconciled > 0. No memory APIs (invariant greps pass). Tests: 5 new cargo tests (URL, lockfile override, retry bounds, body parse, edge once per match). NOT verified: a live League client session.
 
 #### T-103 · Release-Build API Base + Server Sidecar (A-06)
 - **Track**: C + D | **Depends On**: none | **Status**: DONE (2026-12-02)
@@ -171,10 +172,11 @@ M7 Perf, Lean & Docs (parallel; T-114 commit hygiene FIRST)
 - **Result**: bundle.targets 'all' (each platform bundles its own formats: dmg/app on macOS, msi/nsis on Windows). release.yml already had a windows-latest matrix job, which bundled nothing while the targets were dmg/app only. Draft release, unsigned. NOT verified: a tag dry-run of the release workflow (needs GitHub Actions).
 
 #### T-106 · In-Game Augment Popup Policy Decision (A-13)
-- **Track**: C + Docs | **Depends On**: **user decision** | **Status**: BLOCKED (decision)
+- **Track**: C + Docs | **Depends On**: **user decision** | **Status**: DONE (2026-12-02)
 - **Owns Files**: `client/src/views/augment_popup.gleam`, `client/src/views/hud_strip.gleam`, `docs/COMPLIANCE.md`
 - **Interface Contract**: Option A (recommended): in game, show only the logger (name + "logged"). The tiers and stats move to the post-game AUGMENTS page. Option B: keep the tiers, with a dated, cited Riot policy note in `docs/COMPLIANCE.md` that explains why curated tiers are not a "pick this now" prescription.
 - **Verification Gate**: a sim test that the popup renders no `grade_crest` (Option A). `make check`.
+- **Result**: Option A chosen by the user ('do what's best'). augment_popup.gleam is now a logger only: offer name + rarity + LOG PICK. The tier crest, editorial note and personal-ledger stats were removed, the PopupConfig.personal_rows field was dropped, and the title reads 'AUGMENT LOGGER'. The popup test now asserts that no tier crest, PERSONAL LEDGER or avg stats show in game. The decision is recorded in docs/COMPLIANCE.md. Also removed an unused import left by T-121. Gate PASS.
 
 #### T-107 · Harden `check_invariants.sh` (A-12)
 - **Track**: Harness | **Depends On**: T-094 (so that the new #4 check passes) | **Status**: DONE (2026-12-02)
@@ -241,11 +243,12 @@ M7 Perf, Lean & Docs (parallel; T-114 commit hygiene FIRST)
 - **Result**: Phases 0–15 moved to `docs/history/ROADMAP_ARCHIVE.md` (statuses DONE). The duplicate identity block was renumbered to T-130..T-138 (Backlog). STATE history moved to `docs/history/STATE_ARCHIVE.md`, and `STATE.md` is now a short ledger with an execution queue. AGENTS.md now has a read-one-block loop and an accurate invariant-enforcement claim. DESIGN_SYSTEM has a Recorded Exceptions list. ARCHITECTURE §3 lists all 20 live routes. Agent-read docs went from about 172 KB to about 45 KB.
 
 #### T-116 · Split `hexglass_client.gleam` by Job (A-26)
-- **Track**: C | **Depends On**: M6 (avoid merge churn) | **Status**: BLOCKED (decision) — 2026-12-03
+- **Track**: C | **Depends On**: M6 (avoid merge churn) | **Status**: DONE (2026-12-03, phase 1 of the split)
 - **Owns Files**: `client/src/hexglass_client.gleam`, new `client/src/app/{route,model}.gleam` + per-hub update modules
 - **Interface Contract**: Move only, with no behavior change. Keep the `Msg` and `Model` contracts stable for the tests.
 - **Verification Gate**: client tests are unchanged and green. `make check`.
-- **Why blocked**: 18 client test files import `Msg`, `Model` and `ViewMode` constructors from `hexglass_client`, and Gleam cannot re-export constructors. A split by job that moves those types breaks every test import. The spec requires "keep the Msg and Model contracts stable for the tests". Options: (a) move only pure helpers (prefs, theme, route slugs) and leave the types, a small gain; or (b) move the types to `app/model.gleam` and migrate all test imports in one dedicated change. Needs the user's choice.
+- **Result**: Decision ("do what's best"): extract the shared types now, and move hub logic out only when that hub is next edited. NEW `client/src/app/model.gleam` holds `ViewMode`, `Theme`, `Model` and `Msg` (247 lines, type imports only). `hexglass_client.gleam` (2658 → 2461 lines) imports them and keeps init/update/view/app. All 18 test files were migrated by script (unqualified imports from `app/model`; qualified uses via `app_model.`, because tests use local `model` variables). Pure move: 0 warnings, all 82 client tests unchanged and green, and the hubs render live. **Next steps (do when a hub is touched)**: move that hub's `update` branches and view helpers into `app/<hub>.gleam`, importing `app/model`. The 1313-line `update` case is the remaining size.
+
 
 #### T-121 · Client Ladder Fabrications: OTP Score, Force Rate, Double Up Transform (A-36)
 - **Track**: C | **Depends On**: T-091 | **Status**: DONE (2026-12-02)

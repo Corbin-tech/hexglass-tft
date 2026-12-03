@@ -1,3 +1,4 @@
+import app/model as app_model
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -10,9 +11,7 @@ import lustre/element
 pub fn collab_builder_requires_three_units_before_showing_boards_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.CollabBuilder,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.CollabBuilder))
     |> simulate.click(
       on: query.element(matching: query.test_id("collab-pick-TFT19_Ahri")),
     )
@@ -29,9 +28,7 @@ pub fn collab_builder_requires_three_units_before_showing_boards_test() {
 pub fn collab_builder_toggle_sona_picker_partial_banner_and_handoff_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.CollabBuilder,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.CollabBuilder))
     |> simulate.click(
       on: query.element(matching: query.test_id("collab-pick-TFT19_Ahri")),
     )
@@ -75,7 +72,7 @@ pub fn collab_builder_toggle_sona_picker_partial_banner_and_handoff_test() {
     )
 
   let exp_model = simulate.model(explored)
-  exp_model.mode |> should.equal(hexglass_client.ExplorerWorkspace)
+  exp_model.mode |> should.equal(app_model.ExplorerWorkspace)
   exp_model.query.pivot |> should.equal(ByItem)
   let assert [HasUnit(unit_id, _, _, _, _)] = exp_model.query.filters
   unit_id |> should.equal("TFT19_Sona")

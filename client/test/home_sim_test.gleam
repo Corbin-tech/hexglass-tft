@@ -1,3 +1,7 @@
+import app/model.{
+  CompsLoaded, ConditionalComps, ExplorerLoaded, ExplorerWorkspace, HomeView,
+  MetaComps, SelectPatch, ToggleViewMode,
+} as app_model
 import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
@@ -5,10 +9,7 @@ import hexglass/domain.{
   AllRanks, ByAugment, CompsResponse, ExplorerQuery, ExplorerResponse,
   LocalPersonal, SortByAvgPlace,
 }
-import hexglass_client.{
-  CompsLoaded, ConditionalComps, ExplorerLoaded, ExplorerWorkspace, HomeView,
-  MetaComps, SelectPatch, ToggleViewMode,
-}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 
@@ -86,7 +87,7 @@ pub fn consolidated_hub_subnav_routes_correctly_test() {
   let study_sim =
     profile_sim
     |> simulate.click(on: query.element(matching: query.test_id("nav-study")))
-  simulate.model(study_sim).mode |> should.equal(hexglass_client.StudyGroup)
+  simulate.model(study_sim).mode |> should.equal(app_model.StudyGroup)
 }
 
 /// T-059 acceptance: hero CTAs deep-link into the product views.
@@ -193,7 +194,7 @@ pub fn route_slug_roundtrip_test() {
   |> hexglass_client.parse_route
   |> should.equal(ExplorerWorkspace)
 
-  hexglass_client.route_to_slug(hexglass_client.CompactOverlayHud)
+  hexglass_client.route_to_slug(app_model.CompactOverlayHud)
   |> hexglass_client.parse_route
   |> should.equal(HomeView)
 }

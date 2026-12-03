@@ -1,6 +1,7 @@
 //// T-107: Hard Invariant #4 as a test. Every numeric table cell carries
 //// `num`, and every row with n < 50 carries `hg-row--low-sample`.
 
+import app/model as app_model
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -27,11 +28,9 @@ fn bucket(id: String, n: Int) -> domain.StatBucket {
 
 fn explorer_html() -> String {
   simulate.start(hexglass_client.app(), Nil)
-  |> simulate.message(hexglass_client.SelectViewMode(
-    hexglass_client.ExplorerWorkspace,
-  ))
+  |> simulate.message(app_model.SelectViewMode(app_model.ExplorerWorkspace))
   |> simulate.message(
-    hexglass_client.ExplorerLoaded(
+    app_model.ExplorerLoaded(
       Ok(
         ExplorerResponse(
           baseline_games: 200,

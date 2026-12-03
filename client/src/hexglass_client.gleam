@@ -1,35 +1,66 @@
-import api/client.{type AugmentOption, type CatalogMetadata} as api
+import api/client as api
+import app/model.{
+  type Model, type Msg, type Theme, type ViewMode, AddGuidedFilter,
+  AddMatchStageNote, AdjustCollabInspirations, AugmentStaged, AugmentTiersLoaded,
+  AugmentsView, BookmarkDeleted, BookmarkLabelChanged, BookmarkSaved,
+  BookmarksLoaded, CatalogLoaded, ClearAllFilters, ClearCollabUnits,
+  CloseAugmentLogger, CloseAugmentPopup, CloseCompGuide, CloseMatchReview,
+  CloseOmnibox, CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
+  CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
+  CompactOverlayHud, CompsLoaded, ConditionalComps, ConditionalCompsLoaded,
+  ConnectPlayer, CycleTheme, DeleteBookmark, DrillDownRow, ExplorerLoaded,
+  ExplorerShareInputChanged, ExplorerWorkspace, Fundamentals,
+  GlobalEscapePressed, HomeExploreTrend, HomeView, HudRecipeQueryChanged,
+  Leaderboard, LeaderboardLoaded, LeaderboardSearchChanged, LoadBookmark,
+  LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
+  LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
+  LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
+  OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
+  OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
+  OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
+  OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
+  PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
+  PlayerRegionSelected, PlayerRiotIdChanged, PopupPickAugment, PublishPlaybook,
+  RemoveFilter, ReviewCommentChanged, ReviewStageChanged, RouteHashChanged,
+  SaveCurrentBookmark, SelectAugmentsRarity, SelectAugmentsScope,
+  SelectAugmentsStage, SelectCollabSonaTrait, SelectCompsTierFilter,
+  SelectCompsXTier, SelectConditionalKind, SelectExplorerRegion,
+  SelectExplorerSubFilter, SelectFundamentalsSection, SelectGameMode,
+  SelectHudOpacity, SelectLeaderboardQueue, SelectLeaderboardRegion,
+  SelectLeaderboardSort, SelectMinSample, SelectPatch, SelectPickerCategory,
+  SelectPivot, SelectPositioningVariant, SelectRankFloor, SelectScope,
+  SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
+  SubmitCommandFilters, ThemeGraphite, ThemeNocturne, ThemeObsidian,
+  ToggleBookmarkFollowLive, ToggleClickThrough, ToggleCollabUnit,
+  ToggleCompExpanded, ToggleCompsForceList, ToggleExplorerTrends,
+  ToggleFilterPicker, ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn,
+  ToggleViewMode,
+}
 import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
-import hexglass/collab_solver.{type CustomCollabComp}
 import hexglass/domain.{
-  type AugmentStage, type AugmentTiersResponse, type CompGuide,
-  type CompPositioning, type CompTier, type CompsResponse, type ConditionKind,
-  type ConditionalComp, type ConditionalCompsResponse, type DataScope,
-  type ExplorerFilter, type ExplorerQuery, type ExplorerResponse,
-  type LeaderboardResponse, type MetaComp, type NewsResponse,
-  type PivotDimension, type PlayerProfileResponse, type RankTier,
-  type SavedBookmark, type SortColumn, type StagedAugmentPick, type StatBucket,
-  AllRanks, ArtifactDependent, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit,
-  CompsResponse, ConditionalCompsResponse, ExplorerQuery, ExplorerResponse,
-  HasAugment, HasItem, HasTrait, HasUnit, HeroAugmentDependent, IntBounds,
-  LeaderboardResponse, LocalPersonal, NewsResponse, SavedBookmark,
-  SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate,
-  SpatDependent, Stage21, StagedAugmentPick, TraitAugmentDependent,
+  type ExplorerFilter, type ExplorerQuery, type MetaComp, type PivotDimension,
+  type SortColumn, type StatBucket, AllRanks, ArtifactDependent, ByAugment,
+  ByCarryTrio, ByItem, ByTrait, ByUnit, CompsResponse, ConditionalCompsResponse,
+  ExplorerQuery, ExplorerResponse, HasAugment, HasItem, HasTrait, HasUnit,
+  HeroAugmentDependent, IntBounds, LeaderboardResponse, LocalPersonal,
+  NewsResponse, SavedBookmark, SortByAvgPlace, SortByDelta, SortBySampleSize,
+  SortByTop4Rate, SortByWinRate, SpatDependent, Stage21, StagedAugmentPick,
+  TraitAugmentDependent,
 }
+
 import hexglass/query_parser
 import hexglass/set19_catalog
-import hexglass/study_group.{type StudyGroupState}
+import hexglass/study_group
 import lustre
 import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
-import rsvp
 import ui/glyphs.{
   type Glyph, GlyphCollab, GlyphComps, GlyphExplorer, GlyphHome, GlyphHud,
   GlyphItems, GlyphLadder, GlyphNews, GlyphOffMeta, GlyphProfile, GlyphSearch,
@@ -45,18 +76,16 @@ import views/comp_detail
 import views/comps
 import views/conditional_comps
 import views/explorer
-import views/filter_picker.{type FilterCategory, CatUnits}
+import views/filter_picker.{CatUnits}
 import views/footer
 import views/fundamentals
 import views/game_review
 import views/home
 import views/hud_strip.{
-  type HudModuleToggle, type HudModules, type HudOpacity, HudModules, Opacity100,
-  ToggleAugments, ToggleBookmarks, ToggleCompItems, ToggleRecipes,
+  type HudModules, HudModules, Opacity100, ToggleAugments, ToggleBookmarks,
+  ToggleCompItems, ToggleRecipes,
 }
-import views/leaderboard.{
-  type LeaderboardQueue, type LeaderboardSort, QueueRanked, SortByRank,
-}
+import views/leaderboard.{QueueRanked, SortByRank}
 import views/news_feed
 import views/omnibox
 import views/player_profile
@@ -83,232 +112,6 @@ fn sync_route_hash(slug: String) -> Nil
 
 @external(javascript, "./route_hash_ffi.mjs", "register_hash_change")
 fn register_hash_change(on_hash_change: fn(String) -> Nil) -> Nil
-
-pub type ViewMode {
-  HomeView
-  AugmentsView
-  MetaComps
-  ConditionalComps
-  CollabBuilder
-  Leaderboard
-  PlayerProfile
-  StudyGroup
-  NewsFeed
-  Fundamentals
-  ExplorerWorkspace
-  CompactOverlayHud
-}
-
-pub type Theme {
-  ThemeObsidian
-  ThemeNocturne
-  ThemeGraphite
-}
-
-pub type Model {
-  Model(
-    mode: ViewMode,
-    theme: Theme,
-    click_through: Bool,
-    restore_click_through: Bool,
-    command_input: String,
-    query: ExplorerQuery,
-    loaded_pivot: PivotDimension,
-    explorer_sub_filter: String,
-    explorer_region: String,
-    explorer_show_trends: Bool,
-    explorer_share_input: String,
-    response: ExplorerResponse,
-    catalog: CatalogMetadata,
-    picker_open: Bool,
-    picker_category: FilterCategory,
-    picker_query: String,
-    comps_response: CompsResponse,
-    comps_tier_filter: Option(CompTier),
-    comps_x_tier: Bool,
-    comps_force_list: Bool,
-    expanded_comp_id: Option(String),
-    selected_comp: Option(MetaComp),
-    selected_comp_guide: Option(CompGuide),
-    comp_positioning: Option(CompPositioning),
-    comp_positioning_variant: String,
-    comps_loading: Bool,
-    conditional_response: ConditionalCompsResponse,
-    conditional_kind_filter: Option(ConditionKind),
-    conditional_loading: Bool,
-    collab_selected_ids: List(String),
-    collab_inspirations: Int,
-    collab_search_query: String,
-    collab_cost_filter: Option(Int),
-    collab_sona_trait: String,
-    leaderboard_region: String,
-    leaderboard_search: String,
-    leaderboard_sort: LeaderboardSort,
-    leaderboard_queue: LeaderboardQueue,
-    leaderboard_visible_count: Int,
-    leaderboard_response: LeaderboardResponse,
-    news_response: NewsResponse,
-    augment_tiers: AugmentTiersResponse,
-    augment_tiers_loading: Bool,
-    augment_tiers_error: Option(String),
-    augment_tiers_rarity: String,
-    augment_tiers_stage: String,
-    augment_tiers_scope: DataScope,
-    player_riot_id: String,
-    player_region: String,
-    player_profile: Option(PlayerProfileResponse),
-    selected_match_review: Option(domain.MatchHistoryEntry),
-    player_loading: Bool,
-    omnibox_open: Bool,
-    omnibox_query: String,
-    bookmarks: List(SavedBookmark),
-    bookmark_label_input: String,
-    bookmark_follow_live: Bool,
-    hud_opacity: HudOpacity,
-    hud_modules: HudModules,
-    hud_explorer_open: Bool,
-    ocr_opt_in: Bool,
-    augment_popup_open: Bool,
-    augment_popup_offers: List(String),
-    study_group: StudyGroupState,
-    playbook_title_input: String,
-    playbook_notes_input: String,
-    review_stage_input: String,
-    review_comment_input: String,
-    hud_recipe_query: String,
-    augment_catalog: List(AugmentOption),
-    logger_open: Bool,
-    logger_stage: AugmentStage,
-    logger_query: String,
-    logger_unpicked: List(String),
-    session_id: String,
-    session_picks: List(StagedAugmentPick),
-    fundamentals_section: Option(String),
-    active_patch: String,
-    demo_data: Bool,
-    local_profile_name: Option(String),
-    selected_patch: Option(String),
-    /// Shared RANKED | NORMAL | DOUBLE UP game-mode filter (Category 2 audit
-    /// polish item 1) kept in lockstep across EXPLORER + COMPS.
-    game_mode: domain.GameMode,
-    loading: Bool,
-    error: Option(String),
-  )
-}
-
-pub type Msg {
-  ToggleViewMode
-  CycleTheme
-  SelectViewMode(ViewMode)
-  SelectFundamentalsSection(Option(String))
-  OpenFundamentalsSection(String)
-  SelectGameMode(domain.GameMode)
-  RouteHashChanged(String)
-  ToggleClickThrough
-  CommandInputChanged(String)
-  CommandKeyDown(String)
-  SubmitCommandFilters
-  RemoveFilter(Int)
-  ClearAllFilters
-  ToggleFilterPicker
-  SelectPickerCategory(FilterCategory)
-  PickerQueryChanged(String)
-  AddGuidedFilter(ExplorerFilter)
-  SelectPivot(PivotDimension)
-  SelectExplorerSubFilter(String)
-  SelectExplorerRegion(String)
-  ToggleExplorerTrends
-  ExplorerShareInputChanged(String)
-  LoadExplorerShareCode
-  SelectScope(DataScope)
-  SelectRankFloor(RankTier)
-  SelectMinSample(Int)
-  SelectPatch(Option(String))
-  SelectSort(SortColumn)
-  StatusLoaded(Result(api.StatusInfo, rsvp.Error))
-  DrillDownRow(String)
-  HomeExploreTrend(String)
-  SelectCompsTierFilter(Option(CompTier))
-  SelectCompsXTier
-  ToggleCompsForceList
-  ToggleCompExpanded(String)
-  OpenCompGuide(MetaComp)
-  CloseCompGuide
-  OpenCompInExplorer(MetaComp)
-  CompPositioningLoaded(Result(CompPositioning, rsvp.Error))
-  SelectPositioningVariant(String)
-  SelectConditionalKind(Option(ConditionKind))
-  OpenConditionalInExplorer(ConditionalComp)
-  ToggleCollabUnit(String)
-  ClearCollabUnits
-  AdjustCollabInspirations(Int)
-  CollabSearchChanged(String)
-  CollabCostFilterSelected(Option(Int))
-  SelectCollabSonaTrait(String)
-  OpenCollabInExplorer(CustomCollabComp)
-  SelectLeaderboardRegion(String)
-  LeaderboardSearchChanged(String)
-  SelectLeaderboardSort(LeaderboardSort)
-  SelectLeaderboardQueue(LeaderboardQueue)
-  LoadMoreLeaderboard
-  OpenLeaderboardPlayer(String, String, String)
-  PlayerRiotIdChanged(String)
-  PlayerRegionSelected(String)
-  ConnectPlayer
-  SetLocalProfile
-  LocalProfileSaved(Result(String, rsvp.Error))
-  OpenMatchReview(domain.MatchHistoryEntry)
-  CloseMatchReview
-  OpenOmnibox
-  CloseOmnibox
-  GlobalEscapePressed
-  OmniboxQueryChanged(String)
-  OmniboxJumpUnit(String)
-  BookmarkLabelChanged(String)
-  ToggleBookmarkFollowLive(Bool)
-  SaveCurrentBookmark
-  LoadBookmark(SavedBookmark)
-  DeleteBookmark(String)
-  SelectHudOpacity(HudOpacity)
-  ToggleHudModule(HudModuleToggle)
-  ToggleHudExplorerDrawer
-  ToggleOcrOptIn
-  OpenAugmentPopup(List(String))
-  CloseAugmentPopup
-  PopupPickAugment(String)
-  PlaybookTitleChanged(String)
-  PlaybookNotesChanged(String)
-  PublishPlaybook
-  ReviewStageChanged(String)
-  ReviewCommentChanged(String)
-  AddMatchStageNote(String)
-  OpenGroupScopeInExplorer
-  HudRecipeQueryChanged(String)
-  OpenAugmentLogger
-  CloseAugmentLogger
-  LoggerQueryChanged(String)
-  LoggerKeyDown(String)
-  LoggerSelectStage(AugmentStage)
-  LoggerAddUnpicked(String)
-  LoggerCommitPick(String)
-  ExplorerLoaded(Result(ExplorerResponse, rsvp.Error))
-  CompsLoaded(Result(CompsResponse, rsvp.Error))
-  CompGuideLoaded(Result(CompGuide, rsvp.Error))
-  ConditionalCompsLoaded(Result(ConditionalCompsResponse, rsvp.Error))
-  LeaderboardLoaded(Result(LeaderboardResponse, rsvp.Error))
-  NewsLoaded(Result(NewsResponse, rsvp.Error))
-  AugmentTiersLoaded(Result(AugmentTiersResponse, rsvp.Error))
-  SelectAugmentsRarity(String)
-  SelectAugmentsStage(String)
-  SelectAugmentsScope(DataScope)
-  OpenAugmentInExplorer(String)
-  PlayerProfileLoaded(Result(PlayerProfileResponse, rsvp.Error))
-  BookmarksLoaded(Result(List(SavedBookmark), rsvp.Error))
-  CatalogLoaded(Result(CatalogMetadata, rsvp.Error))
-  AugmentStaged(Result(String, rsvp.Error))
-  BookmarkSaved(Result(SavedBookmark, rsvp.Error))
-  BookmarkDeleted(Result(String, rsvp.Error))
-}
 
 pub fn app() -> lustre.App(Nil, Model, Msg) {
   lustre.application(init, update, view)
@@ -2137,7 +1940,6 @@ pub fn view(model: Model) -> Element(Msg) {
       augment_popup.view(augment_popup.PopupConfig(
         stage: model.logger_stage,
         offered_ids: model.augment_popup_offers,
-        personal_rows: model.response.rows,
         ocr_opt_in: model.ocr_opt_in,
         on_toggle_ocr: ToggleOcrOptIn,
         on_pick: PopupPickAugment,

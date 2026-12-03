@@ -1,10 +1,11 @@
+import app/model.{
+  CompactOverlayHud, OpenAugmentLogger, ToggleClickThrough, ToggleViewMode,
+}
 import gleam/json
 import gleam/list
 import gleeunit/should
 import hexglass/domain.{Stage21, Stage32, Stage42}
-import hexglass_client.{
-  CompactOverlayHud, OpenAugmentLogger, ToggleClickThrough, ToggleViewMode,
-}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 

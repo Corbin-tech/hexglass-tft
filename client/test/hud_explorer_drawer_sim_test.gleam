@@ -1,9 +1,10 @@
-import gleeunit/should
-import hexglass/domain.{ByItem, ExplorerResponse, HasUnit, StatBucket}
-import hexglass_client.{
+import app/model.{
   CompactOverlayHud, ExplorerLoaded, GlobalEscapePressed, SelectHudOpacity,
   ToggleHudExplorerDrawer, ToggleViewMode,
-}
+} as app_model
+import gleeunit/should
+import hexglass/domain.{ByItem, ExplorerResponse, HasUnit, StatBucket}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 import views/hud_strip.{Opacity70, Opacity85}
@@ -51,13 +52,13 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
   // Clicking a drawer row drills down & switching opacity updates class
   let drilled =
     sim
-    |> simulate.message(hexglass_client.SelectPivot(ByItem))
+    |> simulate.message(app_model.SelectPivot(ByItem))
     |> simulate.message(SelectHudOpacity(Opacity85))
     |> simulate.input(
       on: query.element(matching: query.test_id("hud-explorer-input")),
       value: "+ezreal",
     )
-    |> simulate.message(hexglass_client.SubmitCommandFilters)
+    |> simulate.message(app_model.SubmitCommandFilters)
 
   let m2 = simulate.model(drilled)
   m2.hud_opacity |> should.equal(Opacity85)

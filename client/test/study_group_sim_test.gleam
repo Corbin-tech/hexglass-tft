@@ -1,10 +1,11 @@
+import app/model.{
+  ExplorerWorkspace, OpenGroupScopeInExplorer, PlaybookNotesChanged,
+  PlaybookTitleChanged, PublishPlaybook, SelectViewMode, StudyGroup,
+} as app_model
 import gleam/list
 import gleeunit/should
 import hexglass/domain.{ByAugment, GroupSynced}
-import hexglass_client.{
-  ExplorerWorkspace, OpenGroupScopeInExplorer, PlaybookNotesChanged,
-  PlaybookTitleChanged, PublishPlaybook, SelectViewMode, StudyGroup,
-}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 
@@ -35,11 +36,11 @@ pub fn study_group_hub_publish_and_group_ledger_handoff_test() {
   // T-030: Collaborative match review board compare + stage note
   let annotated =
     published
-    |> simulate.message(hexglass_client.ReviewStageChanged("5-1"))
-    |> simulate.message(hexglass_client.ReviewCommentChanged(
+    |> simulate.message(app_model.ReviewStageChanged("5-1"))
+    |> simulate.message(app_model.ReviewCommentChanged(
       "Corner Yuumi opposite Thresh hook.",
     ))
-    |> simulate.message(hexglass_client.AddMatchStageNote("rev_na1_s19_001"))
+    |> simulate.message(app_model.AddMatchStageNote("rev_na1_s19_001"))
 
   let rev_view = simulate.view(annotated)
   query.has(in: rev_view, matching: query.test_id("study-match-reviews"))

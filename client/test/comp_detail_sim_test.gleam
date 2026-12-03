@@ -1,3 +1,4 @@
+import app/model as app_model
 import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
@@ -87,14 +88,12 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
 
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.MetaComps,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
     |> simulate.message(
-      hexglass_client.CompsLoaded(Ok(CompsResponse(12, [smeech_comp]))),
+      app_model.CompsLoaded(Ok(CompsResponse(12, [smeech_comp]))),
     )
-    |> simulate.message(hexglass_client.OpenCompGuide(smeech_comp))
-    |> simulate.message(hexglass_client.CompGuideLoaded(Ok(guide)))
+    |> simulate.message(app_model.OpenCompGuide(smeech_comp))
+    |> simulate.message(app_model.CompGuideLoaded(Ok(guide)))
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "comp-detail-view") |> should.be_true
@@ -112,7 +111,7 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
   string.contains(html, "ITEM-HOLDER CHAINS") |> should.be_true
   string.contains(html, "MAX-CAP") |> should.be_true
 
-  let back = sim |> simulate.message(hexglass_client.CloseCompGuide)
+  let back = sim |> simulate.message(app_model.CloseCompGuide)
   simulate.model(back).selected_comp |> should.equal(None)
   simulate.model(back).selected_comp_guide |> should.equal(None)
 }
@@ -213,11 +212,9 @@ pub fn comp_detail_recommended_positioning_test() {
 
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.MetaComps,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
     |> simulate.message(
-      hexglass_client.CompsLoaded(
+      app_model.CompsLoaded(
         Ok(
           domain.CompsResponse(12, [
             smeech_comp,
@@ -225,8 +222,8 @@ pub fn comp_detail_recommended_positioning_test() {
         ),
       ),
     )
-    |> simulate.message(hexglass_client.OpenCompGuide(smeech_comp))
-    |> simulate.message(hexglass_client.CompPositioningLoaded(Ok(positioning)))
+    |> simulate.message(app_model.OpenCompGuide(smeech_comp))
+    |> simulate.message(app_model.CompPositioningLoaded(Ok(positioning)))
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "RECOMMENDED POSITIONING") |> should.be_true
@@ -253,7 +250,7 @@ pub fn comp_detail_recommended_positioning_test() {
   // Switching variants updates the grid.
   let sim2 =
     sim
-    |> simulate.message(hexglass_client.SelectPositioningVariant("CORNER"))
+    |> simulate.message(app_model.SelectPositioningVariant("CORNER"))
   let model = simulate.model(sim2)
   model.comp_positioning_variant |> should.equal("CORNER")
   let html2 = simulate.view(sim2) |> element.to_string
@@ -284,11 +281,9 @@ pub fn comp_detail_positioning_template_provenance_test() {
     )
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.MetaComps,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
     |> simulate.message(
-      hexglass_client.CompsLoaded(
+      app_model.CompsLoaded(
         Ok(
           domain.CompsResponse(12, [
             smeech_comp,
@@ -296,8 +291,8 @@ pub fn comp_detail_positioning_template_provenance_test() {
         ),
       ),
     )
-    |> simulate.message(hexglass_client.OpenCompGuide(smeech_comp))
-    |> simulate.message(hexglass_client.CompPositioningLoaded(Ok(positioning)))
+    |> simulate.message(app_model.OpenCompGuide(smeech_comp))
+    |> simulate.message(app_model.CompPositioningLoaded(Ok(positioning)))
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "TEMPLATE") |> should.be_true

@@ -1,3 +1,4 @@
+import app/model as app_model
 import gleam/list
 import gleam/option.{Some}
 import gleam/string
@@ -85,10 +86,8 @@ fn sample_comps() -> CompsResponse {
 pub fn comps_view_tier_filter_and_bis_drawer_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.MetaComps,
-    ))
-    |> simulate.message(hexglass_client.CompsLoaded(Ok(sample_comps())))
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
 
   let html_all = simulate.view(sim) |> element.to_string
   string.contains(html_all, "Arcanist Ahri") |> should.be_true
@@ -99,7 +98,7 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
   // Filter to S-tier only
   let sim_s =
     sim
-    |> simulate.message(hexglass_client.SelectCompsTierFilter(Some(TierS)))
+    |> simulate.message(app_model.SelectCompsTierFilter(Some(TierS)))
   let html_s = simulate.view(sim_s) |> element.to_string
   string.contains(html_s, "Arcanist Ahri") |> should.be_true
   string.contains(html_s, "Bruiser Vi") |> should.be_false
@@ -107,7 +106,7 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
   // Expand BiS drawer for Arcanist Ahri
   let sim_open =
     sim_s
-    |> simulate.message(hexglass_client.ToggleCompExpanded(
+    |> simulate.message(app_model.ToggleCompExpanded(
       "TFT18_Arcanist::TFT18_Ahri",
     ))
   let html_open = simulate.view(sim_open) |> element.to_string
@@ -118,7 +117,7 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
   string.contains(html_all, "x-tier-section") |> should.be_false
   string.contains(html_all, "UNCONTESTED") |> should.be_false
 
-  let sim_x = sim |> simulate.message(hexglass_client.SelectCompsXTier)
+  let sim_x = sim |> simulate.message(app_model.SelectCompsXTier)
   let html_x = simulate.view(sim_x) |> element.to_string
   string.contains(html_x, "x-tier-section") |> should.be_true
   string.contains(html_x, "x-tier-cost-1") |> should.be_true
@@ -129,7 +128,7 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
   string.contains(html_x, "Arcanist Ahri") |> should.be_false
 
   // Toggle Force List mode
-  let sim_force = sim |> simulate.message(hexglass_client.ToggleCompsForceList)
+  let sim_force = sim |> simulate.message(app_model.ToggleCompsForceList)
   let html_force = simulate.view(sim_force) |> element.to_string
   string.contains(html_force, "comps-force-banner") |> should.be_true
   string.contains(html_force, "Arcanist Ahri") |> should.be_true
@@ -140,13 +139,11 @@ pub fn open_comp_in_explorer_handoff_test() {
   let assert [ahri_comp, ..] = sample_comps().comps
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.MetaComps,
-    ))
-    |> simulate.message(hexglass_client.OpenCompInExplorer(ahri_comp))
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.OpenCompInExplorer(ahri_comp))
 
   let model = simulate.model(sim)
-  model.mode |> should.equal(hexglass_client.ExplorerWorkspace)
+  model.mode |> should.equal(app_model.ExplorerWorkspace)
   model.query.pivot |> should.equal(ByItem)
   list.length(model.query.filters) |> should.equal(2)
 
@@ -259,13 +256,9 @@ pub fn comps_view_strips_artifacts_radiants_and_emblems_test() {
 
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.MetaComps,
-    ))
-    |> simulate.message(hexglass_client.CompsLoaded(Ok(dirty_comps)))
-    |> simulate.message(hexglass_client.ToggleCompExpanded(
-      "TFT19_KDA::TFT19_Ahri",
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(dirty_comps)))
+    |> simulate.message(app_model.ToggleCompExpanded("TFT19_KDA::TFT19_Ahri"))
 
   let html = simulate.view(sim) |> element.to_string
   // Regular craftable items remain
@@ -285,10 +278,8 @@ pub fn comps_view_strips_artifacts_radiants_and_emblems_test() {
 pub fn low_sample_comps_carry_invariant_class_test() {
   let comps_html =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.MetaComps,
-    ))
-    |> simulate.message(hexglass_client.CompsLoaded(Ok(sample_comps())))
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
     |> simulate.view
     |> element.to_string
   string.contains(comps_html, "hg-comp-card hg-row--low-sample")
@@ -296,8 +287,8 @@ pub fn low_sample_comps_carry_invariant_class_test() {
 
   let home_html =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.CompsLoaded(Ok(sample_comps())))
-    |> simulate.message(hexglass_client.SelectViewMode(hexglass_client.HomeView))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+    |> simulate.message(app_model.SelectViewMode(app_model.HomeView))
     |> simulate.view
     |> element.to_string
   string.contains(home_html, "hg-home-comp-row hg-row--low-sample")

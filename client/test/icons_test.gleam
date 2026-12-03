@@ -1,9 +1,10 @@
+import app/model.{CycleTheme, ThemeGraphite, ThemeNocturne, ThemeObsidian}
 import gleam/list
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{TierA, TierB, TierC, TierS}
 import hexglass/unit_intel
-import hexglass_client.{CycleTheme, ThemeGraphite, ThemeNocturne, ThemeObsidian}
+import hexglass_client
 import lustre/dev/simulate
 import lustre/element
 import ui/glyphs.{GlyphComps, GlyphRankCrest, GlyphTheme}

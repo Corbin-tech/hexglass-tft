@@ -1,10 +1,11 @@
 //// T-108: a failed fetch shows a panel message and RETRY, never a blank view.
 
 import api/client
+import app/model.{LeaderboardLoaded, NewsLoaded} as app_model
 import gleam/string
 import gleeunit/should
 import hexglass/domain
-import hexglass_client.{LeaderboardLoaded, NewsLoaded}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 import lustre/element
@@ -40,7 +41,7 @@ pub fn demo_data_status_replaces_telemetry_live_test() {
   let html =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.message(
-      hexglass_client.StatusLoaded(
+      app_model.StatusLoaded(
         Ok(client.StatusInfo(
           active_patch: "19.1",
           riot_api_configured: False,
@@ -94,7 +95,7 @@ pub fn saved_local_profile_is_shown_test() {
   let html =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.click(on: query.element(matching: query.test_id("nav-profile")))
-    |> simulate.message(hexglass_client.LocalProfileSaved(Ok("Me#NA1")))
+    |> simulate.message(app_model.LocalProfileSaved(Ok("Me#NA1")))
     |> simulate.view
     |> element.to_string
   string.contains(html, "profile-set-local") |> should.be_true

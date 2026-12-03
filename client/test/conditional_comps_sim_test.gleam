@@ -1,3 +1,4 @@
+import app/model as app_model
 import gleam/list
 import gleam/option.{Some}
 import gleam/string
@@ -79,11 +80,9 @@ fn sample_conditionals() -> ConditionalCompsResponse {
 pub fn conditional_comps_filter_and_explorer_handoff_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.ConditionalComps,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.ConditionalComps))
     |> simulate.message(
-      hexglass_client.ConditionalCompsLoaded(Ok(sample_conditionals())),
+      app_model.ConditionalCompsLoaded(Ok(sample_conditionals())),
     )
 
   let html_all = simulate.view(sim) |> element.to_string
@@ -96,9 +95,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   // Filter to Spat/Emblem only
   let sim_spat =
     sim
-    |> simulate.message(
-      hexglass_client.SelectConditionalKind(Some(SpatDependent)),
-    )
+    |> simulate.message(app_model.SelectConditionalKind(Some(SpatDependent)))
   let html_spat = simulate.view(sim_spat) |> element.to_string
   string.contains(html_spat, "+1 Jazz Emblem Smeech") |> should.be_true
   string.contains(html_spat, "Lich Bane K/DA Ahri") |> should.be_false
@@ -107,9 +104,9 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   let assert [artifact_comp, _, trait_aug_comp] = sample_conditionals().comps
   let sim_exp_item =
     sim
-    |> simulate.message(hexglass_client.OpenConditionalInExplorer(artifact_comp))
+    |> simulate.message(app_model.OpenConditionalInExplorer(artifact_comp))
   let m1 = simulate.model(sim_exp_item)
-  m1.mode |> should.equal(hexglass_client.ExplorerWorkspace)
+  m1.mode |> should.equal(app_model.ExplorerWorkspace)
   m1.query.pivot |> should.equal(ByUnit)
   list.length(m1.query.filters) |> should.equal(4)
   let assert [
@@ -126,9 +123,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   // Handoff Trait Augment comp -> Explorer with HasAugment + HasUnit
   let sim_exp_aug =
     sim
-    |> simulate.message(hexglass_client.OpenConditionalInExplorer(
-      trait_aug_comp,
-    ))
+    |> simulate.message(app_model.OpenConditionalInExplorer(trait_aug_comp))
   let assert [HasAugment(aug_id, _), HasUnit(sona_id, _, _, _, _)] =
     simulate.model(sim_exp_aug).query.filters
   aug_id |> should.equal("tft19_augment_trait_collab_crest")
@@ -147,10 +142,8 @@ pub fn unmeasured_comp_renders_editorial_test() {
     )
   let html =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.ConditionalComps,
-    ))
-    |> simulate.message(hexglass_client.ConditionalCompsLoaded(Ok(editorial)))
+    |> simulate.message(app_model.SelectViewMode(app_model.ConditionalComps))
+    |> simulate.message(app_model.ConditionalCompsLoaded(Ok(editorial)))
     |> simulate.view
     |> element.to_string
   string.contains(html, "EDITORIAL") |> should.be_true

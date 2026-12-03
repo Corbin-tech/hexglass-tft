@@ -1,3 +1,4 @@
+import app/model as app_model
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -63,11 +64,9 @@ pub fn leaderboard_news_and_omnibox_jump_test() {
 
   let sim =
     simulate.start(hexglass_client.app(), Nil)
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.Leaderboard,
-    ))
-    |> simulate.message(hexglass_client.LeaderboardLoaded(Ok(ladder)))
-    |> simulate.message(hexglass_client.NewsLoaded(Ok(news)))
+    |> simulate.message(app_model.SelectViewMode(app_model.Leaderboard))
+    |> simulate.message(app_model.LeaderboardLoaded(Ok(ladder)))
+    |> simulate.message(app_model.NewsLoaded(Ok(news)))
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "LadderTester") |> should.be_true
@@ -80,7 +79,7 @@ pub fn leaderboard_news_and_omnibox_jump_test() {
   // News is now a dedicated full-width tab separate from Ladder
   let news_sim =
     sim
-    |> simulate.message(hexglass_client.SelectViewMode(hexglass_client.NewsFeed))
+    |> simulate.message(app_model.SelectViewMode(app_model.NewsFeed))
   let news_html = simulate.view(news_sim) |> element.to_string
   string.contains(news_html, "Set 19: Prismatic Tour launches live")
   |> should.be_true
@@ -100,7 +99,7 @@ pub fn leaderboard_news_and_omnibox_jump_test() {
     )
 
   let m = simulate.model(jumped)
-  m.mode |> should.equal(hexglass_client.ExplorerWorkspace)
+  m.mode |> should.equal(app_model.ExplorerWorkspace)
   m.omnibox_open |> should.be_false
   m.query.pivot |> should.equal(ByItem)
   let assert [HasUnit(unit_id, _, _, _, _)] = m.query.filters
@@ -121,13 +120,11 @@ pub fn categories_4_to_7_audit_regressions_test() {
   // 2. Top-100 Ladder previews 20 and LoadMoreLeaderboard steps to 40
   let ladder_sim =
     home_sim
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.Leaderboard,
-    ))
+    |> simulate.message(app_model.SelectViewMode(app_model.Leaderboard))
   simulate.model(ladder_sim).leaderboard_visible_count |> should.equal(20)
   let more_sim =
     ladder_sim
-    |> simulate.message(hexglass_client.LoadMoreLeaderboard)
+    |> simulate.message(app_model.LoadMoreLeaderboard)
   simulate.model(more_sim).leaderboard_visible_count |> should.equal(40)
 
   // 3. Per-match Game Review opens from Profile and returns cleanly
@@ -147,10 +144,8 @@ pub fn categories_4_to_7_audit_regressions_test() {
     )
   let review_sim =
     home_sim
-    |> simulate.message(hexglass_client.SelectViewMode(
-      hexglass_client.PlayerProfile,
-    ))
-    |> simulate.message(hexglass_client.OpenMatchReview(sample_match))
+    |> simulate.message(app_model.SelectViewMode(app_model.PlayerProfile))
+    |> simulate.message(app_model.OpenMatchReview(sample_match))
   query.has(
     in: simulate.view(review_sim),
     matching: query.test_id("game-review-view"),
@@ -159,7 +154,7 @@ pub fn categories_4_to_7_audit_regressions_test() {
 
   let back_sim =
     review_sim
-    |> simulate.message(hexglass_client.CloseMatchReview)
+    |> simulate.message(app_model.CloseMatchReview)
   query.has(
     in: simulate.view(back_sim),
     matching: query.test_id("game-review-view"),

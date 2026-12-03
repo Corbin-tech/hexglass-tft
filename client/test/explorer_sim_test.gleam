@@ -1,3 +1,4 @@
+import app/model.{ExplorerLoaded, LoadBookmark} as app_model
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
@@ -7,7 +8,7 @@ import hexglass/domain.{
   HasAugment, HasUnit, IntBounds, PublicRiotApi, RankedMode, SavedBookmark,
   SortByAvgPlace, SortByDelta, StatBucket,
 }
-import hexglass_client.{ExplorerLoaded, LoadBookmark}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 
@@ -356,7 +357,7 @@ pub fn explorer_sub_filters_filter_items_and_units_test() {
     |> simulate.click(
       on: query.element(matching: query.test_id("nav-explorer")),
     )
-    |> simulate.message(hexglass_client.SelectPivot(domain.ByItem))
+    |> simulate.message(app_model.SelectPivot(domain.ByItem))
     |> simulate.message(ExplorerLoaded(Ok(items_resp)))
     |> simulate.click(
       on: query.element(matching: query.test_id("subfilter-artifact")),

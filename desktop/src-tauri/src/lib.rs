@@ -97,6 +97,7 @@ impl PhaseTracker {
 
 pub mod augment_ocr;
 pub mod collab_ocr;
+pub mod lcu_watcher;
 pub mod macos_support;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -126,6 +127,8 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![set_ocr_opt_in, get_platform_info])
         .setup(|app| {
+            // T-102: official lockfile + LCU gameflow polling only.
+            lcu_watcher::spawn();
             let window = app.get_webview_window("overlay").unwrap();
             #[cfg(target_os = "macos")]
             {

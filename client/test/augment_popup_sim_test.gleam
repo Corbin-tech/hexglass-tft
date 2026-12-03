@@ -1,12 +1,15 @@
-import gleam/list
-import gleeunit/should
-import hexglass/domain.{ExplorerResponse, Stage21, Stage32, StatBucket}
-import hexglass_client.{
+import app/model.{
   CloseAugmentPopup, ExplorerLoaded, OpenAugmentPopup, PopupPickAugment,
   ToggleOcrOptIn, ToggleViewMode,
 }
+import gleam/list
+import gleam/string
+import gleeunit/should
+import hexglass/domain.{ExplorerResponse, Stage21, Stage32, StatBucket}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/element
 
 pub fn augment_tier_popup_ocr_opt_in_and_pick_test() {
   let personal =
@@ -56,8 +59,13 @@ pub fn augment_tier_popup_ocr_opt_in_and_pick_test() {
     matching: query.test_id("popup-card-tft19_augment_cursedcrown"),
   )
   |> should.be_true
+  // T-106: in game the popup only logs the pick. No tier crest and no
+  // personal stats are shown while the player chooses (Hard Invariant #1).
   query.has(in: view, matching: query.text("3.25 avg · 4g"))
-  |> should.be_true
+  |> should.be_false
+  let html = element.to_string(view)
+  string.contains(html, "hg-tier-crest") |> should.be_false
+  string.contains(html, "PERSONAL LEDGER") |> should.be_false
 
   // Picking Cursed Crown logs it at 2-1, tags the other 2 as offered, and closes popup
   let picked =
