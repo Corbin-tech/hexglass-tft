@@ -478,6 +478,12 @@
     color: var(--ink-primary);
   }
 
+  .hg-tab:disabled {
+    color: var(--ink-secondary);
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+
   .hg-tab--active {
     color: var(--ink-primary);
     border-color: var(--accent-brass);

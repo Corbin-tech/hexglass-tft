@@ -1,5 +1,7 @@
 import gleeunit/should
-import hexglass/domain.{ByItem, ExplorerResponse, HasUnit, StatBucket}
+import hexglass/domain.{
+  ByCarryTrio, ByItem, ExplorerResponse, HasUnit, StatBucket,
+}
 import hexglass_client.{
   CompactOverlayHud, ExplorerLoaded, GlobalEscapePressed, SelectHudOpacity,
   ToggleHudExplorerDrawer, ToggleViewMode,
@@ -48,6 +50,12 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
   |> should.be_true
   query.has(in: view, matching: query.class("hg-shell--hud--expanded"))
   |> should.be_true
+  query.has(
+    in: view,
+    matching: query.test_id("pivot-builds")
+      |> query.and(query.attribute("disabled", "")),
+  )
+  |> should.be_true
 
   // Clicking a drawer row drills down & switching opacity updates class
   let drilled =
@@ -64,6 +72,13 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
   m2.hud_opacity |> should.equal(Opacity85)
   m2.query.pivot |> should.equal(ByItem)
   let assert [HasUnit("TFT19_Ezreal", _, _, _, _)] = m2.query.filters
+  let builds =
+    simulate.click(
+      drilled,
+      on: query.element(matching: query.test_id("pivot-builds")),
+    )
+  simulate.model(builds).query.pivot
+  |> should.equal(ByCarryTrio("TFT19_Ezreal"))
 
   // Escape closes HUD Explorer drawer
   let closed = simulate.message(drilled, GlobalEscapePressed)

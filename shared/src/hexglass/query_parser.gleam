@@ -1,16 +1,19 @@
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/result
 import gleam/string
 import hexglass/domain.{
-  type ExplorerFilter, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
-  HasAugment, HasItem, HasTrait, HasUnit, IntBounds, Stage21, Stage32, Stage42,
+  type ExplorerFilter, type IntBounds, ExcludeAugment, ExcludeItem, ExcludeTrait,
+  ExcludeUnit, HasAugment, HasItem, HasTrait, HasUnit, IntBounds, Stage21,
+  Stage32, Stage42,
 }
 
 /// Parses keyboard-first Explorer commands:
 ///   "+ahri"            -> HasUnit("ahri")
 ///   "+ahri:3"          -> HasUnit("ahri", stars == 3)
 ///   "+ahri:2+"         -> HasUnit("ahri", stars >= 2)
+///   "+ahri:2+[ie,ie,-bt]#2-3" -> requires two IE, excludes BT, and counts 2–3 items
 ///   "!ahri"            -> ExcludeUnit("ahri")
 ///   "item:shojin"      -> HasItem("shojin", None)
 ///   "item:shojin@ahri" -> HasItem("shojin", Some("ahri"))
@@ -63,12 +66,27 @@ pub fn parse_commands(
 /// Canonical string form for filter pills and URL/bookmark serialization.
 pub fn format_filter(filter: ExplorerFilter) -> String {
   case filter {
-    HasUnit(id, stars, _items, _req, _exc) ->
-      case stars.min, stars.max {
+    HasUnit(id, stars, count, required, excluded) -> {
+      let unit = case stars.min, stars.max {
         Some(lo), Some(hi) if lo == hi -> "+" <> id <> ":" <> int.to_string(lo)
         Some(lo), None -> "+" <> id <> ":" <> int.to_string(lo) <> "+"
         _, _ -> "+" <> id
       }
+      let suffix = case count.min, count.max {
+        Some(lo), Some(hi) if lo == hi -> "#" <> int.to_string(lo)
+        Some(lo), Some(hi) ->
+          "#" <> int.to_string(lo) <> "-" <> int.to_string(hi)
+        _, _ -> ""
+      }
+      case required, excluded, suffix {
+        [], [], "" -> unit
+        _, _, _ -> {
+          let items =
+            list.append(required, list.map(excluded, fn(id) { "-" <> id }))
+          unit <> "[" <> string.join(items, ",") <> "]" <> suffix
+        }
+      }
+    }
     ExcludeUnit(id) -> "!" <> id
     HasTrait(id, tier, _) -> "trait:" <> id <> ":" <> int.to_string(tier)
     ExcludeTrait(id) -> "!trait:" <> id
@@ -117,43 +135,106 @@ fn parse_item(rest: String) -> Result(ExplorerFilter, Nil) {
 }
 
 fn parse_unit(rest: String) -> Result(ExplorerFilter, Nil) {
-  case string.split(rest, ":") {
+  case string.split_once(rest, "[") {
+    Error(_) -> {
+      use #(id, stars) <- result.try(parse_unit_stars(rest))
+      Ok(HasUnit(id, stars, IntBounds(None, None), [], []))
+    }
+    Ok(#(unit, tail)) -> {
+      use #(id, stars) <- result.try(parse_unit_stars(unit))
+      use #(items, suffix) <- result.try(string.split_once(tail, "]"))
+      use #(required, excluded) <- result.try(parse_unit_items(items))
+      use count <- result.try(parse_item_count(suffix))
+      Ok(HasUnit(id, stars, count, required, excluded))
+    }
+  }
+}
+
+fn parse_unit_stars(unit: String) -> Result(#(String, IntBounds), Nil) {
+  case string.split(unit, ":") {
     [id] if id != "" ->
-      Ok(HasUnit(id, IntBounds(None, None), IntBounds(None, None), [], []))
-    [id, star_spec] if id != "" ->
-      case string.ends_with(star_spec, "+") {
-        True -> {
-          let trimmed = string.drop_end(star_spec, 1)
-          case int.parse(trimmed) {
-            Ok(star) if star >= 1 && star <= 4 ->
-              Ok(
-                HasUnit(
-                  id,
-                  IntBounds(Some(star), None),
-                  IntBounds(None, None),
-                  [],
-                  [],
-                ),
-              )
-            _ -> Error(Nil)
+      case has_unit_delimiter(id) {
+        True -> Error(Nil)
+        False -> Ok(#(id, IntBounds(None, None)))
+      }
+    [id, spec] if id != "" -> {
+      let minimum_only = string.ends_with(spec, "+")
+      let number = case minimum_only {
+        True -> string.drop_end(spec, 1)
+        False -> spec
+      }
+      case has_unit_delimiter(id), int.parse(number) {
+        False, Ok(star) if star >= 1 && star <= 4 -> {
+          let max = case minimum_only {
+            True -> None
+            False -> Some(star)
+          }
+          Ok(#(id, IntBounds(Some(star), max)))
+        }
+        _, _ -> Error(Nil)
+      }
+    }
+    _ -> Error(Nil)
+  }
+}
+
+fn parse_unit_items(raw: String) -> Result(#(List(String), List(String)), Nil) {
+  case raw {
+    "" -> Ok(#([], []))
+    _ ->
+      string.split(raw, ",")
+      |> list.try_fold(#([], []), fn(acc, token) {
+        let #(required, excluded) = acc
+        let item = string.trim(token)
+        case item, has_unit_delimiter(item) {
+          "", _ | "-", _ | _, True -> Error(Nil)
+          "-" <> id, False -> Ok(#(required, [id, ..excluded]))
+          _, False -> Ok(#([item, ..required], excluded))
+        }
+      })
+      |> result.map(fn(items) {
+        #(list.reverse(items.0), list.reverse(items.1))
+      })
+  }
+}
+
+fn has_unit_delimiter(value: String) -> Bool {
+  string.contains(value, "[")
+  || string.contains(value, "]")
+  || string.contains(value, "#")
+}
+
+fn parse_item_count(suffix: String) -> Result(IntBounds, Nil) {
+  case suffix {
+    "" -> Ok(IntBounds(None, None))
+    "#" <> counts ->
+      case string.split(counts, "-") {
+        [value] -> {
+          use count <- result.try(parse_count_number(value))
+          Ok(IntBounds(Some(count), Some(count)))
+        }
+        [low, high] -> {
+          use low <- result.try(parse_count_number(low))
+          use high <- result.try(parse_count_number(high))
+          case low <= high {
+            True -> Ok(IntBounds(Some(low), Some(high)))
+            False -> Error(Nil)
           }
         }
-        False ->
-          case int.parse(star_spec) {
-            Ok(star) if star >= 1 && star <= 4 ->
-              Ok(
-                HasUnit(
-                  id,
-                  IntBounds(Some(star), Some(star)),
-                  IntBounds(None, None),
-                  [],
-                  [],
-                ),
-              )
-            _ -> Error(Nil)
-          }
+        _ -> Error(Nil)
       }
     _ -> Error(Nil)
+  }
+}
+
+fn parse_count_number(value: String) -> Result(Int, Nil) {
+  case
+    list.all(string.to_graphemes(value), fn(char) {
+      string.contains("0123456789", char)
+    })
+  {
+    True -> int.parse(value)
+    False -> Error(Nil)
   }
 }
 

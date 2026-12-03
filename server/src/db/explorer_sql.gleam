@@ -10,6 +10,7 @@ import hexglass/domain.{
   HasAugment, HasItem, HasTrait, HasUnit, SortByAvgPlace, SortByDelta,
   SortBySampleSize, SortByTop4Rate, SortByWinRate, StatBucket,
 }
+import hexglass/explorer_query
 import hexglass/stats
 import sqlight.{type Connection, type Error, type Value}
 
@@ -67,11 +68,19 @@ pub fn compile(query: ExplorerQuery) -> CompiledQuery {
       "p.unit_id",
       [],
     )
-    ByItem -> #(
-      "JOIN match_unit_items p ON p.match_id = f.match_id AND p.puuid = f.puuid",
-      "p.item_id",
-      [],
-    )
+    ByItem -> {
+      let #(holder_clause, holder_params) = case
+        explorer_query.single_unit_filter_id(query.filters)
+      {
+        Some(unit_id) -> #(" AND unit_id = ?", [sqlight.text(unit_id)])
+        None -> #("", [])
+      }
+      #("JOIN (
+           SELECT DISTINCT match_id, puuid, item_id
+           FROM match_unit_items
+           WHERE (match_id, puuid) IN (SELECT match_id, puuid FROM filtered)" <> holder_clause <> "
+         ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.item_id", holder_params)
+    }
     ByTrait -> #(
       "JOIN match_traits p ON p.match_id = f.match_id AND p.puuid = f.puuid",
       "p.trait_id || ':' || p.tier_level",
@@ -269,13 +278,18 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
         <> ")"
 
       let #(req_clauses, req_params) =
-        list.fold(required_items, #([], []), fn(acc, item_id) {
+        list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
           let #(cs, ps) = acc
+          let count = list.count(required_items, fn(item) { item == item_id })
           #(
             list.append(cs, [
-              "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?)",
+              "(SELECT COUNT(*) FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?) >= ?",
             ]),
-            list.append(ps, [sqlight.text(unit_id), sqlight.text(item_id)]),
+            list.append(ps, [
+              sqlight.text(unit_id),
+              sqlight.text(item_id),
+              sqlight.int(count),
+            ]),
           )
         })
 

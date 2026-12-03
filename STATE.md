@@ -3,6 +3,14 @@
 Updated: 2026-12-03
 Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
 
+## 2026-12-03 Explorer Step 2 — Holder and Builds
+- Explorer Items binds to the holder when there is exactly one positive unit filter; the caption and item drill-down reflect that scope. Both holder-bound and board-wide item stats count each board once per distinct item.
+- The workspace and HUD expose three-item Builds for one positive unit filter. Unit changes retarget Builds; removing or adding a second unit switches to Items. Browser preferences and bookmarks restore the holder from the saved filters.
+- The main Explorer table displays the API's Pick % after sample size.
+- Builds drill-down preserves repeated item IDs and requires that many copies on the selected unit.
+- Unit DSL filters preserve build drill-down on browser reload with bracketed required/excluded items and an optional exact or ranged item count (e.g. `+ezreal[shojin,-guinsoo]#3`).
+- Browser-local Explorer filters allow up to 2048 characters and still drop only whole trailing tokens. Other preference caps are unchanged.
+
 ## 2026-12-03 CI Baseline Maintenance
 - Aligned the CI and release workflows on Gleam 1.15.0, pinned CI rebar3 for BEAM dependencies, and formatted the shared, server, and client packages.
 - Restored the Windows Tauri resource icon at the default `desktop/src-tauri/icons/icon.ico` path.

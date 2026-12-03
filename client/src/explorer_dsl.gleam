@@ -32,9 +32,13 @@ pub fn resolve(
     let resolved = {
       use filter <- result.try(parsed)
       case filter {
-        HasUnit(id, ..) ->
-          resolve_id(id, units, UnitId)
-          |> result.map(fn(id) { HasUnit(..filter, unit_id: id) })
+        HasUnit(id, stars, count, required, excluded) -> {
+          let resolve_item = fn(id) { resolve_id(id, items, ItemId) }
+          use id <- result.try(resolve_id(id, units, UnitId))
+          use required <- result.try(list.try_map(required, resolve_item))
+          use excluded <- result.try(list.try_map(excluded, resolve_item))
+          Ok(HasUnit(id, stars, count, required, excluded))
+        }
         ExcludeUnit(id) ->
           resolve_id(id, units, UnitId) |> result.map(ExcludeUnit)
         HasItem(id, None) ->
