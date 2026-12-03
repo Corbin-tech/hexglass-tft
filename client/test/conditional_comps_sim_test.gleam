@@ -11,6 +11,7 @@ import hexglass/domain.{
 import hexglass_client
 import lustre/dev/simulate
 import lustre/element
+import rsvp
 
 fn sample_conditionals() -> ConditionalCompsResponse {
   ConditionalCompsResponse(baseline_avg_place: 4.5, comps: [
@@ -90,7 +91,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   string.contains(html_all, "+1 Jazz Emblem Smeech") |> should.be_true
   string.contains(html_all, "EARLY HOLDERS:") |> should.be_true
   string.contains(html_all, "hg-low-n-badge") |> should.be_true
-  string.contains(html_all, "hg-row--low-sample") |> should.be_false
+  string.contains(html_all, "hg-row--low-sample") |> should.be_true
 
   // Filter to Spat/Emblem only
   let sim_spat =
@@ -148,4 +149,20 @@ pub fn unmeasured_comp_renders_editorial_test() {
     |> element.to_string
   string.contains(html, "EDITORIAL") |> should.be_true
   string.contains(html, "0.00%") |> should.be_false
+}
+
+/// A failed fetch renders the error strip with a RETRY path — never the
+/// false "NO CONDITIONAL LINES" claim about data that was never delivered.
+pub fn fetch_failure_shows_error_strip_not_empty_claim_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.ConditionalComps))
+    |> simulate.message(
+      app_model.ConditionalCompsLoaded(Error(rsvp.NetworkError)),
+    )
+
+  let html = simulate.view(sim) |> element.to_string
+  string.contains(html, "panel-error") |> should.be_true
+  string.contains(html, "API OFFLINE") |> should.be_true
+  string.contains(html, "NO CONDITIONAL LINES") |> should.be_false
 }

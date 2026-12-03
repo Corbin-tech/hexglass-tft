@@ -2,6 +2,7 @@ import db/duckdb_adapter.{DuckDbBackend, SqliteBackend}
 import db/explorer_sql
 import db/migrate
 import gleam/option.{Some}
+import gleam/string
 import gleeunit/should
 import hexglass/domain.{
   AllRanks, ByAugment, ExplorerQuery, GroupSynced, SortByDelta,
@@ -15,6 +16,12 @@ pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
 
   let anon_hash = group_sync.anonymize_puuid("raw-secret-puuid", "study-salt")
   should.be_false(anon_hash == "raw-secret-puuid")
+  // 128-bit HMAC-SHA256 hex tag ("grp_" + 32 hex chars) instead of 31-bit hash
+  should.equal(string.length(anon_hash), 36)
+  should.be_true(string.starts_with(anon_hash, "grp_"))
+  should.be_false(
+    anon_hash == group_sync.anonymize_puuid("raw-secret-puuid", "other-salt"),
+  )
 
   let bundle =
     group_sync.export_ndjson([

@@ -14,6 +14,7 @@
 
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/string
 
 pub type Config {
@@ -34,6 +35,13 @@ pub type Config {
     /// API from a browser. Empty = strict local mode: only loopback hosts and
     /// local dev/Tauri origins are accepted.
     trusted_origins: List(String),
+    /// Optional bearer token (`HEXGLASS_API_TOKEN`) protecting all mutating
+    /// and crawl-trigger endpoints. Required (fail-closed) whenever
+    /// `trusted_origins` is non-empty.
+    api_token: Option(String),
+    /// Server-side HMAC secret (`HEXGLASS_GROUP_SYNC_SECRET`) used by
+    /// `POST /api/group/verify-sync` instead of any caller-supplied secret.
+    group_sync_secret: Option(String),
   )
 }
 
@@ -58,6 +66,10 @@ pub const env_seed_demo = "HEXGLASS_SEED_DEMO"
 
 pub const env_sync_interval = "HEXGLASS_SYNC_INTERVAL_MIN"
 
+pub const env_api_token = "HEXGLASS_API_TOKEN"
+
+pub const env_group_sync_secret = "HEXGLASS_GROUP_SYNC_SECRET"
+
 /// The strict local-first default used by tests and offline tooling.
 pub fn local() -> Config {
   Config(
@@ -67,6 +79,8 @@ pub fn local() -> Config {
     seed_demo: True,
     sync_interval_min: 0,
     trusted_origins: [],
+    api_token: None,
+    group_sync_secret: None,
   )
 }
 
@@ -134,6 +148,9 @@ pub fn from_lookup(lookup: Lookup) -> Config {
     Error(_) -> 0
   }
 
+  let api_token = optional_non_empty(lookup(env_api_token))
+  let group_sync_secret = optional_non_empty(lookup(env_group_sync_secret))
+
   Config(
     host:,
     port:,
@@ -141,7 +158,20 @@ pub fn from_lookup(lookup: Lookup) -> Config {
     seed_demo:,
     sync_interval_min:,
     trusted_origins:,
+    api_token:,
+    group_sync_secret:,
   )
+}
+
+fn optional_non_empty(raw: Result(String, Nil)) -> Option(String) {
+  case raw {
+    Ok(v) ->
+      case string.trim(v) {
+        "" -> None
+        trimmed -> Some(trimmed)
+      }
+    Error(_) -> None
+  }
 }
 
 /// Parses a comma-separated origin list: trims, lowercases, drops empties,

@@ -36,6 +36,7 @@ pub type ProfileConfig(msg) {
     on_set_local: msg,
     on_explore_unit: fn(String) -> msg,
     on_review_match: fn(MatchHistoryEntry) -> msg,
+    on_open_manual_section: fn(String) -> msg,
   )
 }
 
@@ -59,6 +60,7 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             html.input([
               attribute.class("hg-cmd-input hg-profile-id-input"),
               attribute.attribute("data-test-id", "profile-riot-id-input"),
+              attribute.attribute("aria-label", "Riot ID"),
               attribute.placeholder("GameName#TAG (e.g. HexPlayer#NA1)"),
               attribute.value(cfg.riot_id_input),
               event.on_input(cfg.on_riot_id_input),
@@ -137,7 +139,11 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             element.fragment([
               view_summary_strip(resp, review.overall_grade),
               html.div([attribute.class("hg-review-grid")], [
-                view_review_axes_card(review.axes, review.overall_grade),
+                view_review_axes_card(
+                  review.axes,
+                  review.overall_grade,
+                  cfg.on_open_manual_section,
+                ),
                 view_climb_graph_card(review.climb),
               ]),
               view_most_played_grid(
@@ -203,9 +209,20 @@ fn view_summary_strip(
       ]),
       html.div([attribute.class("hg-comp-stats")], [
         stat_col("GAMES", int.to_string(s.games)),
-        stat_col("AVG", primitives.format_2dp(s.avg_place)),
-        stat_col("TOP4", primitives.format_2dp(s.top4_rate) <> "%"),
-        stat_col("WIN", primitives.format_2dp(s.win_rate) <> "%"),
+        // Zero games has no measured AVG/TOP4/WIN: render em-dashes, not
+        // fabricated 0.00 precision (matches the HOME zero-cohort rule).
+        stat_col("AVG", case s.games == 0 {
+          True -> "—"
+          False -> primitives.format_2dp(s.avg_place)
+        }),
+        stat_col("TOP4", case s.games == 0 {
+          True -> "—"
+          False -> primitives.format_2dp(s.top4_rate) <> "%"
+        }),
+        stat_col("WIN", case s.games == 0 {
+          True -> "—"
+          False -> primitives.format_2dp(s.win_rate) <> "%"
+        }),
       ]),
     ],
   )
@@ -214,6 +231,7 @@ fn view_summary_strip(
 fn view_review_axes_card(
   axes: List(ReviewAxis),
   overall_grade: String,
+  on_open_manual_section: fn(String) -> msg,
 ) -> Element(msg) {
   html.div(
     [
@@ -229,13 +247,32 @@ fn view_review_axes_card(
           html.text("OVERALL " <> overall_grade),
         ]),
       ]),
-      html.div([attribute.class("hg-axis-list")], list.map(axes, view_axis_row)),
+      html.div(
+        [attribute.class("hg-axis-list")],
+        list.map(axes, fn(axis) { view_axis_row(axis, on_open_manual_section) }),
+      ),
     ],
   )
 }
 
-fn view_axis_row(axis: ReviewAxis) -> Element(msg) {
+fn axis_manual_section(label: String) -> String {
+  case string.uppercase(label) {
+    "ECONOMY" -> "01"
+    "TEMPO" -> "02"
+    "ITEMS" -> "10"
+    "FLEX" -> "08"
+    "EXECUTION" -> "05"
+    "CONSISTENCY" -> "07"
+    _ -> "01"
+  }
+}
+
+fn view_axis_row(
+  axis: ReviewAxis,
+  on_open_manual_section: fn(String) -> msg,
+) -> Element(msg) {
   let filled = int.max(1, int.min(10, axis.score / 10))
+  let section_idx = axis_manual_section(axis.label)
   let segments =
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     |> list.map(fn(i) {
@@ -265,6 +302,22 @@ fn view_axis_row(axis: ReviewAxis) -> Element(msg) {
     html.div([attribute.class("hg-axis-right")], [
       html.span([attribute.class("hg-muted")], [html.text(axis.detail)]),
       html.span([attribute.class("hg-pbar")], segments),
+      html.button(
+        [
+          attribute.type_("button"),
+          attribute.class("hg-tab num"),
+          attribute.attribute(
+            "data-test-id",
+            "axis-manual-" <> string.lowercase(axis.label),
+          ),
+          attribute.attribute(
+            "title",
+            "Open Field Manual section " <> section_idx,
+          ),
+          event.on_click(on_open_manual_section(section_idx)),
+        ],
+        [html.text("MANUAL")],
+      ),
     ]),
   ])
 }
@@ -330,7 +383,14 @@ fn view_climb_graph_card(climb: List(ClimbPoint)) -> Element(msg) {
             [
               attribute.class("hg-climb-svg"),
               attribute.attribute("viewBox", "0 0 300 112"),
-              attribute.attribute("preserveAspectRatio", "none"),
+              attribute.attribute("role", "img"),
+              attribute.attribute(
+                "aria-label",
+                "Estimated LP trend across "
+                  <> int.to_string(count)
+                  <> " games: "
+                  <> delta_label,
+              ),
             ],
             [
               svg.polyline([

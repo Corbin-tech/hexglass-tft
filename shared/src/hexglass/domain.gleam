@@ -226,6 +226,14 @@ pub type CompUnit {
     avg_star: Float,
     is_carry: Bool,
     bis_items: List(BisItemStat),
+    /// Star level the comp needs on this unit (0 = no badge): see
+    /// `hexglass/comp_roles`.
+    star_target: Int,
+    /// The comp's main tank (it gets a tank BiS strip).
+    is_tank: Bool,
+    /// Role tag from the unit's builds: "ad_carry", "ap_carry", "tank",
+    /// "util" or "" (see `comp_roles.assign_roles`).
+    role: String,
   )
 }
 
@@ -257,6 +265,23 @@ pub type MetaComp {
     utility_items: List(BisItemStat),
     utility_holder: String,
     force_conditions: List(String),
+    /// How Thief's Gloves does in this comp's games (any holder), and who
+    /// holds it best. `None` when no game in the comp used it.
+    thiefs_gloves: Option(ItemInsight),
+  )
+}
+
+/// An item's record inside one comp: games where any unit held it, their
+/// average placement, the delta vs the comp's average, and the unit that
+/// held it most.
+pub type ItemInsight {
+  ItemInsight(
+    item_id: String,
+    holder_id: String,
+    holder_name: String,
+    sample_size: Int,
+    avg_place: Float,
+    delta: Float,
   )
 }
 

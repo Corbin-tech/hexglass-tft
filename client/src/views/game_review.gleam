@@ -45,7 +45,7 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
           html.span([attribute.class(place_cls)], [
             html.text("#" <> int.to_string(cfg.entry.placement)),
           ]),
-          html.span([attribute.class("hg-detail-title")], [
+          html.h2([attribute.class("hg-detail-title")], [
             html.text("MATCH REVIEW · PATCH " <> cfg.entry.patch),
           ]),
           html.span([attribute.class("num hg-muted")], [
@@ -64,7 +64,7 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
       ]),
       html.div([attribute.class("hg-detail-grid")], [
         html.div([attribute.class("hg-detail-card hg-detail-card--wide")], [
-          html.span([attribute.class("num hg-section-label")], [
+          html.h3([attribute.class("num hg-section-label")], [
             html.text("FINAL BOARD SNAPSHOT (CLICK ANY UNIT TO EXPLORE)"),
           ]),
           html.div(
@@ -101,7 +101,7 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
             attribute.attribute("data-test-id", "game-review-findings"),
           ],
           [
-            html.span([attribute.class("num hg-section-label")], [
+            html.h3([attribute.class("num hg-section-label")], [
               html.text("ECONOMY, ITEMIZATION & TEMPO AUDIT"),
             ]),
             html.div(
@@ -116,7 +116,7 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
             attribute.attribute("data-test-id", "game-review-pivots"),
           ],
           [
-            html.span([attribute.class("num hg-section-label")], [
+            html.h3([attribute.class("num hg-section-label")], [
               html.text("CONTESTED CARRY & PIVOT OPTIONS"),
             ]),
             html.p([attribute.class("hg-fund-lede")], [
@@ -136,7 +136,7 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
             attribute.attribute("data-test-id", "game-review-maxcap"),
           ],
           [
-            html.span([attribute.class("num hg-section-label")], [
+            html.h3([attribute.class("num hg-section-label")], [
               html.text("BOARD-STRENGTH & MAX-CAP AUDIT"),
             ]),
             html.ul(
@@ -145,7 +145,7 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
                 html.li([], [html.text(n)])
               }),
             ),
-            html.span([attribute.class("num hg-section-label")], [
+            html.h3([attribute.class("num hg-section-label")], [
               html.text("ITEM HOLDER AUDIT"),
             ]),
             case report.item_audit_warnings {
@@ -169,10 +169,11 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
 }
 
 fn view_finding(f: ReviewFinding) -> Element(msg) {
+  // Dedicated verdict pill (token-only CSS), not borrowed tab/badge classes.
   let tone_cls = case f.tone {
-    VerdictGood -> "num hg-stage-pill hg-stage-pill--done"
-    VerdictWarn -> "num hg-arch-badge"
-    VerdictBad -> "num hg-tab hg-tab--danger"
+    VerdictGood -> "num hg-verdict-pill hg-verdict-pill--good"
+    VerdictWarn -> "num hg-verdict-pill hg-verdict-pill--warn"
+    VerdictBad -> "num hg-verdict-pill hg-verdict-pill--bad"
   }
   html.div([attribute.class("hg-review-finding")], [
     html.div([attribute.class("hg-axis-head")], [

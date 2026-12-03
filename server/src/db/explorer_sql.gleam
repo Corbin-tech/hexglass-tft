@@ -93,7 +93,13 @@ pub fn compile_for_mode(
       [],
     )
     ByItem -> #(
-      "JOIN match_unit_items p ON p.match_id = f.match_id AND p.puuid = f.puuid",
+      "JOIN match_unit_items p ON p.match_id = f.match_id AND p.puuid = f.puuid"
+        <> " AND LOWER(p.item_id) NOT LIKE '%changeme%'"
+        <> " AND LOWER(p.item_id) NOT LIKE '%dangerousitem%'"
+        <> " AND LOWER(p.item_id) NOT LIKE '%heavenlyprayer%'"
+        <> " AND LOWER(p.item_id) NOT LIKE '%uniqueitem%'"
+        <> " AND LOWER(p.item_id) NOT LIKE '%prismaticquestitem%'"
+        <> " AND LOWER(p.item_id) NOT LIKE '%consumable%'",
       "p.item_id",
       [],
     )
@@ -122,7 +128,7 @@ pub fn compile_for_mode(
              item_id,
              ROW_NUMBER() OVER (PARTITION BY match_id, puuid ORDER BY item_id ASC, slot_idx ASC) AS rn
            FROM match_unit_items
-           WHERE unit_id = ?
+           WHERE LOWER(unit_id) = LOWER(?)
          ) ranked
          GROUP BY match_id, puuid
          HAVING COUNT(*) = 3
@@ -204,7 +210,11 @@ pub fn execute_for_mode(
     [] -> Ok(ExplorerResponse(0, stats.lobby_prior_mean, 0.0, 0.0, []))
     [first, ..] -> {
       let normalized_rows = case query.pivot {
-        ByTrait -> snap_and_merge_trait_rows(raw_rows)
+        ByTrait -> snap_and_merge_trait_rows(raw_rows, query.sort_by)
+        ByItem ->
+          list.filter(raw_rows, fn(r) {
+            !set19_catalog.is_excluded_item(r.entity_id)
+          })
         _ -> raw_rows
       }
       let buckets =
@@ -313,7 +323,10 @@ fn resolve_augment_label(augment_id: String) -> String {
   }
 }
 
-fn snap_and_merge_trait_rows(rows: List(RawRow)) -> List(RawRow) {
+fn snap_and_merge_trait_rows(
+  rows: List(RawRow),
+  sort_by: SortColumn,
+) -> List(RawRow) {
   let grouped =
     list.fold(rows, dict.new(), fn(acc, r) {
       let #(trait_id, raw_count) = case string.split(r.entity_id, ":") {
@@ -362,8 +375,23 @@ fn snap_and_merge_trait_rows(rows: List(RawRow)) -> List(RawRow) {
         }
       }
     })
+  let shrunk = fn(r: RawRow) {
+    stats.bayesian_shrunk_place(
+      r.sum_place,
+      r.n,
+      r.base_avg,
+      stats.default_prior_weight,
+    )
+  }
   dict.values(grouped)
-  |> list.sort(fn(a, b) { float.compare(a.avg_place, b.avg_place) })
+  |> list.sort(fn(a, b) {
+    case sort_by {
+      SortByAvgPlace | SortByDelta -> float.compare(shrunk(a), shrunk(b))
+      SortByTop4Rate -> float.compare(b.top4_rate, a.top4_rate)
+      SortByWinRate -> float.compare(b.win_rate, a.win_rate)
+      SortBySampleSize -> int.compare(b.n, a.n)
+    }
+  })
 }
 
 fn clean_trait_display(trait_id: String) -> String {
@@ -442,7 +470,11 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
   case filter {
     HasUnit(unit_id, stars, item_count, required_items, excluded_items) -> {
       let #(unit_conds, unit_params) = #(
-        ["u.match_id = m.match_id", "u.puuid = m.puuid", "u.unit_id = ?"],
+        [
+          "u.match_id = m.match_id",
+          "u.puuid = m.puuid",
+          "LOWER(u.unit_id) = LOWER(?)",
+        ],
         [sqlight.text(unit_id)],
       )
       let #(unit_conds, unit_params) =
@@ -464,7 +496,7 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
           let #(cs, ps) = acc
           #(
             list.append(cs, [
-              "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?)",
+              "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.unit_id) = LOWER(?) AND LOWER(i.item_id) = LOWER(?))",
             ]),
             list.append(ps, [sqlight.text(unit_id), sqlight.text(item_id)]),
           )
@@ -475,7 +507,7 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
           let #(cs, ps) = acc
           #(
             list.append(cs, [
-              "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?)",
+              "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.unit_id) = LOWER(?) AND LOWER(i.item_id) = LOWER(?))",
             ]),
             list.append(ps, [sqlight.text(unit_id), sqlight.text(item_id)]),
           )
@@ -487,7 +519,7 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
     }
 
     ExcludeUnit(unit_id) -> #(
-      "NOT EXISTS (SELECT 1 FROM match_units u WHERE u.match_id = m.match_id AND u.puuid = m.puuid AND u.unit_id = ?)",
+      "NOT EXISTS (SELECT 1 FROM match_units u WHERE u.match_id = m.match_id AND u.puuid = m.puuid AND LOWER(u.unit_id) = LOWER(?))",
       [sqlight.text(unit_id)],
     )
 
@@ -496,7 +528,7 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
         [
           "t.match_id = m.match_id",
           "t.puuid = m.puuid",
-          "t.trait_id = ?",
+          "LOWER(t.trait_id) = LOWER(?)",
           "t.tier_level >= ?",
         ],
         [sqlight.text(trait_id), sqlight.int(min_tier)],
@@ -512,37 +544,37 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
     }
 
     ExcludeTrait(trait_id) -> #(
-      "NOT EXISTS (SELECT 1 FROM match_traits t WHERE t.match_id = m.match_id AND t.puuid = m.puuid AND t.trait_id = ?)",
+      "NOT EXISTS (SELECT 1 FROM match_traits t WHERE t.match_id = m.match_id AND t.puuid = m.puuid AND LOWER(t.trait_id) = LOWER(?))",
       [sqlight.text(trait_id)],
     )
 
     HasItem(item_id, Some(holder)) -> #(
-      "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.item_id = ? AND i.unit_id = ?)",
+      "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.item_id) = LOWER(?) AND LOWER(i.unit_id) = LOWER(?))",
       [sqlight.text(item_id), sqlight.text(holder)],
     )
 
     HasItem(item_id, None) -> #(
-      "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.item_id = ?)",
+      "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.item_id) = LOWER(?))",
       [sqlight.text(item_id)],
     )
 
     ExcludeItem(item_id) -> #(
-      "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.item_id = ?)",
+      "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.item_id) = LOWER(?))",
       [sqlight.text(item_id)],
     )
 
     HasAugment(aug_id, Some(stage)) -> #(
-      "EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND a.augment_id = ? AND a.stage = ? AND a.was_picked = 1)",
+      "EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND LOWER(a.augment_id) = LOWER(?) AND a.stage = ? AND a.was_picked = 1)",
       [sqlight.text(aug_id), sqlight.text(domain.stage_to_string(stage))],
     )
 
     HasAugment(aug_id, None) -> #(
-      "EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND a.augment_id = ? AND a.was_picked = 1)",
+      "EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND LOWER(a.augment_id) = LOWER(?) AND a.was_picked = 1)",
       [sqlight.text(aug_id)],
     )
 
     ExcludeAugment(aug_id) -> #(
-      "NOT EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND a.augment_id = ? AND a.was_picked = 1)",
+      "NOT EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND LOWER(a.augment_id) = LOWER(?) AND a.was_picked = 1)",
       [sqlight.text(aug_id)],
     )
   }

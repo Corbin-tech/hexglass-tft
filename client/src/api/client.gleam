@@ -19,15 +19,18 @@ import rsvp
 @external(javascript, "../api_base_ffi.mjs", "current_origin")
 fn current_origin() -> String
 
-/// T-103: web origins (the dev proxy, a same-origin deploy) use relative
+@external(javascript, "../api_base_ffi.mjs", "configured_api_origin")
+fn configured_api_origin() -> String
+
+/// T-103 + UX-3: web origins (the dev proxy, a same-origin deploy) use relative
 /// `/api` URLs. The packaged Tauri overlay has no `/api`, so it calls the
-/// local server directly (the server answers CORS for Tauri origins).
+/// local server using the shell-configured port from `get_overlay_config`.
 pub fn api_base_for(origin: String) -> String {
   case
     string.starts_with(origin, "tauri:")
     || string.contains(origin, "://tauri.localhost")
   {
-    True -> "http://127.0.0.1:4180"
+    True -> configured_api_origin()
     False -> ""
   }
 }

@@ -523,39 +523,40 @@ pub fn handle_reconcile_latest(ctx: Context) -> Response {
   }
 }
 
-pub fn handle_verify_group_sync(req: Request) -> Response {
-  use body <- wisp.require_string_body(req)
-  let dec = {
-    use group_id <- decode.field("group_id", decode.string)
-    use secret <- decode.field("secret", decode.string)
-    use algorithm <- decode.field("algorithm", decode.string)
-    use signature_hex <- decode.field("signature_hex", decode.string)
-    use ndjson_payload <- decode.field("ndjson_payload", decode.string)
-    decode.success(#(
-      secret,
-      signed_sync.SignedEnvelope(
-        group_id:,
-        algorithm:,
-        signature_hex:,
-        ndjson_payload:,
-      ),
-    ))
-  }
-  case json.parse(body, dec) {
-    Error(_) -> error_json("Invalid signed sync envelope JSON", 400)
-    Ok(#(secret, env)) -> {
-      let verified = signed_sync.verify_envelope(secret, env)
-      let status = case verified {
-        True -> 200
-        False -> 403
+pub fn handle_verify_group_sync(req: Request, ctx: Context) -> Response {
+  case ctx.config.group_sync_secret {
+    None -> error_json("HEXGLASS_GROUP_SYNC_SECRET not configured", 503)
+    Some(secret) -> {
+      use body <- wisp.require_string_body(req)
+      let dec = {
+        use group_id <- decode.field("group_id", decode.string)
+        use algorithm <- decode.field("algorithm", decode.string)
+        use signature_hex <- decode.field("signature_hex", decode.string)
+        use ndjson_payload <- decode.field("ndjson_payload", decode.string)
+        decode.success(signed_sync.SignedEnvelope(
+          group_id:,
+          algorithm:,
+          signature_hex:,
+          ndjson_payload:,
+        ))
       }
-      json.object([
-        #("verified", json.bool(verified)),
-        #("group_id", json.string(env.group_id)),
-        #("algorithm", json.string(env.algorithm)),
-      ])
-      |> json.to_string_tree
-      |> wisp.json_response(status)
+      case json.parse(body, dec) {
+        Error(_) -> error_json("Invalid signed sync envelope JSON", 400)
+        Ok(env) -> {
+          let verified = signed_sync.verify_envelope(secret, env)
+          let status = case verified {
+            True -> 200
+            False -> 403
+          }
+          json.object([
+            #("verified", json.bool(verified)),
+            #("group_id", json.string(env.group_id)),
+            #("algorithm", json.string(env.algorithm)),
+          ])
+          |> json.to_string_tree
+          |> wisp.json_response(status)
+        }
+      }
     }
   }
 }

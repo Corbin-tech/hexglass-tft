@@ -19,7 +19,8 @@
         "alwaysOnTop": true,
         "visibleOnAllWorkspaces": true,
         "skipTaskbar": false,
-        "resizable": true
+        "resizable": true,
+        "focus": false
       }
     ],
     "security": {

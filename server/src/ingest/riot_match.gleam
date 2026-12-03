@@ -23,7 +23,8 @@ pub type RiotUnit {
 }
 
 pub type RiotTrait {
-  RiotTrait(name: String, tier_current: Int)
+  /// `num_units` is Riot's trait count (star levels for K/DA). 0 = absent.
+  RiotTrait(name: String, tier_current: Int, num_units: Int)
 }
 
 pub type RiotParticipant {
@@ -100,7 +101,12 @@ fn normalize_position(
 fn trait_decoder() -> decode.Decoder(RiotTrait) {
   use name <- decode.field("name", decode.string)
   use tier_current <- decode.field("tier_current", decode.int)
-  decode.success(RiotTrait(name: riot_ids.trait_id(name), tier_current:))
+  use num_units <- decode.optional_field("num_units", 0, decode.int)
+  decode.success(RiotTrait(
+    name: riot_ids.trait_id(name),
+    tier_current:,
+    num_units:,
+  ))
 }
 
 fn participant_decoder() -> decode.Decoder(RiotParticipant) {
@@ -455,13 +461,14 @@ fn insert_participant_rows(
           case t.tier_current > 0 {
             True ->
               sqlight.query(
-                "INSERT INTO match_traits (match_id, puuid, trait_id, tier_level) VALUES (?, ?, ?, ?)",
+                "INSERT INTO match_traits (match_id, puuid, trait_id, tier_level, num_units) VALUES (?, ?, ?, ?, ?)",
                 on: conn,
                 with: [
                   sqlight.text(match_id),
                   sqlight.text(participant.puuid),
                   sqlight.text(t.name),
                   sqlight.int(t.tier_current),
+                  sqlight.int(t.num_units),
                 ],
                 expecting: decode.dynamic,
               )

@@ -1,6 +1,6 @@
 import app/model as app_model
 import gleam/list
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{
@@ -28,6 +28,9 @@ fn sample_comps() -> CompsResponse {
       traits: [CompTrait("TFT18_Arcanist", "Arcanist", "", 4)],
       units: [
         CompUnit(
+          star_target: 0,
+          is_tank: False,
+          role: "",
           unit_id: "TFT18_Ahri",
           display_name: "Ahri",
           icon_path: "/assets/ahri.png",
@@ -49,6 +52,7 @@ fn sample_comps() -> CompsResponse {
       tank_bis: [],
       utility_items: [],
       utility_holder: "Neeko",
+      thiefs_gloves: None,
       force_conditions: ["UNCONTESTED", "NEEDS 4-COST HIT"],
     ),
     MetaComp(
@@ -66,6 +70,9 @@ fn sample_comps() -> CompsResponse {
       traits: [CompTrait("TFT18_Bruiser", "Bruiser", "", 4)],
       units: [
         CompUnit(
+          star_target: 0,
+          is_tank: False,
+          role: "",
           unit_id: "TFT18_Vi",
           display_name: "Vi",
           icon_path: "",
@@ -78,6 +85,7 @@ fn sample_comps() -> CompsResponse {
       tank_bis: [],
       utility_items: [],
       utility_holder: "Jax",
+      thiefs_gloves: None,
       force_conditions: ["CONTESTED · SCOUT"],
     ),
   ])
@@ -135,6 +143,27 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
   string.contains(html_force, "UNCONTESTED") |> should.be_true
 }
 
+/// The BiS drawer header prints the real filtered item count (never the old
+/// hardcoded "(3)"), and stateful toolbar chips carry aria-pressed.
+pub fn bis_drawer_header_count_is_real_and_toggles_carry_aria_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+    |> simulate.message(app_model.ToggleCompExpanded(
+      "TFT18_Arcanist::TFT18_Ahri",
+    ))
+
+  let html = simulate.view(sim) |> element.to_string
+  // Arcanist Ahri carries exactly one regular BiS item.
+  string.contains(html, "CARRY BIS (1)") |> should.be_true
+  string.contains(html, "CARRY BIS (3)") |> should.be_false
+
+  // Stateful toolbar chips expose their pressed state to assistive tech.
+  string.contains(html, "aria-pressed=\"true\"") |> should.be_true
+  string.contains(html, "aria-pressed=\"false\"") |> should.be_true
+}
+
 pub fn open_comp_in_explorer_handoff_test() {
   let assert [ahri_comp, ..] = sample_comps().comps
   let sim =
@@ -171,6 +200,9 @@ pub fn comps_view_strips_artifacts_radiants_and_emblems_test() {
         traits: [CompTrait("TFT19_KDA", "K/DA", "", 7)],
         units: [
           CompUnit(
+            star_target: 0,
+            is_tank: False,
+            role: "",
             unit_id: "TFT19_Ahri",
             display_name: "Ahri",
             icon_path: "",
@@ -250,6 +282,7 @@ pub fn comps_view_strips_artifacts_radiants_and_emblems_test() {
           ),
         ],
         utility_holder: "Neeko",
+        thiefs_gloves: None,
         force_conditions: [],
       ),
     ])
@@ -294,4 +327,35 @@ pub fn low_sample_comps_carry_invariant_class_test() {
   string.contains(home_html, "hg-home-comp-row hg-row--low-sample")
   |> should.be_true
   string.contains(home_html, "hg-low-n-badge") |> should.be_true
+}
+
+// T-125: a unit's comp role colors its column and shows a short tag.
+pub fn comp_units_show_role_highlight_test() {
+  let base = sample_comps()
+  let comps =
+    list.map(base.comps, fn(comp) {
+      MetaComp(
+        ..comp,
+        units: list.map(comp.units, fn(u) {
+          case u.unit_id {
+            "TFT18_Ahri" -> CompUnit(..u, role: "ap_carry")
+            _ -> u
+          }
+        }),
+      )
+    })
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(
+      app_model.CompsLoaded(Ok(CompsResponse(..base, comps: comps))),
+    )
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "hg-comp-unit-col hg-role--ap_carry")
+  |> should.be_true
+  string.contains(html, "title=\"AP carry\"") |> should.be_true
+  string.contains(html, "hg-role-pip") |> should.be_true
+  string.contains(html, ">AP</span>") |> should.be_true
+  string.contains(html, "hg-role--tank") |> should.be_false
 }

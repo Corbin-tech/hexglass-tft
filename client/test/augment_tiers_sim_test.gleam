@@ -6,6 +6,7 @@ import gleeunit/should
 import app/model as app_model
 import hexglass/domain
 import hexglass_client
+import lustre/dev/query
 import lustre/dev/simulate
 import lustre/element
 import rsvp
@@ -80,7 +81,17 @@ pub fn augment_tiers_view_renders_sections_stats_and_chips_test() {
   string.contains(html, "n ") |> should.be_true
   // Invariant #4: low-sample rows carry the marker class + LOW badge.
   string.contains(html, "hg-row--low-sample") |> should.be_true
-  string.contains(html, "LOW") |> should.be_true
+  string.contains(html, "hg-low-n-badge") |> should.be_true
+  // Delta cell is toneful: shrunk delta -0.41 renders as a strong-gain badge.
+  string.contains(html, "hg-delta--strong-gain") |> should.be_true
+  string.contains(html, ">-0.41<") |> should.be_true
+  // P1: segmented chips expose their active state to AT (aria-pressed) and
+  // each chip row is a labelled group.
+  string.contains(html, "aria-pressed=\"true\"") |> should.be_true
+  string.contains(html, "aria-pressed=\"false\"") |> should.be_true
+  string.contains(html, "aria-label=\"Rarity segment\"") |> should.be_true
+  string.contains(html, "aria-label=\"Ledger scope\"") |> should.be_true
+  string.contains(html, "aria-label=\"Stage filter\"") |> should.be_true
   // Scope toggle, stage filter chips, per-card Explorer handoff.
   string.contains(html, "PERSONAL") |> should.be_true
   string.contains(html, "GROUP") |> should.be_true
@@ -154,9 +165,11 @@ pub fn augment_tiers_cold_start_empty_state_test() {
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "lumen-empty-state") |> should.be_true
   string.contains(html, "Log picks with Alt+A") |> should.be_true
-  // Curated rows still render at n=0 with honest dashes.
+  // Curated rows still render at n=0 with honest dashes — and now the LOW
+  // badge too (samples are worst at n=0; the badge no longer vanishes there).
   string.contains(html, "Pandora&#39;s Items") |> should.be_true
   string.contains(html, "aug-stat-pick") |> should.be_true
+  string.contains(html, "hg-low-n-badge") |> should.be_true
 }
 
 pub fn augment_tiers_open_in_explorer_handoff_test() {
@@ -186,7 +199,8 @@ pub fn augment_tiers_loading_and_error_states_test() {
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "augment-tiers-loading") |> should.be_true
 
-  // A failed load surfaces the error note.
+  // A failed load surfaces the T-108 error strip with a RETRY action, and
+  // the "NO LEDGER ROWS" Lumen banner is suppressed (no double message).
   let sim2 =
     sim
     |> simulate.message(
@@ -194,4 +208,13 @@ pub fn augment_tiers_loading_and_error_states_test() {
     )
   let html2 = simulate.view(sim2) |> element.to_string
   string.contains(html2, "failed to load") |> should.be_true
+  string.contains(html2, "panel-error") |> should.be_true
+  string.contains(html2, "panel-retry") |> should.be_true
+  string.contains(html2, "lumen-empty-state") |> should.be_false
+
+  // RETRY re-issues the current scope/stage fetch (loading flips back on).
+  let sim3 =
+    sim2
+    |> simulate.click(on: query.element(matching: query.test_id("panel-retry")))
+  simulate.model(sim3).augment_tiers_loading |> should.be_true
 }

@@ -16,6 +16,7 @@ jobs:
         with:
           otp-version: "27.2"
           gleam-version: "1.19.2"
+          rebar3-version: "3.24"
 
       - uses: actions/setup-node@v4
         with:
@@ -52,13 +53,17 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
+
+      - name: Ensure frontendDist directory exists
+        shell: bash
+        run: mkdir -p client/dist
 
       - name: Check and test desktop crate
         run: |

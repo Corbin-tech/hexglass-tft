@@ -67,12 +67,21 @@ pub fn view(cfg: FooterConfig(msg)) -> Element(msg) {
       ]),
       // Full boilerplate stays hover-readable via the title tooltip when the
       // single-line legal bar ellipsizes on narrow windows (audit item 5).
+      // R4-9: the visible copy is aria-hidden and the full text is repeated in
+      // a visually-hidden span, so the whole sentence lives outside the
+      // title tooltip exactly once (no double announcement, no hover-only
+      // access for screen readers).
       html.p(
         [
           attribute.class("hg-footer-legal"),
           attribute.attribute("title", legal),
         ],
-        [html.text(legal)],
+        [
+          html.span([attribute.attribute("aria-hidden", "true")], [
+            html.text(legal),
+          ]),
+          html.span([attribute.class("hg-sr-only")], [html.text(legal)]),
+        ],
       ),
     ],
   )

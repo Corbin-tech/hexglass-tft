@@ -1,5 +1,6 @@
 import config
 import gleam/list
+import gleam/option.{None, Some}
 import gleeunit/should
 
 fn lookup_of(pairs: List(#(String, String))) -> config.Lookup {
@@ -91,6 +92,8 @@ pub fn host_trusted_matches_origin_host_test() {
         "https://hexglass.gg",
         "http://192.168.1.50:1234",
       ],
+      api_token: None,
+      group_sync_secret: None,
     )
   config.host_trusted(cfg, "hexglass.gg") |> should.be_true
   config.host_trusted(cfg, "  Hexglass.GG ") |> should.be_true
@@ -109,6 +112,8 @@ pub fn origin_trusted_is_exact_match_test() {
       trusted_origins: [
         "https://hexglass.gg",
       ],
+      api_token: None,
+      group_sync_secret: None,
     )
   config.origin_trusted(cfg, "https://hexglass.gg") |> should.be_true
   config.origin_trusted(cfg, "https://evil.example") |> should.be_false
@@ -158,4 +163,30 @@ pub fn sync_interval_defaults_off_test() {
   |> should.equal(30)
   config.from_lookup(lookup_of([#("HEXGLASS_SYNC_INTERVAL_MIN", "-5")])).sync_interval_min
   |> should.equal(0)
+}
+
+pub fn api_token_and_group_sync_secret_env_parsing_test() {
+  let empty = config.from_lookup(lookup_of([]))
+  empty.api_token |> should.equal(None)
+  empty.group_sync_secret |> should.equal(None)
+
+  let blank =
+    config.from_lookup(
+      lookup_of([
+        #("HEXGLASS_API_TOKEN", "   "),
+        #("HEXGLASS_GROUP_SYNC_SECRET", ""),
+      ]),
+    )
+  blank.api_token |> should.equal(None)
+  blank.group_sync_secret |> should.equal(None)
+
+  let set =
+    config.from_lookup(
+      lookup_of([
+        #("HEXGLASS_API_TOKEN", " s3cr3t-tok "),
+        #("HEXGLASS_GROUP_SYNC_SECRET", " grp-hmac-key "),
+      ]),
+    )
+  set.api_token |> should.equal(Some("s3cr3t-tok"))
+  set.group_sync_secret |> should.equal(Some("grp-hmac-key"))
 }

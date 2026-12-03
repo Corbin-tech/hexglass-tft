@@ -2,6 +2,7 @@ import app/model.{ExplorerLoaded, LoadBookmark} as app_model
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleeunit/should
 import hexglass/domain.{
   AllRanks, ByUnit, DoubleUpMode, ExcludeItem, ExplorerQuery, ExplorerResponse,
@@ -11,6 +12,8 @@ import hexglass/domain.{
 import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/element
+import support_dom
 
 pub fn dsl_submit_renders_pills_and_backspace_pops_last_test() {
   let dsl_input = query.element(matching: query.test_id("dsl-input"))
@@ -197,11 +200,38 @@ pub fn bookmark_save_and_follow_live_patch_test() {
   simulate.model(loaded).query.sort_by |> should.equal(SortByDelta)
 }
 
+/// UX-1 (a): server shrunk ORDER BY is authoritative — client must NOT re-sort
+/// by raw avg_place (so a 1-game outlier with raw 1.00 / shrunk 4.35 cannot
+/// overtake a 60-game sample with raw 3.90 / shrunk 3.95).
 pub fn sort_column_reorders_rows_test() {
   let sample_resp =
     ExplorerResponse(100, 4.2, 55.0, 14.0, [
-      StatBucket("a", "A", 60, 4.1, 0.2, 4.1, 52.0, 10.0, 60.0, 0.3, 4.25),
-      StatBucket("b", "B", 60, 3.9, -0.3, 3.9, 62.0, 18.0, 60.0, 0.3, 4.05),
+      StatBucket(
+        "steady",
+        "Steady",
+        60,
+        3.9,
+        -0.3,
+        3.95,
+        62.0,
+        18.0,
+        60.0,
+        0.25,
+        4.05,
+      ),
+      StatBucket(
+        "outlier",
+        "Outlier",
+        1,
+        1.0,
+        -3.2,
+        4.35,
+        100.0,
+        100.0,
+        1.0,
+        1.8,
+        5.2,
+      ),
     ])
 
   let sim =
@@ -209,8 +239,9 @@ pub fn sort_column_reorders_rows_test() {
     |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
 
   simulate.model(sim).query.sort_by |> should.equal(SortByAvgPlace)
-  let assert [first, _] = simulate.model(sim).response.rows
-  first.entity_id |> should.equal("b")
+  let assert [first, second] = simulate.model(sim).response.rows
+  first.entity_id |> should.equal("steady")
+  second.entity_id |> should.equal("outlier")
 }
 
 pub fn guided_filter_picker_and_quick_controls_test() {
@@ -475,4 +506,189 @@ pub fn explorer_region_trends_and_share_code_test() {
   m.query.rank_floor |> should.equal(domain.DiamondPlus)
   m.query.min_sample |> should.equal(5)
   m.explorer_region |> should.equal("KR")
+}
+
+pub fn ux1_invalid_dsl_share_code_picker_escape_and_stale_seq_test() {
+  let dsl_input = query.element(matching: query.test_id("dsl-input"))
+  let dsl_form = query.element(matching: query.test_id("dsl-form"))
+
+  // Invalid DSL token renders inline error pill instead of silent no-op
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.input(on: dsl_input, value: "+ahri:9")
+    |> simulate.submit(on: dsl_form, fields: [])
+
+  query.has(in: simulate.view(sim), matching: query.test_id("dsl-error-pill"))
+  |> should.be_true
+
+  // Invalid share code renders inline error pill
+  let bad_share =
+    sim
+    |> simulate.input(
+      on: query.element(matching: query.test_id("share-code-input")),
+      value: "BROKEN_CODE",
+    )
+    |> simulate.submit(
+      on: query.element(matching: query.test_id("share-code-form")),
+      fields: [],
+    )
+  query.has(
+    in: simulate.view(bad_share),
+    matching: query.test_id("share-code-error"),
+  )
+  |> should.be_true
+
+  // Filter picker closes on GlobalEscapePressed
+  let picker_open =
+    sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("toggle-filter-picker-btn")),
+    )
+  simulate.model(picker_open).picker_open |> should.be_true
+  let picker_closed =
+    picker_open
+    |> simulate.message(app_model.GlobalEscapePressed)
+  simulate.model(picker_closed).picker_open |> should.be_false
+
+  // Stale ExplorerLoadedWithSeq response is ignored
+  let current_seq = simulate.model(sim).explorer_request_seq
+  let stale_resp = ExplorerResponse(999, 2.0, 99.0, 50.0, [])
+  let after_stale =
+    sim
+    |> simulate.message(app_model.ExplorerLoadedWithSeq(
+      current_seq - 1,
+      Ok(stale_resp),
+    ))
+  simulate.model(after_stale).response.baseline_games |> should.equal(0)
+}
+
+/// Boot-time loading (no explorer response received yet) keeps showing the
+/// full "QUERYING SET 19 LEDGER" mascot state.
+pub fn initial_boot_loading_shows_querying_mascot_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+
+  simulate.model(sim).loading |> should.be_true
+  simulate.model(sim).explorer_has_response |> should.be_false
+  query.find(
+    in: simulate.view(sim),
+    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+  )
+  |> should.be_ok
+}
+
+/// Screen-flash fix: re-querying from an EMPTY prior cohort (e.g. DIAMOND+ /
+/// MASTER+ with 0 rows) must keep the previous honest empty state on screen
+/// while loading instead of swapping the whole workspace to the boot-time
+/// "QUERYING" mascot and back. RANK and MIN buttons share the loading path.
+pub fn refetch_from_empty_cohort_does_not_flash_loading_mascot_test() {
+  let empty_resp = ExplorerResponse(0, 0.0, 0.0, 0.0, [])
+
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(ExplorerLoaded(Ok(empty_resp)))
+
+  simulate.model(sim).loading |> should.be_false
+  simulate.model(sim).explorer_has_response |> should.be_true
+  // Prior cohort is honestly empty (LocalPersonal + Augments default).
+  query.find(
+    in: simulate.view(sim),
+    matching: query.element(matching: query.text("NO MATCHING COHORT ROWS")),
+  )
+  |> should.be_ok
+
+  // Switching RANK starts a re-query (loading) with the empty prior rows...
+  let rank_switched =
+    sim
+    |> simulate.click(on: query.element(matching: query.test_id("rank-master")))
+  simulate.model(rank_switched).loading |> should.be_true
+  // ...and the workspace must NOT swap to the boot mascot while loading.
+  query.find(
+    in: simulate.view(rank_switched),
+    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+  )
+  |> should.be_error
+  query.find(
+    in: simulate.view(rank_switched),
+    matching: query.element(matching: query.text("NO MATCHING COHORT ROWS")),
+  )
+  |> should.be_ok
+
+  // MIN-sample buttons behave the same way (same loading path).
+  let min_switched =
+    sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("min-sample-50")),
+    )
+  simulate.model(min_switched).loading |> should.be_true
+  query.find(
+    in: simulate.view(min_switched),
+    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+  )
+  |> should.be_error
+  query.find(
+    in: simulate.view(min_switched),
+    matching: query.element(matching: query.text("NO MATCHING COHORT ROWS")),
+  )
+  |> should.be_ok
+
+  // The KPI strip keeps the prior "0" cohort count during a re-query instead
+  // of flickering to the boot placeholder "—".
+  query.find(
+    in: simulate.view(min_switched),
+    matching: query.descendant(
+      of: query.element(matching: query.test_id("explorer-kpi-strip")),
+      matching: query.text("0"),
+    ),
+  )
+  |> should.be_ok
+}
+
+/// R4-2/4/10: picker category tabs carry aria-pressed, the search input is
+/// labelled, and trait rows no longer fabricate a hardcoded tier "2" next to
+/// every trait.
+pub fn filter_picker_aria_and_honest_trait_rows_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("toggle-filter-picker-btn")),
+    )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("picker-cat-traits")),
+    )
+
+  let html = simulate.view(sim) |> element.to_string
+  // NOTE: lustre's to_string sorts attributes alphabetically.
+  string.contains(
+    html,
+    "aria-pressed=\"true\" class=\"hg-tab hg-tab--active\" data-test-id=\"picker-cat-traits\"",
+  )
+  |> should.be_true
+  string.contains(
+    html,
+    "aria-pressed=\"false\" class=\"hg-tab\" data-test-id=\"picker-cat-units\"",
+  )
+  |> should.be_true
+  string.contains(
+    html,
+    "aria-label=\"Search units, items, traits, or augments\"",
+  )
+  |> should.be_true
+
+  // The trait badge renders icon + name only — no fabricated tier number.
+  let badge =
+    support_dom.segment_between(html, "hg-picker-row", "hg-picker-actions")
+  string.contains(badge, "class=\"num\"") |> should.be_false
 }

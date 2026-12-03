@@ -7,20 +7,20 @@ import hexglass/domain.{
   type CompTrait, type CompUnit, type CompsResponse, type ConditionKind,
   type ConditionalComp, type ConditionalCompsResponse, type DataScope,
   type ExplorerFilter, type ExplorerQuery, type ExplorerResponse, type IntBounds,
-  type LeaderboardEntry, type LeaderboardResponse, type LeaderboardUnit,
-  type MatchHistoryEntry, type MatchHistoryTrait, type MatchHistoryUnit,
-  type MetaComp, type NewsItem, type NewsResponse, type PivotDimension,
-  type PlayerProfileResponse, type PlayerSummary, type RankTier,
-  type SavedBookmark, type SortColumn, type StagedAugmentPick, type StatBucket,
-  AllRanks, AugmentTierStats, AugmentTiersResponse, BisItemStat, ByAugment,
-  ByCarryTrio, ByItem, ByTrait, ByUnit, Challenger, CompGuide, CompTrait,
-  CompUnit, CompsResponse, ConditionalComp, ConditionalCompsResponse,
+  type ItemInsight, type LeaderboardEntry, type LeaderboardResponse,
+  type LeaderboardUnit, type MatchHistoryEntry, type MatchHistoryTrait,
+  type MatchHistoryUnit, type MetaComp, type NewsItem, type NewsResponse,
+  type PivotDimension, type PlayerProfileResponse, type PlayerSummary,
+  type RankTier, type SavedBookmark, type SortColumn, type StagedAugmentPick,
+  type StatBucket, AllRanks, AugmentTierStats, AugmentTiersResponse, BisItemStat,
+  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, Challenger, CompGuide,
+  CompTrait, CompUnit, CompsResponse, ConditionalComp, ConditionalCompsResponse,
   DiamondPlus, EmeraldPlus, ExcludeAugment, ExcludeItem, ExcludeTrait,
   ExcludeUnit, ExplorerQuery, ExplorerResponse, GrandmasterPlus, GroupSynced,
-  HasAugment, HasItem, HasTrait, HasUnit, IntBounds, LeaderboardEntry,
-  LeaderboardResponse, LeaderboardUnit, LocalPersonal, MasterPlus,
-  MatchHistoryEntry, MatchHistoryTrait, MatchHistoryUnit, MetaComp, NewsItem,
-  NewsResponse, PlayerProfileResponse, PlayerSummary, PublicRiotApi,
+  HasAugment, HasItem, HasTrait, HasUnit, IntBounds, ItemInsight,
+  LeaderboardEntry, LeaderboardResponse, LeaderboardUnit, LocalPersonal,
+  MasterPlus, MatchHistoryEntry, MatchHistoryTrait, MatchHistoryUnit, MetaComp,
+  NewsItem, NewsResponse, PlayerProfileResponse, PlayerSummary, PublicRiotApi,
   SavedBookmark, SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate,
   SortByWinRate, Stage21, Stage32, Stage42, StagedAugmentPick, StatBucket,
 }
@@ -434,6 +434,7 @@ pub fn encode_meta_comp(c: MetaComp) -> Json {
     #("utility_items", json.array(c.utility_items, encode_bis_item_stat)),
     #("utility_holder", json.string(c.utility_holder)),
     #("force_conditions", json.array(c.force_conditions, json.string)),
+    #("thiefs_gloves", json.nullable(c.thiefs_gloves, encode_item_insight)),
   ])
 }
 
@@ -455,6 +456,9 @@ fn encode_comp_unit(u: CompUnit) -> Json {
     #("avg_star", json.float(u.avg_star)),
     #("is_carry", json.bool(u.is_carry)),
     #("bis_items", json.array(u.bis_items, encode_bis_item_stat)),
+    #("star_target", json.int(u.star_target)),
+    #("is_tank", json.bool(u.is_tank)),
+    #("role", json.string(u.role)),
   ])
 }
 
@@ -473,6 +477,34 @@ pub fn comps_response_decoder() -> Decoder(CompsResponse) {
   use total_games <- decode.field("total_games", decode.int)
   use comps <- decode.field("comps", decode.list(meta_comp_decoder()))
   decode.success(CompsResponse(total_games:, comps:))
+}
+
+fn encode_item_insight(i: ItemInsight) -> Json {
+  json.object([
+    #("item_id", json.string(i.item_id)),
+    #("holder_id", json.string(i.holder_id)),
+    #("holder_name", json.string(i.holder_name)),
+    #("sample_size", json.int(i.sample_size)),
+    #("avg_place", json.float(i.avg_place)),
+    #("delta", json.float(i.delta)),
+  ])
+}
+
+fn item_insight_decoder() -> Decoder(ItemInsight) {
+  use item_id <- decode.field("item_id", decode.string)
+  use holder_id <- decode.field("holder_id", decode.string)
+  use holder_name <- decode.field("holder_name", decode.string)
+  use sample_size <- decode.field("sample_size", decode.int)
+  use avg_place <- decode.field("avg_place", decode.float)
+  use delta <- decode.field("delta", decode.float)
+  decode.success(ItemInsight(
+    item_id:,
+    holder_id:,
+    holder_name:,
+    sample_size:,
+    avg_place:,
+    delta:,
+  ))
 }
 
 pub fn meta_comp_decoder() -> Decoder(MetaComp) {
@@ -509,7 +541,13 @@ pub fn meta_comp_decoder() -> Decoder(MetaComp) {
     [],
     decode.list(decode.string),
   )
+  use thiefs_gloves <- decode.optional_field(
+    "thiefs_gloves",
+    None,
+    decode.optional(item_insight_decoder()),
+  )
   decode.success(MetaComp(
+    thiefs_gloves:,
     comp_id:,
     name:,
     tier:,
@@ -554,7 +592,13 @@ fn comp_unit_decoder() -> Decoder(CompUnit) {
     "bis_items",
     decode.list(bis_item_stat_decoder()),
   )
+  use star_target <- decode.optional_field("star_target", 0, decode.int)
+  use is_tank <- decode.optional_field("is_tank", False, decode.bool)
+  use role <- decode.optional_field("role", "", decode.string)
   decode.success(CompUnit(
+    star_target:,
+    is_tank:,
+    role:,
     unit_id:,
     display_name:,
     icon_path:,

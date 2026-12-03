@@ -292,3 +292,133 @@ pub fn by_augment_rows_use_display_names_test() {
   row.entity_id |> should.equal("tft19_augment_spoilsofwari")
   row.display_name |> should.equal("Spoils of War I")
 }
+
+// UX-1 (b): lowercase DSL tokens match mixed-case ledger IDs.
+pub fn explorer_case_insensitive_filter_matches_mixed_case_ids_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
+      VALUES ('M1', 'p1', '19.1', 3, 1, 'local_personal', 100);
+      INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count)
+      VALUES ('M1', 'p1', 'TFT19_Ahri', 2, 1);
+      INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+      VALUES ('M1', 'p1', 'TFT19_Ahri', 'TFT_Item_Bloodthirster', 0);
+      ",
+      conn,
+    )
+
+  let assert Ok(resp) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        patch: Some("19.1"),
+        rank_floor: AllRanks,
+        scope: LocalPersonal,
+        filters: [
+          HasUnit(
+            "tft19_ahri",
+            IntBounds(None, None),
+            IntBounds(None, None),
+            [],
+            [],
+          ),
+        ],
+        pivot: ByUnit,
+        min_sample: 1,
+        sort_by: SortByAvgPlace,
+      ),
+    )
+  resp.baseline_games |> should.equal(1)
+  let assert [row] = resp.rows
+  row.entity_id |> should.equal("TFT19_Ahri")
+}
+
+// UX-1 (a): ByTrait pivot preserves shrunk ordering so a 1-game outlier
+// cannot outrank a solid multi-game trait.
+pub fn explorer_by_trait_sort_uses_shrunk_estimate_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at) VALUES
+        ('O1', 'p1', '19.1', 3, 1, 'local_personal', 100),
+        ('S1', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S2', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S3', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S4', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S5', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('S6', 'p1', '19.1', 3, 2, 'local_personal', 100),
+        ('F1', 'p1', '19.1', 3, 8, 'local_personal', 100);
+      INSERT INTO match_traits (match_id, puuid, trait_id, tier_level) VALUES
+        ('O1', 'p1', 'TFT19_Pentakill', 3),
+        ('S1', 'p1', 'TFT19_KDA', 3),
+        ('S2', 'p1', 'TFT19_KDA', 3),
+        ('S3', 'p1', 'TFT19_KDA', 3),
+        ('S4', 'p1', 'TFT19_KDA', 3),
+        ('S5', 'p1', 'TFT19_KDA', 3),
+        ('S6', 'p1', 'TFT19_KDA', 3),
+        ('F1', 'p1', 'TFT19_Heartsteel', 3);
+      ",
+      conn,
+    )
+
+  let assert Ok(resp) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        patch: Some("19.1"),
+        rank_floor: AllRanks,
+        scope: LocalPersonal,
+        filters: [],
+        pivot: ByTrait,
+        min_sample: 1,
+        sort_by: SortByAvgPlace,
+      ),
+    )
+  let assert [first, ..] = resp.rows
+  first.entity_id |> should.equal("TFT19_KDA:3")
+}
+
+pub fn explorer_by_item_excludes_placeholder_and_trait_items_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "
+      INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
+      VALUES ('M1', 'p1', '19.1', 3, 2, 'local_personal', 100);
+      INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES
+        ('M1', 'p1', 'TFT19_Ahri', 'TFT_Item_Bloodthirster', 0),
+        ('M1', 'p1', 'TFT19_Ahri', 'TFT_Emblem_CHANGEME', 1),
+        ('M1', 'p1', 'TFT19_Ahri', 'DA_Heavenscale19_DangerousItem', 2),
+        ('M1', 'p1', 'TFT19_Ahri', 'DA_Heavenscale19_HeavenlyPrayer', 3),
+        ('M1', 'p1', 'TFT19_Ahri', 'DA_Bard19_UniqueItem', 4);
+      ",
+      conn,
+    )
+
+  let assert Ok(resp) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        patch: Some("19.1"),
+        rank_floor: AllRanks,
+        scope: LocalPersonal,
+        filters: [],
+        pivot: ByItem,
+        min_sample: 1,
+        sort_by: SortByAvgPlace,
+      ),
+    )
+
+  let ids = list.map(resp.rows, fn(r) { r.entity_id })
+  list.contains(ids, "TFT_Item_Bloodthirster") |> should.be_true
+  list.contains(ids, "TFT_Emblem_CHANGEME") |> should.be_false
+  list.contains(ids, "DA_Heavenscale19_DangerousItem") |> should.be_false
+  list.contains(ids, "DA_Heavenscale19_HeavenlyPrayer") |> should.be_false
+  list.contains(ids, "DA_Bard19_UniqueItem") |> should.be_false
+}

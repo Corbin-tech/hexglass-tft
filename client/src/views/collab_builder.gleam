@@ -75,6 +75,19 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
           html.span([attribute.class("num hg-muted")], [
             html.text(int.to_string(selected_count) <> " / 6 SELECTED"),
           ]),
+          case selected_count >= 6 {
+            True ->
+              html.span(
+                [
+                  attribute.class("num hg-muted"),
+                  attribute.attribute("data-test-id", "collab-pool-full-note"),
+                ],
+                [
+                  html.text("POOL FULL — DESELECT A CHAMPION TO ADD ANOTHER"),
+                ],
+              )
+            False -> element.none()
+          },
           case cfg.selected_ids {
             [] -> element.none()
             _ ->
@@ -189,6 +202,10 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
           html.input([
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "collab-search-input"),
+            attribute.attribute(
+              "aria-label",
+              "Filter collab champions by name or trait",
+            ),
             attribute.placeholder(
               "Filter Set 19 champions by name or trait (e.g. Ezreal, Syndra, Rock)...",
             ),
@@ -201,6 +218,7 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
               view_unit_toggle(
                 u,
                 list.contains(cfg.selected_ids, u.unit_id),
+                selected_count >= 6,
                 cfg.on_toggle_unit,
               )
             }),
@@ -319,6 +337,13 @@ fn view_compact_summary_card(
               True -> "hg-tab hg-tab--active"
               False -> "hg-tab"
             }),
+            attribute.attribute(
+              "aria-pressed",
+              case cfg.sona_producer_trait == "" {
+                True -> "true"
+                False -> "false"
+              },
+            ),
             attribute.attribute("data-test-id", "sona-trait-auto"),
             event.on_click(cfg.on_select_sona_trait("")),
           ],
@@ -331,6 +356,10 @@ fn view_compact_summary_card(
               attribute.class(case active {
                 True -> "hg-tab hg-tab--active"
                 False -> "hg-tab"
+              }),
+              attribute.attribute("aria-pressed", case active {
+                True -> "true"
+                False -> "false"
               }),
               attribute.attribute(
                 "data-test-id",
@@ -389,6 +418,7 @@ fn view_augment_tip(tip: CollabAugmentTip) -> Element(msg) {
 fn view_unit_toggle(
   u: CollabCandidate,
   selected: Bool,
+  at_cap: Bool,
   on_toggle: fn(String) -> msg,
 ) -> Element(msg) {
   let cls = case selected {
@@ -399,10 +429,24 @@ fn view_unit_toggle(
     [
       attribute.class(cls),
       attribute.attribute("data-test-id", "collab-pick-" <> u.unit_id),
+      attribute.attribute("aria-pressed", case selected {
+        True -> "true"
+        False -> "false"
+      }),
+      // At the 6-selection cap the remaining chips are disabled; the update
+      // handler guards the state regardless (audit R4-1).
+      attribute.disabled(case selected {
+        True -> False
+        False -> at_cap
+      }),
       event.on_click(on_toggle(u.unit_id)),
     ],
     [
-      icons.unit_portrait(u.name, "", u.cost, 1),
+      // Decorative beside the adjacent name text: hide the portrait (its alt
+      // repeats the name) from the accessibility tree (audit R4-6).
+      html.span([attribute.attribute("aria-hidden", "true")], [
+        icons.unit_portrait(u.name, "", u.cost, 1),
+      ]),
       html.div([attribute.class("hg-collab-chip-meta")], [
         html.span([attribute.class("hg-comp-name")], [html.text(u.name)]),
         html.span([attribute.class("hg-muted")], [

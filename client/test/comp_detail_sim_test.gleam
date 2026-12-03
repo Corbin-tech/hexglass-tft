@@ -27,6 +27,9 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
       traits: [CompTrait("TFT19_Jazz", "Jazz", "", 4)],
       units: [
         CompUnit(
+          star_target: 0,
+          is_tank: False,
+          role: "",
           unit_id: "TFT19_Smeech",
           display_name: "Smeech",
           icon_path: "",
@@ -66,6 +69,7 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
         ),
       ],
       utility_holder: "Bard",
+      thiefs_gloves: None,
       force_conditions: ["HP / ECON-GATED"],
     )
 
@@ -97,19 +101,22 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "comp-detail-view") |> should.be_true
-  string.contains(html, "Fast 9") |> should.be_true
+  // The badge shows the data-driven plan; the authored tempo stays.
+  string.contains(html, "comp-detail-archetype") |> should.be_true
   string.contains(html, "Push 9 @ 5-1 (70g+)") |> should.be_true
   string.contains(html, "HOLDER: Ezreal") |> should.be_true
   string.contains(html, "Recurve Bow") |> should.be_true
-  string.contains(html, "TFT_Item_RecurveBow.png") |> should.be_true
+  string.contains(html, "DA_Component_RecurveBow.png") |> should.be_true
   string.contains(html, "comp-detail-tank-bis") |> should.be_true
-  string.contains(html, "TFT_Item_WarmogsArmor.png") |> should.be_true
+  string.contains(html, "DA_WarmogsArmor.png") |> should.be_true
   string.contains(html, "comp-detail-utility-bis") |> should.be_true
   string.contains(html, "BEST HOLDER: Bard") |> should.be_true
   string.contains(html, "SET 19 UNLOCK CALLOUTS") |> should.be_true
   string.contains(html, "comp-detail-enrichment") |> should.be_true
   string.contains(html, "ITEM-HOLDER CHAINS") |> should.be_true
   string.contains(html, "MAX-CAP") |> should.be_true
+  // A loaded (measured) guide never carries the provisional marker.
+  string.contains(html, "PROVISIONAL") |> should.be_false
 
   let back = sim |> simulate.message(app_model.CloseCompGuide)
   simulate.model(back).selected_comp |> should.equal(None)
@@ -132,6 +139,9 @@ fn meta_comp() -> MetaComp {
     traits: [CompTrait("TFT19_Jazz", "Jazz", "", 4)],
     units: [
       CompUnit(
+        star_target: 0,
+        is_tank: False,
+        role: "",
         unit_id: "TFT19_Smeech",
         display_name: "Smeech",
         icon_path: "",
@@ -141,6 +151,9 @@ fn meta_comp() -> MetaComp {
         bis_items: [],
       ),
       CompUnit(
+        star_target: 0,
+        is_tank: False,
+        role: "",
         unit_id: "TFT19_Vi",
         display_name: "Vi",
         icon_path: "",
@@ -153,6 +166,7 @@ fn meta_comp() -> MetaComp {
     tank_bis: [],
     utility_items: [],
     utility_holder: "Bard",
+    thiefs_gloves: None,
     force_conditions: [],
   )
 }
@@ -296,7 +310,71 @@ pub fn comp_detail_positioning_template_provenance_test() {
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "TEMPLATE") |> should.be_true
-  // Empty template variants still render the full 28-cell grid.
-  string.contains(html, "pos-cell-0-0") |> should.be_true
-  string.contains(html, "pos-cell-3-6") |> should.be_true
+  // Empty template variants never render a silently all-empty 28-cell grid:
+  // the honest empty-state note takes the board's place.
+  string.contains(html, "pos-empty-note") |> should.be_true
+  string.contains(html, "No positioning telemetry recorded") |> should.be_true
+  string.contains(html, "pos-cell-0-0") |> should.be_false
+}
+
+/// Until /api/comps/guide resolves, the local fallback guide's cards carry a
+/// visible PROVISIONAL marker so invented defaults are never mistaken for
+/// measured telemetry; the loaded guide clears it.
+pub fn fallback_guide_cards_are_marked_provisional_test() {
+  let comp = meta_comp()
+  let pending =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(CompsResponse(12, [comp]))))
+    |> simulate.message(app_model.OpenCompGuide(comp))
+    |> simulate.view
+    |> element.to_string
+  // Fallback content still renders (zero blank flash)...
+  string.contains(pending, "Strongest 2* Frontline") |> should.be_true
+  // ...but every guide-derived card is visibly flagged as provisional.
+  string.contains(pending, "guide-provisional-starting-board")
+  |> should.be_true
+  string.contains(pending, "guide-provisional-item-priority")
+  |> should.be_true
+  string.contains(pending, "guide-provisional-openers") |> should.be_true
+}
+
+// Comp guide: the game plan card lists upgrade targets from star targets.
+pub fn game_plan_card_lists_upgrade_targets_test() {
+  let comp = meta_comp()
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(CompsResponse(12, [comp]))))
+    |> simulate.message(app_model.OpenCompGuide(comp))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "comp-game-plan") |> should.be_true
+  string.contains(html, "UPGRADE TARGETS") |> should.be_true
+  string.contains(html, "LEVELING") |> should.be_true
+}
+
+// Comp guide: Thief's Gloves gets its own verdict from the comp's games.
+pub fn thiefs_gloves_verdict_renders_test() {
+  let comp =
+    domain.MetaComp(
+      ..meta_comp(),
+      thiefs_gloves: Some(domain.ItemInsight(
+        item_id: "TFT_Item_ThiefsGloves",
+        holder_id: "TFT19_Ziggs",
+        holder_name: "Ziggs",
+        sample_size: 14,
+        avg_place: 3.4,
+        delta: -0.6,
+      )),
+    )
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(CompsResponse(12, [comp]))))
+    |> simulate.message(app_model.OpenCompGuide(comp))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "comp-detail-thiefs-gloves") |> should.be_true
+  string.contains(html, "good in this comp, best on Ziggs") |> should.be_true
 }

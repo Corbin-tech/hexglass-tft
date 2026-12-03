@@ -4,6 +4,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/collab_solver.{type CollabCandidate}
+import hexglass/comp_roles
 import hexglass/domain.{
   type BisItemStat, type CompTier, type CompUnit, type CompsResponse,
   type DataScope, type GameMode, type MetaComp, AllModes, DoubleUpMode,
@@ -129,6 +130,7 @@ fn patch_btn(
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(is_active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(patch)),
     ],
@@ -150,6 +152,7 @@ fn mode_btn(
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(mode == active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(mode)),
     ],
@@ -255,6 +258,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
             True -> "hg-tab hg-tab--active"
             False -> "hg-tab"
           }),
+          attribute.attribute("aria-pressed", bool_str(cfg.x_tier_only)),
           attribute.attribute("data-test-id", "tier-x"),
           event.on_click(cfg.on_select_x_tier),
         ],
@@ -266,6 +270,10 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
             True -> "hg-tab hg-tab--active"
             False -> "hg-tab"
           }),
+          attribute.attribute(
+            "aria-pressed",
+            bool_str(cfg.force_list_only && !cfg.x_tier_only),
+          ),
           attribute.attribute("data-test-id", "comps-force-list-btn"),
           event.on_click(cfg.on_toggle_force_list),
         ],
@@ -326,7 +334,8 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
           icons.tier_badge(comp.tier),
           html.div([attribute.class("hg-comp-title-block")], [
             html.div([attribute.class("hg-cond-title-line")], [
-              html.div([attribute.class("hg-comp-name")], [
+              // h2: each comp card is a peer section of the list view.
+              html.h2([attribute.class("hg-comp-name")], [
                 html.text(comp.name),
               ]),
               html.span(
@@ -384,6 +393,7 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
           html.button(
             [
               attribute.class("hg-tab"),
+              attribute.attribute("aria-pressed", bool_str(is_expanded)),
               attribute.attribute(
                 "data-test-id",
                 "comp-expand-" <> comp.comp_id,
@@ -440,46 +450,30 @@ fn resolve_set19_cost(unit: CompUnit) -> Int {
 }
 
 fn comp_archetype_label(comp: MetaComp) -> String {
-  let primary = case
-    list.find(comp.units, fn(u) {
-      string.lowercase(u.unit_id) == string.lowercase(comp.primary_carry_id)
-    })
-  {
-    Ok(u) -> Ok(u)
-    Error(_) -> list.find(comp.units, fn(u) { u.is_carry })
-  }
-  let carry_cost = case primary {
-    Ok(u) -> resolve_set19_cost(u)
-    Error(_) -> 4
-  }
-  case carry_cost {
-    1 -> "LVL 5 REROLL"
-    2 -> "LVL 6 REROLL"
-    3 -> "LVL 7 REROLL"
-    4 -> "FAST 8"
-    5 -> "FAST 9"
-    _ -> "FAST 10"
-  }
+  comp_roles.game_plan(comp.units, comp.primary_trait_id).level_label
 }
 
 fn view_comp_unit(unit: CompUnit) -> Element(msg) {
   let cost = resolve_set19_cost(unit)
-  let base_star = float.round(unit.avg_star)
-  let star_int = case unit.is_carry, cost {
-    True, c if c <= 3 -> int.max(3, base_star)
-    True, _ -> int.max(2, base_star)
-    False, _ -> base_star
-  }
+  // Only units the comp must upgrade get a star badge (comp_roles).
+  let star_int = unit.star_target
   let regular_bis = filter_regular_meta_items(unit.bis_items)
   let bis_pairs =
     list.map(regular_bis, fn(item) { #(item.display_name, item.icon_path) })
 
-  html.div([attribute.class("hg-comp-unit-col")], [
+  let role_class = case unit.role {
+    "" -> ""
+    role -> " hg-role--" <> role
+  }
+  html.div([attribute.class("hg-comp-unit-col" <> role_class)], [
     icons.unit_portrait(unit.display_name, unit.icon_path, cost, star_int),
-    case unit.is_carry && bis_pairs != [] {
+    // Carries and the main tank show their BiS strip; the role tag sits below
+    // the items so the colored top bar lines up with the item row edges.
+    case { unit.is_carry || unit.is_tank } && bis_pairs != [] {
       True -> icons.bis_item_strip(bis_pairs)
       False -> element.none()
     },
+    primitives.role_tag(unit.role),
   ])
 }
 
@@ -527,7 +521,12 @@ fn view_bis_drawer(comp: MetaComp) -> Element(msg) {
       html.div([attribute.class("hg-bis-group")], [
         html.div([attribute.class("hg-bis-header")], [
           html.span([attribute.class("num hg-section-label")], [
-            html.text(carry.display_name <> " · CARRY BIS (3)"),
+            html.text(
+              carry.display_name
+              <> " · CARRY BIS ("
+              <> int.to_string(list.length(items))
+              <> ")",
+            ),
           ]),
         ]),
         html.div(
@@ -608,21 +607,30 @@ fn view_bis_drawer(comp: MetaComp) -> Element(msg) {
 }
 
 fn view_bis_item_row(item: BisItemStat) -> Element(msg) {
-  html.div([attribute.class("hg-bis-row")], [
-    html.div([attribute.class("hg-bis-name")], [
-      icons.item_icon(item.display_name, item.icon_path),
-      html.span([], [html.text(item.display_name)]),
-    ]),
-    html.div([attribute.class("hg-bis-metrics")], [
-      html.span([attribute.class("num")], [
-        html.text(primitives.format_2dp(item.avg_place)),
+  html.div(
+    [
+      attribute.class(
+        "hg-bis-row " <> primitives.low_sample_row_class(item.sample_size),
+      ),
+    ],
+    [
+      html.div([attribute.class("hg-bis-name")], [
+        icons.item_icon(item.display_name, item.icon_path),
+        html.span([], [html.text(item.display_name)]),
       ]),
-      primitives.delta_badge(item.delta),
-      html.span([attribute.class("num hg-muted")], [
-        html.text("n=" <> int.to_string(item.sample_size)),
+      html.div([attribute.class("hg-bis-metrics")], [
+        html.span([attribute.class("num")], [
+          html.text(primitives.format_2dp(item.avg_place)),
+        ]),
+        primitives.delta_badge(item.delta),
+        html.span([attribute.class("num hg-muted")], [
+          html.text("n=" <> int.to_string(item.sample_size)),
+        ]),
+        // DESIGN_SYSTEM §6: crisp LOW badge beside n on sub-50-sample rows.
+        primitives.low_n_badge(item.sample_size),
       ]),
-    ]),
-  ])
+    ],
+  )
 }
 
 fn stat_pair(label: String, val: String) -> Element(msg) {
@@ -672,6 +680,7 @@ fn scope_btn(
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(scope == active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(scope)),
     ],
@@ -687,13 +696,15 @@ fn tier_filter_btn(
   test_id: String,
   on_select: fn(Option(CompTier)) -> msg,
 ) -> Element(msg) {
-  let cls = case !x_tier_only && target == active {
+  let is_active = !x_tier_only && target == active
+  let cls = case is_active {
     True -> "hg-tab hg-tab--active"
     False -> "hg-tab"
   }
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(is_active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(target)),
     ],
@@ -715,7 +726,7 @@ fn view_x_tier_section(cfg: CompsConfig(msg)) -> Element(msg) {
     ],
     [
       html.div([attribute.class("hg-xtier-head")], [
-        html.span([attribute.class("num hg-section-label")], [
+        html.h2([attribute.class("num hg-section-label")], [
           html.text("X-TIER · SET 19 PER-COST UNIT BIS BY DELTA"),
         ]),
         html.span([attribute.class("num hg-muted")], [
@@ -746,7 +757,7 @@ fn view_x_tier_cost_card(
       html.div([attribute.class("hg-xtier-card-head")], [
         html.div([attribute.class("hg-xtier-card-title")], [
           icons.grade_crest("X"),
-          html.span([attribute.class("num")], [html.text(title)]),
+          html.h3([attribute.class("num")], [html.text(title)]),
         ]),
         html.span([attribute.class("num hg-muted")], [
           html.text(int.to_string(list.length(units)) <> " UNITS"),
@@ -797,4 +808,11 @@ fn view_x_tier_unit_tile(
       ]),
     ],
   )
+}
+
+fn bool_str(b: Bool) -> String {
+  case b {
+    True -> "true"
+    False -> "false"
+  }
 }

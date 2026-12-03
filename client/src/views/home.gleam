@@ -1,6 +1,8 @@
+import api/client.{type CatalogMetadata}
 import gleam/float
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/domain.{
   type CompsResponse, type ExplorerResponse, type LeaderboardEntry,
@@ -26,11 +28,15 @@ pub type HomeConfig(msg) {
     active_patch: String,
     demo_data: Bool,
     loading: Bool,
+    leaderboard_loading: Bool,
+    leaderboard_error: Option(String),
+    catalog: CatalogMetadata,
     loaded_pivot: PivotDimension,
     response: ExplorerResponse,
     comps_response: CompsResponse,
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
+    on_retry_ladder: msg,
     on_open_comps: msg,
     on_open_explorer: msg,
     on_open_profile: msg,
@@ -91,11 +97,12 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
           html.span([attribute.class("hg-nav-divider")], []),
           html.button(
             [
-              attribute.class("hg-hero-link num"),
+              attribute.type_("button"),
+              attribute.class("hg-hero-link hg-tab--glyph num"),
               attribute.attribute("data-test-id", "home-cta-read-fundamentals"),
               event.on_click(cfg.on_open_fundamentals),
             ],
-            [html.text("FIELD MANUAL")],
+            [glyphs.icon(glyphs.GlyphFundamentals), html.text("FIELD MANUAL")],
           ),
         ]),
       ]),
@@ -122,7 +129,7 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
         ]),
         html.div([attribute.class("hg-hero-ctas")], [
           hero_cta(
-            "hg-hero-cta--primary",
+            "hg-hero-cta hg-hero-cta--primary",
             "browse-comps",
             "BROWSE COMPS",
             cfg.on_open_comps,
@@ -170,7 +177,7 @@ fn hero_cta(
 ) -> Element(msg) {
   html.button(
     [
-      attribute.class("hg-hero-cta " <> cls),
+      attribute.class(cls),
       attribute.attribute("data-test-id", "home-cta-" <> test_id),
       event.on_click(msg),
     ],
@@ -181,9 +188,11 @@ fn hero_cta(
 fn view_kpi_strip(cfg: HomeConfig(msg)) -> Element(msg) {
   let comps_indexed = list.length(cfg.comps_response.comps)
   let hydrating = cfg.loading && cfg.response.baseline_games == 0
+  let empty_cohort = cfg.response.baseline_games == 0
   html.section(
     [
       attribute.class("hg-kpi-strip"),
+      attribute.attribute("aria-label", "Telemetry summary metrics"),
       attribute.attribute("data-test-id", "home-kpi-strip"),
     ],
     case hydrating {
@@ -195,14 +204,14 @@ fn view_kpi_strip(cfg: HomeConfig(msg)) -> Element(msg) {
       ]
       False -> [
         kpi_tile("GAMES TRACKED", int.to_string(cfg.response.baseline_games)),
-        kpi_tile(
-          "BASELINE AVG PLACE",
-          primitives.format_2dp(cfg.response.baseline_avg_place),
-        ),
-        kpi_tile(
-          "BASELINE TOP 4",
-          primitives.format_2dp(cfg.response.baseline_top4_rate) <> "%",
-        ),
+        kpi_tile("BASELINE AVG PLACE", case empty_cohort {
+          True -> "—"
+          False -> primitives.format_2dp(cfg.response.baseline_avg_place)
+        }),
+        kpi_tile("BASELINE TOP 4", case empty_cohort {
+          True -> "—"
+          False -> primitives.format_2dp(cfg.response.baseline_top4_rate) <> "%"
+        }),
         kpi_tile("COMPS INDEXED", int.to_string(comps_indexed)),
       ]
     },
@@ -217,17 +226,29 @@ fn kpi_tile(label: String, value: String) -> Element(msg) {
 }
 
 fn view_home_grid(cfg: HomeConfig(msg)) -> Element(msg) {
-  html.section([attribute.class("hg-home-grid")], [
-    view_top_comps_card(cfg),
-    view_trending_card(cfg),
-  ])
+  html.section(
+    [
+      attribute.class("hg-home-grid"),
+      attribute.attribute("aria-label", "Top comps and telemetry trends"),
+    ],
+    [
+      view_top_comps_card(cfg),
+      view_trending_card(cfg),
+    ],
+  )
 }
 
 fn view_snapshot_grid(cfg: HomeConfig(msg)) -> Element(msg) {
-  html.section([attribute.class("hg-home-grid")], [
-    view_ladder_snapshot_card(cfg),
-    view_news_snapshot_card(cfg),
-  ])
+  html.section(
+    [
+      attribute.class("hg-home-grid"),
+      attribute.attribute("aria-label", "Ladder and patch notes snapshots"),
+    ],
+    [
+      view_ladder_snapshot_card(cfg),
+      view_news_snapshot_card(cfg),
+    ],
+  )
 }
 
 fn view_top_comps_card(cfg: HomeConfig(msg)) -> Element(msg) {
@@ -240,7 +261,7 @@ fn view_top_comps_card(cfg: HomeConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-home-card-head")], [
         glyphs.icon(glyphs.GlyphComps),
-        html.span([attribute.class("hg-home-card-title")], [
+        html.h2([attribute.class("hg-home-card-title")], [
           html.text("TOP COMPS · PATCH " <> cfg.active_patch),
         ]),
         html.button(
@@ -337,7 +358,7 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-home-card-head")], [
         glyphs.icon(glyphs.GlyphExplorer),
-        html.span([attribute.class("hg-home-card-title")], [
+        html.h2([attribute.class("hg-home-card-title")], [
           html.text("TOP TRENDS · LARGEST DELTAS"),
         ]),
         html.button(
@@ -357,10 +378,19 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(row) {
+              let unit_cost = case
+                list.find(cfg.catalog.units, fn(u) {
+                  string.lowercase(u.api_name)
+                  == string.lowercase(row.entity_id)
+                })
+              {
+                Ok(u) -> u.cost
+                Error(_) -> 0
+              }
               let thumb = case cfg.loaded_pivot {
                 ByUnit ->
                   html.span([attribute.class("hg-home-unit-thumb")], [
-                    icons.unit_portrait(row.display_name, "", 3, 1),
+                    icons.unit_portrait(row.display_name, "", unit_cost, 1),
                   ])
                 ByItem -> icons.item_icon(row.display_name, "")
                 _ -> element.none()
@@ -406,7 +436,7 @@ fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-home-card-head")], [
         glyphs.icon(glyphs.GlyphLadder),
-        html.span([attribute.class("hg-home-card-title")], [
+        html.h2([attribute.class("hg-home-card-title")], [
           html.text("CHALLENGER LADDER · TOP 3"),
         ]),
         html.button(
@@ -417,12 +447,27 @@ fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
           [html.text("VIEW LADDER")],
         ),
       ]),
-      case leaders {
-        [] ->
+      case cfg.leaderboard_error, cfg.leaderboard_loading, leaders {
+        Some(err), _, [] -> primitives.error_strip(err, cfg.on_retry_ladder)
+        None, True, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("Loading regional Challenger standings..."),
           ])
-        rows ->
+        None, False, [] ->
+          html.p(
+            [
+              attribute.class("hg-home-empty"),
+              attribute.attribute("data-test-id", "home-ladder-empty"),
+            ],
+            [
+              html.text(
+                "No Challenger standings yet for "
+                <> cfg.leaderboard_response.region
+                <> ".",
+              ),
+            ],
+          )
+        _, _, rows ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(e) { home_ladder_row(e, cfg.on_open_player) }),
@@ -486,7 +531,7 @@ fn view_news_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-home-card-head")], [
         glyphs.icon(glyphs.GlyphNews),
-        html.span([attribute.class("hg-home-card-title")], [
+        html.h2([attribute.class("hg-home-card-title")], [
           html.text("PATCH & META NOTES · SET 19"),
         ]),
         html.button(

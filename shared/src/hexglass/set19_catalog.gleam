@@ -284,7 +284,28 @@ pub fn special_items() -> List(Set19Item) {
     Set19Item("TFT_Item_Chalice", "Chalice of Power", RegularItem),
     Set19Item("TFT_Item_RanduinsOmen", "Randuin's Omen", RegularItem),
     Set19Item("TFT_Item_ZekesHerald", "Zeke's Herald", RegularItem),
+    Set19Item("TFT_Item_ZZRotPortal", "Zz'Rot Portal", RegularItem),
   ]
+}
+
+/// Internal Riot placeholders, trait-only quest/scroll tokens, and consumables
+/// that should never surface as equippable items in the Explorer ITEMS table.
+pub fn is_excluded_item(item_id: String) -> Bool {
+  let lower = string.lowercase(string.trim(item_id))
+  string.contains(lower, "changeme")
+  || string.contains(lower, "dangerousitem")
+  || string.contains(lower, "heavenlyprayer")
+  || string.contains(lower, "uniqueitem")
+  || string.contains(lower, "prismaticquestitem")
+  || string.contains(lower, "heavenscale19_")
+  || string.contains(lower, "bard19_")
+  || string.contains(lower, "consumable")
+  || string.contains(lower, "greaterencore")
+  || string.contains(lower, "lesserencore")
+  || string.contains(lower, "luckyitemchest")
+  || string.contains(lower, "masterworkupgrade")
+  || string.contains(lower, "reforger")
+  || string.contains(lower, "scissorsalvager")
 }
 
 pub fn all_set19_items() -> List(Set19Item) {
@@ -449,6 +470,96 @@ pub fn all_set19_trait_names() -> List(String) {
     "Frontman", "Hitmaker", "Juggernaut", "Manager", "Prodigy", "Renegade",
     "Slayer", "Swiftstriker", "Trickshot",
   ]
+}
+
+/// What an item does for its holder, for role detection: damage builds
+/// (AD / AP) mark carries, defensive builds mark tanks. Flex items (Titan's,
+/// Gunblade, Hand of Justice, Guinsoo's, Sterak's, Quicksilver, Edge of
+/// Night) count half towards damage.
+pub type ItemKind {
+  AdItem
+  ApItem
+  DefenseItem
+  FlexItem
+  OtherItem
+}
+
+pub fn item_kind(api_name: String) -> ItemKind {
+  case api_name {
+    "TFT_Item_InfinityEdge"
+    | "TFT_Item_LastWhisper"
+    | "TFT_Item_Bloodthirster"
+    | "TFT_Item_Deathblade"
+    | "TFT_Item_PowerGauntlet"
+    | "TFT_Item_RunaansHurricane" -> AdItem
+    "TFT_Item_JeweledGauntlet"
+    | "TFT_Item_RabadonsDeathcap"
+    | "TFT_Item_Leviathan"
+    | "TFT_Item_ArchangelsStaff"
+    | "TFT_Item_BlueBuff"
+    | "TFT_Item_Morellonomicon"
+    | "TFT_Item_StatikkShiv"
+    | "TFT_Item_AdaptiveHelm" -> ApItem
+    "TFT_Item_WarmogsArmor"
+    | "TFT_Item_GargoyleStoneplate"
+    | "TFT_Item_BrambleVest"
+    | "TFT_Item_DragonsClaw"
+    | "TFT_Item_Redemption"
+    | "TFT_Item_FrozenHeart"
+    | "TFT_Item_RedBuff"
+    | "TFT_Item_SpectralGauntlet"
+    | "TFT_Item_NightHarvester"
+    | "TFT_Item_Crownguard"
+    | "TFT_Item_IonicSpark" -> DefenseItem
+    "TFT_Item_TitansResolve"
+    | "TFT_Item_HextechGunblade"
+    | "TFT_Item_UnstableConcoction"
+    | "TFT_Item_GuinsoosRageblade"
+    | "TFT_Item_SteraksGage"
+    | "TFT_Item_Quicksilver"
+    | "TFT_Item_GuardianAngel"
+    | // Hybrid damage items: Shojin, Giant Slayer and Red Buff serve AD and AP
+      // carries alike, so they do not decide the carry's damage type.
+      "TFT_Item_SpearOfShojin"
+    | "TFT_Item_MadredsBloodrazor"
+    | "TFT_Item_RapidFireCannon" -> FlexItem
+    _ -> OtherItem
+  }
+}
+
+/// In-game display name for an internal trait ID (`TFT19_RnB` -> `R&B`,
+/// `TFT19_IonicSpark` -> `Ionic Spark`). Unknown IDs fall back to the ID
+/// without its `TFT19_` prefix.
+pub fn trait_display_name(trait_id: String) -> String {
+  let base = string.replace(trait_id, "TFT19_", "")
+  let key = alnum_lower(base)
+  case
+    list.find(all_set19_trait_names(), fn(name) {
+      alnum_lower(name) == key || { name == "R&B" && key == "rnb" }
+    })
+  {
+    Ok(name) -> name
+    Error(_) -> base
+  }
+}
+
+/// Unit-unique traits (one champion each, such as `TFT19_Garen_UniqueTrait`
+/// or Seraphine's form traits). Comp cards hide them.
+pub fn is_unique_trait(trait_id: String) -> Bool {
+  string.contains(trait_id, "Unique")
+  || string.contains(trait_id, "Superstar")
+  || string.contains(trait_id, "RisingStar")
+  || string.contains(trait_id, "IndieTrait")
+}
+
+fn alnum_lower(raw: String) -> String {
+  raw
+  |> string.lowercase
+  |> string.to_graphemes
+  |> list.filter(fn(c) {
+    string.contains("abcdefghijklmnopqrstuvwxyz0123456789", c)
+  })
+  |> string.concat
 }
 
 pub fn trait_breakpoints_label(trait_name: String) -> String {

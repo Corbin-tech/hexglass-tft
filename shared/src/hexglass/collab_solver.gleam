@@ -223,13 +223,16 @@ pub fn sona_capstone() -> CollabCandidate {
   ])
 }
 
-/// Verified TFT Set 19: Prismatic Tour trait breakpoints.
+/// TFT Set 19 trait breakpoints, checked against 70 live ranked matches
+/// (`num_units` vs `tier_current`, with `tier_total` giving the tier count).
+/// K/DA counts star levels: 6 tiers seen at 3/5/7/10/13/15, and the 7th
+/// (above 20) is 21 per the MetaTFT augment text. Collab has 2 tiers.
 pub fn trait_breakpoints(trait_name: String) -> List(Int) {
   case trait_name {
-    "Collab" -> [3, 5, 7]
+    "Collab" -> [3, 5]
     "Heartsteel" -> [1, 3, 5, 7]
     "True Damage" -> [3, 5]
-    "K/DA" -> [3, 5, 7, 10]
+    "K/DA" -> [3, 5, 7, 10, 13, 15, 21]
     "Pentakill" -> [3, 5, 7]
     "Ionic Spark" -> [3, 5, 7, 10]
     "Rock" -> [3, 4, 5, 7]

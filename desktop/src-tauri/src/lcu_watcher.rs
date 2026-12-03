@@ -12,8 +12,32 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 pub const POLL_INTERVAL: Duration = Duration::from_secs(5);
-pub const RECONCILE_URL: &str = "http://127.0.0.1:4180/api/reconcile/latest";
+pub const DEFAULT_API_PORT: u16 = 4180;
+pub const LOOPBACK_HOST: &str = "127.0.0.1";
 pub const WINDOWS_DEFAULT_LOCKFILE_PATH: &str = r"C:\Riot Games\League of Legends\lockfile";
+
+/// UX-3: resolve the configured local Hexglass API port from `HEXGLASS_PORT`.
+pub fn api_port() -> u16 {
+    std::env::var("HEXGLASS_PORT")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<u16>().ok())
+        .filter(|&p| p > 0)
+        .unwrap_or(DEFAULT_API_PORT)
+}
+
+/// UX-3: loopback origin for the configured local Hexglass API port.
+pub fn api_origin(port: u16) -> String {
+    format!("http://{}:{}", LOOPBACK_HOST, port)
+}
+
+/// UX-3: derive the local Hexglass API reconcile URL from `HEXGLASS_PORT`.
+pub fn reconcile_url_for_port(port: u16) -> String {
+    format!("{}/api/reconcile/latest", api_origin(port))
+}
+
+pub fn reconcile_url() -> String {
+    reconcile_url_for_port(api_port())
+}
 
 /// Where to look for the lockfile. `HEXGLASS_LOCKFILE` overrides the
 /// platform default (for custom install folders).
@@ -61,21 +85,24 @@ fn read_lockfile(candidates: &[PathBuf]) -> Option<Lockfile> {
         .and_then(|contents| parse_lockfile(&contents))
 }
 
-fn fetch_phase(client: &reqwest::blocking::Client, lockfile: &Lockfile) -> GameflowPhase {
+fn fetch_phase(client: &reqwest::blocking::Client, lockfile: &Lockfile) -> Option<GameflowPhase> {
     client
         .get(gameflow_url(lockfile))
         .basic_auth("riot", Some(&lockfile.auth_token))
         .send()
         .and_then(|resp| resp.text())
+        .ok()
         .map(|body| GameflowPhase::from_lcu_str(&body))
-        .unwrap_or(GameflowPhase::None)
 }
 
-fn reconcile_with_retry(api: reqwest::blocking::Client) {
+fn reconcile_with_retry(api: reqwest::blocking::Client, url: String, api_token: Option<String>) {
     for delay in reconcile_retry_delays() {
         std::thread::sleep(delay);
-        let reconciled = api
-            .post(RECONCILE_URL)
+        let mut req = api.post(&url);
+        if let Some(ref token) = api_token {
+            req = req.bearer_auth(token);
+        }
+        let reconciled = req
             .send()
             .and_then(|resp| resp.text())
             .ok()
@@ -84,39 +111,73 @@ fn reconcile_with_retry(api: reqwest::blocking::Client) {
             return;
         }
     }
+    eprintln!(
+        "[hexglass][lcu_watcher] reconcile retries exhausted without matching new match at {}",
+        url
+    );
+}
+
+fn build_lcu_client() -> Result<reqwest::blocking::Client, reqwest::Error> {
+    // Restrict the LCU client strictly to loopback: no system proxy and no
+    // HTTP redirects (prevents forwarding the LCU basic_auth token off-host).
+    let mut builder = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(3));
+
+    // Prefer pinning Riot's root CA PEM if `HEXGLASS_LCU_CA_CERT` is provided;
+    // otherwise fall back to accepting the loopback LCU self-signed cert.
+    if let Ok(ca_path) = std::env::var("HEXGLASS_LCU_CA_CERT") {
+        if let Ok(pem) = std::fs::read(ca_path.trim()) {
+            if let Ok(cert) = reqwest::Certificate::from_pem(&pem) {
+                return builder.add_root_certificate(cert).build();
+            }
+        }
+    }
+    builder = builder.danger_accept_invalid_certs(true);
+    builder.build()
 }
 
 /// Starts the watcher on its own thread. Without a lockfile (client not
 /// running) it only re-checks the file every `POLL_INTERVAL`.
 pub fn spawn() {
     std::thread::spawn(|| {
-        // The LCU serves HTTPS with a self-signed certificate on loopback, so
-        // this client accepts it. It only ever connects to 127.0.0.1.
-        let lcu = match reqwest::blocking::Client::builder()
-            .danger_accept_invalid_certs(true)
-            .timeout(Duration::from_secs(3))
-            .build()
-        {
+        let lcu = match build_lcu_client() {
             Ok(client) => client,
-            Err(_) => return,
+            Err(err) => {
+                eprintln!("[hexglass][lcu_watcher] failed to build LCU HTTP client: {}", err);
+                return;
+            }
         };
         let api = match reqwest::blocking::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(20))
             .build()
         {
             Ok(client) => client,
-            Err(_) => return,
+            Err(err) => {
+                eprintln!("[hexglass][lcu_watcher] failed to build API HTTP client: {}", err);
+                return;
+            }
         };
         let candidates = lockfile_candidates(std::env::var("HEXGLASS_LOCKFILE").ok());
+        let api_token = std::env::var("HEXGLASS_API_TOKEN")
+            .ok()
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        let url = reconcile_url();
         let mut tracker = PhaseTracker::new();
         loop {
-            let phase = match read_lockfile(&candidates) {
+            let poll = match read_lockfile(&candidates) {
                 Some(lockfile) => fetch_phase(&lcu, &lockfile),
-                None => GameflowPhase::None,
+                None => None,
             };
-            if tracker.observe(phase) {
+            if tracker.observe_poll(poll) {
                 let api = api.clone();
-                std::thread::spawn(move || reconcile_with_retry(api));
+                let url = url.clone();
+                let token = api_token.clone();
+                std::thread::spawn(move || reconcile_with_retry(api, url, token));
             }
             std::thread::sleep(POLL_INTERVAL);
         }
@@ -169,5 +230,22 @@ mod tests {
         assert!(!t.observe(GameflowPhase::EndOfGame));
         assert!(!t.observe(GameflowPhase::Lobby));
         assert!(!t.observe(GameflowPhase::EndOfGame));
+    }
+
+    #[test]
+    fn transient_poll_failure_does_not_reset_in_progress() {
+        let mut t = PhaseTracker::new();
+        assert!(!t.observe_poll(Some(GameflowPhase::InProgress)));
+        // One or two transient poll errors (None) keep saw_in_progress intact.
+        assert!(!t.observe_poll(None));
+        assert!(!t.observe_poll(None));
+        assert!(t.observe_poll(Some(GameflowPhase::WaitingForStats)));
+    }
+
+    #[test]
+    fn reconcile_url_uses_configured_port() {
+        let url = reconcile_url_for_port(5190);
+        assert!(url.ends_with(":5190/api/reconcile/latest"));
+        assert!(url.contains(LOOPBACK_HOST));
     }
 }

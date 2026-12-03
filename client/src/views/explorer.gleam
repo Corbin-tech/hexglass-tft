@@ -40,7 +40,14 @@ pub type ViewConfig(msg) {
     bookmark_label_input: String,
     bookmark_follow_live: Bool,
     loading: Bool,
+    /// True once a response has been received this session: re-queries then
+    /// keep the prior table/empty state on screen instead of flashing the
+    /// boot-time "QUERYING" mascot while the fetch is in flight.
+    has_prior_response: Bool,
     error: Option(String),
+    dsl_error: Option(String),
+    share_error: Option(String),
+    on_retry: msg,
     on_command_input: fn(String) -> msg,
     on_command_keydown: fn(String) -> msg,
     on_submit_filters: msg,
@@ -259,23 +266,22 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           ),
         ],
       ),
-      case cfg.error {
-        Some(err) ->
-          html.span(
-            [attribute.class("num hg-status-pill hg-status-pill--err")],
-            [html.text(err)],
-          )
-        None -> element.none()
-      },
     ]),
+    case cfg.error {
+      Some(err) -> primitives.error_strip(err, cfg.on_retry)
+      None -> element.none()
+    },
     html.div(
       [
         attribute.class("hg-kpi-grid"),
         attribute.attribute("data-test-id", "explorer-kpi-strip"),
       ],
-      case cfg.loading && resp.baseline_games == 0 {
+      case resp.baseline_games == 0 {
         True -> [
-          kpi_tile("COHORT GAMES", "—"),
+          kpi_tile("COHORT GAMES", case cfg.loading && !cfg.has_prior_response {
+            True -> "—"
+            False -> "0"
+          }),
           kpi_tile("BASELINE AVG", "—"),
           kpi_tile("TOP 4 RATE", "—"),
           kpi_tile("WIN RATE", "—"),
@@ -563,6 +569,19 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           )
       },
     ]),
+    case cfg.dsl_error {
+      Some(msg) ->
+        html.div([attribute.class("hg-pill-row")], [
+          html.span(
+            [
+              attribute.class("num hg-status-pill hg-status-pill--err"),
+              attribute.attribute("data-test-id", "dsl-error-pill"),
+            ],
+            [html.text(msg)],
+          ),
+        ])
+      None -> element.none()
+    },
     case cfg.picker_open {
       True ->
         filter_picker.view(filter_picker.PickerConfig(
@@ -1040,60 +1059,20 @@ fn view_unit_intel_card(cfg: ViewConfig(msg)) -> Element(msg) {
 
 fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
   case cfg.loading, cfg.response.rows {
+    // Screen-flash fix: a re-query (RANK / MIN / pivot switch) from an empty
+    // prior cohort keeps the previous honest empty state on screen; only the
+    // initial boot (no response yet) shows the full QUERYING mascot.
     True, [] ->
-      primitives.lumen_empty_state(
-        LumenFocused,
-        "QUERYING SET 19 LEDGER",
-        "Computing Bayesian placement deltas and cohort statistics...",
-      )
-    False, [] ->
-      case cfg.query.scope == PublicRiotApi && cfg.query.pivot == ByAugment {
-        True ->
-          html.div([attribute.class("hg-empty-action-wrap")], [
-            primitives.lumen_empty_state(
-              LumenObservant,
-              "PUBLIC AUGMENT STATS RESTRICTED (RIOT TOS)",
-              "Per Riot policy, augment stats are only available in Local Personal or Group scopes.",
-            ),
-            html.div([attribute.class("hg-scope-group")], [
-              html.button(
-                [
-                  attribute.class("hg-tab hg-tab--active"),
-                  attribute.attribute("data-test-id", "empty-switch-units"),
-                  event.on_click(cfg.on_select_pivot(ByUnit)),
-                ],
-                [html.text("VIEW PUBLIC UNITS")],
-              ),
-              html.button(
-                [
-                  attribute.class("hg-tab"),
-                  attribute.attribute("data-test-id", "empty-switch-local"),
-                  event.on_click(cfg.on_select_scope(LocalPersonal)),
-                ],
-                [html.text("SWITCH TO LOCAL PERSONAL")],
-              ),
-            ]),
-          ])
+      case cfg.has_prior_response {
+        True -> view_empty_cohort(cfg)
         False ->
-          html.div([attribute.class("hg-empty-action-wrap")], [
-            primitives.lumen_empty_state(
-              LumenSleeping,
-              "NO MATCHING COHORT ROWS",
-              "Try lowering Min Sample (n>=1), switching pivot, or clearing active filters.",
-            ),
-            case cfg.query.filters {
-              [] -> element.none()
-              _ ->
-                html.button(
-                  [
-                    attribute.class("hg-tab hg-tab--active"),
-                    event.on_click(cfg.on_clear_filters),
-                  ],
-                  [html.text("RESET FILTERS")],
-                )
-            },
-          ])
+          primitives.lumen_empty_state(
+            LumenFocused,
+            "QUERYING SET 19 LEDGER",
+            "Computing Bayesian placement deltas and cohort statistics...",
+          )
       }
+    False, [] -> view_empty_cohort(cfg)
     _, raw_rows -> {
       let rows =
         apply_sub_filter(
@@ -1167,6 +1146,60 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
           ])
       }
     }
+  }
+}
+
+/// Honest zero-cohort states: the Riot-TOS restricted notice for public
+/// augment stats, or the no-matching-rows guide with RESET FILTERS. Rendered
+/// both when the loaded cohort is empty and while a re-query is in flight so
+/// the workspace never flashes to a boot-time loading screen mid-session.
+fn view_empty_cohort(cfg: ViewConfig(msg)) -> Element(msg) {
+  case cfg.query.scope == PublicRiotApi && cfg.query.pivot == ByAugment {
+    True ->
+      html.div([attribute.class("hg-empty-action-wrap")], [
+        primitives.lumen_empty_state(
+          LumenObservant,
+          "PUBLIC AUGMENT STATS RESTRICTED (RIOT TOS)",
+          "Per Riot policy, augment stats are only available in Local Personal or Group scopes.",
+        ),
+        html.div([attribute.class("hg-scope-group")], [
+          html.button(
+            [
+              attribute.class("hg-tab hg-tab--active"),
+              attribute.attribute("data-test-id", "empty-switch-units"),
+              event.on_click(cfg.on_select_pivot(ByUnit)),
+            ],
+            [html.text("VIEW PUBLIC UNITS")],
+          ),
+          html.button(
+            [
+              attribute.class("hg-tab"),
+              attribute.attribute("data-test-id", "empty-switch-local"),
+              event.on_click(cfg.on_select_scope(LocalPersonal)),
+            ],
+            [html.text("SWITCH TO LOCAL PERSONAL")],
+          ),
+        ]),
+      ])
+    False ->
+      html.div([attribute.class("hg-empty-action-wrap")], [
+        primitives.lumen_empty_state(
+          LumenSleeping,
+          "NO MATCHING COHORT ROWS",
+          "Try lowering Min Sample (n>=1), switching pivot, or clearing active filters.",
+        ),
+        case cfg.query.filters {
+          [] -> element.none()
+          _ ->
+            html.button(
+              [
+                attribute.class("hg-tab hg-tab--active"),
+                event.on_click(cfg.on_clear_filters),
+              ],
+              [html.text("RESET FILTERS")],
+            )
+        },
+      ])
   }
 }
 
@@ -1538,8 +1571,14 @@ fn find_unit_bis_items(
 }
 
 fn view_trends_strip(cfg: ViewConfig(msg)) -> Element(msg) {
-  let observed_rows =
-    list.filter(cfg.response.rows, fn(r) { r.sample_size > 0 })
+  let sub_rows =
+    apply_sub_filter(
+      cfg.loaded_pivot,
+      cfg.sub_filter,
+      cfg.response.rows,
+      cfg.catalog,
+    )
+  let observed_rows = list.filter(sub_rows, fn(r) { r.sample_size >= 5 })
   case cfg.show_trends, observed_rows {
     False, _ | _, [] -> element.none()
     True, rows -> {
@@ -1659,6 +1698,17 @@ fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
           ),
         ],
       ),
+      case cfg.share_error {
+        Some(err) ->
+          html.span(
+            [
+              attribute.class("num hg-status-pill hg-status-pill--err"),
+              attribute.attribute("data-test-id", "share-code-error"),
+            ],
+            [html.text(err)],
+          )
+        None -> element.none()
+      },
     ],
   )
 }

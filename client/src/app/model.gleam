@@ -54,6 +54,14 @@ pub type Model {
     explorer_region: String,
     explorer_show_trends: Bool,
     explorer_share_input: String,
+    explorer_dsl_error: Option(String),
+    explorer_share_error: Option(String),
+    explorer_request_seq: Int,
+    /// True once any explorer response has been received this session. A
+    /// re-query (RANK / MIN / pivot switch...) then keeps the prior table or
+    /// empty state on screen while loading instead of flashing the boot-time
+    /// "QUERYING SET 19 LEDGER" mascot.
+    explorer_has_response: Bool,
     response: ExplorerResponse,
     catalog: CatalogMetadata,
     picker_open: Bool,
@@ -82,6 +90,8 @@ pub type Model {
     leaderboard_sort: LeaderboardSort,
     leaderboard_queue: LeaderboardQueue,
     leaderboard_visible_count: Int,
+    leaderboard_loading: Bool,
+    leaderboard_error: Option(String),
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
     augment_tiers: AugmentTiersResponse,
@@ -103,6 +113,8 @@ pub type Model {
     hud_opacity: HudOpacity,
     hud_modules: HudModules,
     hud_explorer_open: Bool,
+    hud_restore_drawer_click_through: Bool,
+    hud_chrome_open: Bool,
     ocr_opt_in: Bool,
     augment_popup_open: Bool,
     augment_popup_offers: List(String),
@@ -120,6 +132,8 @@ pub type Model {
     session_id: String,
     session_picks: List(StagedAugmentPick),
     fundamentals_section: Option(String),
+    fundamentals_mode: String,
+    fundamentals_query: String,
     active_patch: String,
     demo_data: Bool,
     local_profile_name: Option(String),
@@ -138,6 +152,8 @@ pub type Msg {
   SelectViewMode(ViewMode)
   SelectFundamentalsSection(Option(String))
   OpenFundamentalsSection(String)
+  SelectFundamentalsMode(String)
+  FundamentalsQueryChanged(String)
   SelectGameMode(domain.GameMode)
   RouteHashChanged(String)
   ToggleClickThrough
@@ -156,6 +172,15 @@ pub type Msg {
   ToggleExplorerTrends
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
+  RetryExplorer
+  ExplorerLoadedWithSeq(Int, Result(ExplorerResponse, rsvp.Error))
+  LeaderboardLoadedForRegion(String, Result(LeaderboardResponse, rsvp.Error))
+  TauriOverlayConfig(Int, Bool, Bool)
+  TauriClickThroughSynced(Bool)
+  TauriOcrSynced(Bool)
+  TauriOcrPrefill
+  TauriCollabPrefill
+  ToggleHudChrome
   SelectScope(DataScope)
   SelectRankFloor(RankTier)
   SelectMinSample(Int)

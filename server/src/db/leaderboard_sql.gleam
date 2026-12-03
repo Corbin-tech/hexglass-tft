@@ -12,6 +12,7 @@ import gleam/dynamic/decode
 import gleam/int
 import gleam/json
 import gleam/list
+import gleam/order
 import gleam/result
 import gleam/string
 import hexglass/domain.{
@@ -66,7 +67,12 @@ pub fn list_leaderboard(
       let ranked =
         snapshots
         |> list.flat_map(fn(s) { result.unwrap(s, []) })
-        |> list.sort(fn(a, b) { int.compare(b.1.lp, a.1.lp) })
+        |> list.sort(fn(a, b) {
+          case int.compare(b.1.lp, a.1.lp) {
+            order.Eq -> string.compare(a.1.puuid, b.1.puuid)
+            other -> other
+          }
+        })
         |> list.take(100)
       use names <- result.try(resolve_names(conn, ranked, now, lookup_name))
       use ledger <- result.try(ledger_stats(conn, ranked))

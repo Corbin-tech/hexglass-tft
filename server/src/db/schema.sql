@@ -42,7 +42,9 @@ CREATE TABLE IF NOT EXISTS match_traits (
   match_id   TEXT NOT NULL,
   puuid      TEXT NOT NULL,
   trait_id   TEXT NOT NULL,
-  tier_level INTEGER NOT NULL
+  tier_level INTEGER NOT NULL,
+  -- Riot num_units (star levels for K/DA). NULL on rows ingested before it.
+  num_units  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS local_augment_sessions (

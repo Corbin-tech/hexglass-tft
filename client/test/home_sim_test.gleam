@@ -1,17 +1,23 @@
+import api/client as api
 import app/model.{
-  CompsLoaded, ConditionalComps, ExplorerLoaded, ExplorerWorkspace, HomeView,
-  MetaComps, SelectPatch, ToggleViewMode,
+  CatalogLoaded, CompsLoaded, ConditionalComps, ExplorerLoaded,
+  ExplorerWorkspace, HomeView, LeaderboardLoaded, MetaComps, SelectPatch,
+  SelectPivot, ToggleViewMode,
 } as app_model
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByAugment, CompsResponse, ExplorerQuery, ExplorerResponse,
-  LocalPersonal, SortByAvgPlace,
+  AllRanks, ByAugment, ByUnit, CompsResponse, ExplorerQuery, ExplorerResponse,
+  LeaderboardResponse, LocalPersonal, SortByAvgPlace, StatBucket,
 }
 import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/element
+import rsvp
+import support_dom
 
 /// T-059 acceptance: the app lands on a flat HOME hero with two-tone
 /// wordmark, trust line, live KPI strip, grouped nav and a patch badge.
@@ -66,6 +72,31 @@ pub fn consolidated_hub_subnav_routes_correctly_test() {
   |> should.be_true
   query.has(in: comps_view, matching: query.test_id("nav-augments"))
   |> should.be_true
+
+  // UX-7 (c): the active topbar tab and the active hub subnav tab carry
+  // aria-current="page"; inactive siblings do not.
+  query.find(
+    in: comps_view,
+    matching: query.element(
+      matching: query.test_id("nav-comps")
+      |> query.and(query.attribute("aria-current", "page")),
+    ),
+  )
+  |> should.be_ok
+  query.find(
+    in: comps_view,
+    matching: query.element(
+      matching: query.test_id("nav-meta-comps")
+      |> query.and(query.attribute("aria-current", "page")),
+    ),
+  )
+  |> should.be_ok
+  query.has(
+    in: comps_view,
+    matching: query.test_id("nav-off-meta")
+      |> query.and(query.attribute("aria-current", "page")),
+  )
+  |> should.be_false
 
   let off_meta_sim =
     comps_sim
@@ -196,7 +227,7 @@ pub fn route_slug_roundtrip_test() {
 
   hexglass_client.route_to_slug(app_model.CompactOverlayHud)
   |> hexglass_client.parse_route
-  |> should.equal(HomeView)
+  |> should.equal(app_model.CompactOverlayHud)
 }
 
 /// T-069 acceptance: initial HOME hydration renders em-dash placeholders rather
@@ -217,4 +248,193 @@ pub fn route_hash_parse_test() {
   |> should.equal(ConditionalComps)
   hexglass_client.parse_hash("") |> should.equal(HomeView)
   hexglass_client.parse_hash("#/unknown-view") |> should.equal(HomeView)
+}
+
+/// UX-7 (a): the ladder snapshot card branches loading / loaded-empty / error
+/// instead of rendering a perpetual "Loading regional Challenger standings…".
+pub fn home_ladder_card_branches_loading_empty_error_test() {
+  // In flight: the loading copy is honest.
+  let fresh = simulate.start(hexglass_client.app(), Nil)
+  query.has(
+    in: simulate.view(fresh),
+    matching: query.text("Loading regional Challenger standings..."),
+  )
+  |> should.be_true
+
+  // Loaded empty: say so, never keep loading.
+  let empty_sim =
+    fresh
+    |> simulate.message(
+      LeaderboardLoaded(Ok(LeaderboardResponse("ALL", [], "riot"))),
+    )
+  let empty_view = simulate.view(empty_sim)
+  query.has(in: empty_view, matching: query.test_id("home-ladder-empty"))
+  |> should.be_true
+  query.has(
+    in: empty_view,
+    matching: query.text("No Challenger standings yet for ALL."),
+  )
+  |> should.be_true
+  query.has(
+    in: empty_view,
+    matching: query.text("Loading regional Challenger standings..."),
+  )
+  |> should.be_false
+
+  // Failed fetch: the error strip with RETRY replaces both.
+  let errored_view =
+    empty_sim
+    |> simulate.message(LeaderboardLoaded(Error(rsvp.NetworkError)))
+    |> simulate.view
+  query.has(in: errored_view, matching: query.test_id("panel-error"))
+  |> should.be_true
+  query.has(in: errored_view, matching: query.test_id("panel-retry"))
+  |> should.be_true
+  query.has(in: errored_view, matching: query.text("API OFFLINE"))
+  |> should.be_true
+  query.has(in: errored_view, matching: query.test_id("home-ladder-empty"))
+  |> should.be_false
+}
+
+/// UX-7 (b): after a completed zero-game load, AVG PLACE / TOP 4 show em-dash
+/// instead of fake-precision 0.00, while GAMES TRACKED keeps its true 0.
+pub fn home_zero_cohort_kpi_em_dash_test() {
+  let view =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(
+      ExplorerLoaded(Ok(ExplorerResponse(0, 4.5, 50.0, 12.5, []))),
+    )
+    |> simulate.view
+  let html = element.to_string(view)
+
+  string.contains(html, "4.50") |> should.be_false
+  string.contains(html, "50.00%") |> should.be_false
+  // AVG PLACE / TOP 4 tiles show the em-dash; GAMES TRACKED keeps true 0.
+  query.has(
+    in: view,
+    matching: query.class("hg-kpi-value")
+      |> query.and(query.text("—")),
+  )
+  |> should.be_true
+  query.has(
+    in: view,
+    matching: query.class("hg-kpi-value") |> query.and(query.text("0")),
+  )
+  |> should.be_true
+}
+
+/// UX-7 (c): below-fold card titles are real <h2> headings and both HOME grid
+/// sections (plus the KPI strip) carry accessible names.
+pub fn home_card_headings_and_accessible_names_test() {
+  let view = simulate.view(simulate.start(hexglass_client.app(), Nil))
+
+  query.find_all(
+    in: view,
+    matching: query.element(
+      matching: query.tag("h2")
+      |> query.and(query.class("hg-home-card-title")),
+    ),
+  )
+  |> list.length
+  |> should.equal(4)
+
+  query.has(
+    in: view,
+    matching: query.attribute("aria-label", "Top comps and telemetry trends"),
+  )
+  |> should.be_true
+  query.has(
+    in: view,
+    matching: query.attribute("aria-label", "Ladder and patch notes snapshots"),
+  )
+  |> should.be_true
+  query.has(
+    in: view,
+    matching: query.attribute("aria-label", "Telemetry summary metrics"),
+  )
+  |> should.be_true
+}
+
+/// UX-7 (e): trend thumbnails resolve the real unit cost from the fetched
+/// catalog (Neeko = 1) and fall back to the data-cost="0" neutral sentinel for
+/// unknown ids — never the old hardcoded cost-3 blue.
+pub fn home_trend_thumbnails_use_catalog_cost_test() {
+  let catalog =
+    api.CatalogMetadata(
+      units: [api.UnitOption("TFT19_Neeko", "Neeko", 1, "", [], None)],
+      traits: [],
+      items: [],
+      augments: [],
+    )
+  let rows = [
+    StatBucket(
+      "TFT19_Neeko",
+      "Neeko",
+      120,
+      4.0,
+      -0.5,
+      4.2,
+      55.0,
+      20.0,
+      5.0,
+      0.3,
+      4.7,
+    ),
+    StatBucket(
+      "TFT19_Ghost",
+      "Ghost",
+      80,
+      5.0,
+      0.2,
+      5.1,
+      40.0,
+      12.0,
+      3.0,
+      0.4,
+      5.6,
+    ),
+  ]
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(CatalogLoaded(Ok(catalog)))
+    |> simulate.message(SelectPivot(ByUnit))
+    |> simulate.message(
+      ExplorerLoaded(Ok(ExplorerResponse(200, 4.5, 50.0, 12.5, rows))),
+    )
+    |> simulate.view
+    |> element.to_string
+
+  string.contains(html, "hg-unit-frame--cost-1") |> should.be_true
+  string.contains(html, "data-cost=\"0\"") |> should.be_true
+  string.contains(html, "hg-unit-frame--cost-3") |> should.be_false
+}
+
+/// R4-9: the full Riot non-endorsement sentence lives outside the title
+/// tooltip — the visual (ellipsis-clipped) copy is aria-hidden and a
+/// visually-hidden span carries the full text for screen readers, exactly
+/// once, so nothing is hover-only and nothing double-announces.
+pub fn footer_legal_full_text_without_hover_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.view
+    |> element.to_string
+
+  let legal_block = support_dom.segment_between(html, "hg-footer-legal", "</p>")
+  string.contains(legal_block, "aria-hidden=\"true\"") |> should.be_true
+  string.contains(legal_block, "hg-sr-only") |> should.be_true
+  // Title attribute + aria-hidden visual copy + sr-only copy: the sentence is
+  // present three times in the markup, exactly once for screen readers.
+  support_dom.count_occurrences(legal_block, "endorsed by Riot Games")
+  |> should.equal(3)
+}
+
+/// R4-5: the theme toggle's accessible name states the action and the current
+/// theme, not just the palette name.
+pub fn theme_toggle_accessible_name_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "aria-label=\"Change color theme (current: BRASS)\"")
+  |> should.be_true
 }

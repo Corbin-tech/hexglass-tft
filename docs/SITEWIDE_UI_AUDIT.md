@@ -28,7 +28,7 @@
 - **After**: **6 primary hubs** in the topbar (`HOME | COMPS | EXPLORER | LADDER | PROFILE | NEWS` + `SEARCH · ⌘K`) paired with flat, contextual **Hub Sub-Nav** bars directly below the topbar:
   - **COMPS Hub** (`MetaComps | ConditionalComps | CollabBuilder | AugmentsView`): `META COMPS | OFF-META | COLLAB | AUGMENTS`.
   - **PROFILE Hub** (`PlayerProfile | StudyGroup`): `MY PROFILE | STUDY GROUP`.
-  - **Field Manual**: Remains anchored in the `HOME` Field Manual card and footer (`#/fundamentals`), keeping the topbar uncluttered.
+  - **Field Manual**: Anchored in the `HOME` hero utility bar, footer (`#/fundamentals`), `⌘K` Omnibox search, and `PROFILE` 6-Axis Review links, keeping the topbar uncluttered.
   - **All URL hashes** (`#/home`, `#/comps`, `#/off-meta`, `#/collab`, `#/augments`, `#/explorer`, `#/ladder`, `#/profile`, `#/study`, `#/news`, `#/fundamentals`) and footer deep links remain unchanged.
 
 ### Layout & Responsive Hygiene

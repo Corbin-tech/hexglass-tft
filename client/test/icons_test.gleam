@@ -3,6 +3,7 @@ import gleam/list
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{TierA, TierB, TierC, TierS}
+import hexglass/set19_catalog
 import hexglass/unit_intel
 import hexglass_client
 import lustre/dev/simulate
@@ -44,7 +45,8 @@ pub fn unit_portrait_renders_img_or_fallback_test() {
     |> element.to_string
   string.contains(with_img, "hg-unit-frame--cost-4") |> should.be_true
   string.contains(with_img, "/assets/ahri.png") |> should.be_true
-  string.contains(with_img, "3*") |> should.be_true
+  string.contains(with_img, "★★★") |> should.be_true
+  string.contains(with_img, "hg-unit-stars--max") |> should.be_true
 
   // Set 19 units resolve to bundled official shop-card art, not Data Dragon.
   let local_art =
@@ -209,31 +211,74 @@ pub fn custom_glyphs_grade_crest_and_theme_cycle_test() {
 
 pub fn item_icon_url_covers_components_artifacts_and_radiants_test() {
   let sword = icons.item_icon_url("B.F. Sword")
-  string.contains(sword, "TFT_Item_BFSword.png") |> should.be_true
+  string.contains(sword, "DA_Component_BFSword.png") |> should.be_true
 
   let zhonya = icons.item_icon_url("Zhonya's Paradox")
-  string.contains(zhonya, "TFT4_Item_OrnnZhonyasParadox.png") |> should.be_true
+  string.contains(zhonya, "DA_Artifact_ZhonyasParadox.png") |> should.be_true
 
   let rad_shojin = icons.item_icon_url("Radiant Spear of Shojin")
-  string.contains(rad_shojin, "TFT5_Item_SpearOfShojinRadiant.png")
+  string.contains(rad_shojin, "DA_SpearOfShojinRadiant.png")
   |> should.be_true
   string.contains(rad_shojin, "/img/tft-item/https") |> should.be_false
+
+  // Previously broken / missing items now resolve to exact Data Dragon 16.23.1 PNGs
+  string.contains(
+    icons.item_icon_url("Radiant Hand of Justice"),
+    "DA_HandOfJusticeRadiant.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Radiant Giant Slayer"),
+    "DA_GiantSlayer_Radiant.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Radiant Red Buff"),
+    "DA_RedBuffRadiant.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Gambler's Blade"),
+    "DA_Artifact_GamblersBlade.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Horizon Focus"),
+    "DA_Artifact_HorizonFocus.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Titanic Hydra"),
+    "DA_Artifact_TitanicHydra.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Tactician's Crown"),
+    "DA_TacticiansCrown.png",
+  )
+  |> should.be_true
+}
+
+pub fn every_set19_item_resolves_to_verified_ddragon_url_test() {
+  list.each(set19_catalog.all_set19_items(), fn(item) {
+    let by_name = icons.item_icon_url(item.name)
+    let by_id = icons.item_icon_url(item.api_name)
+    string.contains(by_name, "/img/tft-item/DA_") |> should.be_true
+    string.contains(by_id, "/img/tft-item/DA_") |> should.be_true
+    by_name |> should.equal(by_id)
+  })
 }
 
 pub fn artifact_and_emblem_item_icons_resolve_test() {
   let lich = icons.item_icon_url("Lich Bane (Artifact)")
-  string.starts_with(lich, "https://ddragon.leagueoflegends.com/")
-  |> should.be_true
+  string.contains(lich, "DA_Artifact_LichBane.png") |> should.be_true
 
   let despair = icons.item_icon_url("Mogul's Mail")
-  string.starts_with(despair, "https://ddragon.leagueoflegends.com/")
-  |> should.be_true
+  string.contains(despair, "DA_Artifact_MogulsMail.png") |> should.be_true
 
   let jazz_emb = icons.item_icon_url("Jazz Emblem (+1)")
-  string.starts_with(jazz_emb, "https://ddragon.leagueoflegends.com/")
-  |> should.be_true
+  string.contains(jazz_emb, "DA_Jazz19_Emblem.png") |> should.be_true
 
   let kda_emb = icons.item_icon_url("TFT19_Item_KDAEmblemItem")
-  string.starts_with(kda_emb, "https://ddragon.leagueoflegends.com/")
-  |> should.be_true
+  string.contains(kda_emb, "DA_KDA19_Emblem.png") |> should.be_true
 }

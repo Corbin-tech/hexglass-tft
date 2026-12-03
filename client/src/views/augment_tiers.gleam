@@ -50,57 +50,78 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
     ],
     [
       html.div([attribute.class("hg-comps-toolbar hg-comps-toolbar--4col")], [
-        html.div([attribute.class("hg-aug-tiers-seg")], [
-          segmented_tab(
-            "SILVER",
-            string.lowercase(cfg.rarity_segment) == "silver",
-            cfg.on_select_rarity("silver"),
-          ),
-          segmented_tab(
-            "GOLD",
-            string.lowercase(cfg.rarity_segment) == "gold",
-            cfg.on_select_rarity("gold"),
-          ),
-          segmented_tab(
-            "PRISMATIC",
-            string.lowercase(cfg.rarity_segment) == "prismatic",
-            cfg.on_select_rarity("prismatic"),
-          ),
-        ]),
-        html.div([attribute.class("hg-aug-tiers-seg")], [
-          segmented_tab(
-            "PERSONAL",
-            cfg.scope == LocalPersonal,
-            cfg.on_select_scope(LocalPersonal),
-          ),
-          segmented_tab(
-            "GROUP",
-            cfg.scope == GroupSynced,
-            cfg.on_select_scope(GroupSynced),
-          ),
-        ]),
-        html.div([attribute.class("hg-aug-tiers-seg")], [
-          segmented_tab(
-            "ALL",
-            cfg.stage_filter == "all",
-            cfg.on_select_stage("all"),
-          ),
-          segmented_tab(
-            "2-1",
-            cfg.stage_filter == "2-1",
-            cfg.on_select_stage("2-1"),
-          ),
-          segmented_tab(
-            "3-2",
-            cfg.stage_filter == "3-2",
-            cfg.on_select_stage("3-2"),
-          ),
-          segmented_tab(
-            "4-2",
-            cfg.stage_filter == "4-2",
-            cfg.on_select_stage("4-2"),
-          ),
-        ]),
+        html.div(
+          [
+            attribute.class("hg-aug-tiers-seg"),
+            attribute.attribute("role", "group"),
+            attribute.attribute("aria-label", "Rarity segment"),
+          ],
+          [
+            segmented_tab(
+              "SILVER",
+              string.lowercase(cfg.rarity_segment) == "silver",
+              cfg.on_select_rarity("silver"),
+            ),
+            segmented_tab(
+              "GOLD",
+              string.lowercase(cfg.rarity_segment) == "gold",
+              cfg.on_select_rarity("gold"),
+            ),
+            segmented_tab(
+              "PRISMATIC",
+              string.lowercase(cfg.rarity_segment) == "prismatic",
+              cfg.on_select_rarity("prismatic"),
+            ),
+          ],
+        ),
+        html.div(
+          [
+            attribute.class("hg-aug-tiers-seg"),
+            attribute.attribute("role", "group"),
+            attribute.attribute("aria-label", "Ledger scope"),
+          ],
+          [
+            segmented_tab(
+              "PERSONAL",
+              cfg.scope == LocalPersonal,
+              cfg.on_select_scope(LocalPersonal),
+            ),
+            segmented_tab(
+              "GROUP",
+              cfg.scope == GroupSynced,
+              cfg.on_select_scope(GroupSynced),
+            ),
+          ],
+        ),
+        html.div(
+          [
+            attribute.class("hg-aug-tiers-seg"),
+            attribute.attribute("role", "group"),
+            attribute.attribute("aria-label", "Stage filter"),
+          ],
+          [
+            segmented_tab(
+              "ALL",
+              cfg.stage_filter == "all",
+              cfg.on_select_stage("all"),
+            ),
+            segmented_tab(
+              "2-1",
+              cfg.stage_filter == "2-1",
+              cfg.on_select_stage("2-1"),
+            ),
+            segmented_tab(
+              "3-2",
+              cfg.stage_filter == "3-2",
+              cfg.on_select_stage("3-2"),
+            ),
+            segmented_tab(
+              "4-2",
+              cfg.stage_filter == "4-2",
+              cfg.on_select_stage("4-2"),
+            ),
+          ],
+        ),
         html.span([attribute.class("num hg-patch-badge")], [
           html.text(
             "PATCH " <> cfg.response.patch <> " · SCOPE " <> cfg.response.scope,
@@ -119,22 +140,26 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
         False ->
           case cfg.error {
             option.Some(err) ->
-              html.div([attribute.class("hg-error-note")], [
-                html.text("Augment tiers failed to load: " <> err),
-              ])
+              // T-108 pattern: failed fetch gets an alert strip with a RETRY
+              // that re-issues the fetch for the current scope/stage.
+              primitives.error_strip(
+                "Augment tiers failed to load: " <> err,
+                cfg.on_select_scope(cfg.scope),
+              )
             option.None -> element.none()
           }
       },
-      case cfg.loading, scope_has_ledger {
-        False, False ->
+      case cfg.loading, cfg.error, scope_has_ledger {
+        False, option.None, False ->
           // Cold start: no ledger rows in this scope yet. Curated tiers
           // still render below; this banner explains where stats come from.
+          // Suppressed while an error strip is showing (no double message).
           primitives.lumen_empty_state(
             mascot.LumenObservant,
             "NO LEDGER ROWS IN THIS SCOPE YET",
             "Log picks with Alt+A to build your personal tier list — curated editorial tiers below.",
           )
-        _, _ -> element.none()
+        _, _, _ -> element.none()
       },
       html.div(
         [attribute.class("hg-aug-tiers-sections")],
@@ -160,7 +185,7 @@ fn tier_section(
       html.div([attribute.class("hg-aug-tier-section")], [
         html.div([attribute.class("hg-aug-tier-head")], [
           icons.grade_crest(tier),
-          html.span([attribute.class("num hg-section-label")], [
+          html.h2([attribute.class("num hg-section-label")], [
             html.text("TIER " <> tier),
           ]),
           html.span([attribute.class("num hg-muted")], [
@@ -225,13 +250,12 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
           },
           "avg",
         ),
-        stat_cell(
+        delta_stat_cell(
           "Δ VS DECLINED",
           case row.picks_n > 0 && row.offers_n > row.picks_n {
-            True -> primitives.format_2dp(row.offer_conditional_delta)
-            False -> "—"
+            True -> option.Some(row.shrunk_delta)
+            False -> option.None
           },
-          "delta",
         ),
         html.span([attribute.class("hg-aug-tier-stat")], [
           html.span([attribute.class("num hg-muted")], [html.text("n ")]),
@@ -240,13 +264,9 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
               int.to_string(row.picks_n) <> "/" <> int.to_string(row.offers_n),
             ),
           ]),
-          case row.is_low_sample && row.offers_n > 0 {
-            True ->
-              html.span([attribute.class("hg-low-n-badge num")], [
-                html.text("LOW"),
-              ])
-            False -> element.none()
-          },
+          // LOW whenever the offer sample is under the 50-row floor — also
+          // at n=0, where samples are worst (primitives.low_n_badge).
+          primitives.low_n_badge(row.offers_n),
         ]),
       ]),
       html.button(
@@ -274,12 +294,31 @@ fn stat_cell(label: String, value: String, test_id: String) -> Element(msg) {
   ])
 }
 
-fn segmented_tab(label: String, active: Bool, on_click: msg) -> Element(msg) {
-  let cls = case active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
+/// "Δ VS DECLINED" cell: the Bayesian-shrunk offer-conditional delta with
+/// tone via primitives.delta_badge (negative = gain, TFT convention), or an
+/// honest dash when either side of the picked/declined split has no rows.
+fn delta_stat_cell(label: String, delta: option.Option(Float)) -> Element(msg) {
+  let value = case delta {
+    option.Some(d) ->
+      html.span([attribute.attribute("data-test-id", "aug-stat-delta")], [
+        primitives.delta_badge(d),
+      ])
+    option.None ->
+      html.span(
+        [
+          attribute.class("num"),
+          attribute.attribute("data-test-id", "aug-stat-delta"),
+        ],
+        [html.text("—")],
+      )
   }
-  html.button([attribute.class(cls), event.on_click(on_click)], [
-    html.text(label),
+  html.span([attribute.class("hg-aug-tier-stat")], [
+    html.span([attribute.class("num hg-muted")], [html.text(label <> " ")]),
+    value,
   ])
+}
+
+fn segmented_tab(label: String, active: Bool, on_click: msg) -> Element(msg) {
+  // Shared pivot chip primitive: carries aria-pressed for the active state.
+  primitives.pivot_tab(label, active, on_click)
 }

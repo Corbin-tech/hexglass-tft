@@ -16,7 +16,7 @@
 
     --ink-primary: #eef2f7;
     --ink-secondary: #92a0b5;
-    --ink-muted: #5a667a;
+    --ink-muted: #7a8ca4;
 
     --accent-brass: #d4af5a;
     --accent-brass-dim: rgba(212, 175, 90, 0.15);
@@ -26,6 +26,8 @@
     --delta-neutral: #94a3b8;
     --delta-loss: #fb923c;
     --delta-heavy-loss: #f87171;
+    /* Shared danger hairline (exclude pills, destructive tabs). R4-7. */
+    --danger-border: rgba(248, 113, 113, 0.45);
 
     --cost-1: #6b7280;
     --cost-2: #22c55e;
@@ -34,6 +36,12 @@
     --cost-5: #eab308;
     --cost-7: #e2e8f0;
     --cost-7-ring: rgba(226, 232, 240, 0.28);
+
+    /* Comp roles (T-125): a colored bar and tag mark each unit's job. */
+    --role-ad: #f97316;
+    --role-ap: #38bdf8;
+    --role-tank: #cbd5e1;
+    --role-util: #5eead4;
 
     --tier-s-plus: #f5d061;
     --tier-s: #d4af5a;
@@ -71,7 +79,7 @@
 
     --ink-primary: #f1effa;
     --ink-secondary: #9c98be;
-    --ink-muted: #646082;
+    --ink-muted: #7a8ca4;
 
     --accent-brass: #a78bfa;
     --accent-brass-dim: rgba(167, 139, 250, 0.16);
@@ -81,6 +89,8 @@
     --delta-neutral: #9ca3af;
     --delta-loss: #fb923c;
     --delta-heavy-loss: #f87171;
+    /* Shared danger hairline (exclude pills, destructive tabs). R4-7. */
+    --danger-border: rgba(248, 113, 113, 0.45);
 
     --tier-s-plus: #e5c878;
     --tier-s: #c4b5fd;
@@ -103,7 +113,7 @@
 
     --ink-primary: #f1f5f9;
     --ink-secondary: #94a3b8;
-    --ink-muted: #64748b;
+    --ink-muted: #7a8ca4;
 
     --accent-brass: #2dd4bf;
     --accent-brass-dim: rgba(45, 212, 191, 0.15);
@@ -113,6 +123,8 @@
     --delta-neutral: #94a3b8;
     --delta-loss: #fb923c;
     --delta-heavy-loss: #f87171;
+    /* Shared danger hairline (exclude pills, destructive tabs). R4-7. */
+    --danger-border: rgba(248, 113, 113, 0.45);
 
     --tier-s-plus: #f1f5f9;
     --tier-s: #2dd4bf;

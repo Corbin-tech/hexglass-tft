@@ -183,3 +183,79 @@ pub fn fundamentals_ctas_navigate_to_product_views_test() {
     )
   simulate.model(profile_sim).mode |> should.equal(PlayerProfile)
 }
+
+/// Patch 19.1 accuracy regression: verified streak tiers, L7/L8/L11 shop odds,
+/// and strict 01..10 ordering.
+pub fn fundamentals_patch19_accuracy_and_stage_mode_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("home-cta-read-fundamentals")),
+    )
+  let view = simulate.view(sim)
+
+  // Verified Patch 19.1 shop odds and streak tiers
+  query.has(in: view, matching: query.text("43%")) |> should.be_true
+  query.has(in: view, matching: query.text("LVL 11*")) |> should.be_true
+  query.has(in: view, matching: query.text("60 XP")) |> should.be_true
+
+  // BY STAGE mode renders the 4 stage checklists
+  let stage_sim =
+    sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("fund-mode-stage")),
+    )
+  let stage_view = simulate.view(stage_sim)
+  query.has(in: stage_view, matching: query.test_id("fund-stage-grid"))
+  |> should.be_true
+  query.has(in: stage_view, matching: query.test_id("fund-stage-stage-4"))
+  |> should.be_true
+
+  // In-manual search filters rules live
+  let search_sim =
+    sim
+    |> simulate.message(app_model.FundamentalsQueryChanged("baron"))
+  let search_view = simulate.view(search_sim)
+  query.has(in: search_view, matching: query.test_id("fund-section-07"))
+  |> should.be_true
+  query.has(in: search_view, matching: query.test_id("fund-section-01"))
+  |> should.be_false
+}
+
+/// Deep-link hashes (#/fundamentals/04) parse both route and section index,
+/// and Omnibox search jumps straight into a Field Manual chapter.
+pub fn fundamentals_deep_link_and_omnibox_jump_test() {
+  hexglass_client.parse_hash("#/fundamentals/04")
+  |> should.equal(Fundamentals)
+  hexglass_client.parse_hash_section("#/fundamentals/04")
+  |> should.equal(Some("04"))
+
+  // Prev/Next pager works when focused on a single section
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.OpenFundamentalsSection("04"))
+  query.has(in: simulate.view(sim), matching: query.test_id("fund-pager"))
+  |> should.be_true
+
+  let next_sim =
+    sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("fund-pager-next")),
+    )
+  simulate.model(next_sim).fundamentals_section |> should.equal(Some("05"))
+
+  // Escape resets section filter back to ALL 10
+  let esc_sim =
+    next_sim
+    |> simulate.message(app_model.GlobalEscapePressed)
+  simulate.model(esc_sim).fundamentals_section |> should.equal(None)
+
+  // Omnibox indexes Field Manual chapters
+  let omni_sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.OpenOmnibox)
+    |> simulate.message(app_model.OmniboxQueryChanged("baron"))
+  let omni_view = simulate.view(omni_sim)
+  query.has(in: omni_view, matching: query.test_id("omni-manual-07"))
+  |> should.be_true
+}

@@ -34,33 +34,52 @@ pub fn view(cfg: ConditionalConfig(msg)) -> Element(msg) {
       list.filter(cfg.response.comps, fn(c) { c.condition_kind == target })
   }
 
+  // A failed fetch must never fall through to the "no matches" empty state:
+  // that would claim the absence of data the request never delivered. The
+  // strip's retry re-issues the fetch for the current scope (same path the
+  // scope chips use), so it also clears the error on success.
+  let error_strip = case cfg.error {
+    Some(err) -> [
+      primitives.error_strip(err, cfg.on_select_scope(cfg.scope)),
+    ]
+    None -> []
+  }
+
+  let body = case cfg.loading, visible {
+    True, [] -> [
+      primitives.lumen_empty_state(
+        LumenFocused,
+        "SCANNING OFF-META TRIGGERS",
+        "Evaluating artifact, emblem, and augment lines...",
+      ),
+    ]
+    False, [] ->
+      case cfg.error {
+        // The error strip above carries the failure; a "no matches" claim
+        // here would be a guess about data we never received.
+        Some(_) -> []
+        None -> [
+          primitives.lumen_empty_state(
+            LumenSleeping,
+            "NO CONDITIONAL LINES",
+            "No off-meta comps match this trigger or scope. Try ALL triggers or Public Riot.",
+          ),
+        ]
+      }
+    _, comps -> [
+      html.div(
+        [attribute.class("hg-comps-list")],
+        list.map(comps, fn(c) { view_card(c, cfg) }),
+      ),
+    ]
+  }
+
   html.section(
     [
       attribute.class("hg-comps-wrap"),
       attribute.attribute("data-test-id", "conditional-comps-view"),
     ],
-    [
-      view_toolbar(cfg),
-      case cfg.loading, visible {
-        True, [] ->
-          primitives.lumen_empty_state(
-            LumenFocused,
-            "SCANNING OFF-META TRIGGERS",
-            "Evaluating artifact, emblem, and augment lines...",
-          )
-        False, [] ->
-          primitives.lumen_empty_state(
-            LumenSleeping,
-            "NO CONDITIONAL LINES",
-            "No off-meta comps match this trigger or scope. Try ALL triggers or Public Riot.",
-          )
-        _, comps ->
-          html.div(
-            [attribute.class("hg-comps-list")],
-            list.map(comps, fn(c) { view_card(c, cfg) }),
-          )
-      },
-    ],
+    [view_toolbar(cfg), ..list.flatten([error_strip, body])],
   )
 }
 
@@ -137,7 +156,10 @@ fn view_card(
   let has_details = comp.early_holders != [] || comp.play_tips != []
   html.article(
     [
-      attribute.class("hg-comp-card"),
+      // Same card-as-row sample honesty as comps.gleam (hard invariant #4).
+      attribute.class(
+        "hg-comp-card " <> primitives.low_sample_row_class(comp.sample_size),
+      ),
       attribute.attribute("data-test-id", "cond-card-" <> comp.comp_id),
     ],
     [
@@ -152,7 +174,8 @@ fn view_card(
           ]),
           html.div([attribute.class("hg-comp-title-block")], [
             html.div([attribute.class("hg-cond-title-line")], [
-              html.span([attribute.class("hg-comp-name")], [
+              // h2: each conditional card is a peer section of the list view.
+              html.h2([attribute.class("hg-comp-name")], [
                 html.text(comp.name),
               ]),
               html.span([attribute.class("num hg-cond-badge")], [
@@ -297,13 +320,15 @@ fn kind_btn(
   test_id: String,
   on_select: fn(Option(ConditionKind)) -> msg,
 ) -> Element(msg) {
-  let cls = case target == active {
+  let is_active = target == active
+  let cls = case is_active {
     True -> "hg-tab hg-tab--active"
     False -> "hg-tab"
   }
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(is_active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(target)),
     ],
@@ -325,9 +350,17 @@ fn scope_btn(
   html.button(
     [
       attribute.class(cls),
+      attribute.attribute("aria-pressed", bool_str(scope == active)),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(scope)),
     ],
     [html.text(label)],
   )
+}
+
+fn bool_str(b: Bool) -> String {
+  case b {
+    True -> "true"
+    False -> "false"
+  }
 }

@@ -2,11 +2,13 @@ import gleam/float
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleeunit
 import gleeunit/should
 import hexglass/augment_tiers
 import hexglass/codec
 import hexglass/collab_solver
+import hexglass/comp_roles
 import hexglass/domain.{
   ByCarryTrio, DiamondPlus, ExcludeAugment, ExcludeItem, ExcludeTrait,
   ExcludeUnit, ExplorerQuery, ExplorerResponse, HasAugment, HasItem, HasTrait,
@@ -181,6 +183,9 @@ pub fn comp_tier_scoring_and_codec_test() {
         ],
         units: [
           domain.CompUnit(
+            star_target: 0,
+            is_tank: False,
+            role: "",
             unit_id: "TFT18_Ahri",
             display_name: "Ahri",
             icon_path: "assets/ahri.png",
@@ -202,6 +207,14 @@ pub fn comp_tier_scoring_and_codec_test() {
         tank_bis: [],
         utility_items: [],
         utility_holder: "Neeko",
+        thiefs_gloves: Some(domain.ItemInsight(
+          item_id: "TFT_Item_ThiefsGloves",
+          holder_id: "TFT19_Ziggs",
+          holder_name: "Ziggs",
+          sample_size: 12,
+          avg_place: 3.5,
+          delta: -0.5,
+        )),
         force_conditions: ["UNCONTESTED", "NEEDS 4-COST HIT @ 4-2"],
       ),
     ])
@@ -357,7 +370,10 @@ pub fn set19_catalog_and_game_modes_test() {
   |> should.equal(set19_catalog.TraitBronze)
   set19_catalog.trait_tier_for_count("K/DA", 7)
   |> should.equal(set19_catalog.TraitGold)
+  // K/DA has 7 live tiers (3/5/7/10/13/15/21): 10 is Gold, 21 is Prismatic.
   set19_catalog.trait_tier_for_count("K/DA", 10)
+  |> should.equal(set19_catalog.TraitGold)
+  set19_catalog.trait_tier_for_count("K/DA", 21)
   |> should.equal(set19_catalog.TraitPrismatic)
 
   case set19_catalog.lookup_unlock_condition("Seraphine") {
@@ -677,4 +693,162 @@ pub fn news_as_of_roundtrip_test() {
     |> json.to_string
     |> json.parse(codec.news_response_decoder())
   back |> should.equal(resp)
+}
+
+// Comps page: live breakpoints (70 ranked matches, tier_total checked).
+pub fn live_trait_breakpoints_test() {
+  collab_solver.trait_breakpoints("K/DA")
+  |> should.equal([3, 5, 7, 10, 13, 15, 21])
+  collab_solver.trait_breakpoints("Collab") |> should.equal([3, 5])
+  collab_solver.active_breakpoint("K/DA", 14) |> should.equal(13)
+}
+
+// Comps page: trait IDs render as their in-game names; unique traits are
+// recognised so comp cards can hide them.
+pub fn trait_display_names_test() {
+  set19_catalog.trait_display_name("TFT19_RnB") |> should.equal("R&B")
+  set19_catalog.trait_display_name("TFT19_IonicSpark")
+  |> should.equal("Ionic Spark")
+  set19_catalog.trait_display_name("TFT19_KDA") |> should.equal("K/DA")
+  set19_catalog.trait_display_name("TFT19_Choreographer")
+  |> should.equal("Choreographer")
+  set19_catalog.is_unique_trait("TFT19_Garen_UniqueTrait") |> should.be_true
+  set19_catalog.is_unique_trait("TFT19_Seraphine_SuperstarTrait")
+  |> should.be_true
+  set19_catalog.is_unique_trait("TFT19_Bodyguard") |> should.be_false
+}
+
+// Comps page: only key units get a star target. Fast-8 comps star the
+// carries and the main tank at 2; reroll comps star their reroll targets at
+// 3; K/DA reroll stars every <=3-cost K/DA unit at 3 (the trait counts stars).
+pub fn star_targets_test() {
+  let u = fn(id, cost, star, items, carry) {
+    comp_roles.UnitStats(
+      unit_id: id,
+      cost: cost,
+      avg_star: star,
+      avg_items: items,
+      is_carry: carry,
+      is_tank: id == "TFT19_Leona" || id == "TFT19_Sett",
+    )
+  }
+  // Fast 8: 4-cost carry with items, a 4-cost tank, filler.
+  let fast8 = [
+    u("TFT19_Jinx", 4, 2.0, 3.0, True),
+    u("TFT19_Leona", 4, 2.0, 1.0, False),
+    u("TFT19_Lillia", 1, 2.0, 0.0, False),
+  ]
+  comp_roles.star_targets(fast8, "Ionic Spark")
+  |> should.equal([
+    #("TFT19_Jinx", 2),
+    #("TFT19_Leona", 2),
+    #("TFT19_Lillia", 0),
+  ])
+  // Reroll: 2-cost carry at ~3 stars.
+  let reroll = [
+    u("TFT19_Ezreal", 2, 2.9, 3.0, True),
+    u("TFT19_Sett", 1, 2.0, 0.0, False),
+  ]
+  comp_roles.star_targets(reroll, "Heartsteel")
+  |> should.equal([#("TFT19_Ezreal", 3), #("TFT19_Sett", 2)])
+  // K/DA reroll: every cheap K/DA unit wants 3 stars.
+  let kda = [
+    u("TFT19_Evelynn", 3, 2.8, 3.0, True),
+    u("TFT19_Lillia", 1, 2.9, 0.0, False),
+    u("TFT19_Neeko", 1, 2.9, 0.0, False),
+    u("TFT19_Leona", 4, 2.0, 1.0, False),
+  ]
+  comp_roles.star_targets(kda, "K/DA")
+  |> list.map(fn(p) { p.1 })
+  |> should.equal([3, 3, 3, 2])
+}
+
+// Comp guide: the game plan comes from the comp's star targets.
+pub fn comp_game_plan_test() {
+  let unit = fn(id, name, cost, target, carry) {
+    domain.CompUnit(
+      unit_id: id,
+      display_name: name,
+      icon_path: "",
+      cost: cost,
+      avg_star: 2.0,
+      is_carry: carry,
+      bis_items: [],
+      star_target: target,
+      is_tank: False,
+      role: "",
+    )
+  }
+  let reroll =
+    comp_roles.game_plan(
+      [
+        unit("TFT19_Evelynn", "Evelynn", 3, 3, True),
+        unit("TFT19_Lillia", "Lillia", 1, 3, False),
+        unit("TFT19_Leona", "Leona", 4, 2, False),
+      ],
+      "TFT19_KDA",
+    )
+  // Rolls start at the cheapest target group (Lillia, 1-cost: level 5).
+  reroll.level_label |> should.equal("LVL 5 REROLL")
+  list.any(reroll.steps, fn(s) { string.starts_with(s, "Level 7: slow-roll") })
+  |> should.be_true
+  reroll.star_targets
+  |> should.equal(["Evelynn 3★", "Lillia 3★", "Leona 2★"])
+  list.any(reroll.steps, fn(s) { string.contains(s, "star levels") })
+  |> should.be_true
+  list.contains(reroll.early_units, "Neeko") |> should.be_true
+
+  let fast =
+    comp_roles.game_plan(
+      [unit("TFT19_Jinx", "Jinx", 4, 2, True)],
+      "TFT19_IonicSpark",
+    )
+  fast.level_label |> should.equal("FAST 8")
+}
+
+// Comp roles come from what units build: damage builds are carries (AP or
+// AD by item type), defensive builds are tanks, even for a "frontline"
+// bruiser like Jax.
+pub fn roles_follow_item_builds_test() {
+  set19_catalog.item_kind("TFT_Item_InfinityEdge")
+  |> should.equal(set19_catalog.AdItem)
+  set19_catalog.item_kind("TFT_Item_JeweledGauntlet")
+  |> should.equal(set19_catalog.ApItem)
+  // Hybrid items never decide AD versus AP.
+  set19_catalog.item_kind("TFT_Item_SpearOfShojin")
+  |> should.equal(set19_catalog.FlexItem)
+  set19_catalog.item_kind("TFT_Item_WarmogsArmor")
+  |> should.equal(set19_catalog.DefenseItem)
+  set19_catalog.item_kind("TFT_Item_TitansResolve")
+  |> should.equal(set19_catalog.FlexItem)
+  let p = fn(id, games, ad, ap, flex, def) {
+    comp_roles.ItemProfile(
+      unit_id: id,
+      games: games,
+      ad: ad,
+      ap: ap,
+      flex: flex,
+      defense: def,
+    )
+  }
+  comp_roles.assign_roles(
+    [
+      // Jax: Bloodthirster + Gunblade + Titan's in each of 10 games.
+      p("TFT19_Jax", 10, 10.0, 0.0, 20.0, 0.0),
+      // Renata: Blue Buff + Void Staff + Gunblade.
+      p("TFT19_RenataGlasc", 10, 0.0, 20.0, 10.0, 0.0),
+      // Nasus: Dragon's Claw + Spirit Visage + Warmog's.
+      p("TFT19_Nasus", 10, 0.0, 0.0, 0.0, 30.0),
+      p("TFT19_Lillia", 10, 0.0, 0.0, 0.0, 1.0),
+      p("TFT19_Bard", 10, 0.0, 0.0, 0.0, 0.0),
+    ],
+    10,
+  )
+  |> should.equal([
+    #("TFT19_Jax", "ad_carry"),
+    #("TFT19_RenataGlasc", "ap_carry"),
+    #("TFT19_Nasus", "tank"),
+    #("TFT19_Lillia", ""),
+    #("TFT19_Bard", "util"),
+  ])
 }

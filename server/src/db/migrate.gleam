@@ -45,7 +45,9 @@ CREATE TABLE IF NOT EXISTS match_traits (
   match_id   TEXT NOT NULL,
   puuid      TEXT NOT NULL,
   trait_id   TEXT NOT NULL,
-  tier_level INTEGER NOT NULL
+  tier_level INTEGER NOT NULL,
+  -- Riot num_units (star levels for K/DA). NULL on rows ingested before it.
+  num_units  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS local_augment_sessions (
@@ -155,6 +157,7 @@ pub fn up(conn: Connection) -> Result(Nil, Error) {
       // (fresh DBs already create the columns via schema_sql above).
       let _ = add_column_if_missing(conn, "match_units", "board_row")
       let _ = add_column_if_missing(conn, "match_units", "board_col")
+      let _ = add_column_if_missing(conn, "match_traits", "num_units")
       // The superseded narrow index is fully covered by idx_matches_mode's
       // prefix; drop it to avoid duplicate index maintenance cost.
       let _ = sqlight.exec("DROP INDEX IF EXISTS idx_matches_patch_rank;", conn)

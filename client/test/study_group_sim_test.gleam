@@ -3,11 +3,13 @@ import app/model.{
   PlaybookTitleChanged, PublishPlaybook, SelectViewMode, StudyGroup,
 } as app_model
 import gleam/list
+import gleam/string
 import gleeunit/should
 import hexglass/domain.{ByAugment, GroupSynced}
 import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/element
 
 pub fn study_group_hub_publish_and_group_ledger_handoff_test() {
   let sim =
@@ -58,4 +60,20 @@ pub fn study_group_hub_publish_and_group_ledger_handoff_test() {
   m.mode |> should.equal(ExplorerWorkspace)
   m.query.scope |> should.equal(GroupSynced)
   m.query.pivot |> should.equal(ByAugment)
+}
+
+/// Finding 5: every text input in the study hub carries an accessible name
+/// (placeholder-only names fail WCAG accessible-name rules).
+pub fn study_inputs_have_accessible_names_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(StudyGroup))
+
+  let html = simulate.view(sim) |> element.to_string
+  string.contains(html, "aria-label=\"Review stage (e.g. 3-2, 4-2)\"")
+  |> should.be_true
+  string.contains(html, "aria-label=\"Review note\"") |> should.be_true
+  string.contains(html, "aria-label=\"New playbook title\"") |> should.be_true
+  string.contains(html, "aria-label=\"Playbook tempo notes\"")
+  |> should.be_true
 }

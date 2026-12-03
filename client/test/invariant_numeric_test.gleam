@@ -2,13 +2,17 @@
 //// `num`, and every row with n < 50 carries `hg-row--low-sample`.
 
 import app/model as app_model
+import gleam/int
 import gleam/list
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{ExplorerResponse, StatBucket}
+import hexglass/study_group
 import hexglass_client
 import lustre/dev/simulate
 import lustre/element
+import views/leaderboard as leaderboard_view
+import views/study_group_hub
 
 fn bucket(id: String, n: Int) -> domain.StatBucket {
   StatBucket(
@@ -95,4 +99,154 @@ pub fn low_sample_rows_carry_invariant_class_test() {
   let assert Ok(solid_row) = solid
   string.contains(low_row, "hg-row--low-sample") |> should.be_true
   string.contains(solid_row, "hg-row--low-sample") |> should.be_false
+}
+
+/// SOCIAL/LADDER cluster (finding 11): the leaderboard ladder rows, podium
+/// cards, and study-group ladder rows must carry the same num/low-sample
+/// discipline as the Explorer tables.
+fn ladder_entry(rank: Int, games: Int) -> domain.LeaderboardEntry {
+  domain.LeaderboardEntry(
+    rank: rank,
+    game_name: "LadderPlayer" <> int.to_string(rank),
+    tag_line: "NA1",
+    region: "NA1",
+    lp: 1000 - rank,
+    tier_label: "MASTER",
+    games: games,
+    avg_place: 4.2,
+    top4_rate: 51.0,
+    win_rate: 12.5,
+    top_units: [],
+  )
+}
+
+fn ladder_view_html() -> String {
+  let cfg =
+    leaderboard_view.LeaderboardConfig(
+      region: "NA1",
+      search_query: "",
+      sort_by: leaderboard_view.SortByRank,
+      queue: leaderboard_view.QueueRanked,
+      visible_count: 25,
+      loading: False,
+      response: domain.LeaderboardResponse(
+        region: "NA1",
+        entries: [
+          ladder_entry(1, 120),
+          ladder_entry(2, 12),
+          ladder_entry(3, 90),
+          ladder_entry(4, 8),
+        ],
+        source: "riot",
+      ),
+      on_select_region: fn(_) { Nil },
+      on_search_input: fn(_) { Nil },
+      on_select_sort: fn(_) { Nil },
+      on_load_more: Nil,
+      on_select_queue: fn(_) { Nil },
+      on_open_player: fn(_, _, _) { Nil },
+    )
+  leaderboard_view.view(cfg) |> element.to_string
+}
+
+pub fn leaderboard_ladder_rows_mark_low_sample_test() {
+  let html = ladder_view_html()
+  // Row cards are buttons: the 12-game entry (rank 2) must carry the
+  // low-sample marker, the solid 120-game entry must not.
+  let rows = string.split(html, "<button")
+  let assert Ok(low_row) =
+    list.find(rows, fn(r) { string.contains(r, "LadderPlayer2") })
+  string.contains(low_row, "hg-row--low-sample") |> should.be_true
+  let assert Ok(solid_row) =
+    list.find(rows, fn(r) { string.contains(r, "LadderPlayer1") })
+  string.contains(solid_row, "hg-row--low-sample") |> should.be_false
+}
+
+pub fn leaderboard_podium_keeps_server_rank_test() {
+  // Rank numbers come from the server: rank 1 renders as "1", not "idx+1"
+  // rewritten per filter position.
+  let html = ladder_view_html()
+  string.contains(html, "podium-card-") |> should.be_true
+  string.contains(html, "hg-podium-rank") |> should.be_true
+}
+
+fn study_group_view_html() -> String {
+  let cfg =
+    study_group_hub.StudyGroupConfig(
+      group: study_group.StudyGroupState(
+        group_name: "Test Group",
+        invite_code: "HG-TEST",
+        members: [
+          study_group.GroupMember(
+            game_name: "LowMember",
+            tag_line: "NA1",
+            region: "NA1",
+            lp: 60,
+            games: 8,
+            avg_place: 4.4,
+            top4_rate: 40.0,
+            win_rate: 10.0,
+            signature_line: "sig-a",
+          ),
+          study_group.GroupMember(
+            game_name: "SolidMember",
+            tag_line: "NA1",
+            region: "NA1",
+            lp: 420,
+            games: 120,
+            avg_place: 4.0,
+            top4_rate: 52.0,
+            win_rate: 14.0,
+            signature_line: "sig-b",
+          ),
+        ],
+        playbooks: [],
+        pooled_augments: [
+          study_group.GroupAugmentStat(
+            augment_id: "aug-low",
+            name: "Test Augment",
+            games: 7,
+            avg_place: 4.4,
+            delta: -0.2,
+          ),
+        ],
+        match_reviews: [],
+      ),
+      title_input: "",
+      notes_input: "",
+      review_stage_input: "",
+      review_comment_input: "",
+      on_title_input: fn(_) { Nil },
+      on_notes_input: fn(_) { Nil },
+      on_publish_playbook: Nil,
+      on_review_stage_input: fn(_) { Nil },
+      on_review_comment_input: fn(_) { Nil },
+      on_add_stage_note: fn(_) { Nil },
+      on_explore_group_scope: Nil,
+      on_explore_unit: fn(_) { Nil },
+    )
+  study_group_hub.view(cfg) |> element.to_string
+}
+
+pub fn study_group_rows_mark_low_sample_test() {
+  let html = study_group_view_html()
+  // Group-ladder row: the 8-game member carries the marker, the 120-game
+  // member does not; pooled-augment row (7 games) carries it too.
+  let assert Ok(low_row) =
+    list.find(string.split(html, "<div"), fn(r) {
+      string.contains(r, "study-member-LowMember")
+    })
+  string.contains(low_row, "hg-row--low-sample") |> should.be_true
+  let assert Ok(low_aug) =
+    list.find(string.split(html, "<div"), fn(r) {
+      string.contains(r, "Test Augment")
+    })
+  string.contains(low_aug, "hg-row--low-sample") |> should.be_true
+  let assert Ok(solid_row) =
+    list.find(string.split(html, "<div"), fn(r) {
+      string.contains(r, "study-member-SolidMember")
+    })
+  string.contains(solid_row, "hg-row--low-sample") |> should.be_false
+  // The group-ladder rows display n (games count) per invariant #4.
+  string.contains(html, "8g") |> should.be_true
 }

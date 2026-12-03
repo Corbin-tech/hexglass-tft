@@ -60,7 +60,7 @@ Vladimir (5g) unlocks off a solo front-row Classical unit held for 3 player comb
 
 ### Flex (no band committed)
 **Level target:** stabilize 4-2 at Level 8. **Opener:** strongest 2-star frontline plus a
-matched backline holder. **Items:** universal slams — Spear of Shojin, Guardbreaker,
+matched backline holder. **Items:** universal slams — Spear of Shojin, Striker's Flail,
 Warmog's. **Cap:** move carry items off 2-cost holders on 4-2; at Level 9, swap 1-cost
 trait bots for 2-star 5-costs (15% per slot at 9, 25% at 10).
 

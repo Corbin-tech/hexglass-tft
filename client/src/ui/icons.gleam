@@ -184,8 +184,21 @@ pub fn unit_portrait(
 
   let stars = case star_level {
     s if s >= 3 ->
-      html.span([attribute.class("hg-unit-stars")], [html.text("3*")])
-    2 -> html.span([attribute.class("hg-unit-stars")], [html.text("2*")])
+      html.span(
+        [
+          attribute.class("hg-unit-stars hg-unit-stars--max"),
+          attribute.title("Target 3★"),
+        ],
+        [html.text("★★★")],
+      )
+    2 ->
+      html.span(
+        [
+          attribute.class("hg-unit-stars"),
+          attribute.title("Target 2★"),
+        ],
+        [html.text("★★")],
+      )
     _ -> element.none()
   }
 
@@ -202,7 +215,9 @@ pub fn unit_portrait(
   )
 }
 
-/// Maps TFT item display names or API IDs to Riot Data Dragon TFT item artwork.
+/// Maps TFT item display names or API IDs to Riot Data Dragon 16.23.1
+/// official Set 19 item artwork (`img/tft-item/DA_*.png`).
+/// Every filename below is verified against `16.23.1/data/en_US/tft-item.json`.
 pub fn item_icon_url(name: String) -> String {
   // Strip parenthetical tags like " (Artifact)", " (+1)", " (Trait)", " (Hero)"
   let stripped = case string.split_once(string.trim(name), " (") {
@@ -213,167 +228,375 @@ pub fn item_icon_url(name: String) -> String {
     stripped
     |> string.lowercase
     |> string.replace("'", "")
+    |> string.replace(".", "")
     |> string.replace(" ", "")
     |> string.replace("_", "")
     |> string.replace("-", "")
     |> string.replace("/", "")
   let api_key = case clean {
     "" -> ""
-    // Base components (Carousel & recipes)
-    "bfsword" | "b.f.sword" | "tftitembfsword" -> "TFT_Item_BFSword"
-    "recurvebow" | "tftitemrecurvebow" -> "TFT_Item_RecurveBow"
-    "needlesslylargerod" | "tftitemneedlesslylargerod" ->
-      "TFT_Item_NeedlesslyLargeRod"
-    "tearofthegoddess" | "tftitemtearofthegoddess" ->
-      "TFT_Item_TearOfTheGoddess"
-    "chainvest" | "tftitemchainvest" -> "TFT_Item_ChainVest"
-    "negatroncloak" | "tftitemnegatroncloak" -> "TFT_Item_NegatronCloak"
-    "giantsbelt" | "tftitemgiantsbelt" -> "TFT_Item_GiantsBelt"
-    "sparringgloves" | "tftitemsparringgloves" -> "TFT_Item_SparringGloves"
-    "spatula" | "tftitemspatula" -> "TFT_Item_Spatula"
-    // Regular items
-    "spearofshojin" | "tftitemspearofshojin" -> "TFT_Item_SpearOfShojin"
-    "jeweledgauntlet" | "tftitemjeweledgauntlet" -> "TFT_Item_JeweledGauntlet"
-    "infinityedge" | "tftiteminfinityedge" -> "TFT_Item_InfinityEdge"
-    "guardbreaker" | "strikersflail" | "tftitempowergauntlet" ->
-      "TFT_Item_PowerGauntlet"
-    "guinsoosrageblade" | "rageblade" | "tftitemguinsoosrageblade" ->
-      "TFT_Item_GuinsoosRageblade"
-    "nashorstooth" | "tftitemleviathan" -> "TFT_Item_Leviathan"
-    "lastwhisper" | "tftitemlastwhisper" -> "TFT_Item_LastWhisper"
-    "warmogsarmor" | "warmogs" | "tftitemwarmogsarmor" ->
-      "TFT_Item_WarmogsArmor"
-    "gargoylestoneplate" | "tftitemgargoylestoneplate" ->
-      "TFT_Item_GargoyleStoneplate"
-    "spiritvisage" | "redemption" | "tftitemredemption" -> "TFT_Item_Redemption"
-    "archangelsstaff" | "tftitemarchangelsstaff" -> "TFT_Item_ArchangelsStaff"
-    "morellonomicon" | "tftitemmorellonomicon" -> "TFT_Item_Morellonomicon"
-    "voidstaff" | "statikkshiv" | "tftitemstatikkshiv" -> "TFT_Item_StatikkShiv"
-    "bluebuff" | "tftitembluebuff" -> "TFT_Item_BlueBuff"
-    "rabadonsdeathcap" | "deathcap" | "tftitemrabadonsdeathcap" ->
-      "TFT_Item_RabadonsDeathcap"
-    "bloodthirster" | "tftitembloodthirster" -> "TFT_Item_Bloodthirster"
-    "titansresolve" | "tftitemtitansresolve" -> "TFT_Item_TitansResolve"
-    "handofjustice" | "tftitemunstableconcoction" ->
-      "TFT_Item_UnstableConcoction"
-    "sunfirecape" | "tftitemredbuff" -> "TFT_Item_RedBuff"
-    "redbuff" | "tftitemrapidfirecannon" -> "TFT_Item_RapidFireCannon"
-    "dragonsclaw" | "tftitemdragonsclaw" -> "TFT_Item_DragonsClaw"
-    "bramblevest" | "tftitembramblevest" -> "TFT_Item_BrambleVest"
-    "adaptivehelm" | "tftitemadaptivehelm" -> "TFT_Item_AdaptiveHelm"
-    "giantslayer" | "tftitemmadredsbloodrazor" -> "TFT_Item_MadredsBloodrazor"
-    "deathblade" | "tftitemdeathblade" -> "TFT_Item_Deathblade"
-    "edgeofnight" | "tftitemguardianangel" -> "TFT_Item_GuardianAngel"
-    "hextechgunblade" | "tftitemhextechgunblade" -> "TFT_Item_HextechGunblade"
-    "crownguard" | "tftitemcrownguard" -> "TFT_Item_Crownguard"
-    "evenshroud" | "tftitemspectralgauntlet" -> "TFT_Item_SpectralGauntlet"
-    "ionicspark" | "tftitemionicspark" -> "TFT_Item_IonicSpark"
-    "quicksilver" | "tftitemquicksilver" -> "TFT_Item_Quicksilver"
-    "krakensfury" | "runaanshurricane" | "tftitemrunaanshurricane" ->
-      "TFT_Item_RunaansHurricane"
-    "steadfastheart" | "nightharvester" | "tftitemnightharvester" ->
-      "TFT_Item_NightHarvester"
-    "steraksgage" | "tftitemsteraksgage" -> "TFT_Item_SteraksGage"
-    "thiefsgloves" | "tftitemthiefsgloves" -> "TFT_Item_ThiefsGloves"
-    "protectorsvow" | "tftitemfrozenheart" -> "TFT_Item_FrozenHeart"
-    // Ornn Artifacts (all 33 Set 19 artifacts)
-    "zhonyasparadox" | "tft4itemornnzhonyasparadox" ->
-      "TFT4_Item_OrnnZhonyasParadox"
-    "manazane" | "tft4itemornnmuramana" -> "TFT4_Item_OrnnMuramana"
-    "deathsdefiance" | "tft4itemornndeathsdefiance" ->
-      "TFT4_Item_OrnnDeathsDefiance"
-    "snipersfocus" | "tft9itemornnhorizonfocus" -> "TFT9_Item_OrnnHorizonFocus"
-    "fishbones" | "tftitemartifactfishbones" -> "TFT_Item_Artifact_Fishbones"
-    "witsend" | "tftitemartifactwitsend" -> "TFT_Item_Artifact_WitsEnd"
-    "lichbane" | "tftitemartifactlichbane" -> "TFT_Item_Artifact_LichBane"
-    "silvermeredawn" | "tftitemartifactsilvermeredawn" ->
-      "TFT_Item_Artifact_SilvermereDawn"
-    "hullcrusher" | "tft9itemornnhullbreaker" -> "TFT9_Item_OrnnHullbreaker"
-    "goldcollector" | "tft4itemornnthecollector" -> "TFT4_Item_OrnnTheCollector"
-    "blightingjewel" | "tftitemartifactblightingjewel" ->
-      "TFT_Item_Artifact_BlightingJewel"
-    "dawncore" | "tftitemartifactdawncore" -> "TFT_Item_Artifact_Dawncore"
-    "eternalpact" | "tftitemartifacteternalpact" ->
-      "TFT_Item_Artifact_EternalPact"
-    "flickerblades" | "tftitemartifactflickerblades" ->
-      "TFT_Item_Artifact_Flickerblades"
-    "forbiddenidol" | "tftitemartifactforbiddenidol" ->
-      "TFT_Item_Artifact_ForbiddenIdol"
-    "gamblersblade" | "tftitemartifactgamblersblade" ->
-      "TFT_Item_Artifact_GamblersBlade"
-    "hellfirehatchet" | "tftitemartifacthellfirehatchet" ->
-      "TFT_Item_Artifact_HellfireHatchet"
-    "horizonfocus" | "tftitemartifacthorizonfocus" ->
-      "TFT_Item_Artifact_HorizonFocus"
-    "infinityforce" | "tft4itemornninfinityforce" ->
-      "TFT4_Item_OrnnInfinityForce"
-    "lightshieldcrest" | "tftitemartifactlightshieldcrest" ->
-      "TFT_Item_Artifact_LightshieldCrest"
-    "ludenstempest" | "tftitemartifactludenstempest" ->
-      "TFT_Item_Artifact_LudensTempest"
-    "mittens" | "tftitemartifactmittens" -> "TFT_Item_Artifact_Mittens"
-    "mogulsmail" | "tftitemartifactmogulsmail" -> "TFT_Item_Artifact_MogulsMail"
-    "prowlersclaw" | "tftitemartifactprowlersclaw" ->
-      "TFT_Item_Artifact_ProwlersClaw"
-    "rapidfirecannon" | "tftitemartifactrapidfirecannon" ->
-      "TFT_Item_Artifact_RapidFirecannon"
-    "seekersarmguard" | "tftitemartifactseekersarmguard" ->
-      "TFT_Item_Artifact_SeekersArmguard"
-    "spectralcutlass" | "tftitemartifactspectralcutlass" ->
-      "TFT_Item_Artifact_SpectralCutlass"
-    "suspicioustrenchcoat" | "tftitemartifactsuspicioustrenchcoat" ->
-      "TFT_Item_Artifact_SuspiciousTrenchCoat"
-    "talismanofascension" | "tftitemartifacttalismanofascension" ->
-      "TFT_Item_Artifact_TalismanOfAscension"
-    "trickstersglass" | "tft9itemornntrickstersglass" ->
-      "TFT9_Item_OrnnTrickstersGlass"
-    "unendingdespair" | "tftitemartifactunendingdespair" ->
-      "TFT_Item_Artifact_UnendingDespair"
-    "vampiricscepter" | "tftitemartifactvampiricscepter" ->
-      "TFT_Item_Artifact_VampiricScepter"
-    "aegisofdawn" | "tftitemartifactaegisofdawn" ->
-      "TFT_Item_Artifact_AegisOfDawn"
+    // Base components (all 10)
+    "bfsword" | "tftitembfsword" | "dacomponentbfsword" ->
+      "DA_Component_BFSword"
+    "recurvebow" | "tftitemrecurvebow" | "dacomponentrecurvebow" ->
+      "DA_Component_RecurveBow"
+    "needlesslylargerod"
+    | "tftitemneedlesslylargerod"
+    | "dacomponentneedlesslylargerod" -> "DA_Component_NeedlesslyLargeRod"
+    "tearofthegoddess"
+    | "tftitemtearofthegoddess"
+    | "dacomponenttearofthegoddess" -> "DA_Component_TearOfTheGoddess"
+    "chainvest" | "tftitemchainvest" | "dacomponentchainvest" ->
+      "DA_Component_ChainVest"
+    "negatroncloak" | "tftitemnegatroncloak" | "dacomponentnegatroncloak" ->
+      "DA_Component_NegatronCloak"
+    "giantsbelt" | "tftitemgiantsbelt" | "dacomponentgiantsbelt" ->
+      "DA_Component_GiantsBelt"
+    "sparringgloves" | "tftitemsparringgloves" | "dacomponentsparringgloves" ->
+      "DA_Component_SparringGloves"
+    "spatula" | "tftitemspatula" | "dacomponentspatula" ->
+      "DA_Component_Spatula"
+    "fryingpan" | "tftitemfryingpan" | "dacomponentfryingpan" ->
+      "DA_Component_FryingPan"
+    // Regular craftable items (all 36)
+    "adaptivehelm" | "tftitemadaptivehelm" | "daadaptivehelm" ->
+      "DA_AdaptiveHelm"
+    "archangelsstaff" | "tftitemarchangelsstaff" | "daarchangelsstaff" ->
+      "DA_ArchangelsStaff"
+    "bloodthirster" | "tftitembloodthirster" | "dabloodthirster" ->
+      "DA_Bloodthirster"
+    "bluebuff" | "tftitembluebuff" | "dabluebuff" -> "DA_BlueBuff"
+    "bramblevest" | "tftitembramblevest" | "dabramblevest" -> "DA_BrambleVest"
+    "crownguard" | "tftitemcrownguard" | "dacrownguard" -> "DA_Crownguard"
+    "deathblade" | "tftitemdeathblade" | "dadeathblade" -> "DA_Deathblade"
+    "dragonsclaw" | "tftitemdragonsclaw" | "dadragonsclaw" -> "DA_DragonsClaw"
+    "edgeofnight" | "tftitemguardianangel" | "daedgeofnight" -> "DA_EdgeOfNight"
+    "evenshroud" | "tftitemspectralgauntlet" | "daevenshroud" -> "DA_Evenshroud"
+    "gargoylestoneplate"
+    | "tftitemgargoylestoneplate"
+    | "dagargoylestoneplate" -> "DA_GargoyleStoneplate"
+    "giantslayer" | "tftitemmadredsbloodrazor" | "dagiantslayer" ->
+      "DA_GiantSlayer"
+    "guardbreaker"
+    | "strikersflail"
+    | "tftitempowergauntlet"
+    | "dastrikersflail" -> "DA_StrikersFlail"
+    "guinsoosrageblade"
+    | "rageblade"
+    | "tftitemguinsoosrageblade"
+    | "daguinsoosrageblade" -> "DA_GuinsoosRageblade"
+    "handofjustice" | "tftitemunstableconcoction" | "dahandofjustice" ->
+      "DA_HandOfJustice"
+    "hextechgunblade" | "tftitemhextechgunblade" | "dahextechgunblade" ->
+      "DA_HextechGunblade"
+    "infinityedge" | "tftiteminfinityedge" | "dainfinityedge" ->
+      "DA_InfinityEdge"
+    "ionicspark" | "tftitemionicspark" | "daionicspark" -> "DA_IonicSpark"
+    "jeweledgauntlet" | "tftitemjeweledgauntlet" | "dajeweledgauntlet" ->
+      "DA_JeweledGauntlet"
+    "krakensfury"
+    | "runaanshurricane"
+    | "tftitemrunaanshurricane"
+    | "dakrakensfury" -> "DA_KrakensFury"
+    "lastwhisper" | "tftitemlastwhisper" | "dalastwhisper" -> "DA_LastWhisper"
+    "morellonomicon" | "tftitemmorellonomicon" | "damorellonomicon" ->
+      "DA_Morellonomicon"
+    "nashorstooth" | "tftitemleviathan" | "danashorstooth" -> "DA_NashorsTooth"
+    "protectorsvow" | "tftitemfrozenheart" | "daprotectorsvow" ->
+      "DA_ProtectorsVow"
+    "quicksilver" | "tftitemquicksilver" | "daquicksilver" -> "DA_Quicksilver"
+    "rabadonsdeathcap"
+    | "deathcap"
+    | "tftitemrabadonsdeathcap"
+    | "darabadonsdeathcap" -> "DA_RabadonsDeathcap"
+    "redbuff" | "tftitemrapidfirecannon" | "daredbuff" -> "DA_RedBuff"
+    "spearofshojin" | "tftitemspearofshojin" | "daspearofshojin" ->
+      "DA_SpearOfShojin"
+    "spiritvisage" | "redemption" | "tftitemredemption" | "daspiritvisage" ->
+      "DA_SpiritVisage"
+    "steadfastheart"
+    | "nightharvester"
+    | "tftitemnightharvester"
+    | "dasteadfastheart" -> "DA_SteadfastHeart"
+    "steraksgage" | "tftitemsteraksgage" | "dasteraksgage" -> "DA_SteraksGage"
+    "sunfirecape" | "tftitemredbuff" | "dasunfirecape" -> "DA_SunfireCape"
+    "thiefsgloves" | "tftitemthiefsgloves" | "dathiefsgloves" ->
+      "DA_ThiefsGloves"
+    "titansresolve" | "tftitemtitansresolve" | "datitansresolve" ->
+      "DA_TitansResolve"
+    "voidstaff" | "tftitemstatikkshiv" | "davoidstaff" -> "DA_VoidStaff"
+    "warmogsarmor" | "warmogs" | "tftitemwarmogsarmor" | "dawarmogsarmor" ->
+      "DA_WarmogsArmor"
+    // Special / Tactician / Support items (all 7)
+    "tacticianscrown" | "tftitemforceofnature" | "datacticianscrown" ->
+      "DA_TacticiansCrown"
+    "tacticianscape" | "tftitemtacticiansring" | "datacticianscape" ->
+      "DA_TacticiansCape"
+    "tacticiansshield" | "tftitemtacticiansscepter" | "datacticiansshield" ->
+      "DA_TacticiansShield"
+    "chaliceofpower" | "tftitemchalice" | "dachaliceofpower" ->
+      "DA_ChaliceOfPower"
+    "randuinsomen" | "tftitemranduinsomen" | "daranduinsomen" ->
+      "DA_RanduinsOmen"
+    "zekesherald" | "tftitemzekesherald" | "dazekesherald" -> "DA_ZekesHerald"
+    "zzrotportal" | "tftitemzzrotportal" | "dazzrotportal" -> "DA_ZZRotPortal"
+    // Radiant items (all 36 — exact Data Dragon 16.23.1 filenames)
+    "radiantadaptivehelm"
+    | "tft5itemadaptivehelmradiant"
+    | "daadaptivehelmradiant" -> "DA_AdaptiveHelm_Radiant"
+    "radiantarchangelsstaff"
+    | "tft5itemarchangelsstaffradiant"
+    | "daarchangelsstaffradiant" -> "DA_ArchangelsStaffRadiant"
+    "radiantbloodthirster"
+    | "tft5itembloodthirsterradiant"
+    | "dabloodthirsterradiant" -> "DA_BloodthirsterRadiant"
+    "radiantbluebuff" | "tft5itembluebuffradiant" | "dabluebuffradiant" ->
+      "DA_BlueBuffRadiant"
+    "radiantbramblevest"
+    | "tft5itembramblevestradiant"
+    | "dabramblevestradiant" -> "DA_BrambleVestRadiant"
+    "radiantcrownguard"
+    | "prismaticcrownguard"
+    | "tft5itemcrownguardradiant"
+    | "dacrownguardradiant" -> "DA_CrownguardRadiant"
+    "radiantdeathblade" | "tft5itemdeathbladeradiant" | "dadeathbladeradiant" ->
+      "DA_DeathbladeRadiant"
+    "radiantdragonsclaw"
+    | "tft5itemdragonsclawradiant"
+    | "dadragonsclawradiant" -> "DA_DragonsClawRadiant"
+    "radiantedgeofnight"
+    | "tft5itemguardianangelradiant"
+    | "daedgeofnightradiant" -> "DA_EdgeOfNightRadiant"
+    "radiantevenshroud"
+    | "tft5itemspectralgauntletradiant"
+    | "daevenshroudradiant" -> "DA_EvenshroudRadiant"
+    "radiantgargoylestoneplate"
+    | "tft5itemgargoylestoneplateradiant"
+    | "dagargoylestoneplateradiant" -> "DA_GargoyleStoneplate_Radiant"
+    "radiantgiantslayer"
+    | "tft5itemmadredsbloodrazorradiant"
+    | "dagiantslayerradiant" -> "DA_GiantSlayer_Radiant"
+    "radiantstrikersflail"
+    | "radiantguardbreaker"
+    | "tft5itempowergauntletradiant"
+    | "dastrikersflailradiant" -> "DA_StrikersFlailRadiant"
+    "radiantguinsoosrageblade"
+    | "tft5itemguinsoosragebladeradiant"
+    | "daguinsoosragebladeradiant" -> "DA_GuinsoosRagebladeRadiant"
+    "radianthandofjustice"
+    | "tft5itemunstableconcoctionradiant"
+    | "dahandofjusticeradiant" -> "DA_HandOfJusticeRadiant"
+    "radianthextechgunblade"
+    | "tft5itemhextechgunbladeradiant"
+    | "dahextechgunbladeradiant" -> "DA_HextechGunbladeRadiant"
+    "radiantinfinityedge"
+    | "tft5iteminfinityedgeradiant"
+    | "dainfinityedgeradiant" -> "DA_InfinityEdgeRadiant"
+    "radiantionicspark" | "tft5itemionicsparkradiant" | "daionicsparkradiant" ->
+      "DA_IonicSparkRadiant"
+    "radiantjeweledgauntlet"
+    | "tft5itemjeweledgauntletradiant"
+    | "dajeweledgauntletradiant" -> "DA_JeweledGauntletRadiant"
+    "radiantkrakensfury"
+    | "radiantrunaanshurricane"
+    | "tft5itemrunaanshurricaneradiant"
+    | "dakrakensfuryradiant" -> "DA_KrakensFury_Radiant"
+    "radiantlastwhisper"
+    | "tft5itemlastwhisperradiant"
+    | "dalastwhisperradiant" -> "DA_LastWhisperRadiant"
+    "radiantmorellonomicon"
+    | "tft5itemmorellonomiconradiant"
+    | "damorellonomiconradiant" -> "DA_MorellonomiconRadiant"
+    "radiantnashorstooth"
+    | "tft5itemleviathanradiant"
+    | "danashorstoothradiant" -> "DA_NashorsToothRadiant"
+    "radiantprotectorsvow"
+    | "tft5itemfrozenheartradiant"
+    | "daprotectorsvowradiant" -> "DA_ProtectorsVowRadiant"
+    "radiantquicksilver"
+    | "tft5itemquicksilverradiant"
+    | "daquicksilverradiant" -> "DA_QuicksilverRadiant"
+    "radiantrabadonsdeathcap"
+    | "tft5itemrabadonsdeathcapradiant"
+    | "darabadonsdeathcapradiant" -> "DA_RabadonsDeathcap_Radiant"
+    "radiantredbuff" | "tft5itemrapidfirecannonradiant" | "daredbuffradiant" ->
+      "DA_RedBuffRadiant"
+    "radiantspearofshojin"
+    | "tft5itemspearofshojinradiant"
+    | "daspearofshojinradiant" -> "DA_SpearOfShojinRadiant"
+    "radiantspiritvisage"
+    | "radiantredemption"
+    | "tft5itemredemptionradiant"
+    | "daspiritvisageradiant" -> "DA_SpiritVisage_Radiant"
+    "radiantsteadfastheart"
+    | "radiantnightharvester"
+    | "tft5itemnightharvesterradiant"
+    | "dasteadfastheartradiant" -> "DA_SteadfastHeartRadiant"
+    "radiantsteraksgage"
+    | "tft5itemsteraksgageradiant"
+    | "dasteraksgageradiant" -> "DA_SteraksGageRadiant"
+    "radiantsunfirecape" | "tft5itemredbuffradiant" | "dasunfirecaperadiant" ->
+      "DA_SunfireCape_Radiant"
+    "radiantthiefsgloves"
+    | "tft5itemthiefsglovesradiant"
+    | "dathiefsglovesradiant" -> "DA_ThiefsGlovesRadiant"
+    "radianttitansresolve"
+    | "tft5itemtitansresolveradiant"
+    | "datitansresolveradiant" -> "DA_TitansResolve_Radiant"
+    "radiantvoidstaff"
+    | "radiantstatikkshiv"
+    | "tft5itemstatikkshivradiant"
+    | "davoidstaffradiant" -> "DA_VoidStaffRadiant"
+    "radiantwarmogsarmor"
+    | "tft5itemwarmogsarmorradiant"
+    | "dawarmogsarmorradiant" -> "DA_WarmogsArmorRadiant"
+    // Ornn Artifacts (all 32 Set 19 artifacts — exact Data Dragon 16.23.1 filenames)
+    "aegisofdawn" | "tftitemartifactaegisofdawn" | "daartifactaegisofdawn" ->
+      "DA_Artifact_AegisOfDawn"
+    "aegisofdusk" | "tftitemartifactaegisofdusk" | "daartifactaegisofdusk" ->
+      "DA_Artifact_AegisOfDusk"
+    "blightingjewel"
+    | "tftitemartifactblightingjewel"
+    | "daartifactblightingjewel" -> "DA_Artifact_BlightingJewel"
+    "cappajuice" | "tftitemartifactcappajuice" | "daartifactcappajuice" ->
+      "DA_Artifact_CappaJuice"
+    "dawncore" | "tftitemartifactdawncore" | "daartifactdawncore" ->
+      "DA_Artifact_Dawncore"
+    "deathsdefiance"
+    | "tft4itemornndeathsdefiance"
+    | "daartifactdeathsdefiance" -> "DA_Artifact_DeathsDefiance"
+    "eternalpact" | "tftitemartifacteternalpact" | "daartifacteternalpact" ->
+      "DA_Artifact_EternalPact"
+    "fishbones" | "tftitemartifactfishbones" | "daartifactfishbones" ->
+      "DA_Artifact_Fishbones"
+    "flickerblades"
+    | "tftitemartifactflickerblades"
+    | "daartifactnavoriflickerblade" -> "DA_Artifact_NavoriFlickerblade"
+    "forbiddenidol"
+    | "tftitemartifactforbiddenidol"
+    | "daartifactforbiddenidol" -> "DA_Artifact_ForbiddenIdol"
+    "gamblersblade"
+    | "tftitemartifactgamblersblade"
+    | "daartifactgamblersblade" -> "DA_Artifact_GamblersBlade"
+    "goldcollector" | "tft4itemornnthecollector" | "daartifactgoldcollector" ->
+      "DA_Artifact_GoldCollector"
+    "hellfirehatchet"
+    | "tftitemartifacthellfirehatchet"
+    | "daartifacthellfirehatchet" -> "DA_Artifact_HellfireHatchet"
+    "horizonfocus"
+    | "snipersfocus"
+    | "tftitemartifacthorizonfocus"
+    | "tft9itemornnhorizonfocus"
+    | "daartifacthorizonfocus" -> "DA_Artifact_HorizonFocus"
+    "hullcrusher" | "tft9itemornnhullbreaker" | "daartifacthullcrusher" ->
+      "DA_Artifact_Hullcrusher"
+    "infinityforce" | "tft4itemornninfinityforce" | "daartifactinfinityforce" ->
+      "DA_Artifact_InfinityForce"
+    "lichbane" | "tftitemartifactlichbane" | "daartifactlichbane" ->
+      "DA_Artifact_LichBane"
+    "lightshieldcrest"
+    | "tftitemartifactlightshieldcrest"
+    | "daartifactlightshieldcrest" -> "DA_Artifact_LightshieldCrest"
+    "ludenstempest"
+    | "tftitemartifactludenstempest"
+    | "daartifactludenstempest" -> "DA_Artifact_LudensTempest"
+    "manazane" | "tft4itemornnmuramana" | "daartifactmanazane" ->
+      "DA_Artifact_Manazane"
+    "mittens" | "tftitemartifactmittens" | "daartifactmittens" ->
+      "DA_Artifact_Mittens"
+    "mogulsmail" | "tftitemartifactmogulsmail" | "daartifactmogulsmail" ->
+      "DA_Artifact_MogulsMail"
+    "rapidfirecannon"
+    | "tftitemartifactrapidfirecannon"
+    | "daartifactrapidfirecannon" -> "DA_Artifact_RapidFireCannon"
+    "seekersarmguard"
+    | "tftitemartifactseekersarmguard"
+    | "daartifactseekersarmguard" -> "DA_Artifact_SeekersArmguard"
+    "silvermeredawn"
+    | "tftitemartifactsilvermeredawn"
+    | "daartifactsilvermeredawn" -> "DA_Artifact_SilvermereDawn"
+    "statikkshiv" | "tftitemartifactstatikkshiv" | "daartifactstatikkshiv" ->
+      "DA_Artifact_StatikkShiv"
+    "talismanofascension"
+    | "tftitemartifacttalismanofascension"
+    | "daitemartifacttalismanofascension" ->
+      "DA_Item_Artifact_TalismanOfAscension"
+    "theindomitable"
+    | "tftitemartifacttheindomitable"
+    | "daartifacttheindomitable" -> "DA_Artifact_TheIndomitable"
+    "titanichydra" | "tftitemartifacttitanichydra" | "daartifacttitanichydra" ->
+      "DA_Artifact_TitanicHydra"
+    "voidgauntlet" | "tftitemartifactvoidgauntlet" | "daartifactvoidgauntlet" ->
+      "DA_Artifact_VoidGauntlet"
+    "witsend" | "tftitemartifactwitsend" | "daartifactwitsend" ->
+      "DA_Artifact_WitsEnd"
+    "zhonyasparadox"
+    | "tft4itemornnzhonyasparadox"
+    | "daartifactzhonyasparadox" -> "DA_Artifact_ZhonyasParadox"
+    // Set 19 Trait Emblems (all 20 — official Data Dragon 16.23.1 emblem PNGs)
+    "arcanistemblem" | "tft19itemarcanistemblemitem" | "daarcanist19emblem" ->
+      "DA_Arcanist19_Emblem"
+    "beachpopemblem" | "tft19itembeachpopemblemitem" | "daoceansong19emblem" ->
+      "DA_Oceansong19_Emblem"
+    "bodyguardemblem"
+    | "tft19itembodyguardemblemitem"
+    | "dabodyguard19emblem" -> "DA_Bodyguard19_Emblem"
+    "choreographeremblem"
+    | "tft19itemchoreographeremblemitem"
+    | "dachoreographer19emblem" -> "DA_Choreographer19_Emblem"
+    "classicalemblem"
+    | "tft19itemclassicalemblemitem"
+    | "davirtuosos19emblem" -> "DA_Virtuosos19_Emblem"
+    "frontmanemblem" | "tft19itemfrontmanemblemitem" | "dafrontman19emblem" ->
+      "DA_Frontman19_Emblem"
+    "heartsteelemblem"
+    | "tft19itemheartsteelemblemitem"
+    | "daheartsteel19emblem" -> "DA_Heartsteel19_Emblem"
+    "hitmakeremblem" | "tft19itemhitmakeremblemitem" | "dahitmaker19emblem" ->
+      "DA_Hitmaker19_Emblem"
+    "illbeatsemblem" | "tft19itemillbeatsemblemitem" | "daillbeats19emblem" ->
+      "DA_IllBeats19_Emblem"
+    "ionicsparkemblem"
+    | "tft19itemionicsparkemblemitem"
+    | "daionicspark19emblem" -> "DA_IonicSpark19_Emblem"
+    "jazzemblem" | "tft19itemjazzemblemitem" | "dajazz19emblem" ->
+      "DA_Jazz19_Emblem"
+    "juggernautemblem"
+    | "tft19itemjuggernautemblemitem"
+    | "dajuggernaut19emblem" -> "DA_Juggernaut19_Emblem"
+    "kdaemblem" | "tft19itemkdaemblemitem" | "dakda19emblem" ->
+      "DA_KDA19_Emblem"
+    "manageremblem" | "tft19itemmanageremblemitem" | "damanager19emblem" ->
+      "DA_Manager19_Emblem"
+    "pentakillemblem"
+    | "tft19itempentakillemblemitem"
+    | "dapentakill19emblem" -> "DA_Pentakill19_Emblem"
+    "renegadeemblem" | "tft19itemrenegadeemblemitem" | "darenegade19emblem" ->
+      "DA_Renegade19_Emblem"
+    "rockemblem" | "tft19itemrockemblemitem" | "dademonvision19emblem" ->
+      "DA_DemonVision19_Emblem"
+    "slayeremblem" | "tft19itemslayeremblemitem" | "damosher19emblem" ->
+      "DA_Mosher19_Emblem"
+    "swiftstrikeremblem"
+    | "tft19itemswiftstrikeremblemitem"
+    | "daswiftstriker19emblem" -> "DA_Swiftstriker19_Emblem"
+    "truedamageemblem"
+    | "tft19itemtruedamageemblemitem"
+    | "datruedamage19emblem" -> "DA_TrueDamage19_Emblem"
     other ->
       case string.contains(other, "emblem") {
-        // Set 19 trait emblems use the Spatula icon until Set 19 CDN emblem PNGs publish
-        True -> "TFT_Item_Spatula"
-        False ->
-          case
-            string.starts_with(stripped, "TFT5_Item_")
-            || string.starts_with(stripped, "TFT_Item_")
-            || string.starts_with(stripped, "TFT4_Item_")
-            || string.starts_with(stripped, "TFT9_Item_")
-          {
-            True -> stripped
-            False ->
-              case string.starts_with(other, "radiant") {
-                True -> {
-                  let base = string.drop_start(other, 7)
-                  case item_icon_url(base) {
-                    "" -> ""
-                    base_url ->
-                      base_url
-                      |> string.replace("/TFT_Item_", "/TFT5_Item_")
-                      |> string.replace(".png", "Radiant.png")
-                  }
-                }
-                False -> ""
-              }
-          }
+        True -> "DA_Component_Spatula"
+        False -> ""
       }
   }
   case api_key {
     "" -> ""
     k ->
-      case string.starts_with(k, "https://") {
-        True -> k
-        False ->
-          "https://ddragon.leagueoflegends.com/cdn/"
-          <> ddragon_tft_version
-          <> "/img/tft-item/"
-          <> k
-          <> ".png"
-      }
+      "https://ddragon.leagueoflegends.com/cdn/"
+      <> ddragon_tft_version
+      <> "/img/tft-item/"
+      <> k
+      <> ".png"
   }
 }
 

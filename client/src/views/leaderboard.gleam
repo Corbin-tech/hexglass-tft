@@ -1,16 +1,15 @@
 import gleam/int
 import gleam/list
+import gleam/order
 import gleam/string
-import hexglass/domain.{
-  type LeaderboardEntry, type LeaderboardResponse, LeaderboardEntry,
-}
+import hexglass/domain.{type LeaderboardEntry, type LeaderboardResponse}
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import ui/glyphs.{GlyphRankCrest}
 import ui/icons
-import ui/mascot.{LumenSleeping}
+import ui/mascot.{LumenFocused, LumenSleeping}
 import ui/primitives
 
 /// T-121: rank by LP only. The made-up "comp OTP climb" sort was removed.
@@ -31,6 +30,7 @@ pub type LeaderboardConfig(msg) {
     sort_by: LeaderboardSort,
     queue: LeaderboardQueue,
     visible_count: Int,
+    loading: Bool,
     response: LeaderboardResponse,
     on_select_region: fn(String) -> msg,
     on_search_input: fn(String) -> msg,
@@ -61,10 +61,19 @@ pub fn filter_and_sort(
         })
       })
   }
-  let sorted = case sort_by {
-    SortByRank -> list.sort(filtered, fn(a, b) { int.compare(b.lp, a.lp) })
+  case sort_by {
+    SortByRank ->
+      list.sort(filtered, fn(a, b) {
+        case int.compare(b.lp, a.lp) {
+          order.Eq ->
+            case int.compare(a.rank, b.rank) {
+              order.Eq -> string.compare(a.game_name, b.game_name)
+              other -> other
+            }
+          other -> other
+        }
+      })
   }
-  list.index_map(sorted, fn(e, idx) { LeaderboardEntry(..e, rank: idx + 1) })
 }
 
 pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
@@ -89,8 +98,16 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
     [
       view_toolbar(cfg),
       html.div([attribute.class("hg-ladder-scroll")], [
-        case shown {
-          [] ->
+        // While a fetch is pending show the loading state — never the
+        // empty-state copy, and never another region's stale rows.
+        case cfg.loading, shown {
+          True, _ ->
+            primitives.lumen_empty_state(
+              LumenFocused,
+              "LOADING REGIONAL LADDER",
+              "Fetching Set 19 standings for " <> cfg.region <> "...",
+            )
+          False, [] ->
             case cfg.response.entries {
               [] ->
                 primitives.lumen_empty_state(
@@ -105,7 +122,7 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
                   "No players match that comp, champion, player, or region filter.",
                 )
             }
-          _ ->
+          _, _ ->
             element.fragment([
               html.div(
                 [
@@ -134,10 +151,20 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
                   html.div([attribute.class("hg-empty-action-wrap")], [
                     html.button(
                       [
-                        attribute.class("hg-tab hg-tab--active"),
+                        // Action button, not a tab: pagination must not read
+                        // as a selected view to assistive tech.
+                        attribute.class("hg-action-btn"),
                         attribute.attribute(
                           "data-test-id",
                           "ladder-load-more-btn",
+                        ),
+                        attribute.attribute(
+                          "aria-label",
+                          "Load more ladder rows ("
+                            <> int.to_string(shown_count)
+                            <> " of "
+                            <> int.to_string(total_matching)
+                            <> " shown)",
                         ),
                         event.on_click(cfg.on_load_more),
                       ],
@@ -188,6 +215,10 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
     html.input([
       attribute.class("hg-cmd-input hg-ladder-search"),
       attribute.attribute("data-test-id", "ladder-search-input"),
+      attribute.attribute(
+        "aria-label",
+        "Search ladder by comp, champion, or player",
+      ),
       attribute.placeholder(
         "Search comp, champion, or player (e.g. Heartsteel, Ahri)...",
       ),
@@ -208,6 +239,10 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
             True -> "hg-tab hg-tab--active"
             False -> "hg-tab"
           }),
+          attribute.attribute(
+            "aria-pressed",
+            bool_str(cfg.sort_by == SortByRank),
+          ),
           attribute.attribute("data-test-id", "ladder-sort-rank"),
           event.on_click(cfg.on_select_sort(SortByRank)),
         ],
@@ -246,8 +281,18 @@ fn view_podium_card(
 
   html.button(
     [
-      attribute.class(rank_cls),
-      attribute.attribute("data-test-id", "podium-card-" <> entry.game_name),
+      attribute.class(
+        rank_cls <> " " <> primitives.low_sample_row_class(entry.games),
+      ),
+      attribute.attribute(
+        "data-test-id",
+        "podium-card-"
+          <> entry.game_name
+          <> "-"
+          <> entry.tag_line
+          <> "-"
+          <> entry.region,
+      ),
       event.on_click(on_open_player(
         entry.game_name,
         entry.tag_line,
@@ -293,6 +338,7 @@ fn view_podium_card(
           kpi_pair("AVG", ledger_avg(entry)),
           kpi_pair("TOP4", ledger_top4(entry)),
           kpi_pair("GAMES", int.to_string(entry.games)),
+          primitives.low_n_badge(entry.games),
         ]),
       ]),
     ],
@@ -309,8 +355,18 @@ fn view_row_card(
   }
   html.button(
     [
-      attribute.class("hg-ladder-row-card"),
-      attribute.attribute("data-test-id", "ladder-row-" <> entry.game_name),
+      attribute.class(
+        "hg-ladder-row-card " <> primitives.low_sample_row_class(entry.games),
+      ),
+      attribute.attribute(
+        "data-test-id",
+        "ladder-row-"
+          <> entry.game_name
+          <> "-"
+          <> entry.tag_line
+          <> "-"
+          <> entry.region,
+      ),
       event.on_click(on_open_player(
         entry.game_name,
         entry.tag_line,
@@ -409,8 +465,18 @@ fn region_btn(
     [
       attribute.class(cls),
       attribute.attribute("data-test-id", test_id),
+      attribute.attribute("aria-pressed", bool_str(label == active)),
       event.on_click(on_select(label)),
     ],
     [html.text(label)],
   )
+}
+
+/// T-121 cluster follow-up: toggle buttons announce their state; `true`
+/// renders as "true"/"false" per the shared bool_str helper below.
+fn bool_str(b: Bool) -> String {
+  case b {
+    True -> "true"
+    False -> "false"
+  }
 }

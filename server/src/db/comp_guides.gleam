@@ -13,14 +13,21 @@ import hexglass/set19_catalog
 /// early-game unlockables, opener patterns, item-holder chains, and max-cap
 /// Level 9/10 transition tables) for any comp.
 pub fn guide_for_comp(comp_id: String) -> CompGuide {
-  let lower = string.lowercase(comp_id)
+  // Authored guides are written for one carry, so match the comp's carry
+  // (the part after "::"). Matching on the trait sent e.g. K/DA Gragas
+  // reroll to the fast-8 K/DA Ahri guide. Other comps get the flex guide,
+  // and the client's data-driven GAME PLAN card covers their leveling.
+  let carry = case string.split_once(string.lowercase(comp_id), "::") {
+    Ok(#(_, c)) -> c
+    Error(_) -> string.lowercase(comp_id)
+  }
   let base = case
-    string.contains(lower, "kda") || string.contains(lower, "ahri"),
-    string.contains(lower, "jazz") || string.contains(lower, "smeech"),
-    string.contains(lower, "edm") || string.contains(lower, "vi"),
-    string.contains(lower, "collab") || string.contains(lower, "sona"),
-    string.contains(lower, "heartsteel") || string.contains(lower, "ezreal"),
-    string.contains(lower, "classical") || string.contains(lower, "vladimir")
+    carry == "tft19_ahri",
+    carry == "tft19_smeech",
+    carry == "tft19_vi",
+    carry == "tft19_sona",
+    carry == "tft19_ezreal",
+    carry == "tft19_vladimir"
   {
     True, _, _, _, _, _ ->
       CompGuide(
@@ -273,9 +280,9 @@ pub fn guide_for_comp(comp_id: String) -> CompGuide {
   }
 
   let extra_candidates = case
-    string.contains(lower, "edm") || string.contains(lower, "vi"),
-    string.contains(lower, "heartsteel") || string.contains(lower, "ezreal"),
-    string.contains(lower, "classical") || string.contains(lower, "vladimir")
+    carry == "tft19_vi",
+    carry == "tft19_ezreal",
+    carry == "tft19_vladimir"
   {
     True, _, _ -> ["Vi"]
     _, True, _ -> ["Alune"]

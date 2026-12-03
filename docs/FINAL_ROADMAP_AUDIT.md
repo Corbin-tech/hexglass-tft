@@ -45,8 +45,8 @@ Scope: Categories 4, 5, 6, and 7 (`T-075`, `T-076`, `T-077`, `T-078`, `T-065`, `
   - Added per-match `REVIEW ->` view from `PROFILE` showing final board, level/gold badges, and Economy/Items/Tempo verdicts.
 - **`T-062` Contested/Pivot, Max-Cap & Item Holder Audit** (`shared/src/hexglass/game_review.gleam`, `client/src/views/game_review.gleam`, `shared/test/game_review_test.gleam`):
   - Added contested 1★ carry detection + 2–3 Riot-compliant pivot options, Level 9/10 max-cap & trait-web audit, and un-transferred `<= 2-cost` item holder warnings.
-- **`T-063` HOME Below-Fold Polish & Compliance** (`client/src/views/home.gleam`, `docs/COMPLIANCE.md`):
-  - Added flat hairline-bordered Architecture Comparison Matrix and Riot Developer Policy & Privacy summary card on `HOME`.
+- **`T-063` HOME Polish & Compliance** (`client/src/views/home.gleam`, `docs/COMPLIANCE.md`):
+  - Consolidated HOME into a tactical telemetry command header, KPI strip, Top Comps/Trends grid, and Ladder/News snapshots; Riot compliance details live in `docs/COMPLIANCE.md` and the compact app footer.
 
 ## 2. Automated Verification Gate
 - `shared` (Erlang): **19/19 passed**
@@ -62,4 +62,4 @@ Scope: Categories 4, 5, 6, and 7 (`T-075`, `T-076`, `T-077`, `T-078`, `T-065`, `
 4. **OFF-META**: Verify Artifact/Spat/Hero/Trait cards display BiS strips, `EARLY HOLDERS`, and tips; click `EXPLORE` on Lich Bane Ahri to verify Artifact + 2 paired BiS items preload in Explorer.
 5. **LADDER**: Verify Top 20 preview + `LOAD MORE (20 / 100)` pagination and `OC1` region filter.
 6. **PROFILE -> REVIEW ->**: Click `REVIEW ->` on any match card to verify Economy/Item/Tempo verdicts, Contested/Pivot options, Max-Cap audit, and Item Holder audit.
-7. **HOME**: Scroll below the Field Manual card to inspect the Architecture Comparison Matrix and Riot Policy Compliance card.
+7. **HOME**: Verify the command header, KPI strip, Top Comps/Trends grid, and Ladder/News snapshot cards (including empty/error ladder states).

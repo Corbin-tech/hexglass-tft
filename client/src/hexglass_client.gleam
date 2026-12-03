@@ -9,9 +9,10 @@ import app/model.{
   CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
   CompactOverlayHud, CompsLoaded, ConditionalComps, ConditionalCompsLoaded,
   ConnectPlayer, CycleTheme, DeleteBookmark, DrillDownRow, ExplorerLoaded,
-  ExplorerShareInputChanged, ExplorerWorkspace, Fundamentals,
-  GlobalEscapePressed, HomeExploreTrend, HomeView, HudRecipeQueryChanged,
-  Leaderboard, LeaderboardLoaded, LeaderboardSearchChanged, LoadBookmark,
+  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
+  Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
+  HomeView, HudRecipeQueryChanged, Leaderboard, LeaderboardLoaded,
+  LeaderboardLoadedForRegion, LeaderboardSearchChanged, LoadBookmark,
   LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
   LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
   LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
@@ -21,34 +22,34 @@ import app/model.{
   OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
   PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
   PlayerRegionSelected, PlayerRiotIdChanged, PopupPickAugment, PublishPlaybook,
-  RemoveFilter, ReviewCommentChanged, ReviewStageChanged, RouteHashChanged,
-  SaveCurrentBookmark, SelectAugmentsRarity, SelectAugmentsScope,
-  SelectAugmentsStage, SelectCollabSonaTrait, SelectCompsTierFilter,
-  SelectCompsXTier, SelectConditionalKind, SelectExplorerRegion,
-  SelectExplorerSubFilter, SelectFundamentalsSection, SelectGameMode,
-  SelectHudOpacity, SelectLeaderboardQueue, SelectLeaderboardRegion,
-  SelectLeaderboardSort, SelectMinSample, SelectPatch, SelectPickerCategory,
-  SelectPivot, SelectPositioningVariant, SelectRankFloor, SelectScope,
-  SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
-  SubmitCommandFilters, ThemeGraphite, ThemeNocturne, ThemeObsidian,
-  ToggleBookmarkFollowLive, ToggleClickThrough, ToggleCollabUnit,
-  ToggleCompExpanded, ToggleCompsForceList, ToggleExplorerTrends,
-  ToggleFilterPicker, ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn,
-  ToggleViewMode,
+  RemoveFilter, RetryExplorer, ReviewCommentChanged, ReviewStageChanged,
+  RouteHashChanged, SaveCurrentBookmark, SelectAugmentsRarity,
+  SelectAugmentsScope, SelectAugmentsStage, SelectCollabSonaTrait,
+  SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
+  SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
+  SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
+  SelectLeaderboardQueue, SelectLeaderboardRegion, SelectLeaderboardSort,
+  SelectMinSample, SelectPatch, SelectPickerCategory, SelectPivot,
+  SelectPositioningVariant, SelectRankFloor, SelectScope, SelectSort,
+  SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
+  SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
+  TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
+  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleClickThrough,
+  ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
+  ToggleExplorerTrends, ToggleFilterPicker, ToggleHudChrome,
+  ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn, ToggleViewMode,
 }
-import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/domain.{
   type ExplorerFilter, type ExplorerQuery, type MetaComp, type PivotDimension,
-  type SortColumn, type StatBucket, AllRanks, ArtifactDependent, ByAugment,
-  ByCarryTrio, ByItem, ByTrait, ByUnit, CompsResponse, ConditionalCompsResponse,
-  ExplorerQuery, ExplorerResponse, HasAugment, HasItem, HasTrait, HasUnit,
-  HeroAugmentDependent, IntBounds, LeaderboardResponse, LocalPersonal,
-  NewsResponse, SavedBookmark, SortByAvgPlace, SortByDelta, SortBySampleSize,
-  SortByTop4Rate, SortByWinRate, SpatDependent, Stage21, StagedAugmentPick,
+  AllRanks, ArtifactDependent, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit,
+  CompsResponse, ConditionalCompsResponse, ExplorerQuery, ExplorerResponse,
+  HasAugment, HasItem, HasTrait, HasUnit, HeroAugmentDependent, IntBounds,
+  LeaderboardResponse, LocalPersonal, NewsResponse, SavedBookmark,
+  SortByAvgPlace, SpatDependent, Stage21, StagedAugmentPick,
   TraitAugmentDependent,
 }
 
@@ -82,8 +83,8 @@ import views/fundamentals
 import views/game_review
 import views/home
 import views/hud_strip.{
-  type HudModules, HudModules, Opacity100, ToggleAugments, ToggleBookmarks,
-  ToggleCompItems, ToggleRecipes,
+  type HudModules, type HudOpacity, HudModules, Opacity100, Opacity70, Opacity85,
+  ToggleAugments, ToggleBookmarks, ToggleCompItems, ToggleRecipes,
 }
 import views/leaderboard.{QueueRanked, SortByRank}
 import views/news_feed
@@ -97,6 +98,9 @@ fn register_global_keys(
   on_toggle_hud_explorer: fn() -> Nil,
   on_escape: fn() -> Nil,
 ) -> Nil
+
+@external(javascript, "./keyboard_ffi.mjs", "focus_test_id")
+fn focus_test_id(test_id: String) -> Nil
 
 @external(javascript, "./storage_ffi.mjs", "load_pref")
 fn load_pref(key: String, fallback: String) -> String
@@ -112,6 +116,31 @@ fn sync_route_hash(slug: String) -> Nil
 
 @external(javascript, "./route_hash_ffi.mjs", "register_hash_change")
 fn register_hash_change(on_hash_change: fn(String) -> Nil) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "register_tauri_overlay_events")
+fn register_tauri_overlay_events(
+  on_toggle_drawer: fn() -> Nil,
+  on_open_logger: fn() -> Nil,
+  on_ocr_prefill: fn() -> Nil,
+  on_collab_prefill: fn() -> Nil,
+  on_click_through: fn(Bool) -> Nil,
+  on_overlay_config: fn(Int, Bool, Bool) -> Nil,
+) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "invoke_set_click_through")
+fn invoke_set_click_through(enabled: Bool, on_confirmed: fn(Bool) -> Nil) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "invoke_set_ocr_opt_in")
+fn invoke_set_ocr_opt_in(enabled: Bool, on_confirmed: fn(Bool) -> Nil) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "is_mac_platform")
+fn is_mac_platform() -> Bool
+
+@external(javascript, "./tauri_event_ffi.mjs", "is_tauri_shell")
+fn is_tauri_shell() -> Bool
+
+@external(javascript, "./api_base_ffi.mjs", "set_configured_api_port")
+fn set_configured_api_port(port: Int) -> Nil
 
 pub fn app() -> lustre.App(Nil, Model, Msg) {
   lustre.application(init, update, view)
@@ -132,6 +161,43 @@ fn global_keys_effect() -> Effect(Msg) {
   })
 }
 
+/// UX-2: bridge all five Tauri overlay:* shell events and initial overlay config
+/// into Lustre messages. No-ops safely in plain browser builds and unit tests.
+fn tauri_events_effect() -> Effect(Msg) {
+  effect.from(fn(dispatch) {
+    register_tauri_overlay_events(
+      fn() { dispatch(ToggleHudExplorerDrawer) },
+      fn() { dispatch(OpenAugmentLogger) },
+      fn() { dispatch(TauriOcrPrefill) },
+      fn() { dispatch(TauriCollabPrefill) },
+      fn(enabled) { dispatch(TauriClickThroughSynced(enabled)) },
+      fn(port, click_through, ocr_enabled) {
+        dispatch(TauriOverlayConfig(port, click_through, ocr_enabled))
+      },
+    )
+  })
+}
+
+fn set_click_through_effect(enabled: Bool) -> Effect(Msg) {
+  effect.from(fn(dispatch) {
+    invoke_set_click_through(enabled, fn(confirmed) {
+      dispatch(TauriClickThroughSynced(confirmed))
+    })
+  })
+}
+
+fn set_ocr_opt_in_effect(enabled: Bool) -> Effect(Msg) {
+  effect.from(fn(dispatch) {
+    invoke_set_ocr_opt_in(enabled, fn(confirmed) {
+      dispatch(TauriOcrSynced(confirmed))
+    })
+  })
+}
+
+fn focus_effect(test_id: String) -> Effect(Msg) {
+  effect.from(fn(_dispatch) { focus_test_id(test_id) })
+}
+
 /// Audit polish item 3: listen for browser Back/Forward hashchange events and
 /// route them into the app so the URL hash and active view stay in lockstep.
 fn route_hash_effect() -> Effect(Msg) {
@@ -144,9 +210,14 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   let initial_query = load_saved_explorer_query()
   // A deep-linked hash (#/comps) wins over the stored route; otherwise we
   // hydrate the last persisted tab from localStorage (T-069 + audit item 3).
-  let saved_mode = case current_route_hash() {
+  let initial_hash = current_route_hash()
+  let saved_mode = case initial_hash {
     "" -> parse_route(load_pref("hexglass_route", "home"))
     hash -> parse_hash(hash)
+  }
+  let initial_fund_section = case saved_mode {
+    Fundamentals -> parse_hash_section(initial_hash)
+    _ -> None
   }
   let empty_resp = ExplorerResponse(0, 4.5, 50.0, 12.5, [])
   let empty_comps = CompsResponse(0, [])
@@ -160,6 +231,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   // reload keeps the mode across both EXPLORER and COMPS (audit item 1).
   let saved_game_mode =
     domain.game_mode_from_string(load_pref("hexglass_explorer_mode", "all"))
+  let saved_hud_opacity =
+    parse_hud_opacity(load_pref("hexglass_hud_opacity", "100"))
   let model =
     Model(
       mode: saved_mode,
@@ -173,6 +246,10 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_region: "ALL",
       explorer_show_trends: False,
       explorer_share_input: "",
+      explorer_dsl_error: None,
+      explorer_share_error: None,
+      explorer_request_seq: 1,
+      explorer_has_response: False,
       response: empty_resp,
       catalog: fallback,
       picker_open: False,
@@ -201,6 +278,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       leaderboard_sort: SortByRank,
       leaderboard_queue: QueueRanked,
       leaderboard_visible_count: 20,
+      leaderboard_loading: True,
+      leaderboard_error: None,
       leaderboard_response: LeaderboardResponse("ALL", [], "riot"),
       news_response: NewsResponse([], ""),
       augment_tiers: domain.AugmentTiersResponse(
@@ -223,9 +302,11 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       bookmarks: [],
       bookmark_label_input: "",
       bookmark_follow_live: True,
-      hud_opacity: Opacity100,
+      hud_opacity: saved_hud_opacity,
       hud_modules: parse_hud_modules(load_pref("hexglass_hud_prefs", "1011")),
       hud_explorer_open: False,
+      hud_restore_drawer_click_through: False,
+      hud_chrome_open: False,
       ocr_opt_in: False,
       augment_popup_open: False,
       augment_popup_offers: [],
@@ -242,7 +323,9 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       logger_unpicked: [],
       session_id: "session_live_1",
       session_picks: [],
-      fundamentals_section: None,
+      fundamentals_section: initial_fund_section,
+      fundamentals_mode: "topics",
+      fundamentals_query: "",
       active_patch: domain.set19_active_patch,
       demo_data: False,
       local_profile_name: None,
@@ -254,9 +337,12 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   let fx =
     effect.batch([
       global_keys_effect(),
+      tauri_events_effect(),
       route_hash_effect(),
       api.fetch_status(StatusLoaded),
-      api.fetch_explorer(initial_query, saved_game_mode, ExplorerLoaded),
+      api.fetch_explorer(initial_query, saved_game_mode, fn(res) {
+        ExplorerLoadedWithSeq(1, res)
+      }),
       api.fetch_comps(
         initial_query.scope,
         initial_query.rank_floor,
@@ -265,7 +351,9 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
         CompsLoaded,
       ),
       api.fetch_conditional_comps(initial_query.scope, ConditionalCompsLoaded),
-      api.fetch_leaderboard("ALL", LeaderboardLoaded),
+      api.fetch_leaderboard("ALL", fn(res) {
+        LeaderboardLoadedForRegion("ALL", res)
+      }),
       api.fetch_news(NewsLoaded),
       api.fetch_augment_tiers(
         LocalPersonal,
@@ -287,6 +375,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         CompactOverlayHud -> ExplorerWorkspace
         _ -> CompactOverlayHud
       }
+      save_route(next_mode)
       #(Model(..model, mode: next_mode), effect.none())
     }
 
@@ -302,11 +391,21 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         Fundamentals -> model.fundamentals_section
         _ -> None
       }
+      let next_lb_loading = case next_mode {
+        Leaderboard -> True
+        _ -> model.leaderboard_loading
+      }
+      let next_lb_err = case next_mode {
+        Leaderboard -> None
+        _ -> model.leaderboard_error
+      }
       #(
         Model(
           ..model,
           mode: next_mode,
           error: None,
+          leaderboard_loading: next_lb_loading,
+          leaderboard_error: next_lb_err,
           fundamentals_section: next_fund_section,
           selected_comp: None,
           selected_comp_guide: None,
@@ -327,8 +426,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               model.query.scope,
               ConditionalCompsLoaded,
             )
-          Leaderboard ->
-            api.fetch_leaderboard(model.leaderboard_region, LeaderboardLoaded)
+          Leaderboard -> {
+            let region = model.leaderboard_region
+            api.fetch_leaderboard(region, fn(res) {
+              LeaderboardLoadedForRegion(region, res)
+            })
+          }
           NewsFeed -> api.fetch_news(NewsLoaded)
           AugmentsView ->
             api.fetch_augment_tiers(
@@ -348,18 +451,36 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
-    SelectFundamentalsSection(sec) -> #(
-      Model(..model, fundamentals_section: sec),
+    SelectFundamentalsSection(sec) -> {
+      sync_fundamentals_hash(sec)
+      #(
+        Model(..model, fundamentals_section: sec, fundamentals_mode: "topics"),
+        effect.none(),
+      )
+    }
+
+    SelectFundamentalsMode(mode) -> #(
+      Model(..model, fundamentals_mode: mode),
+      effect.none(),
+    )
+
+    FundamentalsQueryChanged(q) -> #(
+      Model(..model, fundamentals_query: q),
       effect.none(),
     )
 
     OpenFundamentalsSection(sec) -> {
-      save_route(Fundamentals)
+      save_pref("hexglass_route", "fundamentals")
+      sync_fundamentals_hash(Some(sec))
       #(
         Model(
           ..model,
           mode: Fundamentals,
+          omnibox_open: False,
+          omnibox_query: "",
           fundamentals_section: Some(sec),
+          fundamentals_mode: "topics",
+          fundamentals_query: "",
           selected_comp: None,
           selected_comp_guide: None,
           comp_positioning: None,
@@ -371,22 +492,29 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     RouteHashChanged(raw) -> {
       // Browser Back/Forward: follow the hash unless we are already there.
-      // Delegates to SelectViewMode so the target view refreshes its data;
-      // save_route re-syncing the same hash is a no-op (no event loop).
       let next_mode = parse_hash(raw)
-      case next_mode == model.mode {
-        True -> #(model, effect.none())
-        False -> update(model, SelectViewMode(next_mode))
+      let next_sec = parse_hash_section(raw)
+      case next_mode == model.mode, next_mode {
+        True, Fundamentals -> #(
+          Model(..model, fundamentals_section: next_sec),
+          effect.none(),
+        )
+        True, _ -> #(model, effect.none())
+        False, Fundamentals -> {
+          let #(m, fx) = update(model, SelectViewMode(Fundamentals))
+          #(Model(..m, fundamentals_section: next_sec), fx)
+        }
+        False, _ -> update(model, SelectViewMode(next_mode))
       }
     }
 
-    ToggleClickThrough -> #(
-      Model(..model, click_through: !model.click_through),
-      effect.none(),
-    )
+    ToggleClickThrough -> {
+      let next = !model.click_through
+      #(Model(..model, click_through: next), set_click_through_effect(next))
+    }
 
     CommandInputChanged(val) -> #(
-      Model(..model, command_input: val),
+      Model(..model, command_input: val, explorer_dsl_error: None),
       effect.none(),
     )
 
@@ -395,7 +523,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         explorer.autocomplete_suggestion(model.command_input, model.catalog)
       {
         Some(completed) -> #(
-          Model(..model, command_input: completed),
+          Model(..model, command_input: completed, explorer_dsl_error: None),
           effect.none(),
         )
         None -> #(model, effect.none())
@@ -414,14 +542,33 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     CommandKeyDown(_) -> #(model, effect.none())
 
     SubmitCommandFilters -> {
-      let parsed = query_parser.parse_tokens(model.command_input)
-      case parsed {
-        [] -> #(Model(..model, command_input: ""), effect.none())
-        _ -> {
+      let #(parsed, bad_tokens) =
+        query_parser.parse_tokens_strict(model.command_input)
+      let dsl_err = case bad_tokens {
+        [] -> None
+        bad ->
+          Some(
+            "Unrecognized filter token: "
+            <> string.join(bad, ", ")
+            <> " (use +unit, !unit, item:id, trait:id:tier, aug:id)",
+          )
+      }
+      case parsed, bad_tokens {
+        [], [] -> #(
+          Model(..model, command_input: "", explorer_dsl_error: None),
+          effect.none(),
+        )
+        [], _ -> #(Model(..model, explorer_dsl_error: dsl_err), effect.none())
+        _, _ -> {
           let next_filters = list.append(model.query.filters, parsed)
           let next_query = ExplorerQuery(..model.query, filters: next_filters)
           run_explorer_query(
-            Model(..model, command_input: "", query: next_query),
+            Model(
+              ..model,
+              command_input: "",
+              explorer_dsl_error: dsl_err,
+              query: next_query,
+            ),
           )
         }
       }
@@ -490,7 +637,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     ExplorerShareInputChanged(val) -> #(
-      Model(..model, explorer_share_input: val),
+      Model(..model, explorer_share_input: val, explorer_share_error: None),
       effect.none(),
     )
 
@@ -503,18 +650,31 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               query: decoded_query,
               explorer_region: decoded_region,
               explorer_share_input: "",
+              explorer_share_error: None,
             ),
           )
-        Error(_) -> #(model, effect.none())
+        Error(_) -> #(
+          Model(
+            ..model,
+            explorer_share_error: Some(
+              "Invalid share code — expected HG1|scope|pivot|rank|min|region|filters",
+            ),
+          ),
+          effect.none(),
+        )
       }
+
+    RetryExplorer -> run_explorer_query(model)
 
     SelectScope(scope) -> {
       let next_query = ExplorerQuery(..model.query, scope: scope)
+      let next_seq = model.explorer_request_seq + 1
       save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
           query: next_query,
+          explorer_request_seq: next_seq,
           loading: True,
           comps_loading: True,
           conditional_loading: True,
@@ -523,7 +683,9 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_query, model.game_mode, ExplorerLoaded),
+          api.fetch_explorer(next_query, model.game_mode, fn(res) {
+            ExplorerLoadedWithSeq(next_seq, res)
+          }),
           api.fetch_comps(
             scope,
             next_query.rank_floor,
@@ -538,11 +700,13 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectRankFloor(rank) -> {
       let next_query = ExplorerQuery(..model.query, rank_floor: rank)
+      let next_seq = model.explorer_request_seq + 1
       save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
           query: next_query,
+          explorer_request_seq: next_seq,
           loading: True,
           comps_loading: True,
           error: None,
@@ -550,7 +714,9 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_query, model.game_mode, ExplorerLoaded),
+          api.fetch_explorer(next_query, model.game_mode, fn(res) {
+            ExplorerLoadedWithSeq(next_seq, res)
+          }),
           api.fetch_comps(
             next_query.scope,
             rank,
@@ -571,11 +737,20 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       // Patch selector (LIVE / ALL): keeps Explorer + Comps in lockstep so
       // stale-patch rows can never silently mix with live-patch meta.
       let next_query = ExplorerQuery(..model.query, patch: patch)
+      let next_seq = model.explorer_request_seq + 1
       save_explorer_query(next_query)
       #(
-        Model(..model, query: next_query, selected_patch: patch, loading: True),
+        Model(
+          ..model,
+          query: next_query,
+          selected_patch: patch,
+          explorer_request_seq: next_seq,
+          loading: True,
+        ),
         effect.batch([
-          api.fetch_explorer(next_query, model.game_mode, ExplorerLoaded),
+          api.fetch_explorer(next_query, model.game_mode, fn(res) {
+            ExplorerLoadedWithSeq(next_seq, res)
+          }),
           api.fetch_comps(
             next_query.scope,
             next_query.rank_floor,
@@ -599,14 +774,14 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     StatusLoaded(Error(_)) -> #(model, effect.none())
 
     SelectSort(col) -> {
+      // UX-1: server shrunk ORDER BY is authoritative — do not re-sort client
+      // rows by raw avg_place (which would let 1-game outliers top the table).
       let next_query = ExplorerQuery(..model.query, sort_by: col)
-      let sorted_rows = sort_rows(model.response.rows, col)
-      let next_resp = ExplorerResponse(..model.response, rows: sorted_rows)
-      run_explorer_query(Model(..model, query: next_query, response: next_resp))
+      run_explorer_query(Model(..model, query: next_query))
     }
 
     DrillDownRow(entity_id) -> {
-      let new_filter = filter_for_drill_down(model.query.pivot, entity_id)
+      let new_filter = filter_for_drill_down(model.loaded_pivot, entity_id)
       let next_filters = list.append(model.query.filters, [new_filter])
       let next_query = ExplorerQuery(..model.query, filters: next_filters)
       run_explorer_query(Model(..model, query: next_query))
@@ -778,9 +953,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     ToggleCollabUnit(unit_id) -> {
+      // The picker header promises PICK 3-6: adding is refused at the cap so
+      // the "N / 6 SELECTED" counter can never exceed 6 (audit R4-1).
       let next_ids = case list.contains(model.collab_selected_ids, unit_id) {
         True -> list.filter(model.collab_selected_ids, fn(id) { id != unit_id })
-        False -> list.append(model.collab_selected_ids, [unit_id])
+        False ->
+          case list.length(model.collab_selected_ids) >= 6 {
+            True -> model.collab_selected_ids
+            False -> list.append(model.collab_selected_ids, [unit_id])
+          }
       }
       #(Model(..model, collab_selected_ids: next_ids), effect.none())
     }
@@ -837,8 +1018,16 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     SelectLeaderboardRegion(reg) -> #(
-      Model(..model, leaderboard_region: reg, leaderboard_visible_count: 20),
-      api.fetch_leaderboard(reg, LeaderboardLoaded),
+      Model(
+        ..model,
+        leaderboard_region: reg,
+        leaderboard_visible_count: 20,
+        leaderboard_loading: True,
+        leaderboard_error: None,
+      ),
+      api.fetch_leaderboard(reg, fn(res) {
+        LeaderboardLoadedForRegion(reg, res)
+      }),
     )
 
     LeaderboardSearchChanged(val) -> #(
@@ -951,7 +1140,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     OpenOmnibox -> #(
       Model(..model, omnibox_open: True, omnibox_query: ""),
-      effect.none(),
+      focus_effect("omnibox-input"),
     )
 
     CloseOmnibox -> #(
@@ -964,16 +1153,38 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         model.omnibox_open,
         model.augment_popup_open,
         model.logger_open,
+        model.picker_open,
         model.hud_explorer_open
       {
-        True, _, _, _ -> update(model, CloseOmnibox)
-        _, True, _, _ -> update(model, CloseAugmentPopup)
-        _, _, True, _ -> update(model, CloseAugmentLogger)
-        _, _, _, True -> #(
-          Model(..model, hud_explorer_open: False),
+        True, _, _, _, _ -> update(model, CloseOmnibox)
+        _, True, _, _, _ -> update(model, CloseAugmentPopup)
+        _, _, True, _, _ -> update(model, CloseAugmentLogger)
+        _, _, _, True, _ -> #(
+          Model(..model, picker_open: False, picker_query: ""),
           effect.none(),
         )
-        False, False, False, False -> #(model, effect.none())
+        _, _, _, _, True -> {
+          let restored = model.hud_restore_drawer_click_through
+          #(
+            Model(..model, hud_explorer_open: False, click_through: restored),
+            set_click_through_effect(restored),
+          )
+        }
+        False, False, False, False, False ->
+          case model.mode {
+            Fundamentals -> {
+              sync_fundamentals_hash(None)
+              #(
+                Model(
+                  ..model,
+                  fundamentals_section: None,
+                  fundamentals_query: "",
+                ),
+                effect.none(),
+              )
+            }
+            _ -> #(model, effect.none())
+          }
       }
 
     OmniboxQueryChanged(val) -> #(
@@ -1062,7 +1273,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
-    SelectHudOpacity(op) -> #(Model(..model, hud_opacity: op), effect.none())
+    SelectHudOpacity(op) -> {
+      save_pref("hexglass_hud_opacity", encode_hud_opacity(op))
+      #(Model(..model, hud_opacity: op), effect.none())
+    }
+
+    ToggleHudChrome -> #(
+      Model(..model, hud_chrome_open: !model.hud_chrome_open),
+      effect.none(),
+    )
 
     ToggleHudModule(toggle) -> {
       let m = model.hud_modules
@@ -1081,25 +1300,36 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         CompactOverlayHud -> !model.hud_explorer_open
         _ -> True
       }
-      let next_click_through = case next_open {
-        True -> False
-        False -> model.click_through
+      case next_open {
+        True -> #(
+          Model(
+            ..model,
+            mode: CompactOverlayHud,
+            hud_explorer_open: True,
+            hud_restore_drawer_click_through: model.click_through,
+            click_through: False,
+          ),
+          set_click_through_effect(False),
+        )
+        False -> {
+          let restored = model.hud_restore_drawer_click_through
+          #(
+            Model(
+              ..model,
+              mode: CompactOverlayHud,
+              hud_explorer_open: False,
+              click_through: restored,
+            ),
+            set_click_through_effect(restored),
+          )
+        }
       }
-      #(
-        Model(
-          ..model,
-          mode: CompactOverlayHud,
-          hud_explorer_open: next_open,
-          click_through: next_click_through,
-        ),
-        effect.none(),
-      )
     }
 
-    ToggleOcrOptIn -> #(
-      Model(..model, ocr_opt_in: !model.ocr_opt_in),
-      effect.none(),
-    )
+    ToggleOcrOptIn -> {
+      let next = !model.ocr_opt_in
+      #(Model(..model, ocr_opt_in: next), set_ocr_opt_in_effect(next))
+    }
 
     OpenAugmentPopup(offers) -> {
       let next_stage =
@@ -1342,10 +1572,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(
         ..model,
         loaded_pivot: model.query.pivot,
-        response: ExplorerResponse(
-          ..resp,
-          rows: sort_rows(resp.rows, model.query.sort_by),
-        ),
+        response: resp,
+        explorer_has_response: True,
         loading: False,
         error: None,
       ),
@@ -1356,6 +1584,51 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, loading: False, error: Some(api.error_label(err))),
       effect.none(),
     )
+
+    ExplorerLoadedWithSeq(seq, res) ->
+      case seq == model.explorer_request_seq {
+        False -> #(model, effect.none())
+        True ->
+          case res {
+            Ok(resp) -> #(
+              Model(
+                ..model,
+                loaded_pivot: model.query.pivot,
+                response: resp,
+                explorer_has_response: True,
+                loading: False,
+                error: None,
+              ),
+              effect.none(),
+            )
+            Error(err) -> #(
+              Model(..model, loading: False, error: Some(api.error_label(err))),
+              effect.none(),
+            )
+          }
+      }
+
+    TauriOverlayConfig(port, click_through, ocr_enabled) -> {
+      set_configured_api_port(port)
+      #(
+        Model(..model, click_through: click_through, ocr_opt_in: ocr_enabled),
+        effect.none(),
+      )
+    }
+
+    TauriClickThroughSynced(enabled) -> #(
+      Model(..model, click_through: enabled),
+      effect.none(),
+    )
+
+    TauriOcrSynced(enabled) -> #(
+      Model(..model, ocr_opt_in: enabled),
+      effect.none(),
+    )
+
+    TauriOcrPrefill -> update(model, OpenAugmentPopup([]))
+
+    TauriCollabPrefill -> update(model, SelectViewMode(CollabBuilder))
 
     CompsLoaded(Ok(resp)) -> #(
       Model(..model, comps_response: resp, comps_loading: False, error: None),
@@ -1415,14 +1688,56 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     LeaderboardLoaded(Ok(resp)) -> #(
-      Model(..model, leaderboard_response: resp),
+      Model(
+        ..model,
+        leaderboard_response: resp,
+        leaderboard_loading: False,
+        leaderboard_error: None,
+      ),
       effect.none(),
     )
 
-    LeaderboardLoaded(Error(err)) -> #(
-      Model(..model, error: Some(api.error_label(err))),
-      effect.none(),
-    )
+    LeaderboardLoaded(Error(err)) -> {
+      let msg = api.error_label(err)
+      #(
+        Model(
+          ..model,
+          leaderboard_loading: False,
+          leaderboard_error: Some(msg),
+          error: Some(msg),
+        ),
+        effect.none(),
+      )
+    }
+
+    LeaderboardLoadedForRegion(req_region, res) ->
+      case req_region == model.leaderboard_region {
+        False -> #(model, effect.none())
+        True ->
+          case res {
+            Ok(resp) -> #(
+              Model(
+                ..model,
+                leaderboard_response: resp,
+                leaderboard_loading: False,
+                leaderboard_error: None,
+              ),
+              effect.none(),
+            )
+            Error(err) -> {
+              let msg = api.error_label(err)
+              #(
+                Model(
+                  ..model,
+                  leaderboard_loading: False,
+                  leaderboard_error: Some(msg),
+                  error: Some(msg),
+                ),
+                effect.none(),
+              )
+            }
+          }
+      }
 
     NewsLoaded(Ok(resp)) -> #(
       Model(..model, news_response: resp),
@@ -1568,10 +1883,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectGameMode(mode) -> {
       save_pref("hexglass_explorer_mode", domain.game_mode_to_string(mode))
+      let next_seq = model.explorer_request_seq + 1
       let next_model =
         Model(
           ..model,
           game_mode: mode,
+          explorer_request_seq: next_seq,
           loading: True,
           comps_loading: True,
           error: None,
@@ -1579,7 +1896,9 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_model.query, mode, ExplorerLoaded),
+          api.fetch_explorer(next_model.query, mode, fn(res) {
+            ExplorerLoadedWithSeq(next_seq, res)
+          }),
           api.fetch_comps(
             next_model.query.scope,
             next_model.query.rank_floor,
@@ -1596,9 +1915,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
   save_route(model.mode)
   save_explorer_query(model.query)
+  let next_seq = model.explorer_request_seq + 1
   #(
-    Model(..model, loading: True, error: None),
-    api.fetch_explorer(model.query, model.game_mode, ExplorerLoaded),
+    Model(..model, explorer_request_seq: next_seq, loading: True, error: None),
+    api.fetch_explorer(model.query, model.game_mode, fn(res) {
+      ExplorerLoadedWithSeq(next_seq, res)
+    }),
   )
 }
 
@@ -1631,18 +1953,6 @@ fn filter_for_drill_down(
   }
 }
 
-fn sort_rows(rows: List(StatBucket), col: SortColumn) -> List(StatBucket) {
-  list.sort(rows, fn(a, b) {
-    case col {
-      SortByAvgPlace -> float.compare(a.avg_place, b.avg_place)
-      SortByDelta -> float.compare(a.delta, b.delta)
-      SortByTop4Rate -> float.compare(b.top4_rate, a.top4_rate)
-      SortByWinRate -> float.compare(b.win_rate, a.win_rate)
-      SortBySampleSize -> int.compare(b.sample_size, a.sample_size)
-    }
-  })
-}
-
 pub fn view(model: Model) -> Element(Msg) {
   let shell_class = case model.mode {
     CompactOverlayHud -> {
@@ -1662,11 +1972,15 @@ pub fn view(model: Model) -> Element(Msg) {
         active_patch: model.active_patch,
         demo_data: model.demo_data,
         loading: model.loading,
+        leaderboard_loading: model.leaderboard_loading,
+        leaderboard_error: model.leaderboard_error,
+        catalog: model.catalog,
         loaded_pivot: model.loaded_pivot,
         response: model.response,
         comps_response: model.comps_response,
         leaderboard_response: model.leaderboard_response,
         news_response: model.news_response,
+        on_retry_ladder: SelectLeaderboardRegion(model.leaderboard_region),
         on_open_comps: SelectViewMode(MetaComps),
         on_open_explorer: SelectViewMode(ExplorerWorkspace),
         on_open_profile: SelectViewMode(PlayerProfile),
@@ -1761,6 +2075,7 @@ pub fn view(model: Model) -> Element(Msg) {
         sort_by: model.leaderboard_sort,
         queue: model.leaderboard_queue,
         visible_count: model.leaderboard_visible_count,
+        loading: model.leaderboard_loading,
         response: model.leaderboard_response,
         on_select_region: SelectLeaderboardRegion,
         on_search_input: LeaderboardSearchChanged,
@@ -1774,9 +2089,16 @@ pub fn view(model: Model) -> Element(Msg) {
       fundamentals.view(fundamentals.FundConfig(
         active_patch: model.active_patch,
         active_section: model.fundamentals_section,
+        view_mode: model.fundamentals_mode,
+        search_query: model.fundamentals_query,
         on_select_section: SelectFundamentalsSection,
+        on_select_mode: SelectFundamentalsMode,
+        on_search_input: FundamentalsQueryChanged,
         on_back_home: SelectViewMode(HomeView),
         on_open_comps: SelectViewMode(MetaComps),
+        on_open_collab: SelectViewMode(CollabBuilder),
+        on_open_augments: SelectViewMode(AugmentsView),
+        on_open_off_meta: SelectViewMode(ConditionalComps),
         on_open_explorer: SelectViewMode(ExplorerWorkspace),
         on_open_profile: SelectViewMode(PlayerProfile),
       ))
@@ -1802,6 +2124,7 @@ pub fn view(model: Model) -> Element(Msg) {
             on_set_local: SetLocalProfile,
             on_explore_unit: OmniboxJumpUnit,
             on_review_match: OpenMatchReview,
+            on_open_manual_section: OpenFundamentalsSection,
           ))
       }
     StudyGroup ->
@@ -1835,7 +2158,11 @@ pub fn view(model: Model) -> Element(Msg) {
         bookmark_label_input: model.bookmark_label_input,
         bookmark_follow_live: model.bookmark_follow_live,
         loading: model.loading,
+        has_prior_response: model.explorer_has_response,
         error: model.error,
+        dsl_error: model.explorer_dsl_error,
+        share_error: model.explorer_share_error,
+        on_retry: RetryExplorer,
         on_command_input: CommandInputChanged,
         on_command_keydown: CommandKeyDown,
         on_submit_filters: SubmitCommandFilters,
@@ -1878,6 +2205,9 @@ pub fn view(model: Model) -> Element(Msg) {
         modules: model.hud_modules,
         active_comp: active_hud_comp(model),
         explorer_drawer_open: model.hud_explorer_open,
+        chrome_open: model.hud_chrome_open,
+        is_mac: is_mac_platform(),
+        is_tauri: is_tauri_shell(),
         ocr_opt_in: model.ocr_opt_in,
         command_input: model.command_input,
         query: model.query,
@@ -1887,6 +2217,7 @@ pub fn view(model: Model) -> Element(Msg) {
         recipe_query: model.hud_recipe_query,
         on_select_opacity: SelectHudOpacity,
         on_toggle_module: ToggleHudModule,
+        on_toggle_chrome: ToggleHudChrome,
         on_toggle_explorer_drawer: ToggleHudExplorerDrawer,
         on_toggle_ocr: ToggleOcrOptIn,
         on_open_augment_popup: OpenAugmentPopup([]),
@@ -1925,12 +2256,14 @@ pub fn view(model: Model) -> Element(Msg) {
       omnibox.view(omnibox.OmniboxConfig(
         query: model.omnibox_query,
         comps: model.comps_response.comps,
+        units: model.catalog.units,
         players: model.leaderboard_response.entries,
         on_query_input: OmniboxQueryChanged,
         on_close: CloseOmnibox,
         on_jump_comp: OpenCompGuide,
         on_jump_unit: OmniboxJumpUnit,
-        on_jump_leaderboard: SelectViewMode(Leaderboard),
+        on_jump_player: OpenLeaderboardPlayer,
+        on_jump_manual: OpenFundamentalsSection,
       ))
     False -> element.none()
   }
@@ -2035,6 +2368,22 @@ fn encode_hud_modules(m: HudModules) -> String {
   <> bit(m.show_bookmarks)
 }
 
+fn parse_hud_opacity(raw: String) -> HudOpacity {
+  case string.trim(raw) {
+    "85" -> Opacity85
+    "70" -> Opacity70
+    _ -> Opacity100
+  }
+}
+
+fn encode_hud_opacity(op: HudOpacity) -> String {
+  case op {
+    Opacity100 -> "100"
+    Opacity85 -> "85"
+    Opacity70 -> "70"
+  }
+}
+
 pub fn route_to_slug(mode: ViewMode) -> String {
   case mode {
     HomeView -> "home"
@@ -2048,7 +2397,7 @@ pub fn route_to_slug(mode: ViewMode) -> String {
     NewsFeed -> "news"
     Fundamentals -> "fundamentals"
     ExplorerWorkspace -> "explorer"
-    CompactOverlayHud -> "home"
+    CompactOverlayHud -> "hud"
   }
 }
 
@@ -2064,29 +2413,47 @@ pub fn parse_route(raw: String) -> ViewMode {
     "news" -> NewsFeed
     "fundamentals" -> Fundamentals
     "explorer" -> ExplorerWorkspace
+    "hud" -> CompactOverlayHud
     _ -> HomeView
   }
 }
 
 fn save_route(mode: ViewMode) -> Nil {
-  case mode {
-    CompactOverlayHud -> Nil
-    _ -> {
-      save_pref("hexglass_route", route_to_slug(mode))
-      sync_route_hash(route_to_slug(mode))
-    }
+  save_pref("hexglass_route", route_to_slug(mode))
+  sync_route_hash(route_to_slug(mode))
+}
+
+fn sync_fundamentals_hash(sec: Option(String)) -> Nil {
+  case sec {
+    Some(idx) -> sync_route_hash("fundamentals/" <> idx)
+    None -> sync_route_hash("fundamentals")
   }
 }
 
-/// Audit polish item 3: parse a raw `window.location.hash` (e.g. `#/comps`)
-/// into a view mode so browser Back/Forward can drive navigation. Empty or
-/// unknown hashes fall back to HOME, matching `parse_route` semantics.
-pub fn parse_hash(raw: String) -> ViewMode {
+fn hash_segments(raw: String) -> List(String) {
   raw
   |> string.trim
   |> string.replace(each: "#", with: "")
-  |> string.replace(each: "/", with: "")
-  |> parse_route
+  |> string.split("/")
+  |> list.filter(fn(s) { string.trim(s) != "" })
+}
+
+/// Audit polish item 3: parse a raw `window.location.hash` (e.g. `#/comps` or
+/// `#/fundamentals/04`) into a view mode so browser Back/Forward and deep
+/// links navigate accurately.
+pub fn parse_hash(raw: String) -> ViewMode {
+  case hash_segments(raw) {
+    [first, ..] -> parse_route(first)
+    [] -> HomeView
+  }
+}
+
+/// Extract an optional section index from a `#/fundamentals/<idx>` hash.
+pub fn parse_hash_section(raw: String) -> Option(String) {
+  case hash_segments(raw) {
+    ["fundamentals", sec, ..] -> Some(string.trim(sec))
+    _ -> None
+  }
 }
 
 fn load_saved_explorer_query() -> ExplorerQuery {
@@ -2216,14 +2583,16 @@ fn nav_tab(
     True -> "hg-tab hg-tab--glyph hg-tab--active"
     False -> "hg-tab hg-tab--glyph"
   }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", "nav-" <> string.lowercase(label)),
-      event.on_click(msg),
-    ],
-    [glyphs.icon(glyph), html.text(label)],
-  )
+  let base_attrs = [
+    attribute.class(cls),
+    attribute.attribute("data-test-id", "nav-" <> string.lowercase(label)),
+    event.on_click(msg),
+  ]
+  let attrs = case active {
+    True -> [attribute.attribute("aria-current", "page"), ..base_attrs]
+    False -> base_attrs
+  }
+  html.button(attrs, [glyphs.icon(glyph), html.text(label)])
 }
 
 fn theme_toggle_btn(theme: Theme) -> Element(Msg) {
@@ -2231,6 +2600,12 @@ fn theme_toggle_btn(theme: Theme) -> Element(Msg) {
     [
       attribute.class("hg-tab hg-tab--glyph"),
       attribute.attribute("data-test-id", "theme-toggle-btn"),
+      // The visible label is just the palette name; the accessible name must
+      // also say what the control does and which theme is current (audit R4-5).
+      attribute.attribute(
+        "aria-label",
+        "Change color theme (current: " <> theme_label(theme) <> ")",
+      ),
       attribute.attribute(
         "title",
         "Cycle Hexglass palette: Brass / Violet / Graphite",
@@ -2252,14 +2627,16 @@ fn subnav_tab(
     True -> "hg-tab hg-tab--glyph hg-tab--active"
     False -> "hg-tab hg-tab--glyph"
   }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(msg),
-    ],
-    [glyphs.icon(glyph), html.text(label)],
-  )
+  let base_attrs = [
+    attribute.class(cls),
+    attribute.attribute("data-test-id", test_id),
+    event.on_click(msg),
+  ]
+  let attrs = case active {
+    True -> [attribute.attribute("aria-current", "page"), ..base_attrs]
+    False -> base_attrs
+  }
+  html.button(attrs, [glyphs.icon(glyph), html.text(label)])
 }
 
 fn view_hub_subnav(model: Model) -> Element(Msg) {
@@ -2439,7 +2816,13 @@ fn view_topbar(model: Model) -> Element(Msg) {
               attribute.attribute("data-test-id", "open-omnibox-btn"),
               event.on_click(OpenOmnibox),
             ],
-            [glyphs.icon(GlyphSearch), html.text("SEARCH · ⌘K")],
+            [
+              glyphs.icon(GlyphSearch),
+              html.text(case is_mac_platform() {
+                True -> "SEARCH · ⌘K"
+                False -> "SEARCH · Ctrl+K"
+              }),
+            ],
           ),
         ]),
         html.div([attribute.class("hg-toolbar hg-topbar-utils")], [
