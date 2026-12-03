@@ -279,6 +279,27 @@ fn build_meta_comp(
       avg_place,
       catalog,
     )
+  let frontline_ids =
+    collab_solver.set19_collab_pool()
+    |> list.filter(fn(unit) { unit.role == collab_solver.Frontline })
+    |> list.map(fn(unit) { string.lowercase(unit.unit_id) })
+  let tank_rows =
+    list.filter(comp_items_raw, fn(row) {
+      list.contains(frontline_ids, string.lowercase(row.unit_id))
+      && is_tank_item(row.item_id)
+    })
+    |> most_observed_holder
+  let tank_bis = aggregate_bis_items(tank_rows, avg_place, catalog)
+  let utility_rows =
+    list.filter(comp_items_raw, fn(row) {
+      row.unit_id != primary_carry_id && is_utility_item(row.item_id)
+    })
+    |> most_observed_holder
+  let utility_items = aggregate_bis_items(utility_rows, avg_place, catalog)
+  let utility_holder = case utility_rows {
+    [first, ..] -> lookup_unit_name(catalog, first.unit_id)
+    [] -> ""
+  }
 
   let comp_name =
     lookup_trait_name(catalog, primary_trait_id)
@@ -299,7 +320,52 @@ fn build_meta_comp(
     primary_carry_id:,
     traits:,
     units:,
+    tank_bis:,
+    utility_items:,
+    utility_holder:,
   )
+}
+
+fn most_observed_holder(rows: List(ItemRow)) -> List(ItemRow) {
+  let holders =
+    list.group(rows, fn(row) { row.unit_id })
+    |> dict.to_list
+    |> list.map(fn(holder) { #(holder.0, holder.1, list.length(holder.1)) })
+    |> list.sort(fn(a, b) {
+      case int.compare(b.2, a.2) {
+        order.Eq -> string.compare(a.0, b.0)
+        other -> other
+      }
+    })
+  case holders {
+    [#(_, rows, _), ..] -> rows
+    [] -> []
+  }
+}
+
+fn is_tank_item(item_id: String) -> Bool {
+  case item_id {
+    "TFT_Item_WarmogsArmor"
+    | "TFT_Item_GargoyleStoneplate"
+    | "TFT_Item_Redemption"
+    | "TFT_Item_BrambleVest"
+    | "TFT_Item_DragonsClaw"
+    | "TFT_Item_SteadfastHeart" -> True
+    _ -> False
+  }
+}
+
+fn is_utility_item(item_id: String) -> Bool {
+  case item_id {
+    "TFT_Item_SunfireCape"
+    | "TFT_Item_Morellonomicon"
+    | "TFT_Item_RedBuff"
+    | "TFT_Item_LastWhisper"
+    | "TFT_Item_Evenshroud"
+    | "TFT_Item_IonicSpark"
+    | "TFT_Item_StatikkShiv" -> True
+    _ -> False
+  }
 }
 
 fn aggregate_traits(rows: List(TraitRow), catalog: Catalog) -> List(CompTrait) {

@@ -1,6 +1,7 @@
 import db/comps_sql
 import db/migrate
 import db/seed
+import gleam/dynamic/decode
 import gleam/json
 import gleam/list
 import gleam/option.{None}
@@ -16,6 +17,36 @@ pub fn comps_clustering_and_bis_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
   let assert Ok(12) = seed.seed_demo_if_empty(conn)
+  let assert Ok(_) =
+    sqlight.query(
+      "UPDATE match_units SET item_count = 3
+     WHERE match_id = 'NA1_S19_01' AND unit_id IN ('TFT19_Leona', 'TFT19_AkaliKDA')",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+     SELECT u.match_id, u.puuid, u.unit_id,
+       CASE u.unit_id WHEN 'TFT19_Leona' THEN tank.item_id ELSE utility.item_id END,
+       tank.slot
+     FROM match_units u
+     CROSS JOIN (
+       SELECT 'TFT_Item_WarmogsArmor' AS item_id, 0 AS slot
+       UNION ALL SELECT 'TFT_Item_GargoyleStoneplate', 1
+       UNION ALL SELECT 'TFT_Item_DragonsClaw', 2
+     ) tank
+     JOIN (
+       SELECT 'TFT_Item_Morellonomicon' AS item_id, 0 AS slot
+       UNION ALL SELECT 'TFT_Item_StatikkShiv', 1
+       UNION ALL SELECT 'TFT_Item_LastWhisper', 2
+     ) utility ON utility.slot = tank.slot
+     WHERE u.match_id = 'NA1_S19_01' AND u.unit_id IN ('TFT19_Leona', 'TFT19_AkaliKDA')",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
 
   let assert Ok(resp) =
     comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
@@ -35,6 +66,28 @@ pub fn comps_clustering_and_bis_test() {
   list.length(top_comp.tank_bis) |> should.equal(3)
   list.length(top_comp.utility_items) |> should.equal(3)
   { top_comp.utility_holder != "" } |> should.be_true
+  top_comp.utility_holder |> should.equal("Akali (K/DA)")
+  list.any(top_comp.tank_bis, fn(item) {
+    item.item_id == "TFT_Item_GargoyleStoneplate"
+  })
+  |> should.be_true
+  list.any(top_comp.utility_items, fn(item) {
+    item.item_id == "TFT_Item_Morellonomicon"
+  })
+  |> should.be_true
+}
+
+pub fn comps_without_tank_or_utility_observations_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(_) = seed.seed_demo_if_empty(conn)
+
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let assert [top_comp, ..] = resp.comps
+  top_comp.tank_bis |> should.equal([])
+  top_comp.utility_items |> should.equal([])
+  top_comp.utility_holder |> should.equal("")
 }
 
 pub fn comps_http_endpoint_roundtrip_test() {
