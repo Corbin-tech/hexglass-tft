@@ -464,7 +464,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "dsl-input"),
             attribute.placeholder(
-              "Filter DSL: +ezreal !item:shojin trait:collab:4  [Enter]",
+              "Filter DSL: +ezreal[shojin,-guinsoo]#3 trait:collab:4  [Enter]",
             ),
             attribute.value(cfg.command_input),
             event.on_input(cfg.on_command_input),

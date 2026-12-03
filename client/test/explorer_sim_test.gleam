@@ -142,6 +142,36 @@ pub fn dsl_reports_unresolved_tokens_inline_test() {
   |> should.be_true
 }
 
+pub fn dsl_resolves_unit_item_constraints_and_reports_bad_tokens_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.input(
+      on: query.element(matching: query.test_id("dsl-input")),
+      value: "+ezreal[shojin] +ahri[shojin,-unknownitem] +ezreal[shojin]#3-1 +ahri[-shojin]",
+    )
+    |> simulate.submit(
+      on: query.element(matching: query.test_id("dsl-form")),
+      fields: [],
+    )
+  let bounds = IntBounds(None, None)
+  simulate.model(sim).query.filters
+  |> should.equal([
+    HasUnit("TFT19_Ezreal", bounds, bounds, ["TFT_Item_SpearOfShojin"], []),
+    HasUnit("TFT19_Ahri", bounds, bounds, [], ["TFT_Item_SpearOfShojin"]),
+  ])
+  query.has(
+    in: simulate.view(sim),
+    matching: query.test_id("dsl-error")
+      |> query.and(query.text(
+        "Couldn't resolve: +ahri[shojin,-unknownitem], +ezreal[shojin]#3-1",
+      )),
+  )
+  |> should.be_true
+}
+
 pub fn dsl_accepts_uncataloged_canonical_ids_without_rewriting_them_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
@@ -464,6 +494,85 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
       )
     simulate.model(multi).query.pivot |> should.equal(domain.ByItem)
     query.has(in: simulate.view(multi), matching: disabled) |> should.be_true
+  })
+}
+
+pub fn build_drilldown_requests_survive_reload_and_bookmark_test() {
+  with_storage(fn() {
+    let status =
+      hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False)))
+    let sim =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.click(
+        on: query.element(matching: query.test_id("nav-explorer")),
+      )
+      |> simulate.message(status)
+      |> simulate.input(
+        on: query.element(matching: query.test_id("dsl-input")),
+        value: "+ezreal:2+[shojin,-guinsoo]#1-3",
+      )
+      |> simulate.submit(
+        on: query.element(matching: query.test_id("dsl-form")),
+        fields: [],
+      )
+      |> simulate.click(
+        on: query.element(matching: query.test_id("pivot-builds")),
+      )
+    let drill =
+      hexglass_client.DrillDownRow(
+        "TFT_Item_InfinityEdge+TFT_Item_InfinityEdge+TFT_Item_SpearOfShojin",
+      )
+    let expected = explorer_request_for(simulate.model(sim), drill)
+    let assert Ok(drilled_query) =
+      json.parse(expected, codec.explorer_query_decoder())
+    drilled_query.filters
+    |> should.equal([
+      HasUnit(
+        "TFT19_Ezreal",
+        IntBounds(Some(2), None),
+        IntBounds(Some(3), Some(3)),
+        [
+          "TFT_Item_SpearOfShojin",
+          "TFT_Item_InfinityEdge",
+          "TFT_Item_InfinityEdge",
+        ],
+        ["TFT_Item_GuinsoosRageblade"],
+      ),
+    ])
+
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    explorer_request_for(reloaded, status) |> should.equal(expected)
+
+    let saved =
+      sim
+      |> simulate.message(drill)
+      |> simulate.message(hexglass_client.BookmarkLabelChanged("Drilled build"))
+      |> simulate.message(hexglass_client.SaveCurrentBookmark)
+    let assert [bookmark] = simulate.model(saved).bookmarks
+    let bookmark_json = codec.encode_bookmark(bookmark) |> json.to_string
+    let assert Ok(decoded) = json.parse(bookmark_json, codec.bookmark_decoder())
+    let cleared = simulate.message(saved, hexglass_client.ClearAllFilters)
+    explorer_request_for(simulate.model(cleared), LoadBookmark(decoded))
+    |> should.equal(expected)
+  })
+}
+
+fn explorer_request_for(
+  model: hexglass_client.Model,
+  message: hexglass_client.Msg,
+) -> String {
+  capture_explorer_request(fn() {
+    let #(_, request_effect) = hexglass_client.update(model, message)
+    effect.perform(
+      request_effect,
+      fn(_) { Nil },
+      fn(_, _) { Nil },
+      fn(_) { Nil },
+      dynamic.nil,
+      fn(_, _) { Nil },
+      fn(_, _) { Nil },
+      fn(_) { Nil },
+    )
   })
 }
 

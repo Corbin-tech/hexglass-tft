@@ -504,7 +504,7 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                 html.input([
                   attribute.class("hg-cmd-input hg-bookmark-input"),
                   attribute.attribute("data-test-id", "hud-explorer-input"),
-                  attribute.placeholder("Filter: +ezreal item:shojin"),
+                  attribute.placeholder("Filter: +ezreal[shojin]#3"),
                   attribute.value(cfg.command_input),
                   event.on_input(cfg.on_command_input),
                 ]),

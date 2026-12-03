@@ -8,6 +8,7 @@ Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME 
 - The workspace and HUD expose three-item Builds for one positive unit filter. Unit changes retarget Builds; removing or adding a second unit switches to Items. Browser preferences and bookmarks restore the holder from the saved filters.
 - The main Explorer table displays the API's Pick % after sample size.
 - Builds drill-down preserves repeated item IDs and requires that many copies on the selected unit.
+- Unit DSL filters preserve build drill-down on browser reload with bracketed required/excluded items and an optional exact or ranged item count (e.g. `+ezreal[shojin,-guinsoo]#3`).
 
 ## 2026-12-03 Explorer P0 — Server Startup
 - Restored `MetaComp` construction in `server/src/db/comps_sql.gleam`: tank and utility BiS use observed gear on the selected holder, with empty fields for cohorts without qualifying observations. `server/test/comps_sql_test.gleam` covers both populated and empty cohorts.
