@@ -1471,13 +1471,26 @@ fn filters_for_drill_down(
                 Some(int.max(3, option.unwrap(item_count.min, 3))),
                 Some(int.min(3, option.unwrap(item_count.max, 3))),
               ),
-              list.unique(list.append(required, string.split(entity_id, "+"))),
+              merge_required_items(required, string.split(entity_id, "+")),
               excluded,
             )
           _ -> filter
         }
       })
   }
+}
+
+fn merge_required_items(
+  required: List(String),
+  build: List(String),
+) -> List(String) {
+  list.fold(list.unique(build), required, fn(items, item) {
+    let count = fn(ids) { list.count(ids, fn(id) { id == item }) }
+    list.append(
+      items,
+      list.repeat(item, int.max(0, count(build) - count(items))),
+    )
+  })
 }
 
 fn sort_rows(rows: List(StatBucket), col: SortColumn) -> List(StatBucket) {

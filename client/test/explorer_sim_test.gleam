@@ -423,14 +423,15 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
 
     let drilled =
       selected
-      |> simulate.message(hexglass_client.DrillDownRow("a+b+c"))
+      |> simulate.message(hexglass_client.DrillDownRow("a+a+b"))
+      |> simulate.message(hexglass_client.DrillDownRow("a+a+b"))
     simulate.model(drilled).query.filters
     |> should.equal([
       HasUnit(
         "TFT19_Ezreal",
         IntBounds(None, None),
         IntBounds(Some(3), Some(3)),
-        ["a", "b", "c"],
+        ["a", "a", "b"],
         [],
       ),
       ExcludeUnit("TFT19_Ahri"),

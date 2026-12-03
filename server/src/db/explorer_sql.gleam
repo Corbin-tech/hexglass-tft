@@ -280,13 +280,18 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
         <> ")"
 
       let #(req_clauses, req_params) =
-        list.fold(required_items, #([], []), fn(acc, item_id) {
+        list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
           let #(cs, ps) = acc
+          let count = list.count(required_items, fn(item) { item == item_id })
           #(
             list.append(cs, [
-              "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?)",
+              "(SELECT COUNT(*) FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND i.unit_id = ? AND i.item_id = ?) >= ?",
             ]),
-            list.append(ps, [sqlight.text(unit_id), sqlight.text(item_id)]),
+            list.append(ps, [
+              sqlight.text(unit_id),
+              sqlight.text(item_id),
+              sqlight.int(count),
+            ]),
           )
         })
 

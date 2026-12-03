@@ -109,6 +109,43 @@ pub fn explorer_by_carry_trio_with_unit_bounds_and_exclusions_test() {
   trio.avg_place |> should.equal(1.5)
 }
 
+pub fn explorer_build_filter_requires_duplicate_items_on_the_holder_test() {
+  let conn = seed_memory_db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "UPDATE match_unit_items SET item_id = 'shojin'
+       WHERE match_id = 'M1' AND unit_id = 'ahri' AND item_id = 'rabadons';
+       UPDATE match_units SET item_count = 3 WHERE match_id = 'M3' AND unit_id = 'ahri';
+       INSERT INTO match_unit_items VALUES
+         ('M3', 'p1', 'ahri', 'nashors', 2),
+         ('M3', 'p1', 'lux', 'shojin', 0);",
+      conn,
+    )
+  let query =
+    ExplorerQuery(
+      Some("18.7"),
+      AllRanks,
+      LocalPersonal,
+      [
+        HasUnit(
+          "ahri",
+          IntBounds(None, None),
+          IntBounds(Some(3), Some(3)),
+          ["shojin", "shojin", "nashors"],
+          [],
+        ),
+      ],
+      ByCarryTrio("ahri"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(resp) = explorer_sql.execute(conn, query)
+  resp.baseline_games |> should.equal(1)
+  let assert [trio] = resp.rows
+  trio.entity_id |> should.equal("nashors+shojin+shojin")
+  trio.sample_size |> should.equal(1)
+}
+
 pub fn explorer_item_pivot_is_holder_bound_only_for_one_positive_unit_test() {
   let conn = seed_memory_db()
   let assert Ok(Nil) =
