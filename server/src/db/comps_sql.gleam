@@ -515,10 +515,7 @@ fn load_catalog_or_empty(conn: Connection) -> Catalog {
   }
 }
 
-fn lookup_unit_meta(
-  catalog: Catalog,
-  unit_id: String,
-) -> #(String, String, Int) {
+fn lookup_unit_meta(catalog: Catalog, unit_id: String) -> #(String, String, Int) {
   let lower = string.lowercase(unit_id)
   let canonical =
     list.find(collab_solver.set19_collab_pool(), fn(u) {

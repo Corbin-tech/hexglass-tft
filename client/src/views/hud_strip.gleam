@@ -630,10 +630,7 @@ fn stage_badge(
   html.span([attribute.class(cls)], [html.text(domain.stage_to_string(stage))])
 }
 
-fn filter_recipes(
-  recipes: List(ItemRecipe),
-  query: String,
-) -> List(ItemRecipe) {
+fn filter_recipes(recipes: List(ItemRecipe), query: String) -> List(ItemRecipe) {
   let needle = string.lowercase(string.trim(query))
   case needle {
     "" -> recipes

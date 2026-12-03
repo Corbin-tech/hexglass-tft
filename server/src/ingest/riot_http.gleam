@@ -161,10 +161,7 @@ pub fn challenger_league_url(platform: Platform) -> String {
   <> "/tft/league/v1/challenger?queue=RANKED_TFT"
 }
 
-pub fn league_entries_by_puuid_url(
-  platform: Platform,
-  puuid: String,
-) -> String {
+pub fn league_entries_by_puuid_url(platform: Platform, puuid: String) -> String {
   "https://"
   <> platform_to_host(platform)
   <> "/tft/league/v1/by-puuid/"

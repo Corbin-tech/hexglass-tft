@@ -5,8 +5,7 @@ import ingest/cdragon
 import ingest/riot_http
 import sqlight.{type Connection}
 
-pub const cdragon_tft_base =
-  "https://raw.communitydragon.org/latest/cdragon/tft/"
+pub const cdragon_tft_base = "https://raw.communitydragon.org/latest/cdragon/tft/"
 
 pub type SyncOutcome {
   Synced(etag: Option(String), bytes: Int)

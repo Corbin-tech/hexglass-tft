@@ -29,8 +29,7 @@ pub fn adjusted_placement_delta(
     True -> {
       let with_avg = int.to_float(subset_sum) /. int.to_float(subset_n)
       let without_avg =
-        int.to_float(total_sum - subset_sum)
-        /. int.to_float(total_n - subset_n)
+        int.to_float(total_sum - subset_sum) /. int.to_float(total_n - subset_n)
       with_avg -. without_avg
     }
     False ->

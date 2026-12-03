@@ -1844,12 +1844,7 @@ fn theme_label(theme: Theme) -> String {
   }
 }
 
-fn nav_tab(
-  glyph: Glyph,
-  label: String,
-  active: Bool,
-  msg: Msg,
-) -> Element(Msg) {
+fn nav_tab(glyph: Glyph, label: String, active: Bool, msg: Msg) -> Element(Msg) {
   let cls = case active {
     True -> "hg-tab hg-tab--glyph hg-tab--active"
     False -> "hg-tab hg-tab--glyph"
