@@ -3,7 +3,7 @@
 // 1. Strict key allowlist — only non-sensitive UI preferences (theme, Riot ID,
 //    region, HUD toggles, active route, and Explorer query state) are ever read
 //    or written. No API keys, tokens, or secrets.
-// 2. Input sanitization & length caps (256 chars for DSL filters, 64 chars for
+// 2. Input sanitization & length caps (2048 chars for DSL filters, 64 chars for
 //    all other keys, control chars stripped).
 // 3. Safe try/catch + SSR/Node test environment guard.
 
@@ -22,7 +22,7 @@ const ALLOWED_KEYS = new Set([
 ]);
 
 function maxLenFor(key) {
-  return key === "hexglass_explorer_filters" ? 256 : 64;
+  return key === "hexglass_explorer_filters" ? 2048 : 64;
 }
 
 function hasStorage() {

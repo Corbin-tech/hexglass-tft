@@ -9,6 +9,7 @@ Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME 
 - The main Explorer table displays the API's Pick % after sample size.
 - Builds drill-down preserves repeated item IDs and requires that many copies on the selected unit.
 - Unit DSL filters preserve build drill-down on browser reload with bracketed required/excluded items and an optional exact or ranged item count (e.g. `+ezreal[shojin,-guinsoo]#3`).
+- Browser-local Explorer filters allow up to 2048 characters and still drop only whole trailing tokens. Other preference caps are unchanged.
 
 ## 2026-12-03 Explorer P0 — Server Startup
 - Restored `MetaComp` construction in `server/src/db/comps_sql.gleam`: tank and utility BiS use observed gear on the selected holder, with empty fields for cohorts without qualifying observations. `server/test/comps_sql_test.gleam` covers both populated and empty cohorts.
