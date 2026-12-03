@@ -123,10 +123,7 @@ fn view_toolbar(cfg: ConditionalConfig(msg)) -> Element(msg) {
   ])
 }
 
-fn view_card(
-  comp: ConditionalComp,
-  cfg: ConditionalConfig(msg),
-) -> Element(msg) {
+fn view_card(comp: ConditionalComp, cfg: ConditionalConfig(msg)) -> Element(msg) {
   html.article(
     [
       attribute.class("hg-comp-card"),

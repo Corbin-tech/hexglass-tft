@@ -196,10 +196,7 @@ fn filter_traits(traits: List(TraitOption), q: String) -> List(TraitOption) {
   list.filter(traits, fn(t) { matches_query(q, t.name, t.api_name) })
 }
 
-fn filter_augments(
-  augs: List(AugmentOption),
-  q: String,
-) -> List(AugmentOption) {
+fn filter_augments(augs: List(AugmentOption), q: String) -> List(AugmentOption) {
   list.filter(augs, fn(a) { matches_query(q, a.name, a.api_name) })
 }
 

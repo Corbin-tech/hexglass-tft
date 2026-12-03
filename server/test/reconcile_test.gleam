@@ -7,8 +7,7 @@ import hexglass/domain.{LocalPersonal, MasterPlus, Stage21, StagedAugmentPick}
 import ingest/riot_match
 import sqlight
 
-const sample_match_json =
-  "
+const sample_match_json = "
 {
   \"match_id\": \"NA1_9999\",
   \"patch\": \"18.7\",

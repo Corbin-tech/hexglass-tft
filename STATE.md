@@ -11,6 +11,10 @@ Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME 
 - Unit DSL filters preserve build drill-down on browser reload with bracketed required/excluded items and an optional exact or ranged item count (e.g. `+ezreal[shojin,-guinsoo]#3`).
 - Browser-local Explorer filters allow up to 2048 characters and still drop only whole trailing tokens. Other preference caps are unchanged.
 
+## 2026-12-03 CI Baseline Maintenance
+- Aligned the CI and release workflows on Gleam 1.15.0, pinned CI rebar3 for BEAM dependencies, and formatted the shared, server, and client packages.
+- Restored the Windows Tauri resource icon at the default `desktop/src-tauri/icons/icon.ico` path.
+
 ## 2026-12-03 Explorer P0 — Server Startup
 - Restored `MetaComp` construction in `server/src/db/comps_sql.gleam`: tank and utility BiS use observed gear on the selected holder, with empty fields for cohorts without qualifying observations. `server/test/comps_sql_test.gleam` covers both populated and empty cohorts.
 - Explorer DSL resolves typed filters against the picker catalog, preserves canonical ID spelling in saved queries, and reports unresolved tokens in both views. Coverage lives in `client/test/explorer_sim_test.gleam` and `shared/test/hexglass_shared_test.gleam`.
