@@ -1,5 +1,6 @@
 import gleam/dynamic/decode
 import gleam/result
+import gleam/uri
 import sqlight.{type Connection, type Error}
 
 pub fn write(
@@ -16,7 +17,9 @@ pub fn write(
   case files {
     [file] if file != "" -> {
       // Other HTTP requests share conn and must not join this transaction.
-      use writer <- result.try(sqlight.open(file))
+      use writer <- result.try(sqlight.open(
+        "file:" <> uri.percent_encode(file) <> "?mode=rw",
+      ))
       let written =
         sqlight.exec("PRAGMA foreign_keys = ON", writer)
         |> result.try(fn(_) { transact(writer, run) })
