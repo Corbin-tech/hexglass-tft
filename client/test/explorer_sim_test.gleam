@@ -259,6 +259,53 @@ pub fn sort_column_reorders_rows_test() {
   first.entity_id |> should.equal("b")
 }
 
+pub fn place_and_delta_headers_rank_by_shrunk_place_test() {
+  let response =
+    ExplorerResponse(100, 4.5, 55.0, 14.0, [
+      StatBucket(
+        "consistent",
+        "Consistent",
+        60,
+        3.9,
+        -0.6,
+        4.0,
+        52.0,
+        10.0,
+        60.0,
+      ),
+      StatBucket("outlier", "Outlier", 1, 1.0, -3.5, 4.18, 100.0, 100.0, 1.0),
+    ])
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(hexglass_client.SelectPivot(ByUnit))
+    |> simulate.message(ExplorerLoaded(Ok(response)))
+  let assert [first, _] = simulate.model(sim).response.rows
+  first.entity_id |> should.equal("consistent")
+
+  let click_header = fn(sim, label) {
+    simulate.click(
+      sim,
+      on: query.element(
+        matching: query.tag("button") |> query.and(query.text(label)),
+      ),
+    )
+  }
+  let raw = click_header(sim, "Win %")
+  let assert [first, _] = simulate.model(raw).response.rows
+  first.entity_id |> should.equal("outlier")
+  let delta = click_header(raw, "Delta")
+  simulate.model(delta).query.sort_by |> should.equal(SortByDelta)
+  let assert [first, _] = simulate.model(delta).response.rows
+  first.entity_id |> should.equal("consistent")
+  let place = click_header(click_header(delta, "Win %"), "Place")
+  simulate.model(place).query.sort_by |> should.equal(SortByAvgPlace)
+  let assert [first, _] = simulate.model(place).response.rows
+  first.entity_id |> should.equal("consistent")
+}
+
 pub fn guided_filter_picker_and_quick_controls_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)

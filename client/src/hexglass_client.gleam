@@ -4,6 +4,7 @@ import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/order
 import gleam/string
 import hexglass/collab_solver.{type CustomCollabComp}
 import hexglass/domain.{
@@ -1389,8 +1390,11 @@ fn filter_for_drill_down(
 fn sort_rows(rows: List(StatBucket), col: SortColumn) -> List(StatBucket) {
   list.sort(rows, fn(a, b) {
     case col {
-      SortByAvgPlace -> float.compare(a.avg_place, b.avg_place)
-      SortByDelta -> float.compare(a.delta, b.delta)
+      SortByAvgPlace | SortByDelta ->
+        case float.compare(a.shrunk_place, b.shrunk_place) {
+          order.Eq -> int.compare(b.sample_size, a.sample_size)
+          other -> other
+        }
       SortByTop4Rate -> float.compare(b.top4_rate, a.top4_rate)
       SortByWinRate -> float.compare(b.win_rate, a.win_rate)
       SortBySampleSize -> int.compare(b.sample_size, a.sample_size)
