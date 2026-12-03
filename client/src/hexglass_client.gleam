@@ -1975,22 +1975,13 @@ fn filters_for_drill_down(
     ByItem ->
       case explorer_query.single_unit_filter_id(query.filters) {
         None -> append(HasItem(entity_id, None))
-        Some(holder) ->
-          list.map(query.filters, fn(filter) {
-            case filter {
-              HasUnit(unit_id, stars, item_count, required, excluded)
-                if unit_id == holder
-              ->
-                HasUnit(
-                  unit_id,
-                  stars,
-                  item_count,
-                  merge_required_items(required, [entity_id]),
-                  excluded,
-                )
-              _ -> filter
-            }
-          })
+        Some(holder) -> {
+          let filter = HasItem(entity_id, Some(holder))
+          case list.contains(query.filters, filter) {
+            True -> query.filters
+            False -> append(filter)
+          }
+        }
       }
     ByTrait ->
       append(case string.split(entity_id, ":") {

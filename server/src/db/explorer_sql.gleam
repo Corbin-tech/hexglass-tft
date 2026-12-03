@@ -74,14 +74,29 @@ pub fn compile_for_mode(
     None -> #(base_clauses, base_params)
   }
 
+  let single_holder =
+    option.map(
+      explorer_query.single_unit_filter_id(query.filters),
+      string.lowercase,
+    )
   let #(where_clauses, filter_params) =
     list.fold(
       query.filters,
       #(clauses_with_patch, params_with_patch),
       fn(acc, filter) {
         let #(clauses, params) = acc
-        let #(clause, next_params) = compile_filter(filter)
-        #(list.append(clauses, [clause]), list.append(params, next_params))
+        let bound_to_unit = case filter {
+          HasItem(_, Some(holder)) ->
+            single_holder == Some(string.lowercase(holder))
+          _ -> False
+        }
+        case bound_to_unit {
+          True -> acc
+          False -> {
+            let #(clause, next_params) = compile_filter(filter, query.filters)
+            #(list.append(clauses, [clause]), list.append(params, next_params))
+          }
+        }
       },
     )
 
@@ -534,7 +549,13 @@ fn holder_item_source(
         })
       {
         Ok(HasUnit(_, stars, item_count, required, excluded)) ->
-          unit_constraints(stars, item_count, required, excluded)
+          unit_constraints(
+            stars,
+            item_count,
+            required,
+            excluded,
+            holder_items(unit_id, filters),
+          )
         _ -> #([], [])
       }
     _ -> #([], [])
@@ -557,6 +578,7 @@ fn unit_constraints(
   item_count: domain.IntBounds,
   required_items: List(String),
   excluded_items: List(String),
+  holder_items: List(String),
 ) -> #(List(String), List(Value)) {
   let #(unit_conds, unit_params) = #([], [])
   let #(unit_conds, unit_params) =
@@ -599,16 +621,63 @@ fn unit_constraints(
       )
     })
 
-  let all_clauses = list.flatten([unit_conds, req_clauses, exc_clauses])
-  let all_params = list.flatten([unit_params, req_params, exc_params])
+  let holder_clauses =
+    list.map(holder_items, fn(_) {
+      "EXISTS (SELECT 1 FROM match_unit_items i WHERE "
+      <> same_unit_instance
+      <> " AND LOWER(i.item_id) = ?)"
+    })
+  let all_clauses =
+    list.flatten([unit_conds, req_clauses, exc_clauses, holder_clauses])
+  let all_params =
+    list.flatten([
+      unit_params,
+      req_params,
+      exc_params,
+      list.map(holder_items, sqlight.text),
+    ])
   #(all_clauses, all_params)
 }
 
-fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
+fn holder_items(
+  unit_id: String,
+  filters: List(ExplorerFilter),
+) -> List(String) {
+  let unit_id = string.lowercase(unit_id)
+  case
+    option.map(explorer_query.single_unit_filter_id(filters), string.lowercase)
+  {
+    Some(holder) if holder == unit_id ->
+      filters
+      |> list.filter_map(fn(filter) {
+        case filter {
+          HasItem(item_id, Some(holder)) ->
+            case string.lowercase(holder) == unit_id {
+              True -> Ok(string.lowercase(item_id))
+              False -> Error(Nil)
+            }
+          _ -> Error(Nil)
+        }
+      })
+      |> list.unique
+    _ -> []
+  }
+}
+
+fn compile_filter(
+  filter: ExplorerFilter,
+  filters: List(ExplorerFilter),
+) -> #(String, List(Value)) {
   case filter {
     HasUnit(unit_id, stars, item_count, required_items, excluded_items) -> {
       let #(constraints, params) =
-        unit_constraints(stars, item_count, required_items, excluded_items)
+        unit_constraints(
+          stars,
+          item_count,
+          required_items,
+          excluded_items,
+          holder_items(unit_id, filters),
+        )
       let conditions = [
         "u.match_id = m.match_id",
         "u.puuid = m.puuid",

@@ -384,24 +384,16 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
   let item_count = IntBounds(Some(1), Some(3))
   let item = "TFT_Item_SpearOfShojin"
   let drill = app_model.DrillDownRow(item)
+  let unit_filter =
+    HasUnit("TFT19_Ezreal", two_stars, item_count, ["TFT_Item_InfinityEdge"], [
+      "TFT_Item_GuinsoosRageblade",
+    ])
   simulate.model(simulate.message(open, drill)).query.filters
   |> should.equal([HasItem(item, None)])
 
   let bound =
     open
-    |> simulate.message(
-      app_model.AddGuidedFilter(
-        HasUnit(
-          "TFT19_Ezreal",
-          two_stars,
-          item_count,
-          [
-            "TFT_Item_InfinityEdge",
-          ],
-          ["TFT_Item_GuinsoosRageblade"],
-        ),
-      ),
-    )
+    |> simulate.message(app_model.AddGuidedFilter(unit_filter))
   query.has(
     in: simulate.view(bound),
     matching: query.test_id("items-pivot-caption")
@@ -413,18 +405,9 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
     |> simulate.message(drill)
     |> simulate.message(drill)
   simulate.model(drilled).query.filters
-  |> should.equal([
-    HasUnit(
-      "TFT19_Ezreal",
-      two_stars,
-      item_count,
-      [
-        "TFT_Item_InfinityEdge",
-        item,
-      ],
-      ["TFT_Item_GuinsoosRageblade"],
-    ),
-  ])
+  |> should.equal([unit_filter, HasItem(item, Some("TFT19_Ezreal"))])
+  simulate.model(simulate.message(drilled, app_model.RemoveFilter(1))).query.filters
+  |> should.equal([unit_filter])
 
   let multi =
     bound

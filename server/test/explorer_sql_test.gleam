@@ -8,8 +8,8 @@ import gleam/string
 import gleeunit/should
 import hexglass/domain.{
   AllRanks, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, ExcludeUnit,
-  ExplorerQuery, HasUnit, IntBounds, LocalPersonal, MasterPlus, SortByAvgPlace,
-  SortByDelta,
+  ExplorerQuery, HasItem, HasUnit, IntBounds, LocalPersonal, MasterPlus,
+  SortByAvgPlace, SortByDelta,
 }
 import hexglass/stats
 import ingest/riot_match.{RiotMatchPayload, RiotParticipant, RiotUnit}
@@ -65,6 +65,54 @@ pub fn explorer_empty_holder_items_keep_filtered_baseline_test() {
   response.baseline_top4_rate |> should.equal(50.0)
   response.baseline_win_rate |> should.equal(50.0)
   response.rows |> should.equal([])
+}
+
+pub fn holder_item_filter_requires_the_qualifying_unit_copy_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 7, ["ie", "bt"], ["shojin"])
+  ingest_ezreal_copies(conn, "matching", 2, ["ie", "shojin"], ["bt"])
+  ingest_ezreal_copies(conn, "excluded", 4, ["ie", "shojin", "guinsoo"], [])
+  let unit =
+    HasUnit(
+      "ezreal",
+      IntBounds(Some(2), Some(2)),
+      IntBounds(Some(2), Some(3)),
+      ["ie"],
+      ["guinsoo"],
+    )
+  let query =
+    ExplorerQuery(
+      patch: Some("19.1"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [unit, HasItem("SHOJIN", Some("EZREAL"))],
+      pivot: ByItem,
+      min_sample: 1,
+      sort_by: SortByDelta,
+    )
+  let assert Ok(drilled) = explorer_sql.execute(conn, query)
+  drilled.baseline_games |> should.equal(1)
+  drilled.baseline_avg_place |> should.equal(2.0)
+  drilled.rows
+  |> list.map(fn(row) { row.entity_id })
+  |> list.sort(string.compare)
+  |> should.equal(["ie", "shojin"])
+
+  let assert Ok(removed) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, filters: [unit]))
+  removed.baseline_games |> should.equal(2)
+  let assert Ok(empty) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [
+        unit,
+        HasItem("shojin", Some("ezreal")),
+        HasItem("bt", Some("ezreal")),
+      ]),
+    )
+  empty.baseline_games |> should.equal(0)
+  empty.rows |> should.equal([])
 }
 
 pub fn explorer_constraints_require_one_unit_copy_test() {
