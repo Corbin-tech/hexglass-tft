@@ -13,6 +13,7 @@ pub type Glyph {
   GlyphStudy
   GlyphExplorer
   GlyphNews
+  GlyphFundamentals
   GlyphSearch
   GlyphTheme
   GlyphHud
@@ -110,6 +111,18 @@ pub fn icon(glyph: Glyph) -> Element(msg) {
     GlyphExplorer -> #("explorer", [
       svg.polygon([
         attribute.attribute("points", "4,5 20,5 14,12 14,19 10,17 10,12"),
+      ]),
+    ])
+    GlyphFundamentals -> #("fundamentals", [
+      svg.polygon([
+        attribute.attribute("points", "12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"),
+      ]),
+      svg.polyline([
+        attribute.attribute("points", "7,15 10,11 13,13.5 17,8"),
+      ]),
+      svg.polygon([
+        attribute.class("hg-glyph-fill"),
+        attribute.attribute("points", "17,6.5 18.5,8 17,9.5 15.5,8"),
       ]),
     ])
     GlyphSearch -> #("search", [

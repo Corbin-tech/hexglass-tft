@@ -1,5 +1,9 @@
 -module(hexglass_http_ffi).
--export([get_env/1, http_get/3]).
+-export([get_env/1, http_get/3, now_unix/0, sync_start/1, sync_running/0, sync_last/0]).
+
+%% Current unix time in seconds (used for sync-cache freshness stamps).
+now_unix() ->
+    erlang:system_time(second).
 
 %% Reads an environment variable as a Gleam Result(String, Nil).
 get_env(NameBin) ->
@@ -25,4 +29,38 @@ http_get(UrlBin, HeadersList, TimeoutMs) ->
             {ok, {Status, NormHeaders, Body}};
         {error, Reason} ->
             {error, list_to_binary(io_lib:format("~p", [Reason]))}
+    end.
+
+
+%% T-099: one background live-sync job at a time. register/2 is atomic, so
+%% a second start fails with badarg and the waiting worker is killed before
+%% it runs. The last result (a JSON binary) is kept in persistent_term.
+sync_start(Run) ->
+    Worker = spawn(fun() ->
+        receive go -> ok end,
+        Result = try Run()
+                 catch Class:Reason ->
+                     iolist_to_binary(io_lib:format(
+                         "{\"status\":\"failed\",\"error\":\"~p:~p\"}",
+                         [Class, Reason]))
+                 end,
+        persistent_term:put(hexglass_sync_last, Result)
+    end),
+    try register(hexglass_sync, Worker) of
+        true ->
+            Worker ! go,
+            {ok, erlang:system_time(millisecond)}
+    catch
+        error:badarg ->
+            exit(Worker, kill),
+            {error, nil}
+    end.
+
+sync_running() ->
+    whereis(hexglass_sync) =/= undefined.
+
+sync_last() ->
+    case persistent_term:get(hexglass_sync_last, undefined) of
+        undefined -> none;
+        Bin -> {some, Bin}
     end.

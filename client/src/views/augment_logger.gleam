@@ -114,9 +114,18 @@ pub fn view(cfg: LoggerConfig(msg)) -> Element(msg) {
             html.text("AUGMENT LOGGER // " <> domain.stage_to_string(cfg.stage)),
           ]),
           html.div([attribute.class("hg-toolbar")], [
-            stage_tab(Stage21, cfg.stage, cfg.on_select_stage),
-            stage_tab(Stage32, cfg.stage, cfg.on_select_stage),
-            stage_tab(Stage42, cfg.stage, cfg.on_select_stage),
+            html.div(
+              [
+                attribute.class("hg-stage-tab-group"),
+                attribute.attribute("role", "group"),
+                attribute.attribute("aria-label", "Augment stage"),
+              ],
+              [
+                stage_tab(Stage21, cfg.stage, cfg.on_select_stage),
+                stage_tab(Stage32, cfg.stage, cfg.on_select_stage),
+                stage_tab(Stage42, cfg.stage, cfg.on_select_stage),
+              ],
+            ),
             html.button(
               [
                 attribute.class("hg-pill-close"),
@@ -154,7 +163,11 @@ pub fn view(cfg: LoggerConfig(msg)) -> Element(msg) {
               )
           },
           html.div(
-            [attribute.class("hg-logger-results")],
+            [
+              attribute.class("hg-logger-results"),
+              // Results re-render as the query narrows: announce politely.
+              attribute.attribute("aria-live", "polite"),
+            ],
             list.map(matches, fn(aug) {
               html.div([attribute.class("hg-logger-row")], [
                 html.button(

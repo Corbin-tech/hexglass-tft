@@ -1,17 +1,67 @@
 import gleam/dynamic/decode
+import gleam/int
 import gleam/json
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import gleam/uri
 import hexglass/codec
 import hexglass/domain.{
-  type CompGuide, type CompsResponse, type ConditionalCompsResponse,
-  type DataScope, type ExplorerQuery, type ExplorerResponse,
+  type AugmentTiersResponse, type CompGuide, type CompPositioning,
+  type CompsResponse, type ConditionalCompsResponse, type DataScope,
+  type ExplorerQuery, type ExplorerResponse, type GameMode,
   type LeaderboardResponse, type NewsResponse, type PlayerProfileResponse,
   type RankTier, type SavedBookmark, type StagedAugmentPick, AllRanks,
   Challenger, DiamondPlus, EmeraldPlus, GrandmasterPlus, MasterPlus,
 }
 import lustre/effect.{type Effect}
 import rsvp
+
+@external(javascript, "../api_base_ffi.mjs", "current_origin")
+fn current_origin() -> String
+
+@external(javascript, "../api_base_ffi.mjs", "configured_api_origin")
+fn configured_api_origin() -> String
+
+/// T-103 + UX-3: web origins (the dev proxy, a same-origin deploy) use relative
+/// `/api` URLs. The packaged Tauri overlay has no `/api`, so it calls the
+/// local server using the shell-configured port from `get_overlay_config`.
+pub fn api_base_for(origin: String) -> String {
+  case
+    string.starts_with(origin, "tauri:")
+    || string.contains(origin, "://tauri.localhost")
+  {
+    True -> configured_api_origin()
+    False -> ""
+  }
+}
+
+fn api_base() -> String {
+  api_base_for(current_origin())
+}
+
+/// T-108: one label per failure kind, so a 500 never reads as "offline".
+pub fn error_label(err: rsvp.Error) -> String {
+  case err {
+    rsvp.NetworkError -> "API OFFLINE"
+    rsvp.HttpError(resp) ->
+      case resp.status >= 500 {
+        True -> "SERVER ERROR " <> int.to_string(resp.status)
+        False -> "REQUEST ERROR " <> int.to_string(resp.status)
+      }
+    rsvp.BadBody | rsvp.JsonError(_) | rsvp.UnhandledResponse(_) ->
+      "BAD RESPONSE"
+    rsvp.BadUrl(_) -> "BAD REQUEST URL"
+  }
+}
+
+/// T-109: every free-text query value is percent-encoded (Riot IDs can hold
+/// spaces, `&`, `+` and `#`). `uri.percent_encode` keeps `+`, which a query
+/// parser reads as a space, so `+` is encoded as well.
+pub fn query_value(raw: String) -> String {
+  raw
+  |> uri.percent_encode
+  |> string.replace("+", "%2B")
+}
 
 pub type UnitOption {
   UnitOption(
@@ -51,6 +101,31 @@ pub type StatusInfo {
     active_patch: String,
     riot_api_configured: Bool,
     cdragon_cached: Bool,
+    /// T-093: the API is still serving demo seed rows.
+    demo_data: Bool,
+  )
+}
+
+/// T-100: store a Riot ID as the local player (server resolves the PUUID).
+pub fn set_local_profile(
+  riot_id: String,
+  region: String,
+  on_response: fn(Result(String, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let body =
+    json.object([
+      #("riot_id", json.string(riot_id)),
+      #("region", json.string(region)),
+    ])
+  let dec = {
+    use name <- decode.field("game_name", decode.string)
+    use tag <- decode.field("tag_line", decode.string)
+    decode.success(name <> "#" <> tag)
+  }
+  rsvp.post(
+    api_base() <> "/api/profile/local",
+    body,
+    rsvp.expect_json(dec, on_response),
   )
 }
 
@@ -61,19 +136,22 @@ pub fn fetch_status(
     use active_patch <- decode.field("active_patch", decode.string)
     use riot_api_configured <- decode.field("riot_api_configured", decode.bool)
     use cdragon_cached <- decode.field("cdragon_cached", decode.bool)
+    use demo_data <- decode.optional_field("demo_data", False, decode.bool)
     decode.success(StatusInfo(
       active_patch:,
       riot_api_configured:,
       cdragon_cached:,
+      demo_data:,
     ))
   }
-  rsvp.get("/api/status", rsvp.expect_json(dec, on_response))
+  rsvp.get(api_base() <> "/api/status", rsvp.expect_json(dec, on_response))
 }
 
 pub fn fetch_comps(
   scope: DataScope,
   rank_floor: RankTier,
   patch: Option(String),
+  mode: GameMode,
   on_response: fn(Result(CompsResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   let scope_param = domain.scope_to_string(scope)
@@ -86,11 +164,18 @@ pub fn fetch_comps(
     Challenger -> "challenger"
   }
   let patch_param = case patch {
-    Some(p) -> "&patch=" <> p
+    Some(p) -> "&patch=" <> query_value(p)
     None -> ""
   }
   let url =
-    "/api/comps?scope=" <> scope_param <> "&rank=" <> rank_param <> patch_param
+    api_base()
+    <> "/api/comps?scope="
+    <> scope_param
+    <> "&rank="
+    <> rank_param
+    <> patch_param
+    <> "&mode="
+    <> domain.game_mode_to_string(mode)
   rsvp.get(url, rsvp.expect_json(codec.comps_response_decoder(), on_response))
 }
 
@@ -98,15 +183,35 @@ pub fn fetch_comp_guide(
   comp_id: String,
   on_response: fn(Result(CompGuide, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  let url = "/api/comps/guide?comp_id=" <> comp_id
+  let url = api_base() <> "/api/comps/guide?comp_id=" <> query_value(comp_id)
   rsvp.get(url, rsvp.expect_json(codec.comp_guide_decoder(), on_response))
+}
+
+pub fn fetch_comp_positioning(
+  comp_id: String,
+  patch: Option(String),
+  on_response: fn(Result(CompPositioning, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let patch_param = case patch {
+    Some(p) -> "&patch=" <> query_value(p)
+    None -> ""
+  }
+  let url =
+    api_base()
+    <> "/api/comps/positioning?comp_id="
+    <> query_value(comp_id)
+    <> patch_param
+  rsvp.get(url, rsvp.expect_json(codec.comp_positioning_decoder(), on_response))
 }
 
 pub fn fetch_conditional_comps(
   scope: DataScope,
   on_response: fn(Result(ConditionalCompsResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  let url = "/api/comps/conditional?scope=" <> domain.scope_to_string(scope)
+  let url =
+    api_base()
+    <> "/api/comps/conditional?scope="
+    <> domain.scope_to_string(scope)
   rsvp.get(
     url,
     rsvp.expect_json(codec.conditional_comps_response_decoder(), on_response),
@@ -117,7 +222,7 @@ pub fn fetch_leaderboard(
   region: String,
   on_response: fn(Result(LeaderboardResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  let url = "/api/leaderboard?region=" <> region
+  let url = api_base() <> "/api/leaderboard?region=" <> query_value(region)
   rsvp.get(
     url,
     rsvp.expect_json(codec.leaderboard_response_decoder(), on_response),
@@ -128,8 +233,38 @@ pub fn fetch_news(
   on_response: fn(Result(NewsResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   rsvp.get(
-    "/api/news",
+    api_base() <> "/api/news",
     rsvp.expect_json(codec.news_response_decoder(), on_response),
+  )
+}
+
+/// T-081: ledger-driven augment tier list (curated editorial + offer-
+/// conditional personal/group ledger stats).
+pub fn fetch_augment_tiers(
+  scope: DataScope,
+  patch: Option(String),
+  stage: String,
+  on_response: fn(Result(AugmentTiersResponse, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let scope_label = case scope {
+    domain.LocalPersonal -> "personal"
+    domain.GroupSynced -> "group"
+    domain.PublicRiotApi -> "personal"
+  }
+  let patch_param = case patch {
+    Some(p) -> "&patch=" <> query_value(p)
+    None -> ""
+  }
+  let url =
+    api_base()
+    <> "/api/augments/tiers?scope="
+    <> scope_label
+    <> patch_param
+    <> "&stage="
+    <> query_value(stage)
+  rsvp.get(
+    url,
+    rsvp.expect_json(codec.augment_tiers_response_decoder(), on_response),
   )
 }
 
@@ -138,8 +273,12 @@ pub fn fetch_player_profile(
   region: String,
   on_response: fn(Result(PlayerProfileResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  let encoded_id = string.replace(riot_id, "#", "%23")
-  let url = "/api/player?riot_id=" <> encoded_id <> "&region=" <> region
+  let url =
+    api_base()
+    <> "/api/player?riot_id="
+    <> query_value(riot_id)
+    <> "&region="
+    <> query_value(region)
   rsvp.get(
     url,
     rsvp.expect_json(codec.player_profile_response_decoder(), on_response),
@@ -148,10 +287,11 @@ pub fn fetch_player_profile(
 
 pub fn fetch_explorer(
   query: ExplorerQuery,
+  mode: GameMode,
   on_response: fn(Result(ExplorerResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   rsvp.post(
-    "/api/explorer",
+    api_base() <> "/api/explorer?mode=" <> domain.game_mode_to_string(mode),
     codec.encode_explorer_query(query),
     rsvp.expect_json(codec.explorer_response_decoder(), on_response),
   )
@@ -161,7 +301,7 @@ pub fn fetch_bookmarks(
   on_response: fn(Result(List(SavedBookmark), rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   rsvp.get(
-    "/api/bookmarks",
+    api_base() <> "/api/bookmarks",
     rsvp.expect_json(decode.list(codec.bookmark_decoder()), on_response),
   )
 }
@@ -171,7 +311,7 @@ pub fn save_bookmark(
   on_response: fn(Result(SavedBookmark, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   rsvp.post(
-    "/api/bookmarks",
+    api_base() <> "/api/bookmarks",
     codec.encode_bookmark(bookmark),
     rsvp.expect_json(codec.bookmark_decoder(), on_response),
   )
@@ -183,7 +323,7 @@ pub fn delete_bookmark(
 ) -> Effect(msg) {
   let deleted_decoder = decode.at(["deleted"], decode.string)
   rsvp.delete(
-    "/api/bookmarks/" <> id,
+    api_base() <> "/api/bookmarks/" <> query_value(id),
     json.object([]),
     rsvp.expect_json(deleted_decoder, on_response),
   )
@@ -242,7 +382,10 @@ pub fn fetch_catalog_metadata(
     use augments <- decode.field("augments", decode.list(aug_dec))
     decode.success(CatalogMetadata(units:, traits:, items:, augments:))
   }
-  rsvp.get("/api/metadata", rsvp.expect_json(catalog_dec, on_response))
+  rsvp.get(
+    api_base() <> "/api/metadata",
+    rsvp.expect_json(catalog_dec, on_response),
+  )
 }
 
 pub fn stage_augment_pick(
@@ -251,7 +394,7 @@ pub fn stage_augment_pick(
 ) -> Effect(msg) {
   let session_dec = decode.at(["session_id"], decode.string)
   rsvp.post(
-    "/api/augments/stage",
+    api_base() <> "/api/augments/stage",
     codec.encode_staged_augment_pick(pick),
     rsvp.expect_json(session_dec, on_response),
   )

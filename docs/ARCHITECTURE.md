@@ -41,11 +41,16 @@
    - **Live Overlay HUD (`hud_strip.gleam`)**: Static reference only (pinned comps, item cheat-sheet, passive logger). No live win-rate prescriptions or lobby scouting.
    - **Post-Game Explorer (`explorer.gleam`)**: Full Augment Placement Explorer (`LocalPersonal` and opt-in `GroupSynced` scopes).
 
-## 3. Interface Contracts (Frozen for v0.1)
-- `GET  /api/health` — Res: `{ "status": "ok" }`
-- `POST /api/explorer` — Req: `ExplorerQuery` JSON | Res: `ExplorerResponse` JSON
-- `GET  /api/metadata` — Res: Current-patch CommunityDragon units, traits, items, augments
-- `GET|POST|DELETE /api/bookmarks` — CRUD for `SavedBookmark` (supports `follow_live_patch`)
-- `POST /api/augments/stage` — Req: `StagedAugmentPick` JSON | Res: `{ "session_id": String }`
-- `POST /api/reconcile` — Triggers Riot Match-v1 fetch & join for open staged sessions
-- Tauri Events -> Lustre JS: `overlay:toggle_hud`, `overlay:click_through`, `overlay:open_augment_logger`
+## 3. Interface Contracts (source of truth: `server/src/web/router.gleam`)
+All routes sit behind the origin guard (loopback by default, `HEXGLASS_TRUSTED_ORIGINS` for deploys).
+- Health/status: `GET /api/health`, `GET /api/status`
+- Sync: `POST /api/sync/cdragon`, `POST /api/sync/live?region=&players=&matches=&tier=` (202 + job_id, 409 while running), `GET /api/sync/status`
+- Explorer: `POST /api/explorer?mode=` (`ExplorerQuery` → `ExplorerResponse`)
+- Comps: `GET /api/comps`, `GET /api/comps/guide?comp_id=`, `GET /api/comps/positioning?comp_id=&patch=`, `GET /api/comps/conditional?scope=&kind=`
+- Augments: `GET /api/augments/tiers?scope=&patch=&stage=`, `POST /api/augments/stage` (`StagedAugmentPick`)
+- Players: `GET /api/leaderboard?region=`, `GET /api/player?riot_id=&region=`
+- Content: `GET /api/news`, `GET /api/metadata`
+- Bookmarks: `GET|POST /api/bookmarks`, `DELETE /api/bookmarks/:id`
+- Ledger: `POST /api/reconcile` (custom flat match JSON), `POST /api/reconcile/latest` (fetches the local player's newest official match), `POST /api/group/verify-sync`
+- Local identity: `GET|POST /api/profile/local` (`{riot_id, region}`)
+- Tauri events → Lustre JS: `overlay:toggle_hud`, `overlay:click_through`, `overlay:open_augment_logger`

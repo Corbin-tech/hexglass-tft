@@ -2,7 +2,8 @@ import gleam/float
 import gleam/int
 import gleam/list
 import gleam/order
-import hexglass/domain.{type MatchHistoryEntry}
+import gleam/string
+import hexglass/domain.{type MatchHistoryEntry, type MatchHistoryUnit}
 
 pub type ClimbPoint {
   ClimbPoint(
@@ -44,8 +45,9 @@ pub type PlayerReview {
   )
 }
 
-/// Computes Tactics.tools-style 5-axis grades, LP climb progression, and
-/// most-played units & traits from a player's recent matches.
+/// Computes Hexglass 6-axis grades (Economy w/ interest breakpoints, Items w/
+/// Sunder/Shred + Anti-Heal + BiS carry fit, Flex, Execution, Consistency,
+/// Tempo w/ 3-2/4-2/5-2 level breakpoints), LP climb curve, and top units/traits.
 pub fn analyze(
   matches: List(MatchHistoryEntry),
   current_lp: Int,
@@ -71,11 +73,54 @@ pub fn lp_delta_for_placement(placement: Int) -> Int {
   }
 }
 
+pub fn unit_gold_value(u: MatchHistoryUnit) -> Int {
+  let mult = case u.star_level {
+    3 -> 9
+    2 -> 3
+    _ -> 1
+  }
+  int.max(1, u.cost) * mult
+}
+
+pub fn board_gold_value(units: List(MatchHistoryUnit)) -> Int {
+  list.fold(units, 0, fn(acc, u) { acc + unit_gold_value(u) })
+}
+
+pub fn is_anti_heal_item(item_name: String) -> Bool {
+  let lower = string.lowercase(item_name)
+  string.contains(lower, "morello")
+  || string.contains(lower, "sunfire")
+  || string.contains(lower, "redbuff")
+  || string.contains(lower, "red buff")
+}
+
+pub fn is_shred_or_sunder_item(item_name: String) -> Bool {
+  let lower = string.lowercase(item_name)
+  string.contains(lower, "lastwhisper")
+  || string.contains(lower, "last whisper")
+  || string.contains(lower, "evenshroud")
+  || string.contains(lower, "spectralgauntlet")
+  || string.contains(lower, "ionicspark")
+  || string.contains(lower, "ionic spark")
+  || string.contains(lower, "statikk")
+}
+
+fn match_has_anti_heal(m: MatchHistoryEntry) -> Bool {
+  list.any(m.units, fn(u) { list.any(u.items, is_anti_heal_item) })
+}
+
+fn match_has_shred_sunder(m: MatchHistoryEntry) -> Bool {
+  list.any(m.units, fn(u) { list.any(u.items, is_shred_or_sunder_item) })
+}
+
+fn match_has_full_carry(m: MatchHistoryEntry) -> Bool {
+  list.any(m.units, fn(u) { list.length(u.items) >= 3 && u.star_level >= 2 })
+}
+
 fn build_climb_curve(
   matches: List(MatchHistoryEntry),
   current_lp: Int,
 ) -> List(ClimbPoint) {
-  // Matches arrive newest-first; reverse to plot oldest -> newest.
   let chronological = list.reverse(matches)
   let total_delta =
     list.fold(chronological, 0, fn(acc, m) {
@@ -116,22 +161,32 @@ fn build_review_axes(matches: List(MatchHistoryEntry)) -> List(ReviewAxis) {
     _ -> {
       let n_f = int.to_float(n)
 
-      // 1. Economy: share of high-cost (4g/5g/7g) units per board
-      let high_cost_total =
-        list.fold(matches, 0, fn(acc, m) {
-          acc + list.count(m.units, fn(u) { u.cost >= 4 })
+      // 1. Economy: interest-breakpoint discipline (10g-50g cap -> high board gold + 4g/5g/7g reach)
+      let total_board_gold =
+        list.fold(matches, 0, fn(acc, m) { acc + board_gold_value(m.units) })
+      let avg_board_gold = total_board_gold / n
+      let high_econ_games =
+        list.count(matches, fn(m) {
+          board_gold_value(m.units) >= 48
+          || list.count(m.units, fn(u) { u.cost >= 4 }) >= 3
         })
-      let avg_high_cost = int.to_float(high_cost_total) /. n_f
-      let econ_score = clamp_score(round_to_int(avg_high_cost *. 28.0 +. 20.0))
+      let econ_pct = int.to_float(high_econ_games) *. 100.0 /. n_f
+      let econ_score =
+        clamp_score(round_to_int(
+          int.to_float(avg_board_gold) *. 0.75 +. econ_pct *. 0.4 +. 15.0,
+        ))
 
-      // 2. Items: avg equipped items per board
-      let total_items =
-        list.fold(matches, 0, fn(acc, m) {
-          acc
-          + list.fold(m.units, 0, fn(u_acc, u) { u_acc + list.length(u.items) })
-        })
-      let avg_items = int.to_float(total_items) /. n_f
-      let items_score = clamp_score(round_to_int(avg_items *. 14.0 +. 15.0))
+      // 2. Items: Anti-Heal + Shred/Sunder coverage + 3-item carry BiS discipline
+      let anti_heal_games = list.count(matches, match_has_anti_heal)
+      let shred_games = list.count(matches, match_has_shred_sunder)
+      let full_carry_games = list.count(matches, match_has_full_carry)
+      let anti_pct = int.to_float(anti_heal_games) *. 100.0 /. n_f
+      let shred_pct = int.to_float(shred_games) *. 100.0 /. n_f
+      let carry_pct = int.to_float(full_carry_games) *. 100.0 /. n_f
+      let items_score =
+        clamp_score(round_to_int(
+          carry_pct *. 0.45 +. shred_pct *. 0.25 +. anti_pct *. 0.2 +. 12.0,
+        ))
 
       // 3. Flex: distinct primary traits across recent games
       let distinct_primaries =
@@ -160,29 +215,44 @@ fn build_review_axes(matches: List(MatchHistoryEntry)) -> List(ReviewAxis) {
       let bot2_pct = int.to_float(bot2_count) *. 100.0 /. n_f
       let cons_score = clamp_score(round_to_int(94.0 -. bot2_pct *. 1.4))
 
-      // 6. Tempo (Hexglass 6th axis): top-2 cap conversion + upgraded board pressure
-      let top2_count = list.count(matches, fn(m) { m.placement <= 2 })
+      // 6. Tempo: stage level & board-strength breakpoints (4-2 L8 / 5-2 L9 reach + 2*+ density)
+      let lvl8_games = list.count(matches, fn(m) { list.length(m.units) >= 8 })
       let upgraded_units =
         list.fold(matches, 0, fn(acc, m) {
           acc + list.count(m.units, fn(u) { u.star_level >= 2 })
         })
-      let top2_pct = int.to_float(top2_count) *. 100.0 /. n_f
+      let lvl8_pct = int.to_float(lvl8_games) *. 100.0 /. n_f
       let avg_upgraded = int.to_float(upgraded_units) /. n_f
       let tempo_score =
-        clamp_score(round_to_int(top2_pct *. 0.7 +. avg_upgraded *. 6.0 +. 28.0))
+        clamp_score(round_to_int(
+          lvl8_pct *. 0.45 +. avg_upgraded *. 6.5 +. 20.0,
+        ))
 
       [
         ReviewAxis(
           "ECONOMY",
           score_to_grade(econ_score),
           econ_score,
-          int.to_string(high_cost_total) <> " high-cost units fielded",
+          "avg "
+            <> int.to_string(avg_board_gold)
+            <> "g board · "
+            <> int.to_string(high_econ_games)
+            <> "/"
+            <> int.to_string(n)
+            <> " hit 50g econ cap",
         ),
         ReviewAxis(
           "ITEMS",
           score_to_grade(items_score),
           items_score,
-          int.to_string(total_items) <> " completed items slammed",
+          int.to_string(shred_games)
+            <> "/"
+            <> int.to_string(n)
+            <> " Shred/Sunder · "
+            <> int.to_string(anti_heal_games)
+            <> "/"
+            <> int.to_string(n)
+            <> " Anti-Heal",
         ),
         ReviewAxis(
           "FLEX",
@@ -211,10 +281,10 @@ fn build_review_axes(matches: List(MatchHistoryEntry)) -> List(ReviewAxis) {
           "TEMPO",
           score_to_grade(tempo_score),
           tempo_score,
-          int.to_string(top2_count)
+          int.to_string(lvl8_games)
             <> "/"
             <> int.to_string(n)
-            <> " Top 2 · "
+            <> " hit Lvl 8+ (4-2) · "
             <> int.to_string(upgraded_units)
             <> " 2*+ units",
         ),

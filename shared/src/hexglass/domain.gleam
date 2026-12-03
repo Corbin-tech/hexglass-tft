@@ -24,6 +24,40 @@ pub type DataScope {
   GroupSynced
 }
 
+pub type GameMode {
+  AllModes
+  RankedMode
+  NormalMode
+  DoubleUpMode
+}
+
+pub fn game_mode_to_queue_id(mode: GameMode) -> Option(Int) {
+  case mode {
+    AllModes -> option.None
+    RankedMode -> option.Some(1100)
+    NormalMode -> option.Some(1090)
+    DoubleUpMode -> option.Some(1160)
+  }
+}
+
+pub fn game_mode_to_string(mode: GameMode) -> String {
+  case mode {
+    AllModes -> "all"
+    RankedMode -> "ranked"
+    NormalMode -> "normal"
+    DoubleUpMode -> "double_up"
+  }
+}
+
+pub fn game_mode_from_string(raw: String) -> GameMode {
+  case raw {
+    "ranked" | "1100" -> RankedMode
+    "normal" | "1090" -> NormalMode
+    "double_up" | "doubleup" | "1160" -> DoubleUpMode
+    _ -> AllModes
+  }
+}
+
 pub type IntBounds {
   IntBounds(min: Option(Int), max: Option(Int))
 }
@@ -97,6 +131,12 @@ pub type StatBucket {
     top4_rate: Float,
     win_rate: Float,
     pick_rate: Float,
+    /// 95% confidence interval half-width (`1.96 * sd / sqrt(n)`) for the
+    /// placement estimate, surfaced in Explorer tooltips (audit polish item 4)
+    ci95: Float,
+    /// Conservative worst-case shrunk placement (`shrunk + 0.5 * CI`, capped
+    /// at 8.0) so sample uncertainty stays visible to players
+    worst_case: Float,
   )
 }
 
@@ -186,6 +226,14 @@ pub type CompUnit {
     avg_star: Float,
     is_carry: Bool,
     bis_items: List(BisItemStat),
+    /// Star level the comp needs on this unit (0 = no badge): see
+    /// `hexglass/comp_roles`.
+    star_target: Int,
+    /// The comp's main tank (it gets a tank BiS strip).
+    is_tank: Bool,
+    /// Role tag from the unit's builds: "ad_carry", "ap_carry", "tank",
+    /// "util" or "" (see `comp_roles.assign_roles`).
+    role: String,
   )
 }
 
@@ -216,6 +264,24 @@ pub type MetaComp {
     tank_bis: List(BisItemStat),
     utility_items: List(BisItemStat),
     utility_holder: String,
+    force_conditions: List(String),
+    /// How Thief's Gloves does in this comp's games (any holder), and who
+    /// holds it best. `None` when no game in the comp used it.
+    thiefs_gloves: Option(ItemInsight),
+  )
+}
+
+/// An item's record inside one comp: games where any unit held it, their
+/// average placement, the delta vs the comp's average, and the unit that
+/// held it most.
+pub type ItemInsight {
+  ItemInsight(
+    item_id: String,
+    holder_id: String,
+    holder_name: String,
+    sample_size: Int,
+    avg_place: Float,
+    delta: Float,
   )
 }
 
@@ -278,6 +344,9 @@ pub type CompGuide {
     item_priority: List(String),
     tips: List(String),
     unlock_notes: List(String),
+    opener_tips: List(String),
+    holder_chains: List(String),
+    max_cap_tips: List(String),
   )
 }
 
@@ -329,6 +398,9 @@ pub type ConditionalComp {
     win_rate: Float,
     play_rate: Float,
     note: String,
+    paired_bis_items: List(String),
+    early_holders: List(String),
+    play_tips: List(String),
   )
 }
 
@@ -387,7 +459,14 @@ pub type LeaderboardEntry {
 }
 
 pub type LeaderboardResponse {
-  LeaderboardResponse(region: String, entries: List(LeaderboardEntry))
+  LeaderboardResponse(
+    region: String,
+    entries: List(LeaderboardEntry),
+    /// T-091: "riot" (live or cached league-v1) or "demo" (placeholder
+    /// roster, no key). An entry with `avg_place == 0.0` has no ledger games,
+    /// so its avg / top-4 / win rates are unknown.
+    source: String,
+  )
 }
 
 pub type NewsItem {
@@ -402,7 +481,11 @@ pub type NewsItem {
 }
 
 pub type NewsResponse {
-  NewsResponse(items: List(NewsItem))
+  NewsResponse(
+    items: List(NewsItem),
+    /// T-092: the date the curated feed was last checked (links verified).
+    as_of: String,
+  )
 }
 
 pub type MatchHistoryUnit {
@@ -449,5 +532,131 @@ pub type PlayerProfileResponse {
   PlayerProfileResponse(
     summary: PlayerSummary,
     matches: List(MatchHistoryEntry),
+  )
+}
+
+// --- T-081: Ledger-Driven Augment Tier List ---
+
+/// One augment row in the tier list: curated editorial fields merged with
+/// offer-conditional ledger aggregates. `pick_rate_wilson` is the Wilson score
+/// interval (z = 1.96) of `pick_rate_given_offered` as fractions in [0, 1].
+/// `offer_conditional_delta` = E[place | picked] − E[place | declined the same
+/// offer] (negative is good); `shrunk_delta` is the same delta after
+/// Empirical-Bayes shrinkage on both sides. `sample_size` is the offer count
+/// (the denominator of the offer-conditional estimator).
+pub type AugmentTierStats {
+  AugmentTierStats(
+    augment_id: String,
+    name: String,
+    rarity: String,
+    curated_tier: String,
+    stage_hint: String,
+    note: String,
+    stage: String,
+    offers_n: Int,
+    picks_n: Int,
+    pick_rate: Float,
+    pick_rate_wilson: #(Float, Float),
+    avg_place_picked: Float,
+    avg_place_declined: Float,
+    offer_conditional_delta: Float,
+    shrunk_delta: Float,
+    sample_size: Int,
+    is_low_sample: Bool,
+  )
+}
+
+/// Response envelope for `GET /api/augments/tiers`. `scope` echoes the request
+/// scope ("personal" | "group"); `patch` echoes the requested patch or "all".
+pub type AugmentTiersResponse {
+  AugmentTiersResponse(
+    scope: String,
+    patch: String,
+    rows: List(AugmentTierStats),
+  )
+}
+
+// --- T-083: Recommended Comp Positioning ---
+
+/// Board role for a positioned unit. Multiple options are always offered
+/// (STANDARD | CORNER variants) — never a single command (Riot policy).
+pub type PositionRole {
+  Carry
+  Frontline
+  Utility
+}
+
+pub fn position_role_to_string(role: PositionRole) -> String {
+  case role {
+    Carry -> "carry"
+    Frontline -> "frontline"
+    Utility -> "utility"
+  }
+}
+
+pub fn position_role_from_string(raw: String) -> PositionRole {
+  case raw {
+    "carry" -> Carry
+    "frontline" -> Frontline
+    _ -> Utility
+  }
+}
+
+/// One unit on the recommended 4x7 final board (the player's own half:
+/// row 0 = back row nearest the bench, rows 0-3, columns 0-6).
+/// `consensus_pct` is `Some(share)` only for data-backed rows (the % of
+/// qualifying games where the unit sat on exactly this cell); template rows
+/// carry `None`.
+pub type PositionedUnit {
+  PositionedUnit(
+    unit_id: String,
+    name: String,
+    board_row: Int,
+    board_col: Int,
+    star_target: Int,
+    role: PositionRole,
+    consensus_pct: Option(Float),
+  )
+}
+
+/// One named positioning variant. `sample_n` is the number of qualifying
+/// games behind it (0 for authored templates).
+pub type PositioningVariant {
+  PositioningVariant(
+    name: String,
+    positioned_units: List(PositionedUnit),
+    sample_n: Int,
+  )
+}
+
+/// Where a positioning recommendation comes from: aggregated top-4 boards
+/// (`ConsensusData`) or the authored per-archetype template (`TemplateOnly`).
+pub type PositioningProvenance {
+  ConsensusData
+  TemplateOnly
+}
+
+pub fn positioning_provenance_to_string(p: PositioningProvenance) -> String {
+  case p {
+    ConsensusData -> "consensus"
+    TemplateOnly -> "template"
+  }
+}
+
+pub fn positioning_provenance_from_string(
+  raw: String,
+) -> PositioningProvenance {
+  case raw {
+    "consensus" -> ConsensusData
+    _ -> TemplateOnly
+  }
+}
+
+pub type CompPositioning {
+  CompPositioning(
+    comp_id: String,
+    variants: List(PositioningVariant),
+    sample_games: Int,
+    provenance: PositioningProvenance,
   )
 }

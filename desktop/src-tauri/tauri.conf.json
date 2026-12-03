@@ -20,16 +20,45 @@
         "alwaysOnTop": true,
         "visibleOnAllWorkspaces": true,
         "skipTaskbar": false,
-        "resizable": true
+        "resizable": true,
+        "focus": false
       }
-    ]
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "img-src": "'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:4180",
+        "style-src": "'self' 'unsafe-inline'",
+        "script-src": "'self'",
+        "font-src": "'self' data:",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "frame-ancestors": "'none'"
+      },
+      "devCsp": {
+        "default-src": "'self'",
+        "img-src": "'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:4180 http://localhost:1234 ws://localhost:1234",
+        "style-src": "'self' 'unsafe-inline'",
+        "script-src": "'self'",
+        "font-src": "'self' data:",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "frame-ancestors": "'none'"
+      }
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg", "app"],
+    "targets": "all",
     "macOS": {
       "minimumSystemVersion": "13.0",
       "hardenedRuntime": true
-    }
+    },
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ]
   }
 }

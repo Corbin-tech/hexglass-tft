@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Build an Apple Silicon (aarch64-apple-darwin) Hexglass macOS .app + .dmg bundle.
-# Optional notarization runs when APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_TEAM_ID,
-# and APPLE_APP_SPECIFIC_PASSWORD are exported.
+# Optional notarization runs when APPLE_SIGNING_IDENTITY and APPLE_NOTARY_PROFILE
+# (a Keychain profile stored via `xcrun notarytool store-credentials`) are exported.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
@@ -21,16 +21,14 @@ if [[ -z "$DMG_PATH" ]]; then
 fi
 echo "Built DMG: $DMG_PATH"
 
-if [[ -n "${APPLE_SIGNING_IDENTITY:-}" && -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]]; then
+if [[ -n "${APPLE_SIGNING_IDENTITY:-}" && -n "${APPLE_NOTARY_PROFILE:-}" ]]; then
   echo "[3/3] Signing and submitting DMG for Apple notarization..."
   codesign --force --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$DMG_PATH"
   xcrun notarytool submit "$DMG_PATH" \
-    --apple-id "$APPLE_ID" \
-    --team-id "$APPLE_TEAM_ID" \
-    --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+    --keychain-profile "$APPLE_NOTARY_PROFILE" \
     --wait
   xcrun stapler staple "$DMG_PATH"
   echo "Notarized and stapled: $DMG_PATH"
 else
-  echo "[3/3] Skipping Apple notarization (set APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_SPECIFIC_PASSWORD to enable)."
+  echo "[3/3] Skipping Apple notarization (set APPLE_SIGNING_IDENTITY and APPLE_NOTARY_PROFILE to enable)."
 fi

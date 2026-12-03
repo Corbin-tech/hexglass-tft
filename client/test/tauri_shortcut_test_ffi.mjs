@@ -1,4 +1,5 @@
 import { register_global_keys } from "./keyboard_ffi.mjs";
+import { register_tauri_overlay_events } from "./tauri_event_ffi.mjs";
 
 export function simulate_native_shortcut(initial, toggle) {
   const listeners = new Map();
@@ -20,6 +21,14 @@ export function simulate_native_shortcut(initial, toggle) {
     register_global_keys(
       () => {},
       () => { state = toggle(state); },
+      () => {},
+    );
+    register_tauri_overlay_events(
+      () => { state = toggle(state); },
+      () => {},
+      () => {},
+      () => {},
+      () => {},
       () => {},
     );
     const native = listeners.get("overlay:toggle_explorer_drawer");

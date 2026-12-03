@@ -6,6 +6,9 @@
     height: 100vh;
     display: grid;
     grid-template-rows: 36px minmax(0, 1fr) auto;
+    /* T-111: an implicit column sizes to its widest child (the topbar), which
+       made the whole app 1179px wide and clipped it on narrow windows. */
+    grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
     position: relative;
   }
@@ -125,6 +128,25 @@
     background: var(--accent-brass-dim);
   }
 
+  .hg-hud-lumen-btn {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    padding: 1px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .hg-hud-lumen-btn:hover {
+    border-color: var(--border-strong);
+  }
+
+  .hg-hud-lumen-btn:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: 1px;
+  }
+
   .hg-hud-card {
     background: var(--bg-panel);
     border: 1px solid var(--border-subtle);
@@ -221,6 +243,19 @@
     border: 1px solid var(--accent-brass);
     border-radius: var(--radius-sm);
     overflow: hidden;
+  }
+
+  /* R4-3: omnibox click-to-close. The hit area is a sibling spread across the
+     backdrop BEHIND the dialog, so clicks inside the modal never reach it and
+     no click-away bookkeeping is needed. Positioned siblings stack in DOM
+     order, so the later .hg-modal--dismissible stays clickable on top. */
+  .hg-modal-backdrop-hit {
+    position: absolute;
+    inset: 0;
+  }
+
+  .hg-modal--dismissible {
+    position: relative;
   }
 
   .hg-modal-header {
@@ -397,12 +432,17 @@
   .hg-main {
     display: grid;
     grid-template-rows: auto auto 1fr;
+    /* T-111: keep the column at the track width (same fix as .hg-shell). */
+    grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+    min-width: 0;
     overflow: hidden;
   }
 
   .hg-baseline-bar {
     display: flex;
+    flex-wrap: wrap;
+    row-gap: 6px;
     align-items: center;
     justify-content: space-between;
     padding: 6px 10px;
@@ -437,7 +477,7 @@
   }
 
   .hg-status-pill--err {
-    border-color: rgba(248, 113, 113, 0.45);
+    border-color: var(--danger-border);
     color: var(--delta-heavy-loss);
   }
 
@@ -482,6 +522,23 @@
     color: var(--ink-secondary);
     opacity: 0.52;
     cursor: not-allowed;
+  }
+
+  .hg-tab:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: 1px;
+  }
+
+  .hg-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .hg-tab--active {
@@ -533,7 +590,7 @@
   }
 
   .hg-pill--exclude {
-    border-color: rgba(248, 113, 113, 0.45);
+    border-color: var(--danger-border);
     color: var(--delta-heavy-loss);
   }
 
@@ -548,6 +605,7 @@
 
   .hg-table-wrap {
     overflow-y: auto;
+    overflow-x: auto;
   }
 
   .hg-table {
@@ -603,9 +661,9 @@
     background: var(--bg-panel);
   }
 
-  .hg-row--low-sample {
-    opacity: 0.52;
-  }
+  /* Low-sample rows keep the hg-row--low-sample marker class (invariant #4)
+     but render at full contrast; the crisp LOW badge beside n carries the
+     honest-sample signal (T-068 parity, audit item 4). */
 
   .hg-delta {
     font-weight: 600;
@@ -709,14 +767,22 @@
     background: var(--accent-brass-dim);
   }
 
+  /* Bundled Set 19 shop-card art is pre-cropped to the 48x30 tile aspect with
+     the face centered, so a plain center crop is exact at every tile size. */
   .hg-unit-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: 50% 50%;
+    display: block;
+  }
+
+  /* Remote Data Dragon squares are not pre-cropped: keep the legacy
+     upper-face zoom for them. */
+  .hg-unit-img--remote {
     object-position: 50% 30%;
     transform: scale(1.06);
     transform-origin: 50% 30%;
-    display: block;
   }
 
   .hg-unit-fallback {
@@ -743,6 +809,14 @@
     line-height: 1;
     padding: 1px 3px;
     white-space: nowrap;
+  }
+
+  /* A 3-star chase target is the card's headline goal: solid brass fill so it
+     pops against the outlined 2-star pill. */
+  .hg-unit-stars--max {
+    background: var(--accent-brass);
+    color: var(--bg-canvas);
+    font-weight: 700;
   }
 
   .hg-item-strip {
@@ -947,6 +1021,14 @@
     align-items: center;
   }
 
+  /* COMPS toolbar with the game-mode chip row (Scope | Mode | Tier | Patch |
+     Games) — Category 2 audit polish item 1. */
+  .hg-comps-toolbar--modes {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto 1fr;
+    align-items: center;
+  }
+
   .hg-comps-toolbar--4col .hg-baseline-stats {
     justify-content: flex-end;
     min-width: 96px;
@@ -955,6 +1037,22 @@
   .hg-comps-toolbar--3col .hg-baseline-stats {
     justify-content: flex-end;
     min-width: 96px;
+  }
+
+  /* Narrow windows: the Comps toolbars (4-col and mode-variant) wrap instead
+     of overflowing horizontally (audit item 2). */
+  @media (max-width: 1120px) {
+    .hg-comps-toolbar--4col,
+    .hg-comps-toolbar--modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hg-comps-toolbar--4col .hg-baseline-stats,
+    .hg-comps-toolbar--modes .hg-baseline-stats {
+      min-width: 0;
+    }
   }
 
   .hg-comps-list {
@@ -1021,9 +1119,40 @@
   .hg-comp-units {
     display: flex;
     align-items: flex-start;
-    gap: 6px;
+    gap: 7px;
     flex-wrap: wrap;
-    padding-top: 7px;
+    padding-top: 8px;
+  }
+
+  /* Comp cards get larger unit tiles and BiS item icons than the shared
+     48x30 tile used elsewhere (ladder rows, explorer cells, HOME thumbs).
+     56x35 keeps the exact 1.6 shop-card crop aspect. */
+  .hg-comp-units .hg-unit-tile {
+    width: 58px;
+  }
+
+  .hg-comp-units .hg-unit-frame {
+    width: 56px;
+    height: 35px;
+  }
+
+  .hg-comp-units .hg-unit-stars {
+    top: -7px;
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+
+  .hg-comp-units .hg-item-strip {
+    gap: 3px;
+  }
+
+  .hg-comp-units .hg-item-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .hg-comp-units .hg-item-fallback {
+    font-size: 9px;
   }
 
   .hg-comp-unit-col {
@@ -1031,6 +1160,54 @@
     flex-direction: column;
     align-items: center;
     gap: 3px;
+  }
+
+  /* In comp cards the column is exactly as wide as a full 3-item BiS strip
+     (3 x 20px icons + 2 x 3px gaps), so the role-colored top border spans
+     from the left edge of the first item to the right edge of the third. */
+  .hg-comp-units .hg-comp-unit-col {
+    width: 66px;
+  }
+
+  /* T-125: the unit's role colors a bar on top of its column and a tag. */
+  .hg-comp-unit-col[class*="hg-role--"] {
+    border-top: 3px solid var(--role-color);
+    border-radius: var(--radius-xs);
+    padding-top: 3px;
+  }
+
+  .hg-comp-unit-col:not([class*="hg-role--"]) {
+    padding-top: 6px;
+  }
+
+  .hg-role--ad_carry { --role-color: var(--role-ad); }
+  .hg-role--ap_carry { --role-color: var(--role-ap); }
+  .hg-role--tank { --role-color: var(--role-tank); }
+  .hg-role--util { --role-color: var(--role-util); }
+
+  .hg-role-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: var(--radius-xs);
+    border: 1px solid color-mix(in srgb, var(--role-color) 55%, transparent);
+    color: var(--role-color);
+    background: color-mix(in srgb, var(--role-color) 16%, transparent);
+  }
+
+  .hg-role-pip {
+    width: 5px;
+    height: 5px;
+    border-radius: 1px;
+    background: var(--role-color);
+    transform: rotate(45deg);
+    flex-shrink: 0;
   }
 
   .hg-comp-stats {
@@ -1136,7 +1313,7 @@
   }
 
   .hg-tab--danger {
-    border-color: rgba(248, 113, 113, 0.45);
+    border-color: var(--danger-border);
     color: var(--delta-heavy-loss);
   }
 
@@ -1405,7 +1582,9 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 6px;
-    max-height: 300px;
+    /* R4-8: single definition. A later unlayered duplicate silently lowered
+       this from 300px to 220px; 220px is the value that actually ships. */
+    max-height: 220px;
     overflow-y: auto;
     padding-right: 4px;
   }
@@ -1797,7 +1976,10 @@
   }
 
   .hg-topbar .hg-brand-lockup {
-    min-width: 176px;
+    width: 204px;
+    min-width: 204px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .hg-topbar--hud .hg-brand-lockup {
@@ -2115,6 +2297,42 @@
     border-color: var(--border-strong);
   }
 
+  /* SOCIAL/LADDER un-slop R2: pagination is an action, not a selected view. */
+  .hg-action-btn {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    color: var(--ink-primary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 6px 12px;
+  }
+
+  .hg-action-btn:hover {
+    border-color: var(--accent-brass);
+    color: var(--accent-brass);
+  }
+
+  .hg-action-btn:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: 1px;
+  }
+
+  /* Narrow-window fallback: ladder rows and match rows collapse their fixed
+     grid tracks to a single column below 980px (audit finding 10). */
+  @media (max-width: 980px) {
+    .hg-ladder-row-card,
+    .hg-match-row {
+      grid-template-columns: 1fr;
+    }
+  }
+
   .hg-ladder-rank-num {
     font-size: 13px;
     font-weight: 700;
@@ -2143,7 +2361,7 @@
 
   .hg-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(110px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
     gap: 6px;
     padding: 0 10px 8px;
   }
@@ -2236,12 +2454,15 @@
   }
   /* --- T-059: HOME hero, KPI strip, home cards --- */
 
+  /* UX-7 audit: single source of truth for the HOME shell — the
+     "Redesigned Tactical HOME Layout" override block's values (10px gap,
+     14px/16px padding) are folded in here instead of shadowing this rule. */
   .hg-home {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 26px 22px 20px;
+    gap: 10px;
+    padding: 14px 16px 16px;
   }
 
   .hg-hero {
@@ -2249,11 +2470,11 @@
     border-top: 1px solid var(--accent-brass);
     background: var(--bg-panel);
     border-radius: var(--radius-sm);
-    padding: 30px 26px 22px;
+    padding: 16px 18px 14px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-width: 860px;
+    gap: 10px;
+    max-width: 1180px;
     margin: 0 auto;
     width: 100%;
     box-sizing: border-box;
@@ -2282,7 +2503,7 @@
   }
 
   .hg-hero-wordmark {
-    font-size: 44px;
+    font-size: 32px;
     font-weight: 700;
     letter-spacing: 0.06em;
     line-height: 1;
@@ -2303,15 +2524,15 @@
   }
 
   .hg-hero-mascot .hg-lumen-companion {
-    width: 52px;
-    height: 52px;
+    width: 36px;
+    height: 36px;
   }
 
   .hg-hero-tagline {
     margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--ink-primary);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-secondary);
     line-height: 1.25;
   }
 
@@ -2354,22 +2575,24 @@
   }
 
   .hg-trust-line {
-    font-size: 10px;
-    letter-spacing: 0.1em;
-    color: var(--ink-muted, var(--ink-secondary));
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--ink-secondary);
   }
 
   .hg-kpi-strip {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-    max-width: 860px;
+    max-width: 1180px;
     margin: 0 auto;
     width: 100%;
     box-sizing: border-box;
   }
 
-  .hg-kpi-tile {
+  /* HOME KPI strip tiles (scoped to avoid cascade collisions with the
+     Explorer .hg-kpi-grid tile rule above — audit item 1). */
+  .hg-kpi-strip .hg-kpi-tile {
     border: 1px solid var(--border-subtle);
     background: var(--bg-panel);
     border-radius: var(--radius-xs);
@@ -2395,7 +2618,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    max-width: 860px;
+    max-width: 1180px;
     margin: 0 auto;
     width: 100%;
     box-sizing: border-box;
@@ -2419,9 +2642,11 @@
   }
 
   .hg-home-card-title {
+    margin: 0;
     font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.1em;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
     color: var(--ink-secondary);
     flex: 1;
   }
@@ -2542,9 +2767,11 @@
 
   .hg-footer-legal {
     margin: 0;
-    font-size: 8.5px;
+    /* R4-9: 8.5px was below comfortable legibility for legal text. */
+    font-size: 10px;
     line-height: 1.3;
-    color: var(--ink-muted);
+    /* UX-7 audit: 4.5:1 minimum — --ink-muted sits at ~3.1:1 on the panel. */
+    color: var(--ink-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2605,7 +2832,8 @@
 
   @media (max-width: 1320px) {
     .hg-topbar .hg-brand-lockup {
-      min-width: auto;
+      width: 194px;
+      min-width: 194px;
     }
 
     .hg-topbar .hg-toolbar {
@@ -2647,4 +2875,991 @@
       grid-template-columns: 1fr;
     }
   }
+
+  /* --- FUNDAMENTALS field manual (views/fundamentals.gleam) --- */
+
+  .hg-fund-wrap {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hg-fund-topbar {
+    flex-wrap: wrap;
+  }
+
+  .hg-fund-mascot {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .hg-fund-mascot .hg-lumen-companion {
+    width: 22px;
+    height: 22px;
+  }
+
+  .hg-fund-topbar .hg-detail-title {
+    margin: 0;
+  }
+
+  .hg-fund-toc-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-panel);
+  }
+
+  .hg-fund-mode-group,
+  .hg-fund-toc-pills {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .hg-fund-search {
+    margin-left: auto;
+    width: 220px;
+    max-width: 100%;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .hg-fund-body {
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .hg-fund-rules {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .hg-fund-rule {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-panel);
+    border-radius: var(--radius-xs);
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .hg-fund-rule-tag {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-fund-rule-text {
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--ink-primary);
+  }
+
+  .hg-fund-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+  }
+
+  .hg-fund-section {
+    padding: 10px 12px;
+    gap: 8px;
+    scroll-margin-top: 10px;
+  }
+
+  .hg-fund-section--wide {
+    grid-column: 1 / -1;
+  }
+
+  .hg-fund-section-head {
+    margin: 0;
+    font-size: inherit;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 6px;
+  }
+
+  .hg-fund-index {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-strong);
+    color: var(--ink-secondary);
+    background: var(--bg-inset);
+  }
+
+  .hg-fund-lede {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-secondary);
+  }
+
+  .hg-fund-blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .hg-fund-edge {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 9px;
+    border: 1px solid var(--border-strong);
+    border-left: 2px solid var(--delta-strong-gain);
+    border-radius: var(--radius-xs);
+    background: var(--bg-inset);
+  }
+
+  .hg-fund-edge-tag {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--delta-strong-gain);
+  }
+
+  .hg-fund-edge-text {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ink-primary);
+  }
+
+  .hg-fund-section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-fund-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-fund-table-wrap {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--bg-inset);
+    overflow-x: auto;
+  }
+
+  .hg-fund-table th {
+    text-align: left;
+    position: static;
+    padding: 6px 10px;
+  }
+
+  .hg-fund-table th.num {
+    text-align: right;
+  }
+
+  .hg-fund-table td {
+    text-align: left;
+    height: auto;
+    padding: 6px 10px;
+    vertical-align: top;
+    line-height: 1.4;
+    font-size: 11.5px;
+    color: var(--ink-primary);
+  }
+
+  .hg-fund-table td.num {
+    text-align: right;
+    white-space: nowrap;
+    color: var(--ink-primary);
+  }
+
+  .hg-fund-table td.hg-num-left {
+    text-align: left;
+  }
+
+  @media (max-width: 1180px) {
+    .hg-fund-rules {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 980px) {
+    .hg-fund-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .hg-fund-rules {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .hg-fund-search {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .hg-fund-toc-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .hg-fund-mode-group,
+    .hg-fund-toc-pills {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hg-fund-toc-bar .hg-tab {
+      flex-shrink: 0;
+    }
+
+    .hg-fund-search {
+      min-width: 160px;
+      width: 160px;
+      flex-shrink: 0;
+    }
+
+    .hg-fund-rules {
+      grid-template-columns: 1fr;
+    }
+
+    .hg-fund-topbar .hg-comp-actions {
+      display: none;
+    }
+  }
+
+  /* ── X-Tier Per-Cost Unit BiS Reference (T-074) ────────────────────── */
+  .hg-xtier-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-xtier-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .hg-xtier-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .hg-xtier-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .hg-xtier-card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--ink-primary);
+  }
+
+  .hg-xtier-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+    gap: 6px;
+  }
+
+  .hg-xtier-unit {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    color: var(--ink-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .hg-xtier-unit:hover {
+    border-color: var(--accent-brass);
+    background: var(--bg-elevated);
+  }
+
+  .hg-xtier-unit-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .hg-xtier-unit-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .hg-xtier-unit-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Force List Conditions (T-064) ─────────────────────────────────── */
+  .hg-force-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--accent-brass);
+    border-radius: var(--radius-xs);
+    font-size: 11px;
+  }
+
+  .hg-force-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
+  }
+
+  .hg-force-chip {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+    padding: 1px 5px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-inset);
+    color: var(--ink-secondary);
+  }
+}
+
+/* ── Augment Tier List (T-081) ─────────────────────────────────────────── */
+  .hg-aug-tiers-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .hg-aug-tiers-seg {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .hg-aug-tiers-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .hg-aug-tier-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+
+  .hg-aug-tier-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hg-aug-tier-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .hg-aug-tier-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-aug-tier-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    min-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hg-aug-tier-stats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+
+  .hg-aug-tier-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* ── T-106: Augment Logger / Popup cluster ───────────────────────────── */
+
+  .hg-stage-tab-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Popup SAMPLE marker: default_sample_offers must never read as live data */
+  .hg-sample-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: var(--bg-inset);
+    border: 1px solid var(--delta-loss);
+    border-radius: var(--radius-xs);
+    font-size: 11px;
+  }
+
+  .hg-sample-tag {
+    font-size: 8px;
+    padding: 0 3px;
+    border: 1px solid var(--delta-loss);
+    border-radius: var(--radius-xs);
+    color: var(--delta-loss);
+    background: var(--bg-inset);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  /* LOG PICK primary action (dedicated button class, not borrowed hg-tab) */
+  .hg-log-cta {
+    background: var(--bg-elevated);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .hg-log-cta:hover {
+    border-color: var(--ink-secondary);
+  }
+
+  .hg-log-cta:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: 1px;
+  }
+
+  /* ── T-083: Recommended positioning (4x7 hex board) ─────────────── */
+
+  .hg-pos-variant-tabs {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .hg-pos-provenance {
+    margin-left: auto;
+    padding: 2px 8px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .hg-pos-board {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 8px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-pos-row {
+    display: flex;
+    gap: 2px;
+  }
+
+  /* Half-cell stagger keeps the honeycomb rhythm without gradients. */
+  .hg-pos-row--offset {
+    margin-left: 19px;
+  }
+
+  .hg-hex-cell {
+    position: relative;
+    width: 38px;
+    height: 42px;
+    flex: 0 0 auto;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    background: var(--bg-panel);
+  }
+
+  .hg-hex-cell--empty {
+    background: var(--bg-inset);
+    opacity: 0.55;
+  }
+
+  .hg-hex-cell--occupied {
+    background: var(--bg-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hg-hex-cell--occupied.hg-pos-role--carry {
+    background: var(--tier-s);
+  }
+
+  .hg-hex-cell--occupied.hg-pos-role--frontline {
+    background: var(--tier-a);
+  }
+
+  .hg-hex-cell--occupied.hg-pos-role--utility {
+    background: var(--tier-b);
+  }
+
+  .hg-pos-consensus {
+    position: absolute;
+    bottom: 1px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 3px;
+    background: var(--bg-hud);
+    border-radius: var(--radius-xs);
+    font-size: 9px;
+    line-height: 13px;
+    color: var(--ink-primary);
+  }
+
+  .hg-pos-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .hg-pos-legend-chip {
+    padding: 1px 8px;
+    border-radius: var(--radius-xs);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--ink-primary);
+  }
+
+  /* Legend chips sit on saturated tier fills; near-white ink failed
+     contrast (~1.9:1). The canvas-dark ink reads on every tier token. */
+  .hg-pos-legend-chip.hg-pos-role--carry {
+    background: var(--tier-s);
+    color: var(--bg-canvas);
+  }
+
+  .hg-pos-legend-chip.hg-pos-role--frontline {
+    background: var(--tier-a);
+    color: var(--bg-canvas);
+  }
+
+  .hg-pos-legend-chip.hg-pos-role--utility {
+    background: var(--tier-b);
+    color: var(--bg-canvas);
+  }
+
+  /* Un-slop pass (comps cluster): card/section labels promoted to real
+     headings keep the dense layout only with the UA margin neutralized. */
+  .hg-comps-wrap :is(h2, h3),
+  .hg-detail-wrap :is(h2, h3) {
+    margin: 0;
+  }
+
+  /* Fallback-guide provenance marker (comp_detail): a quiet bordered pill,
+     never a colored alert — the content it flags is provisional, not an
+     error. */
+  .hg-provisional-badge {
+    padding: 1px 5px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--bg-inset);
+    color: var(--ink-secondary);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  /* Empty positioning variant: the honest note takes the board's place,
+     so it keeps the board's inset framing at zero height cost. */
+  .hg-pos-empty {
+    margin: 0;
+    padding: 10px 8px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    text-align: center;
+  }
+
+/* ── T-076: Collab Viability, Sona Producer Picker & Coaching Grid ──── */
+.hg-collab-partial-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-brass);
+  border-radius: var(--radius-xs);
+  background: var(--bg-panel);
+}
+
+.hg-collab-viability {
+  border-top: 1px solid var(--accent-brass);
+}
+
+.hg-collab-sona-bar {
+  gap: 8px;
+}
+
+.hg-collab-sona-pills {
+  flex-wrap: wrap;
+}
+
+.hg-collab-coach-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hg-tips-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+@media (max-width: 980px) {
+  .hg-collab-coach-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Pass 1 Visual & Container-Integrity Polish ──────────────────────── */
+.hg-home > *,
+.hg-collab-body > * {
+  flex-shrink: 0;
+}
+
+
+.hg-cond-row {
+  align-items: start;
+}
+
+.hg-cond-details {
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hg-review-finding {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+}
+
+/* T-066 game review finding verdict pills (dedicated classes, tokens only) */
+.hg-verdict-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--ink-secondary);
+  background: var(--bg-inset);
+  white-space: nowrap;
+}
+
+.hg-verdict-pill--good {
+  color: var(--delta-gain);
+  border-color: var(--delta-gain);
+}
+
+.hg-verdict-pill--warn {
+  color: var(--delta-loss);
+  border-color: var(--delta-loss);
+}
+
+.hg-verdict-pill--bad {
+  color: var(--delta-heavy-loss);
+  border-color: var(--delta-heavy-loss);
+}
+
+.hg-filter-bar [data-test-id="explorer-sub-filters"] {
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+/* ── Pass 3: Consolidated 6-Hub Topbar & Contextual Hub Sub-Nav ──────── */
+.hg-shell-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.hg-shell-body > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.hg-hub-subnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.hg-hub-subnav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1180px) {
+  .hg-topbar .hg-brand-lockup {
+    width: auto;
+    min-width: 0;
+  }
+
+  .hg-hub-subnav > .hg-muted {
+    display: none;
+  }
+}
+
+/* ── Comps Card Flex-Shrink Fix & Decluttered Collab Layout ─────────── */
+.hg-comps-list > *,
+.hg-comp-card {
+  flex-shrink: 0;
+}
+
+.hg-collab-selected-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hg-collab-viability-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── Tactical HOME Layout: unique hero pieces ──────────────────────────
+   UX-7 audit: the .hg-home / .hg-hero / .hg-kpi-strip / .hg-home-grid
+   sizing overrides this block used to carry are consolidated into the
+   T-059 rules above (one source of truth); only selectors with no earlier
+   definition remain here. */
+.hg-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hg-hero-util-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hg-hero-link {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.hg-hero-link:hover {
+  color: var(--accent-brass);
+}
+
+.hg-hero-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.hg-hero-brand-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hg-hero-search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.hg-hero-search:hover {
+  border-color: var(--accent-brass);
+  color: var(--ink-primary);
+}
+
+.hg-hero-search-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hg-home-unit-thumb .hg-unit-tile {
+  width: 34px;
+}
+
+.hg-home-unit-thumb .hg-unit-frame {
+  width: 32px;
+  height: 20px;
+}
+
+/* UX-7 audit: pivot rows carry no unit cost, so trend thumbs for units the
+   catalog doesn't know (data-cost="0", the unit_portrait unknown sentinel)
+   get the neutral graphite frame instead of a fake --cost-1 token. */
+.hg-home-trend-row .hg-unit-tile[data-cost="0"] .hg-unit-frame {
+  border-color: var(--border-strong);
+}
+
+/* UX-7 audit: the ladder error strip lives inside a home card, so it drops
+   the page-level side margins of .hg-error-strip. */
+.hg-home-card .hg-error-strip {
+  margin: 0;
+}
+
+/* T-108: panel error strip */
+.hg-error-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 12px;
+  padding: 8px 12px;
+  background: var(--bg-inset);
+  border: 1px solid var(--delta-heavy-loss);
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  color: var(--ink-primary);
+}
+
+.hg-error-retry {
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  color: var(--ink-primary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.hg-error-retry:focus-visible {
+  outline: 1px solid var(--accent-brass);
+}
+
+/* T-111: scope/pivot chip groups wrap instead of running off narrow windows. */
+.hg-baseline-bar .hg-scope-group {
+  flex-wrap: wrap;
 }

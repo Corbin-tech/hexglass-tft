@@ -3,10 +3,10 @@ build/
 *.beam
 erl_crash.dump
 
-# Local SQLite databases (runtime state, never commit)
-server/hexglass.db
-server/hexglass.db-shm
-server/hexglass.db-wal
+# Local SQLite databases (runtime state, never commit). Test fixtures are .json.
+*.db
+*.db-shm
+*.db-wal
 
 # Desktop build artifacts
 desktop/src-tauri/target/
@@ -16,3 +16,8 @@ desktop/src-tauri/target/
 
 # Sunfire Review local output
 .sunfire/
+
+# Local env secrets (Riot API key) and editor backups of it — never commit
+.env
+.env.*
+!.env.example

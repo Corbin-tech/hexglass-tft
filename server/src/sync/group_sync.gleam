@@ -1,12 +1,15 @@
 import db/transaction
+import gleam/bit_array
 import gleam/dynamic/decode
-import gleam/int
 import gleam/json
 import gleam/list
 import gleam/result
 import gleam/string
 import hexglass/domain.{GroupSynced}
 import sqlight.{type Connection, type Error}
+
+@external(erlang, "hexglass_crypto_ffi", "hmac_sha256_hex")
+fn ffi_hmac_sha256_hex(secret: BitArray, payload: BitArray) -> BitArray
 
 pub type SyncedUnit {
   SyncedUnit(unit_id: String, star_level: Int, items: List(String))
@@ -34,15 +37,19 @@ pub type AnonymizedMatch {
   )
 }
 
-/// Deterministic anonymizer for study-group exports (strips raw PUUID).
+/// Deterministic cryptographic anonymizer for study-group exports (strips raw
+/// PUUID using HMAC-SHA256 keyed by `group_salt`, 128-bit hex tag).
 pub fn anonymize_puuid(puuid: String, group_salt: String) -> String {
-  let combined = group_salt <> ":" <> puuid
-  let hash =
-    string.to_utf_codepoints(combined)
-    |> list.fold(5381, fn(acc, cp) {
-      { acc * 33 + string.utf_codepoint_to_int(cp) } % 2_147_483_647
-    })
-  "grp_" <> int.to_string(int.absolute_value(hash))
+  let mac =
+    ffi_hmac_sha256_hex(
+      bit_array.from_string(group_salt),
+      bit_array.from_string("hexglass:puuid:v2:" <> puuid),
+    )
+  let hex = case bit_array.to_string(mac) {
+    Ok(h) -> string.slice(h, 0, 32)
+    Error(_) -> ""
+  }
+  "grp_" <> hex
 }
 
 /// Exports anonymized matches as newline-delimited JSON (NDJSON).
