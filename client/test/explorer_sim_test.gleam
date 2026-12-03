@@ -1,8 +1,11 @@
 import api/client as api
+import gleam/dynamic
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleeunit/should
+import hexglass/codec
 import hexglass/domain.{
   AllRanks, ByUnit, ExcludeItem, ExcludeUnit, ExplorerQuery, ExplorerResponse,
   HasAugment, HasItem, HasTrait, HasUnit, IntBounds, PublicRiotApi,
@@ -11,7 +14,14 @@ import hexglass/domain.{
 import hexglass_client.{CatalogLoaded, ExplorerLoaded, LoadBookmark}
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/effect
 import rsvp
+
+@external(javascript, "./storage_test_ffi.mjs", "with_storage")
+fn with_storage(run: fn() -> a) -> a
+
+@external(javascript, "./storage_test_ffi.mjs", "capture_explorer_request")
+fn capture_explorer_request(run: fn() -> Nil) -> String
 
 pub fn dsl_submit_renders_pills_and_backspace_pops_last_test() {
   let dsl_input = query.element(matching: query.test_id("dsl-input"))
@@ -308,6 +318,136 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
       |> query.and(query.text("Items anywhere on board")),
   )
   |> should.be_true
+}
+
+pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
+  with_storage(fn() {
+    let sim =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.click(
+        on: query.element(matching: query.test_id("nav-explorer")),
+      )
+    let builds = query.test_id("pivot-builds")
+    let disabled =
+      builds
+      |> query.and(query.attribute("disabled", ""))
+      |> query.and(query.attribute(
+        "title",
+        "Add one unit filter to see its 3-item builds",
+      ))
+    query.has(in: simulate.view(sim), matching: disabled) |> should.be_true
+
+    let filtered =
+      sim
+      |> simulate.input(
+        on: query.element(matching: query.test_id("dsl-input")),
+        value: "+ezreal !ahri",
+      )
+      |> simulate.submit(
+        on: query.element(matching: query.test_id("dsl-form")),
+        fields: [],
+      )
+    query.has(in: simulate.view(filtered), matching: disabled)
+    |> should.be_false
+    let ready =
+      simulate.message(
+        filtered,
+        hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False))),
+      )
+    let selected = simulate.click(ready, on: query.element(matching: builds))
+    let selected_query = simulate.model(selected).query
+    selected_query.pivot |> should.equal(domain.ByCarryTrio("TFT19_Ezreal"))
+    let request =
+      capture_explorer_request(fn() {
+        let #(_, request_effect) =
+          hexglass_client.update(
+            simulate.model(ready),
+            hexglass_client.SelectPivot(selected_query.pivot),
+          )
+        effect.perform(
+          request_effect,
+          fn(_) { Nil },
+          fn(_, _) { Nil },
+          fn(_) { Nil },
+          dynamic.nil,
+          fn(_, _) { Nil },
+          fn(_, _) { Nil },
+          fn(_) { Nil },
+        )
+      })
+    request
+    |> string.contains(
+      "\"pivot\":{\"kind\":\"carry_trio\",\"unit_id\":\"TFT19_Ezreal\"}",
+    )
+    |> should.be_true
+
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    reloaded.query.pivot |> should.equal(selected_query.pivot)
+    reloaded.query.filters |> should.equal(selected_query.filters)
+
+    let saved =
+      selected
+      |> simulate.message(hexglass_client.BookmarkLabelChanged("Ezreal Builds"))
+      |> simulate.message(hexglass_client.SaveCurrentBookmark)
+    let assert [bookmark] = simulate.model(saved).bookmarks
+    let bookmark_json = codec.encode_bookmark(bookmark) |> json.to_string
+    let assert Ok(decoded) = json.parse(bookmark_json, codec.bookmark_decoder())
+    simulate.model(simulate.message(sim, LoadBookmark(decoded))).query.pivot
+    |> should.equal(domain.ByCarryTrio("TFT19_Ezreal"))
+    simulate.model(simulate.message(
+      sim,
+      LoadBookmark(
+        SavedBookmark(
+          ..decoded,
+          query: ExplorerQuery(..decoded.query, filters: []),
+        ),
+      ),
+    )).query.pivot
+    |> should.equal(domain.ByItem)
+
+    let drilled =
+      selected
+      |> simulate.message(hexglass_client.DrillDownRow("a+b+c"))
+    simulate.model(drilled).query.filters
+    |> should.equal([
+      HasUnit(
+        "TFT19_Ezreal",
+        IntBounds(None, None),
+        IntBounds(Some(3), Some(3)),
+        ["a", "b", "c"],
+        [],
+      ),
+      ExcludeUnit("TFT19_Ahri"),
+    ])
+    simulate.model(drilled).query.pivot
+    |> should.equal(domain.ByCarryTrio("TFT19_Ezreal"))
+
+    let retargeted =
+      selected
+      |> simulate.message(hexglass_client.OmniboxJumpUnit("TFT19_Ahri"))
+    simulate.model(retargeted).query.pivot
+    |> should.equal(domain.ByCarryTrio("TFT19_Ahri"))
+
+    let removed = selected |> simulate.message(hexglass_client.RemoveFilter(0))
+    simulate.model(removed).query.pivot |> should.equal(domain.ByItem)
+    query.has(in: simulate.view(removed), matching: disabled) |> should.be_true
+
+    let multi =
+      selected
+      |> simulate.message(
+        hexglass_client.AddGuidedFilter(
+          HasUnit(
+            "TFT19_Lux",
+            IntBounds(None, None),
+            IntBounds(None, None),
+            [],
+            [],
+          ),
+        ),
+      )
+    simulate.model(multi).query.pivot |> should.equal(domain.ByItem)
+    query.has(in: simulate.view(multi), matching: disabled) |> should.be_true
+  })
 }
 
 pub fn bookmark_save_and_follow_live_patch_test() {

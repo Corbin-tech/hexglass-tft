@@ -560,6 +560,7 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                   cfg.query.pivot == ByAugment,
                   cfg.on_select_pivot(ByAugment),
                 ),
+                primitives.builds_tab(cfg.query, cfg.on_select_pivot),
               ]),
               html.span([attribute.class("num hg-muted")], [
                 html.text(

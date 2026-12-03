@@ -605,8 +605,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     DrillDownRow(entity_id) -> {
-      let new_filter = filter_for_drill_down(model.query, entity_id)
-      let next_filters = list.append(model.query.filters, [new_filter])
+      let next_filters = filters_for_drill_down(model.query, entity_id)
       let next_query = ExplorerQuery(..model.query, filters: next_filters)
       run_explorer_query(Model(..model, query: next_query))
     }
@@ -656,7 +655,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ExplorerQuery(
           ..model.query,
           filters: filters,
-          pivot: ByItem,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByItem),
           min_sample: 1,
         )
       run_explorer_query(
@@ -696,7 +695,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ExplorerQuery(
           ..model.query,
           filters: filters,
-          pivot: ByUnit,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByUnit),
           min_sample: 1,
         )
       run_explorer_query(
@@ -750,7 +749,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               [],
             ),
           ],
-          pivot: ByItem,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByItem),
           min_sample: 1,
         )
       run_explorer_query(
@@ -871,7 +870,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               [],
             ),
           ],
-          pivot: ByItem,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByItem),
           min_sample: 1,
         )
       run_explorer_query(
@@ -1373,9 +1372,40 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 }
 
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
+  let query = model.query
+  let query =
+    ExplorerQuery(..query, pivot: valid_pivot(query.pivot, query.filters))
+  let model = Model(..model, query: query)
   save_route(model.mode)
   save_explorer_query(model)
   #(Model(..model, loading: True, error: None), fetch_current_explorer(model))
+}
+
+fn pivot_for_unit_jump(
+  current: PivotDimension,
+  default: PivotDimension,
+) -> PivotDimension {
+  case current {
+    ByCarryTrio(_) -> current
+    _ -> default
+  }
+}
+
+fn valid_pivot(
+  pivot: PivotDimension,
+  filters: List(ExplorerFilter),
+) -> PivotDimension {
+  case pivot {
+    ByCarryTrio(_) -> builds_pivot(filters)
+    _ -> pivot
+  }
+}
+
+fn builds_pivot(filters: List(ExplorerFilter)) -> PivotDimension {
+  case explorer_query.single_unit_filter_id(filters) {
+    Some(unit_id) -> ByCarryTrio(unit_id)
+    None -> ByItem
+  }
 }
 
 fn run_patch_query(model: Model) -> #(Model, Effect(Msg)) {
@@ -1405,33 +1435,48 @@ fn fetch_current_comps(model: Model) -> Effect(Msg) {
   }
 }
 
-fn filter_for_drill_down(
+fn filters_for_drill_down(
   query: ExplorerQuery,
   entity_id: String,
-) -> ExplorerFilter {
+) -> List(ExplorerFilter) {
+  let append = fn(filter) { list.append(query.filters, [filter]) }
   case query.pivot {
     ByUnit ->
-      HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], [])
+      append(
+        HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], []),
+      )
     ByItem ->
-      HasItem(entity_id, explorer_query.single_unit_filter_id(query.filters))
+      append(HasItem(
+        entity_id,
+        explorer_query.single_unit_filter_id(query.filters),
+      ))
     ByTrait ->
-      case string.split(entity_id, ":") {
+      append(case string.split(entity_id, ":") {
         [trait_id, tier_str] ->
           case int.parse(tier_str) {
             Ok(tier) -> HasTrait(trait_id, tier, None)
             Error(_) -> HasTrait(trait_id, 1, None)
           }
         _ -> HasTrait(entity_id, 1, None)
-      }
-    ByAugment -> HasAugment(entity_id, None)
-    ByCarryTrio(unit_id) ->
-      HasUnit(
-        unit_id,
-        IntBounds(None, None),
-        IntBounds(Some(3), Some(3)),
-        string.split(entity_id, "+"),
-        [],
-      )
+      })
+    ByAugment -> append(HasAugment(entity_id, None))
+    ByCarryTrio(_) ->
+      list.map(query.filters, fn(filter) {
+        case filter {
+          HasUnit(unit_id, stars, item_count, required, excluded) ->
+            HasUnit(
+              unit_id,
+              stars,
+              IntBounds(
+                Some(int.max(3, option.unwrap(item_count.min, 3))),
+                Some(int.min(3, option.unwrap(item_count.max, 3))),
+              ),
+              list.unique(list.append(required, string.split(entity_id, "+"))),
+              excluded,
+            )
+          _ -> filter
+        }
+      })
   }
 }
 
@@ -1802,14 +1847,6 @@ fn load_saved_explorer_query(
     "group_synced" -> domain.GroupSynced
     _ -> domain.PublicRiotApi
   }
-  let pivot = case
-    string.lowercase(load_pref("hexglass_explorer_pivot", "unit"))
-  {
-    "augment" -> ByAugment
-    "item" -> ByItem
-    "trait" -> ByTrait
-    _ -> ByUnit
-  }
   let rank_floor = case
     string.lowercase(load_pref("hexglass_explorer_rank", "all"))
   {
@@ -1827,6 +1864,15 @@ fn load_saved_explorer_query(
   let filters = case string.trim(load_pref("hexglass_explorer_filters", "")) {
     "" -> []
     raw -> query_parser.parse_tokens(raw)
+  }
+  let pivot = case
+    string.lowercase(load_pref("hexglass_explorer_pivot", "unit"))
+  {
+    "augment" -> ByAugment
+    "item" -> ByItem
+    "trait" -> ByTrait
+    "builds" -> builds_pivot(filters)
+    _ -> ByUnit
   }
   ExplorerQuery(
     patch: patch,
@@ -1847,7 +1893,7 @@ fn save_explorer_query(model: Model) -> Nil {
     ByItem -> "item"
     ByTrait -> "trait"
     ByAugment -> "augment"
-    ByCarryTrio(_) -> "item"
+    ByCarryTrio(_) -> "builds"
   }
   save_pref("hexglass_explorer_pivot", pivot_str)
   let rank_str = case q.rank_floor {

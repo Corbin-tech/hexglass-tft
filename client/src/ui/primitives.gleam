@@ -1,5 +1,8 @@
 import gleam/float
 import gleam/int
+import gleam/option.{None, Some}
+import hexglass/domain.{type ExplorerQuery, type PivotDimension, ByCarryTrio}
+import hexglass/explorer_query
 import hexglass/stats
 import lustre/attribute
 import lustre/element.{type Element}
@@ -73,6 +76,29 @@ pub fn pivot_tab(label: String, active: Bool, on_click: msg) -> Element(msg) {
   html.button([attribute.class(cls), event.on_click(on_click)], [
     html.text(label),
   ])
+}
+
+pub fn builds_tab(
+  query: ExplorerQuery,
+  on_select: fn(PivotDimension) -> msg,
+) -> Element(msg) {
+  let test_id = attribute.attribute("data-test-id", "pivot-builds")
+  let attributes = case explorer_query.single_unit_filter_id(query.filters) {
+    Some(unit_id) -> {
+      let pivot = ByCarryTrio(unit_id)
+      let cls = case pivot == query.pivot {
+        True -> "hg-tab hg-tab--active"
+        False -> "hg-tab"
+      }
+      [attribute.class(cls), event.on_click(on_select(pivot))]
+    }
+    None -> [
+      attribute.class("hg-tab"),
+      attribute.disabled(True),
+      attribute.title("Add one unit filter to see its 3-item builds"),
+    ]
+  }
+  html.button([test_id, ..attributes], [html.text("BUILDS")])
 }
 
 pub fn filter_pill(

@@ -248,6 +248,7 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             cfg.query.pivot == ByAugment,
             cfg.on_select_pivot(ByAugment),
           ),
+          primitives.builds_tab(cfg.query, cfg.on_select_pivot),
         ],
       ),
       case cfg.error {
