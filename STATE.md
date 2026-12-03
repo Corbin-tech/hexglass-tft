@@ -1,7 +1,10 @@
 # Hexglass State Ledger
 
-Updated: 2026-12-02
+Updated: 2026-12-03
 Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
+
+## 2026-12-03 Explorer P0 — Server Startup
+- Restored `MetaComp` construction in `server/src/db/comps_sql.gleam`: tank and utility BiS use observed gear on the selected holder, with empty fields for cohorts without qualifying observations. `server/test/comps_sql_test.gleam` covers both populated and empty cohorts. The remaining Explorer P0 fixes are deferred.
 
 ## 2026-12-02 Storage & Stats Research Session
 - **Research preserved**: `docs/research/STORAGE_IDENTITY.md` (public-lookup vs private-data handling across OP.GG/MetaTFT/lolchess/tactics.tools/tftsense/LCU; Riot has no OAuth for non-production apps — verification ladder = LCU lockfile → BYO dev key → icon challenge; PUUID is the only durable key, Riot IDs are volatile display caches; SQLite hardening (user_version migrations, pragmas, cache.db split, VACUUM INTO backups) + DuckDB sqlite_scanner graduation path; per-group salted HMAC member IDs for study groups) and `docs/research/ADVANCED_STATS.md` (verified formulas: Wilson intervals, BH correction, same-lobby Plackett-Luce/BT ratings, EB 2.0 with data-estimated prior weight (~36 games vs our fixed 10), within-carry Necessity item deltas, pair lift + Fisher, Shapley trio attribution, cap-score reference classes, 5-signal comp Difficulty Index, contest/pool math, luck-vs-skill decomposition, offer-conditional augment analysis).
