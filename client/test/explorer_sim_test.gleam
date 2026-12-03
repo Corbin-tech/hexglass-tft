@@ -156,6 +156,34 @@ pub fn dsl_accepts_uncataloged_canonical_ids_without_rewriting_them_test() {
   |> should.equal(Some("Couldn't resolve: trait:bodyguard, trait:TFT19_"))
 }
 
+pub fn dsl_canonical_passthrough_rejects_mismatched_filter_kinds_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.input(
+      on: query.element(matching: query.test_id("dsl-input")),
+      value: "+TFT_Item_SpearOfShojin trait:TFT19_Item_New aug:TFT_Item_New item:TFT19_Bodyguard item:TFT_Item_New@TFT_Item_Other item:TFT19_Item_New aug:tft19_augment_FixtureFuture",
+    )
+    |> simulate.submit(
+      on: query.element(matching: query.test_id("dsl-form")),
+      fields: [],
+    )
+
+  simulate.model(sim).query.filters
+  |> should.equal([
+    HasItem("TFT19_Item_New", None),
+    HasAugment("tft19_augment_FixtureFuture", None),
+  ])
+  simulate.model(sim).command_error
+  |> should.equal(Some(
+    "Couldn't resolve: +TFT_Item_SpearOfShojin, trait:TFT19_Item_New, aug:TFT_Item_New, item:TFT19_Bodyguard, item:TFT_Item_New@TFT_Item_Other",
+  ))
+  query.has(in: simulate.view(sim), matching: query.test_id("dsl-error"))
+  |> should.be_true
+}
+
 pub fn pivot_scope_drilldown_and_low_sample_test() {
   let sample_resp =
     ExplorerResponse(

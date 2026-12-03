@@ -9,6 +9,13 @@ import hexglass/domain.{
 }
 import hexglass/query_parser
 
+type IdKind {
+  UnitId
+  ItemId
+  TraitId
+  AugmentId
+}
+
 pub fn resolve(
   input: String,
   catalog: CatalogMetadata,
@@ -26,26 +33,30 @@ pub fn resolve(
       use filter <- result.try(parsed)
       case filter {
         HasUnit(id, ..) ->
-          resolve_id(id, units)
+          resolve_id(id, units, UnitId)
           |> result.map(fn(id) { HasUnit(..filter, unit_id: id) })
-        ExcludeUnit(id) -> resolve_id(id, units) |> result.map(ExcludeUnit)
+        ExcludeUnit(id) ->
+          resolve_id(id, units, UnitId) |> result.map(ExcludeUnit)
         HasItem(id, None) ->
-          resolve_id(id, items) |> result.map(fn(id) { HasItem(id, None) })
+          resolve_id(id, items, ItemId)
+          |> result.map(fn(id) { HasItem(id, None) })
         HasItem(id, Some(holder)) -> {
-          use id <- result.try(resolve_id(id, items))
-          use holder <- result.try(resolve_id(holder, units))
+          use id <- result.try(resolve_id(id, items, ItemId))
+          use holder <- result.try(resolve_id(holder, units, UnitId))
           Ok(HasItem(id, Some(holder)))
         }
-        ExcludeItem(id) -> resolve_id(id, items) |> result.map(ExcludeItem)
+        ExcludeItem(id) ->
+          resolve_id(id, items, ItemId) |> result.map(ExcludeItem)
         HasTrait(id, ..) ->
-          resolve_id(id, traits)
+          resolve_id(id, traits, TraitId)
           |> result.map(fn(id) { HasTrait(..filter, trait_id: id) })
-        ExcludeTrait(id) -> resolve_id(id, traits) |> result.map(ExcludeTrait)
+        ExcludeTrait(id) ->
+          resolve_id(id, traits, TraitId) |> result.map(ExcludeTrait)
         HasAugment(id, ..) ->
-          resolve_id(id, augments)
+          resolve_id(id, augments, AugmentId)
           |> result.map(fn(id) { HasAugment(..filter, augment_id: id) })
         ExcludeAugment(id) ->
-          resolve_id(id, augments) |> result.map(ExcludeAugment)
+          resolve_id(id, augments, AugmentId) |> result.map(ExcludeAugment)
       }
     }
     case resolved {
@@ -59,6 +70,7 @@ pub fn resolve(
 fn resolve_id(
   input: String,
   options: List(#(String, String)),
+  kind: IdKind,
 ) -> Result(String, Nil) {
   let key = string.lowercase(input)
   case list.find(options, fn(option) { string.lowercase(option.0) == key }) {
@@ -78,7 +90,7 @@ fn resolve_id(
           {
             [id] -> Ok(id)
             [] ->
-              case is_canonical_id(key) {
+              case is_canonical_id(key, kind) {
                 True -> Ok(input)
                 False -> Error(Nil)
               }
@@ -89,9 +101,9 @@ fn resolve_id(
   }
 }
 
-fn is_canonical_id(id: String) -> Bool {
+fn is_canonical_id(id: String, kind: IdKind) -> Bool {
   case id {
-    "tft_item_" <> suffix -> is_id_suffix(suffix)
+    "tft_item_" <> suffix -> kind == ItemId && is_id_suffix(suffix)
     "tft" <> rest ->
       case string.split_once(rest, "_") {
         Ok(#(set, suffix)) ->
@@ -99,7 +111,11 @@ fn is_canonical_id(id: String) -> Bool {
           && list.all(string.to_graphemes(set), fn(char) {
             string.contains("0123456789", char)
           })
-          && is_id_suffix(suffix)
+          && case suffix {
+            "item_" <> name -> kind == ItemId && is_id_suffix(name)
+            "augment_" <> name -> kind == AugmentId && is_id_suffix(name)
+            _ -> { kind == UnitId || kind == TraitId } && is_id_suffix(suffix)
+          }
         Error(_) -> False
       }
     _ -> False
