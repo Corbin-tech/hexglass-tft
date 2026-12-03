@@ -21,7 +21,7 @@ Bloomberg Terminal x Linear x muted Hextech HUD. High information density, razor
    - `-0.10..0.10` -> `--delta-neutral` (`#94a3b8`)
    - `>= +0.10` -> `--delta-loss` (`#fb923c`)
    - `>= +0.35` -> `--delta-heavy-loss` (`#f87171`)
-6. **Honest Sample Sizes**: Any row with `sample_size < 50` applies `.hg-row--low-sample` (`opacity: 0.52`) and displays Bayesian-shrunk placement alongside raw placement.
+6. **Honest Sample Sizes**: Any row with `sample_size < 50` carries `.hg-row--low-sample` and renders the crisp `LOW` badge (`.hg-low-n-badge`) beside `n` at full contrast — never whole-row greyscale dimming (T-068 parity) — and displays Bayesian-shrunk placement alongside raw placement.
 7. **Keyboard-First Interaction**:
    - `/` focuses Explorer DSL input.
    - `Enter` applies token(s); `Backspace` on empty input removes last filter pill.
@@ -31,3 +31,8 @@ Bloomberg Terminal x Linear x muted Hextech HUD. High information density, razor
    - Meta comp tiers: `--tier-s-plus` (`#f5d061`), `--tier-s` (`#c8a253`), `--tier-a` (`#2dd4bf`), `--tier-b` (`#94a3b8`), `--tier-c` (`#64748b`).
    - Portrait framing: `1.5px` cost border + `1px` inset `--portrait-bevel` (see `docs/BRAND_IDENTITY.md`).
    - Placement distribution micro-bars (`.hg-pbar`) use 10 quantized 4px segments (`--accent-brass` for Win%, `--delta-strong-gain` for Top-4%, `--border-subtle` for Bot-4%) with zero inline styles.
+
+## Recorded Exceptions (approved decisions; do not flag them in review)
+- **HOME landing hero + below-fold marketing** (T-059, T-063): the HOME view is the one place where hero and marketing sections are allowed. Every other view follows rule 3.
+- **Violet theme + 4-cost purple**: `--cost-4` purple is the TFT game convention for 4-cost units, and the "Nocturne / Prism Violet" palette is one of the 3 user-selectable themes (T-037). Both use flat tokens only, with no gradients and no glow.
+

@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS matches (
   placement    INTEGER NOT NULL CHECK (placement BETWEEN 1 AND 8),
   source_scope TEXT NOT NULL,
   played_at    INTEGER NOT NULL,
+  queue_id     INTEGER NOT NULL DEFAULT 1100,
+  -- T-093: 1 = demo seed row. Aggregates use demo rows only while their
+  -- scope has no real rows.
+  is_demo      INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (match_id, puuid)
 );
 
@@ -18,7 +22,12 @@ CREATE TABLE IF NOT EXISTS match_units (
   puuid      TEXT NOT NULL,
   unit_id    TEXT NOT NULL,
   star_level INTEGER NOT NULL,
-  item_count INTEGER NOT NULL
+  item_count INTEGER NOT NULL,
+  -- Final-board cell (T-082): row 0 = back row nearest the own bench,
+  -- rows cover the player's own half (0-3), columns 0-6. NULL = unknown
+  -- (Riot Match-v1 units carry no position field today).
+  board_row  INTEGER,
+  board_col  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS match_unit_items (
@@ -33,7 +42,9 @@ CREATE TABLE IF NOT EXISTS match_traits (
   match_id   TEXT NOT NULL,
   puuid      TEXT NOT NULL,
   trait_id   TEXT NOT NULL,
-  tier_level INTEGER NOT NULL
+  tier_level INTEGER NOT NULL,
+  -- Riot num_units (star levels for K/DA). NULL on rows ingested before it.
+  num_units  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS local_augment_sessions (
@@ -62,6 +73,31 @@ CREATE TABLE IF NOT EXISTS match_augments (
   PRIMARY KEY (match_id, puuid, stage, augment_id)
 );
 
+-- T-091: apex ladder snapshots per platform (15-minute TTL) and a durable
+-- PUUID -> Riot ID cache (names are resolved progressively, rate-limited).
+CREATE TABLE IF NOT EXISTS ladder_cache (
+  platform   TEXT PRIMARY KEY,
+  fetched_at INTEGER NOT NULL,
+  payload    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS riot_names (
+  puuid      TEXT PRIMARY KEY,
+  game_name  TEXT NOT NULL,
+  tag_line   TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL
+);
+
+-- T-100: the one local player (Riot ID resolved through account-v1).
+CREATE TABLE IF NOT EXISTS local_profile (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  puuid      TEXT NOT NULL,
+  game_name  TEXT NOT NULL,
+  tag_line   TEXT NOT NULL,
+  region     TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS bookmarks (
   id                TEXT PRIMARY KEY,
   label             TEXT NOT NULL,
@@ -77,7 +113,15 @@ CREATE TABLE IF NOT EXISTS cdragon_meta (
   updated_at INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_matches_patch_rank ON matches(patch, rank_tier, source_scope);
+-- Composite mode index (Category 2 audit polish item 2): keeps mode-filtered
+-- queries sub-millisecond as live OCE/NA/KR matches accumulate. Fully covers
+-- the old idx_matches_patch_rank prefix.
+CREATE INDEX IF NOT EXISTS idx_matches_mode ON matches(patch, rank_tier, source_scope, queue_id);
+CREATE INDEX IF NOT EXISTS idx_matches_live ON matches(source_scope, is_demo);
+CREATE INDEX IF NOT EXISTS idx_matches_puuid ON matches(puuid, played_at);
+CREATE INDEX IF NOT EXISTS idx_units_match ON match_units(match_id, puuid);
+CREATE INDEX IF NOT EXISTS idx_items_match ON match_unit_items(match_id, puuid, unit_id);
+CREATE INDEX IF NOT EXISTS idx_traits_match ON match_traits(match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_units_lookup       ON match_units(unit_id, star_level, item_count, match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_items_lookup       ON match_unit_items(item_id, unit_id, match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_traits_lookup      ON match_traits(trait_id, tier_level, match_id, puuid);

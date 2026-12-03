@@ -17,11 +17,14 @@ pub type FooterConfig(msg) {
     on_open_profile: msg,
     on_open_study: msg,
     on_open_news: msg,
+    on_open_fundamentals: msg,
     on_open_explorer: msg,
   )
 }
 
 pub fn view(cfg: FooterConfig(msg)) -> Element(msg) {
+  let legal =
+    "Hexglass isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing League of Legends. League of Legends™ and Teamfight Tactics™ are trademarks or registered trademarks of Riot Games, Inc."
   let nav_links = [
     #("comps", "Comps", cfg.on_open_comps),
     #("off-meta", "Off-Meta", cfg.on_open_off_meta),
@@ -30,6 +33,7 @@ pub fn view(cfg: FooterConfig(msg)) -> Element(msg) {
     #("profile", "Profile", cfg.on_open_profile),
     #("study", "Study", cfg.on_open_study),
     #("news", "News", cfg.on_open_news),
+    #("fundamentals", "Field Manual", cfg.on_open_fundamentals),
     #("explorer", "Explorer", cfg.on_open_explorer),
   ]
 
@@ -61,11 +65,24 @@ pub fn view(cfg: FooterConfig(msg)) -> Element(msg) {
           html.text("RIOT API ONLY · NO MEMORY READS · 127.0.0.1"),
         ]),
       ]),
-      html.p([attribute.class("hg-footer-legal")], [
-        html.text(
-          "Hexglass isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing League of Legends. League of Legends™ and Teamfight Tactics™ are trademarks or registered trademarks of Riot Games, Inc.",
-        ),
-      ]),
+      // Full boilerplate stays hover-readable via the title tooltip when the
+      // single-line legal bar ellipsizes on narrow windows (audit item 5).
+      // R4-9: the visible copy is aria-hidden and the full text is repeated in
+      // a visually-hidden span, so the whole sentence lives outside the
+      // title tooltip exactly once (no double announcement, no hover-only
+      // access for screen readers).
+      html.p(
+        [
+          attribute.class("hg-footer-legal"),
+          attribute.attribute("title", legal),
+        ],
+        [
+          html.span([attribute.attribute("aria-hidden", "true")], [
+            html.text(legal),
+          ]),
+          html.span([attribute.class("hg-sr-only")], [html.text(legal)]),
+        ],
+      ),
     ],
   )
 }

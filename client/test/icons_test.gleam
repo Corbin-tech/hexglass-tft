@@ -1,7 +1,11 @@
+import app/model.{CycleTheme, ThemeGraphite, ThemeNocturne, ThemeObsidian}
+import gleam/list
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{TierA, TierB, TierC, TierS}
-import hexglass_client.{CycleTheme, ThemeGraphite, ThemeNocturne, ThemeObsidian}
+import hexglass/set19_catalog
+import hexglass/unit_intel
+import hexglass_client
 import lustre/dev/simulate
 import lustre/element
 import ui/glyphs.{GlyphComps, GlyphRankCrest, GlyphTheme}
@@ -41,29 +45,66 @@ pub fn unit_portrait_renders_img_or_fallback_test() {
     |> element.to_string
   string.contains(with_img, "hg-unit-frame--cost-4") |> should.be_true
   string.contains(with_img, "/assets/ahri.png") |> should.be_true
-  string.contains(with_img, "3*") |> should.be_true
+  string.contains(with_img, "★★★") |> should.be_true
+  string.contains(with_img, "hg-unit-stars--max") |> should.be_true
 
+  // Set 19 units resolve to bundled official shop-card art, not Data Dragon.
+  let local_art =
+    icons.unit_portrait("Taric", "", 1, 1)
+    |> element.to_string
+  string.contains(local_art, "/img/units/taric.png") |> should.be_true
+  string.contains(local_art, "hg-unit-img--remote") |> should.be_false
+
+  // Non-Set-19 names keep the Data Dragon face with the remote crop.
   let ddragon_splash =
-    icons.unit_portrait("Ahri", "", 4, 1)
+    icons.unit_portrait("Aatrox", "", 4, 1)
     |> element.to_string
-  string.contains(ddragon_splash, "/img/champion/Ahri.png") |> should.be_true
-
-  let smeech_fallback =
-    icons.unit_portrait(
-      "Smeech",
-      "assets/characters/smeech/hud/smeech_square.png",
-      7,
-      1,
-    )
-    |> element.to_string
-  string.contains(smeech_fallback, "hg-unit-fallback") |> should.be_true
-  string.contains(smeech_fallback, "SM") |> should.be_true
+  string.contains(ddragon_splash, "/img/champion/Aatrox.png")
+  |> should.be_true
+  string.contains(ddragon_splash, "hg-unit-img--remote") |> should.be_true
 
   let fallback =
     icons.unit_portrait("", "", 1, 1)
     |> element.to_string
   string.contains(fallback, "hg-unit-fallback") |> should.be_true
   string.contains(fallback, "??") |> should.be_true
+}
+
+pub fn every_set19_unit_resolves_to_bundled_art_test() {
+  // Every authored Set 19 champion (all 94, including Sona, Locke, Karthus,
+  // Evelynn, Kayn, and both Akali variants) must resolve to bundled official art.
+  let roster = unit_intel.all_set19_units()
+  list.length(roster) |> should.equal(94)
+  list.each(roster, fn(u) {
+    let html = icons.unit_portrait(u.name, "", u.cost, 1) |> element.to_string
+    let slug = icons.unit_slug(u.name)
+    string.contains(html, "/img/units/" <> slug <> ".png")
+    |> should.be_true
+    string.contains(html, "hg-unit-img--remote") |> should.be_false
+    string.contains(html, "hg-unit-fallback") |> should.be_false
+  })
+}
+
+pub fn unit_image_url_maps_set19_units_to_bundled_art_test() {
+  icons.unit_image_url("Taric") |> should.equal("/img/units/taric.png")
+  icons.unit_image_url("Akali (K/DA)")
+  |> should.equal("/img/units/akalikda.png")
+  icons.unit_image_url("Akali (TD)")
+  |> should.equal("/img/units/akalitd.png")
+  icons.unit_image_url("Nunu & Willump")
+  |> should.equal("/img/units/nunuwillump.png")
+  icons.unit_image_url("K'Sante") |> should.equal("/img/units/ksante.png")
+  icons.unit_image_url("Smeech") |> should.equal("/img/units/smeech.png")
+  icons.unit_image_url("Sona") |> should.equal("/img/units/sona.png")
+  icons.unit_image_url("Locke") |> should.equal("/img/units/locke.png")
+  icons.unit_image_url("Karthus") |> should.equal("/img/units/karthus.png")
+  icons.unit_image_url("Baron Nashor")
+  |> should.equal("/img/units/baronnashor.png")
+  // Non-Set-19 names keep the legacy Data Dragon fallback.
+  icons.unit_image_url("Aatrox")
+  |> should.equal(
+    "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/Aatrox.png",
+  )
 }
 
 pub fn bis_item_strip_caps_at_three_items_test() {
@@ -116,8 +157,12 @@ pub fn placement_bar_and_shrunk_tooltip_test() {
   string.contains(bar_html, "Win: 20.00% | Top 4: 60.00%") |> should.be_true
 
   let cell_html =
-    primitives.shrunk_stat_cell(3.2, 3.85, 18) |> element.to_string
+    primitives.shrunk_stat_cell(3.2, 3.85, 18, 0.42, 4.06)
+    |> element.to_string
   string.contains(cell_html, "Raw: 3.20 | Shrunk (n=18): 3.85")
+  |> should.be_true
+  // Category 2 audit polish item 4: CI + worst-case surfaced on the tooltip.
+  string.contains(cell_html, "95% CI ±0.42 | Worst-case 4.06")
   |> should.be_true
 }
 
@@ -162,4 +207,78 @@ pub fn custom_glyphs_grade_crest_and_theme_cycle_test() {
 
   let s4 = simulate.message(s3, CycleTheme)
   simulate.model(s4).theme |> should.equal(ThemeObsidian)
+}
+
+pub fn item_icon_url_covers_components_artifacts_and_radiants_test() {
+  let sword = icons.item_icon_url("B.F. Sword")
+  string.contains(sword, "DA_Component_BFSword.png") |> should.be_true
+
+  let zhonya = icons.item_icon_url("Zhonya's Paradox")
+  string.contains(zhonya, "DA_Artifact_ZhonyasParadox.png") |> should.be_true
+
+  let rad_shojin = icons.item_icon_url("Radiant Spear of Shojin")
+  string.contains(rad_shojin, "DA_SpearOfShojinRadiant.png")
+  |> should.be_true
+  string.contains(rad_shojin, "/img/tft-item/https") |> should.be_false
+
+  // Previously broken / missing items now resolve to exact Data Dragon 16.23.1 PNGs
+  string.contains(
+    icons.item_icon_url("Radiant Hand of Justice"),
+    "DA_HandOfJusticeRadiant.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Radiant Giant Slayer"),
+    "DA_GiantSlayer_Radiant.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Radiant Red Buff"),
+    "DA_RedBuffRadiant.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Gambler's Blade"),
+    "DA_Artifact_GamblersBlade.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Horizon Focus"),
+    "DA_Artifact_HorizonFocus.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Titanic Hydra"),
+    "DA_Artifact_TitanicHydra.png",
+  )
+  |> should.be_true
+  string.contains(
+    icons.item_icon_url("Tactician's Crown"),
+    "DA_TacticiansCrown.png",
+  )
+  |> should.be_true
+}
+
+pub fn every_set19_item_resolves_to_verified_ddragon_url_test() {
+  list.each(set19_catalog.all_set19_items(), fn(item) {
+    let by_name = icons.item_icon_url(item.name)
+    let by_id = icons.item_icon_url(item.api_name)
+    string.contains(by_name, "/img/tft-item/DA_") |> should.be_true
+    string.contains(by_id, "/img/tft-item/DA_") |> should.be_true
+    by_name |> should.equal(by_id)
+  })
+}
+
+pub fn artifact_and_emblem_item_icons_resolve_test() {
+  let lich = icons.item_icon_url("Lich Bane (Artifact)")
+  string.contains(lich, "DA_Artifact_LichBane.png") |> should.be_true
+
+  let despair = icons.item_icon_url("Mogul's Mail")
+  string.contains(despair, "DA_Artifact_MogulsMail.png") |> should.be_true
+
+  let jazz_emb = icons.item_icon_url("Jazz Emblem (+1)")
+  string.contains(jazz_emb, "DA_Jazz19_Emblem.png") |> should.be_true
+
+  let kda_emb = icons.item_icon_url("TFT19_Item_KDAEmblemItem")
+  string.contains(kda_emb, "DA_KDA19_Emblem.png") |> should.be_true
 }

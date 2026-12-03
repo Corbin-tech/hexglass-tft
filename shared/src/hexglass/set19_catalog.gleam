@@ -1,0 +1,569 @@
+import gleam/int
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleam/string
+import hexglass/collab_solver
+
+pub type ItemCategory {
+  ComponentItem
+  RegularItem
+  ArtifactItem
+  RadiantItem
+  EmblemItem
+}
+
+pub type Set19Item {
+  Set19Item(api_name: String, name: String, category: ItemCategory)
+}
+
+pub type TraitTierKind {
+  TraitInactive
+  TraitBronze
+  TraitSilver
+  TraitGold
+  TraitPrismatic
+}
+
+pub type UnlockableChampion {
+  UnlockableChampion(
+    unit_id: String,
+    name: String,
+    cost: Int,
+    condition: String,
+  )
+}
+
+pub fn item_category_to_string(cat: ItemCategory) -> String {
+  case cat {
+    ComponentItem -> "component"
+    RegularItem -> "regular"
+    ArtifactItem -> "artifact"
+    RadiantItem -> "radiant"
+    EmblemItem -> "emblem"
+  }
+}
+
+pub fn classify_item(api_name: String, display_name: String) -> ItemCategory {
+  let lower_id = string.lowercase(api_name)
+  let lower_name = string.lowercase(display_name)
+  case
+    string.contains(lower_id, "radiant")
+    || string.starts_with(lower_name, "radiant ")
+    || string.starts_with(lower_name, "prismatic "),
+    string.contains(lower_id, "artifact") || string.contains(lower_id, "ornn"),
+    string.contains(lower_id, "emblem") || string.contains(lower_name, "emblem"),
+    is_base_component(lower_id, lower_name)
+  {
+    True, _, _, _ -> RadiantItem
+    _, True, _, _ -> ArtifactItem
+    _, _, True, _ -> EmblemItem
+    _, _, _, True -> ComponentItem
+    _, _, _, _ -> RegularItem
+  }
+}
+
+fn is_base_component(lower_id: String, lower_name: String) -> Bool {
+  case lower_id, lower_name {
+    "tft_item_bfsword", _ | _, "b.f. sword" -> True
+    "tft_item_recurvebow", _ | _, "recurve bow" -> True
+    "tft_item_needlesslylargerod", _ | _, "needlessly large rod" -> True
+    "tft_item_tearofthegoddess", _ | _, "tear of the goddess" -> True
+    "tft_item_chainvest", _ | _, "chain vest" -> True
+    "tft_item_negatroncloak", _ | _, "negatron cloak" -> True
+    "tft_item_giantsbelt", _ | _, "giant's belt" -> True
+    "tft_item_sparringgloves", _ | _, "sparring gloves" -> True
+    "tft_item_spatula", _ | _, "spatula" -> True
+    _, _ -> False
+  }
+}
+
+pub fn base_components() -> List(Set19Item) {
+  [
+    Set19Item("TFT_Item_BFSword", "B.F. Sword", ComponentItem),
+    Set19Item("TFT_Item_RecurveBow", "Recurve Bow", ComponentItem),
+    Set19Item(
+      "TFT_Item_NeedlesslyLargeRod",
+      "Needlessly Large Rod",
+      ComponentItem,
+    ),
+    Set19Item("TFT_Item_TearOfTheGoddess", "Tear of the Goddess", ComponentItem),
+    Set19Item("TFT_Item_ChainVest", "Chain Vest", ComponentItem),
+    Set19Item("TFT_Item_NegatronCloak", "Negatron Cloak", ComponentItem),
+    Set19Item("TFT_Item_GiantsBelt", "Giant's Belt", ComponentItem),
+    Set19Item("TFT_Item_SparringGloves", "Sparring Gloves", ComponentItem),
+    Set19Item("TFT_Item_Spatula", "Spatula", ComponentItem),
+    Set19Item("TFT_Item_FryingPan", "Frying Pan", ComponentItem),
+  ]
+}
+
+pub fn regular_items() -> List(Set19Item) {
+  [
+    Set19Item("TFT_Item_AdaptiveHelm", "Adaptive Helm", RegularItem),
+    Set19Item("TFT_Item_ArchangelsStaff", "Archangel's Staff", RegularItem),
+    Set19Item("TFT_Item_Bloodthirster", "Bloodthirster", RegularItem),
+    Set19Item("TFT_Item_BlueBuff", "Blue Buff", RegularItem),
+    Set19Item("TFT_Item_BrambleVest", "Bramble Vest", RegularItem),
+    Set19Item("TFT_Item_Crownguard", "Crownguard", RegularItem),
+    Set19Item("TFT_Item_Deathblade", "Deathblade", RegularItem),
+    Set19Item("TFT_Item_DragonsClaw", "Dragon's Claw", RegularItem),
+    Set19Item("TFT_Item_GuardianAngel", "Edge of Night", RegularItem),
+    Set19Item("TFT_Item_SpectralGauntlet", "Evenshroud", RegularItem),
+    Set19Item("TFT_Item_GargoyleStoneplate", "Gargoyle Stoneplate", RegularItem),
+    Set19Item("TFT_Item_MadredsBloodrazor", "Giant Slayer", RegularItem),
+    Set19Item("TFT_Item_PowerGauntlet", "Striker's Flail", RegularItem),
+    Set19Item("TFT_Item_GuinsoosRageblade", "Guinsoo's Rageblade", RegularItem),
+    Set19Item("TFT_Item_UnstableConcoction", "Hand of Justice", RegularItem),
+    Set19Item("TFT_Item_HextechGunblade", "Hextech Gunblade", RegularItem),
+    Set19Item("TFT_Item_InfinityEdge", "Infinity Edge", RegularItem),
+    Set19Item("TFT_Item_IonicSpark", "Ionic Spark", RegularItem),
+    Set19Item("TFT_Item_JeweledGauntlet", "Jeweled Gauntlet", RegularItem),
+    Set19Item("TFT_Item_LastWhisper", "Last Whisper", RegularItem),
+    Set19Item("TFT_Item_Morellonomicon", "Morellonomicon", RegularItem),
+    Set19Item("TFT_Item_Leviathan", "Nashor's Tooth", RegularItem),
+    Set19Item("TFT_Item_FrozenHeart", "Protector's Vow", RegularItem),
+    Set19Item("TFT_Item_Quicksilver", "Quicksilver", RegularItem),
+    Set19Item("TFT_Item_RabadonsDeathcap", "Rabadon's Deathcap", RegularItem),
+    Set19Item("TFT_Item_RapidFireCannon", "Red Buff", RegularItem),
+    Set19Item("TFT_Item_Redemption", "Spirit Visage", RegularItem),
+    Set19Item("TFT_Item_RunaansHurricane", "Kraken's Fury", RegularItem),
+    Set19Item("TFT_Item_SpearOfShojin", "Spear of Shojin", RegularItem),
+    Set19Item("TFT_Item_StatikkShiv", "Void Staff", RegularItem),
+    Set19Item("TFT_Item_NightHarvester", "Steadfast Heart", RegularItem),
+    Set19Item("TFT_Item_SteraksGage", "Sterak's Gage", RegularItem),
+    Set19Item("TFT_Item_RedBuff", "Sunfire Cape", RegularItem),
+    Set19Item("TFT_Item_ThiefsGloves", "Thief's Gloves", RegularItem),
+    Set19Item("TFT_Item_TitansResolve", "Titan's Resolve", RegularItem),
+    Set19Item("TFT_Item_WarmogsArmor", "Warmog's Armor", RegularItem),
+  ]
+}
+
+pub fn artifact_items() -> List(Set19Item) {
+  [
+    Set19Item(
+      "TFT_Item_Artifact_BlightingJewel",
+      "Blighting Jewel",
+      ArtifactItem,
+    ),
+    Set19Item("TFT_Item_Artifact_Dawncore", "Dawncore", ArtifactItem),
+    Set19Item("TFT4_Item_OrnnDeathsDefiance", "Death's Defiance", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_EternalPact", "Eternal Pact", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_Fishbones", "Fishbones", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_Flickerblades", "Flickerblades", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_ForbiddenIdol", "Forbidden Idol", ArtifactItem),
+    Set19Item(
+      "TFT_Item_Artifact_GamblersBlade",
+      "Gambler's Blade",
+      ArtifactItem,
+    ),
+    Set19Item("TFT4_Item_OrnnTheCollector", "Gold Collector", ArtifactItem),
+    Set19Item(
+      "TFT_Item_Artifact_HellfireHatchet",
+      "Hellfire Hatchet",
+      ArtifactItem,
+    ),
+    Set19Item("TFT_Item_Artifact_HorizonFocus", "Horizon Focus", ArtifactItem),
+    Set19Item("TFT9_Item_OrnnHullbreaker", "Hullcrusher", ArtifactItem),
+    Set19Item("TFT4_Item_OrnnInfinityForce", "Infinity Force", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_LichBane", "Lich Bane", ArtifactItem),
+    Set19Item(
+      "TFT_Item_Artifact_LightshieldCrest",
+      "Lightshield Crest",
+      ArtifactItem,
+    ),
+    Set19Item(
+      "TFT_Item_Artifact_LudensTempest",
+      "Luden's Tempest",
+      ArtifactItem,
+    ),
+    Set19Item("TFT4_Item_OrnnMuramana", "Manazane", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_Mittens", "Mittens", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_MogulsMail", "Mogul's Mail", ArtifactItem),
+    Set19Item(
+      "TFT_Item_Artifact_RapidFirecannon",
+      "Rapid Firecannon",
+      ArtifactItem,
+    ),
+    Set19Item(
+      "TFT_Item_Artifact_SeekersArmguard",
+      "Seeker's Armguard",
+      ArtifactItem,
+    ),
+    Set19Item(
+      "TFT_Item_Artifact_SilvermereDawn",
+      "Silvermere Dawn",
+      ArtifactItem,
+    ),
+    Set19Item(
+      "TFT_Item_Artifact_TalismanOfAscension",
+      "Talisman of Ascension",
+      ArtifactItem,
+    ),
+    Set19Item("TFT_Item_Artifact_WitsEnd", "Wit's End", ArtifactItem),
+    Set19Item("TFT4_Item_OrnnZhonyasParadox", "Zhonya's Paradox", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_AegisOfDawn", "Aegis of Dawn", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_AegisOfDusk", "Aegis of Dusk", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_CappaJuice", "Cappa Juice", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_StatikkShiv", "Statikk Shiv", ArtifactItem),
+    Set19Item(
+      "TFT_Item_Artifact_TheIndomitable",
+      "The Indomitable",
+      ArtifactItem,
+    ),
+    Set19Item("TFT_Item_Artifact_TitanicHydra", "Titanic Hydra", ArtifactItem),
+    Set19Item("TFT_Item_Artifact_VoidGauntlet", "Void Gauntlet", ArtifactItem),
+  ]
+}
+
+pub fn radiant_items() -> List(Set19Item) {
+  list.map(regular_items(), fn(item) {
+    let suffix = string.replace(item.api_name, "TFT_Item_", "")
+    Set19Item(
+      api_name: "TFT5_Item_" <> suffix <> "Radiant",
+      name: "Radiant " <> item.name,
+      category: RadiantItem,
+    )
+  })
+}
+
+pub fn emblem_items() -> List(Set19Item) {
+  [
+    Set19Item("TFT19_Item_KDAEmblemItem", "K/DA Emblem", EmblemItem),
+    Set19Item(
+      "TFT19_Item_HeartsteelEmblemItem",
+      "Heartsteel Emblem",
+      EmblemItem,
+    ),
+    Set19Item("TFT19_Item_PentakillEmblemItem", "Pentakill Emblem", EmblemItem),
+    Set19Item(
+      "TFT19_Item_IonicSparkEmblemItem",
+      "Ionic Spark Emblem",
+      EmblemItem,
+    ),
+    Set19Item("TFT19_Item_ClassicalEmblemItem", "Classical Emblem", EmblemItem),
+    Set19Item("TFT19_Item_BeachPopEmblemItem", "Beach Pop Emblem", EmblemItem),
+    Set19Item("TFT19_Item_JazzEmblemItem", "Jazz Emblem", EmblemItem),
+    Set19Item(
+      "TFT19_Item_TrueDamageEmblemItem",
+      "True Damage Emblem",
+      EmblemItem,
+    ),
+    Set19Item("TFT19_Item_IllbeatsEmblemItem", "Illbeats Emblem", EmblemItem),
+    Set19Item("TFT19_Item_RockEmblemItem", "Rock Emblem", EmblemItem),
+    Set19Item("TFT19_Item_ArcanistEmblemItem", "Arcanist Emblem", EmblemItem),
+    Set19Item("TFT19_Item_BodyguardEmblemItem", "Bodyguard Emblem", EmblemItem),
+    Set19Item(
+      "TFT19_Item_ChoreographerEmblemItem",
+      "Choreographer Emblem",
+      EmblemItem,
+    ),
+    Set19Item("TFT19_Item_FrontmanEmblemItem", "Frontman Emblem", EmblemItem),
+    Set19Item("TFT19_Item_HitmakerEmblemItem", "Hitmaker Emblem", EmblemItem),
+    Set19Item(
+      "TFT19_Item_JuggernautEmblemItem",
+      "Juggernaut Emblem",
+      EmblemItem,
+    ),
+    Set19Item("TFT19_Item_ManagerEmblemItem", "Manager Emblem", EmblemItem),
+    Set19Item("TFT19_Item_RenegadeEmblemItem", "Renegade Emblem", EmblemItem),
+    Set19Item("TFT19_Item_SlayerEmblemItem", "Slayer Emblem", EmblemItem),
+    Set19Item(
+      "TFT19_Item_SwiftstrikerEmblemItem",
+      "Swiftstriker Emblem",
+      EmblemItem,
+    ),
+  ]
+}
+
+/// Spatula and Frying Pan craftables plus support items. They have no
+/// Radiant form, so they stay out of `regular_items()`.
+pub fn special_items() -> List(Set19Item) {
+  [
+    Set19Item("TFT_Item_TacticiansRing", "Tactician's Cape", RegularItem),
+    Set19Item("TFT_Item_ForceOfNature", "Tactician's Crown", RegularItem),
+    Set19Item("TFT_Item_TacticiansScepter", "Tactician's Shield", RegularItem),
+    Set19Item("TFT_Item_Chalice", "Chalice of Power", RegularItem),
+    Set19Item("TFT_Item_RanduinsOmen", "Randuin's Omen", RegularItem),
+    Set19Item("TFT_Item_ZekesHerald", "Zeke's Herald", RegularItem),
+    Set19Item("TFT_Item_ZZRotPortal", "Zz'Rot Portal", RegularItem),
+  ]
+}
+
+/// Internal Riot placeholders, trait-only quest/scroll tokens, and consumables
+/// that should never surface as equippable items in the Explorer ITEMS table.
+pub fn is_excluded_item(item_id: String) -> Bool {
+  let lower = string.lowercase(string.trim(item_id))
+  string.contains(lower, "changeme")
+  || string.contains(lower, "dangerousitem")
+  || string.contains(lower, "heavenlyprayer")
+  || string.contains(lower, "uniqueitem")
+  || string.contains(lower, "prismaticquestitem")
+  || string.contains(lower, "heavenscale19_")
+  || string.contains(lower, "bard19_")
+  || string.contains(lower, "consumable")
+  || string.contains(lower, "greaterencore")
+  || string.contains(lower, "lesserencore")
+  || string.contains(lower, "luckyitemchest")
+  || string.contains(lower, "masterworkupgrade")
+  || string.contains(lower, "reforger")
+  || string.contains(lower, "scissorsalvager")
+}
+
+pub fn all_set19_items() -> List(Set19Item) {
+  list.flatten([
+    regular_items(),
+    special_items(),
+    artifact_items(),
+    radiant_items(),
+    emblem_items(),
+    base_components(),
+  ])
+}
+
+/// Snaps a raw trait unit count to its highest active Set 19 breakpoint.
+pub fn snap_trait_breakpoint(trait_name: String, raw_count: Int) -> Int {
+  collab_solver.active_breakpoint(trait_name, raw_count)
+}
+
+/// Classifies an active trait breakpoint into Bronze / Silver / Gold / Prismatic.
+pub fn trait_tier_for_count(trait_name: String, count: Int) -> TraitTierKind {
+  let bps = collab_solver.trait_breakpoints(trait_name)
+  let achieved =
+    bps
+    |> list.filter(fn(bp) { bp <= count })
+    |> list.length
+  let total = list.length(bps)
+  case achieved, total {
+    0, _ -> TraitInactive
+    1, 1 -> TraitGold
+    a, t if t >= 4 && a >= t -> TraitPrismatic
+    a, t if a >= t -> TraitGold
+    1, _ -> TraitBronze
+    2, _ -> TraitSilver
+    _, _ -> TraitGold
+  }
+}
+
+pub fn trait_tier_to_string(tier: TraitTierKind) -> String {
+  case tier {
+    TraitInactive -> "inactive"
+    TraitBronze -> "bronze"
+    TraitSilver -> "silver"
+    TraitGold -> "gold"
+    TraitPrismatic -> "prismatic"
+  }
+}
+
+/// Canonical Set 19 unlockable champions (used by Comp Guides, Explorer, and Collab).
+pub fn unlockable_champions() -> List(UnlockableChampion) {
+  [
+    UnlockableChampion(
+      "TFT19_Seraphine",
+      "Seraphine",
+      2,
+      "Seraphine (2-cost): Field 2 Hyperpop or Choreographer units and cast 12 spells in combat.",
+    ),
+    UnlockableChampion(
+      "TFT19_AkaliKDA",
+      "Akali (K/DA)",
+      5,
+      "K/DA Akali (5-cost): Field 12 unique star levels of K/DA without True Damage Akali unlocked.",
+    ),
+    UnlockableChampion(
+      "TFT19_AkaliTD",
+      "Akali (TD)",
+      5,
+      "True Damage Akali (5-cost): Field 12 unique star levels of True Damage without K/DA Akali unlocked.",
+    ),
+    UnlockableChampion(
+      "TFT19_Smeech",
+      "Smeech",
+      7,
+      "Smeech (7-cost): Reach Level 9 and activate 9 or more non-unique traits.",
+    ),
+    UnlockableChampion(
+      "TFT19_Sona",
+      "Sona",
+      7,
+      "Sona (7-cost): Reach Level 10 and inspire Collab champions 15+ times in player combat.",
+    ),
+    UnlockableChampion(
+      "TFT19_BaronNashor",
+      "Baron Nashor",
+      7,
+      "Baron Nashor (7-cost): Collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar.",
+    ),
+    UnlockableChampion(
+      "TFT19_Rakan",
+      "Rakan",
+      7,
+      "Rakan (7-cost): Win 4 combats in a row or lose 3 combats in a row at Level 8+.",
+    ),
+    UnlockableChampion(
+      "TFT19_Vladimir",
+      "Vladimir",
+      5,
+      "Vladimir (5-cost): Field a solo front-row Classical unit for 3 player combats.",
+    ),
+    UnlockableChampion(
+      "TFT19_Vi",
+      "Vi",
+      5,
+      "Vi (5-cost): Equip 3 fighter/tank items on an EDM unit and reach Level 8.",
+    ),
+    UnlockableChampion(
+      "TFT19_Zeri",
+      "Zeri",
+      5,
+      "Zeri (5-cost): Reach 3.0+ attack speed on a Swiftstriker unit during player combat.",
+    ),
+    UnlockableChampion(
+      "TFT19_Tibbers",
+      "Tibbers",
+      3,
+      "Tibbers (3-cost): Equip 2 AP/mana items on Annie and cast 10 times across player combats.",
+    ),
+    UnlockableChampion(
+      "TFT19_Alune",
+      "Alune",
+      4,
+      "Alune (4-cost): Cash out a Heartsteel streak of 100+ Hearts.",
+    ),
+    UnlockableChampion(
+      "TFT19_Mel",
+      "Mel",
+      4,
+      "Mel (4-cost): Field 2+ Arcanist units and drop below 50 player HP.",
+    ),
+    UnlockableChampion(
+      "TFT19_Gwen",
+      "Gwen",
+      5,
+      "Gwen (5-cost): Field 5 Ionic Spark units and trigger 20 Ionic Spark shocks.",
+    ),
+    UnlockableChampion(
+      "TFT19_Janna",
+      "Janna",
+      5,
+      "Janna (5-cost): Shield allies for 15,000 total damage across player combats.",
+    ),
+  ]
+}
+
+pub fn lookup_unlock_condition(unit_name_or_id: String) -> Option(String) {
+  let needle = string.lowercase(string.trim(unit_name_or_id))
+  case
+    list.find(unlockable_champions(), fn(u) {
+      string.lowercase(u.unit_id) == needle
+      || string.lowercase(u.name) == needle
+    })
+  {
+    Ok(found) -> Some(found.condition)
+    Error(_) -> None
+  }
+}
+
+pub fn all_set19_trait_names() -> List(String) {
+  [
+    "Collab", "K/DA", "Heartsteel", "Pentakill", "Ionic Spark", "True Damage",
+    "Classical", "Beach Pop", "Hyperpop", "Illbeats", "Jazz", "Rock", "EDM",
+    "Gu Feng", "R&B", "Arcanist", "Bodyguard", "Choreographer", "Encore",
+    "Frontman", "Hitmaker", "Juggernaut", "Manager", "Prodigy", "Renegade",
+    "Slayer", "Swiftstriker", "Trickshot",
+  ]
+}
+
+/// What an item does for its holder, for role detection: damage builds
+/// (AD / AP) mark carries, defensive builds mark tanks. Flex items (Titan's,
+/// Gunblade, Hand of Justice, Guinsoo's, Sterak's, Quicksilver, Edge of
+/// Night) count half towards damage.
+pub type ItemKind {
+  AdItem
+  ApItem
+  DefenseItem
+  FlexItem
+  OtherItem
+}
+
+pub fn item_kind(api_name: String) -> ItemKind {
+  case api_name {
+    "TFT_Item_InfinityEdge"
+    | "TFT_Item_LastWhisper"
+    | "TFT_Item_Bloodthirster"
+    | "TFT_Item_Deathblade"
+    | "TFT_Item_PowerGauntlet"
+    | "TFT_Item_RunaansHurricane" -> AdItem
+    "TFT_Item_JeweledGauntlet"
+    | "TFT_Item_RabadonsDeathcap"
+    | "TFT_Item_Leviathan"
+    | "TFT_Item_ArchangelsStaff"
+    | "TFT_Item_BlueBuff"
+    | "TFT_Item_Morellonomicon"
+    | "TFT_Item_StatikkShiv"
+    | "TFT_Item_AdaptiveHelm" -> ApItem
+    "TFT_Item_WarmogsArmor"
+    | "TFT_Item_GargoyleStoneplate"
+    | "TFT_Item_BrambleVest"
+    | "TFT_Item_DragonsClaw"
+    | "TFT_Item_Redemption"
+    | "TFT_Item_FrozenHeart"
+    | "TFT_Item_RedBuff"
+    | "TFT_Item_SpectralGauntlet"
+    | "TFT_Item_NightHarvester"
+    | "TFT_Item_Crownguard"
+    | "TFT_Item_IonicSpark" -> DefenseItem
+    "TFT_Item_TitansResolve"
+    | "TFT_Item_HextechGunblade"
+    | "TFT_Item_UnstableConcoction"
+    | "TFT_Item_GuinsoosRageblade"
+    | "TFT_Item_SteraksGage"
+    | "TFT_Item_Quicksilver"
+    | "TFT_Item_GuardianAngel"
+    | // Hybrid damage items: Shojin, Giant Slayer and Red Buff serve AD and AP
+      // carries alike, so they do not decide the carry's damage type.
+      "TFT_Item_SpearOfShojin"
+    | "TFT_Item_MadredsBloodrazor"
+    | "TFT_Item_RapidFireCannon" -> FlexItem
+    _ -> OtherItem
+  }
+}
+
+/// In-game display name for an internal trait ID (`TFT19_RnB` -> `R&B`,
+/// `TFT19_IonicSpark` -> `Ionic Spark`). Unknown IDs fall back to the ID
+/// without its `TFT19_` prefix.
+pub fn trait_display_name(trait_id: String) -> String {
+  let base = string.replace(trait_id, "TFT19_", "")
+  let key = alnum_lower(base)
+  case
+    list.find(all_set19_trait_names(), fn(name) {
+      alnum_lower(name) == key || { name == "R&B" && key == "rnb" }
+    })
+  {
+    Ok(name) -> name
+    Error(_) -> base
+  }
+}
+
+/// Unit-unique traits (one champion each, such as `TFT19_Garen_UniqueTrait`
+/// or Seraphine's form traits). Comp cards hide them.
+pub fn is_unique_trait(trait_id: String) -> Bool {
+  string.contains(trait_id, "Unique")
+  || string.contains(trait_id, "Superstar")
+  || string.contains(trait_id, "RisingStar")
+  || string.contains(trait_id, "IndieTrait")
+}
+
+fn alnum_lower(raw: String) -> String {
+  raw
+  |> string.lowercase
+  |> string.to_graphemes
+  |> list.filter(fn(c) {
+    string.contains("abcdefghijklmnopqrstuvwxyz0123456789", c)
+  })
+  |> string.concat
+}
+
+pub fn trait_breakpoints_label(trait_name: String) -> String {
+  collab_solver.trait_breakpoints(trait_name)
+  |> list.map(int.to_string)
+  |> string.join("/")
+}

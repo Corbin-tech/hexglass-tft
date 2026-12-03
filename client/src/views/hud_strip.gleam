@@ -66,6 +66,9 @@ pub type HudConfig(msg) {
     modules: HudModules,
     active_comp: Option(MetaComp),
     explorer_drawer_open: Bool,
+    chrome_open: Bool,
+    is_mac: Bool,
+    is_tauri: Bool,
     ocr_opt_in: Bool,
     command_input: String,
     command_error: Option(String),
@@ -76,6 +79,7 @@ pub type HudConfig(msg) {
     recipe_query: String,
     on_select_opacity: fn(HudOpacity) -> msg,
     on_toggle_module: fn(HudModuleToggle) -> msg,
+    on_toggle_chrome: msg,
     on_toggle_explorer_drawer: msg,
     on_toggle_ocr: msg,
     on_open_augment_popup: msg,
@@ -111,9 +115,15 @@ pub fn static_recipes() -> List(ItemRecipe) {
 }
 
 pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
-  let lock_label = case cfg.click_through {
-    True -> "[LOCKED · Alt+X]"
-    False -> "[INTERACTIVE · Alt+X]"
+  let search_kbd = case cfg.is_mac {
+    True -> "⌘K"
+    False -> "Ctrl+K"
+  }
+  let lock_label = case cfg.click_through, cfg.is_tauri {
+    True, True -> "[LOCKED · Alt+X]"
+    True, False -> "[LOCKED]"
+    False, True -> "[INTERACTIVE · Alt+X]"
+    False, False -> "[INTERACTIVE]"
   }
   let lock_cls = case cfg.click_through {
     True -> "num hg-hud-lock hg-hud-lock--locked"
@@ -130,12 +140,31 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-hud-status-row")], [
         html.div([attribute.class("hg-brand-lockup")], [
-          mascot.lumen_companion(case cfg.click_through {
-            True -> LumenSleeping
-            False -> LumenObservant
-          }),
           html.button(
             [
+              attribute.type_("button"),
+              attribute.class("hg-hud-lumen-btn"),
+              attribute.attribute("data-test-id", "hud-lumen-toggle"),
+              attribute.attribute(
+                "title",
+                "Toggle HUD opacity & module controls",
+              ),
+              attribute.attribute("aria-expanded", case cfg.chrome_open {
+                True -> "true"
+                False -> "false"
+              }),
+              event.on_click(cfg.on_toggle_chrome),
+            ],
+            [
+              mascot.lumen_companion(case cfg.click_through {
+                True -> LumenSleeping
+                False -> LumenObservant
+              }),
+            ],
+          ),
+          html.button(
+            [
+              attribute.type_("button"),
               attribute.class(lock_cls),
               attribute.attribute("data-test-id", "hud-lock-indicator"),
               event.on_click(cfg.on_toggle_click_through),
@@ -146,14 +175,16 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
         html.div([attribute.class("hg-scope-group")], [
           html.button(
             [
+              attribute.type_("button"),
               attribute.class("hg-tab"),
               attribute.attribute("data-test-id", "hud-omnibox-btn"),
               event.on_click(cfg.on_open_omnibox),
             ],
-            [html.text("⌘K")],
+            [html.text(search_kbd)],
           ),
           html.button(
             [
+              attribute.type_("button"),
               attribute.class("hg-tab"),
               attribute.attribute("data-test-id", "hud-expand-btn"),
               event.on_click(cfg.on_expand_explorer),
@@ -162,41 +193,47 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
           ),
         ]),
       ]),
-      html.div(
-        [
-          attribute.class("hg-hud-opacity-row"),
-          attribute.attribute("data-test-id", "hud-opacity-controls"),
-        ],
-        [
-          html.span([attribute.class("num hg-section-label")], [
-            html.text("OPACITY"),
-          ]),
-          html.div([attribute.class("hg-scope-group")], [
-            opacity_btn(
-              "100%",
-              Opacity100,
-              cfg.opacity,
-              "hud-op-100",
-              cfg.on_select_opacity,
+      case cfg.chrome_open {
+        False -> element.none()
+        True ->
+          element.fragment([
+            html.div(
+              [
+                attribute.class("hg-hud-opacity-row"),
+                attribute.attribute("data-test-id", "hud-opacity-controls"),
+              ],
+              [
+                html.span([attribute.class("num hg-section-label")], [
+                  html.text("OPACITY"),
+                ]),
+                html.div([attribute.class("hg-scope-group")], [
+                  opacity_btn(
+                    "100%",
+                    Opacity100,
+                    cfg.opacity,
+                    "hud-op-100",
+                    cfg.on_select_opacity,
+                  ),
+                  opacity_btn(
+                    "85%",
+                    Opacity85,
+                    cfg.opacity,
+                    "hud-op-85",
+                    cfg.on_select_opacity,
+                  ),
+                  opacity_btn(
+                    "70%",
+                    Opacity70,
+                    cfg.opacity,
+                    "hud-op-70",
+                    cfg.on_select_opacity,
+                  ),
+                ]),
+              ],
             ),
-            opacity_btn(
-              "85%",
-              Opacity85,
-              cfg.opacity,
-              "hud-op-85",
-              cfg.on_select_opacity,
-            ),
-            opacity_btn(
-              "70%",
-              Opacity70,
-              cfg.opacity,
-              "hud-op-70",
-              cfg.on_select_opacity,
-            ),
-          ]),
-        ],
-      ),
-      view_module_toggles(cfg),
+            view_module_toggles(cfg),
+          ])
+      },
       view_explorer_drawer(cfg),
       case cfg.modules.show_comp_items {
         True -> view_comp_items_card(cfg.active_comp)
@@ -230,25 +267,27 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
             html.div([attribute.class("hg-hud-status-row")], [
               html.button(
                 [
+                  attribute.type_("button"),
                   attribute.class("hg-tab hg-tab--active hg-hud-log-btn"),
                   attribute.attribute("data-test-id", "hud-open-logger-btn"),
                   event.on_click(cfg.on_open_logger),
                 ],
-                [
-                  html.text("LOG "),
-                  primitives.kbd_hint("Alt+A"),
-                ],
+                case cfg.is_tauri {
+                  True -> [html.text("LOG "), primitives.kbd_hint("Alt+A")]
+                  False -> [html.text("LOG AUGMENT")]
+                },
               ),
               html.button(
                 [
+                  attribute.type_("button"),
                   attribute.class("hg-tab hg-hud-log-btn"),
                   attribute.attribute("data-test-id", "hud-open-popup-btn"),
                   event.on_click(cfg.on_open_augment_popup),
                 ],
-                [
-                  html.text("TIERS "),
-                  primitives.kbd_hint("Alt+⇧A"),
-                ],
+                case cfg.is_tauri {
+                  True -> [html.text("TIERS "), primitives.kbd_hint("Alt+⇧A")]
+                  False -> [html.text("TIERS")]
+                },
               ),
             ]),
             html.div([attribute.class("hg-hud-card-head")], [
@@ -593,9 +632,14 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
 }
 
 fn view_mini_row(row: StatBucket, on_drill: fn(String) -> msg) -> Element(msg) {
+  let row_cls = case primitives.low_sample_row_class(row.sample_size) {
+    "" -> "hg-hud-mini-row"
+    low -> "hg-hud-mini-row " <> low
+  }
   html.button(
     [
-      attribute.class("hg-hud-mini-row"),
+      attribute.type_("button"),
+      attribute.class(row_cls),
       attribute.attribute("data-test-id", "hud-row-" <> row.entity_id),
       event.on_click(on_drill(row.entity_id)),
     ],
@@ -606,6 +650,10 @@ fn view_mini_row(row: StatBucket, on_drill: fn(String) -> msg) -> Element(msg) {
       html.span([attribute.class("num hg-hud-mini-stats")], [
         html.text(primitives.format_2dp(row.avg_place) <> " "),
         primitives.delta_badge(row.delta),
+        html.span([attribute.class("num hg-muted")], [
+          html.text("n=" <> int.to_string(row.sample_size)),
+        ]),
+        primitives.low_n_badge(row.sample_size),
       ]),
     ],
   )
@@ -644,7 +692,10 @@ fn stage_badge(
   html.span([attribute.class(cls)], [html.text(domain.stage_to_string(stage))])
 }
 
-fn filter_recipes(recipes: List(ItemRecipe), query: String) -> List(ItemRecipe) {
+fn filter_recipes(
+  recipes: List(ItemRecipe),
+  query: String,
+) -> List(ItemRecipe) {
   let needle = string.lowercase(string.trim(query))
   case needle {
     "" -> recipes

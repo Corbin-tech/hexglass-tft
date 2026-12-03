@@ -40,11 +40,13 @@
 
 ## 3. Similar Improvements & Nearby Polish Opportunities
 
-1. **Deduplicate `.hg-kpi-tile` CSS class**: `surface.css` defines `.hg-kpi-tile` twice (once for Explorer's `.hg-kpi-grid` and once for HOME's `.hg-kpi-strip`). Scoping HOME's rule to `.hg-kpi-strip .hg-kpi-tile` will prevent cascade collisions when tuning padding/spacing on either view.
-2. **Comps toolbar wrapping on narrow screens (`< 1120px`)**: `.hg-comps-toolbar--4col` uses `grid-template-columns: 1fr auto auto 1fr` (Scope | Tier | Patch | Games). On narrow windows (`< 1120px`), switching it to `display: flex; flex-wrap: wrap;` via a media query will prevent horizontal overflow just like the topbar nav fix.
-3. **URL hash sync (`#/comps`, `#/explorer`)**: Route persistence currently uses `localStorage` (`hexglass_route`). Mirroring the slug into `window.location.hash` would also make browser Back/Forward buttons work naturally across tabs.
-4. **Explorer low-sample treatment parity**: Explorer table rows still apply `.hg-row--low-sample { opacity: 0.52; }` to the whole `<tr>`. Consider adopting the same `LOW` badge on the `n` column (or softening opacity to `0.78`) if low-sample Explorer rows feel muted alongside the now-crisp Comps cards.
-5. **Footer Riot boilerplate tooltip on narrow screens**: `.hg-footer-legal` uses single-line `text-overflow: ellipsis` to stay ultra-compact; adding a `title` attribute with the full disclaimer text ensures the entire boilerplate is readable on hover even on very narrow windows.
+> **Status update (2026-12-02):** All five opportunities below have been implemented and verified — `make check` PASS (invariants 6/6, shared 12+12, server 24, client 47), smoke 12/12. Details in `STATE.md` §2026-12-02 Category 1 Audit QA + Polish.
+
+1. **Deduplicate `.hg-kpi-tile` CSS class**: `surface.css` defines `.hg-kpi-tile` twice (once for Explorer's `.hg-kpi-grid` and once for HOME's `.hg-kpi-strip`). Scoping HOME's rule to `.hg-kpi-strip .hg-kpi-tile` will prevent cascade collisions when tuning padding/spacing on either view. **✅ DONE** — HOME tile rule now scoped under `.hg-kpi-strip .hg-kpi-tile`.
+2. **Comps toolbar wrapping on narrow screens (`< 1120px`)**: `.hg-comps-toolbar--4col` uses `grid-template-columns: 1fr auto auto 1fr` (Scope | Tier | Patch | Games). On narrow windows (`< 1120px`), switching it to `display: flex; flex-wrap: wrap;` via a media query will prevent horizontal overflow just like the topbar nav fix. **✅ DONE** — `@media (max-width: 1120px)` switches the 4-col toolbar to `flex-wrap` with `gap: 8px`.
+3. **URL hash sync (`#/comps`, `#/explorer`)**: Route persistence currently uses `localStorage` (`hexglass_route`). Mirroring the slug into `window.location.hash` would also make browser Back/Forward buttons work naturally across tabs. **✅ DONE** — new `route_hash_ffi.mjs` (`current_route_hash` / `sync_route_hash` / `register_hash_change`), `parse_hash` + `RouteHashChanged` in `hexglass_client.gleam`; deep-linked hashes win over stored routes, Back/Forward drives `SelectViewMode`, HUD still never persists.
+4. **Explorer low-sample treatment parity**: Explorer table rows still apply `.hg-row--low-sample { opacity: 0.52; }` to the whole `<tr>`. Consider adopting the same `LOW` badge on the `n` column (or softening opacity to `0.78`) if low-sample Explorer rows feel muted alongside the now-crisp Comps cards. **✅ DONE (badge parity)** — rows keep the `hg-row--low-sample` marker class (invariant #4) at full contrast; the `LOW` badge renders beside `n` (`.hg-sample-cell`), and `DESIGN_SYSTEM.md` §6 documents the new treatment.
+5. **Footer Riot boilerplate tooltip on narrow screens**: `.hg-footer-legal` uses single-line `text-overflow: ellipsis` to stay ultra-compact; adding a `title` attribute with the full disclaimer text ensures the entire boilerplate is readable on hover even on very narrow windows. **✅ DONE** — `.hg-footer-legal` carries `title` with the full disclaimer.
 
 ---
 
@@ -55,6 +57,7 @@
 - [x] `(cd shared && gleam test --target erlang && gleam test --target javascript)` — **11/11 + 11/11 passed**.
 - [x] `(cd server && gleam test)` — **22/22 passed**.
 - [x] `bash scripts/check_invariants.sh` — **6/6 passed**.
+- [x] **Re-verified 2026-12-02 after the section-3 polish items landed**: `make check` PASS (client 47/47 incl. 3 new tests — `route_hash_parse_test`, LOW-badge assertions, footer tooltip; shared 12+12; server 24/24; invariants 6/6; `cargo check`), `scripts/smoke_test.sh` **12/12** against the live server, and every T-067..T-069 claim confirmed in source, compiled output and dev-server-served bundles.
 
 ### Manual Visual & Interaction Verification (`http://localhost:1234`)
 - [ ] **Overscroll check**: Drag/scroll upward past the topbar and downward past the footer on macOS — confirm zero white viewport space appears.

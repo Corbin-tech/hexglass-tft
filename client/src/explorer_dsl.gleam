@@ -8,6 +8,7 @@ import hexglass/domain.{
   HasAugment, HasItem, HasTrait, HasUnit,
 }
 import hexglass/query_parser
+import hexglass/set19_catalog
 
 type IdKind {
   UnitId
@@ -97,6 +98,17 @@ fn resolve_id(
               case is_canonical_id(key, kind) {
                 True -> Ok(input)
                 False -> Error(Nil)
+              }
+            candidates if kind == ItemId ->
+              case
+                list.filter(candidates, fn(id) {
+                  list.any(set19_catalog.regular_items(), fn(item) {
+                    string.lowercase(item.api_name) == string.lowercase(id)
+                  })
+                })
+              {
+                [id] -> Ok(id)
+                _ -> Error(Nil)
               }
             _ -> Error(Nil)
           }

@@ -23,9 +23,25 @@ import hexglass/domain.{
 ///   "aug:2-1:pandoras" -> HasAugment("pandoras", Some(Stage21))
 ///   "!aug:pandoras"    -> ExcludeAugment("pandoras")
 pub fn parse_tokens(input: String) -> List(ExplorerFilter) {
+  let #(filters, _) = parse_tokens_strict(input)
+  filters
+}
+
+/// Parses DSL tokens while also returning any invalid/unrecognized tokens
+/// so the UI can surface inline feedback instead of silently dropping them.
+pub fn parse_tokens_strict(
+  input: String,
+) -> #(List(ExplorerFilter), List(String)) {
   input
   |> parse_commands
-  |> list.filter_map(fn(command) { command.1 })
+  |> list.fold(#([], []), fn(acc, command) {
+    let #(filters, invalid) = acc
+    let #(token, parsed) = command
+    case parsed {
+      Ok(filter) -> #(list.append(filters, [filter]), invalid)
+      Error(_) -> #(filters, list.append(invalid, [token]))
+    }
+  })
 }
 
 pub fn parse_commands(
@@ -242,8 +258,7 @@ fn parse_trait(rest: String) -> Result(ExplorerFilter, Nil) {
   case string.split(rest, ":") {
     [id, tier_str] if id != "" ->
       case int.parse(tier_str) {
-        Ok(tier) if tier >= 1 ->
-          Ok(HasTrait(id, min_tier: tier, max_tier: None))
+        Ok(tier) if tier >= 1 -> Ok(HasTrait(id, min_tier: tier, max_tier: None))
         _ -> Error(Nil)
       }
     [id] if id != "" -> Ok(HasTrait(id, min_tier: 1, max_tier: None))

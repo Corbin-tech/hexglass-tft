@@ -1,9 +1,11 @@
 import db/bookmarks_store
+import gleam/dict
 import gleam/dynamic/decode
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
+import gleam/string
 import hexglass/domain.{
   AllRanks, ByAugment, ByUnit, ExplorerQuery, LocalPersonal, SavedBookmark,
   SortByAvgPlace,
@@ -71,7 +73,200 @@ pub fn seed_demo_if_empty(conn: Connection) -> Result(Int, Error) {
 
   use _ <- result.try(seed_public_if_empty(conn))
   use _ <- result.try(seed_group_if_empty(conn))
+  use _ <- result.try(tag_demo_queue_ids(conn))
+  use _ <- result.try(seed_extended_items_if_missing(conn))
+  use _ <- result.try(mark_demo_rows(conn))
   Ok(inserted)
+}
+
+/// T-093: every seeded match is a demo row. Runs on every boot and only
+/// touches the seed ID prefixes, never ingested live matches.
+fn mark_demo_rows(conn: Connection) -> Result(Nil, Error) {
+  sqlight.exec(
+    "UPDATE matches SET is_demo = 1 WHERE is_demo = 0 AND ("
+      <> "match_id LIKE 'NA1\\_S19\\_%' ESCAPE '\\' OR "
+      <> "match_id LIKE 'NA1\\_PUB19\\_%' ESCAPE '\\' OR "
+      <> "match_id LIKE 'NA1\\_GRP19\\_%' ESCAPE '\\' OR "
+      <> "match_id LIKE 'NA1\\_DEMO\\_%' ESCAPE '\\')",
+    conn,
+  )
+}
+
+/// Idempotently attaches representative Set 19 Ornn Artifacts, Radiant items,
+/// and Emblems to secondary units on seeded demo matches so Data Explorer
+/// `ARTIFACTS`, `RADIANT`, and `EMBLEMS` sub-filters display live stats
+/// immediately offline.
+fn seed_extended_items_if_missing(conn: Connection) -> Result(Nil, Error) {
+  let extra_rows = [
+    // Public Riot scope — Artifacts, Radiant items, Emblems on secondary units
+    #(
+      "NA1_PUB19_01",
+      "pub_p1",
+      "TFT19_AkaliKDA",
+      "TFT_Item_Artifact_LichBane",
+      0,
+    ),
+    #(
+      "NA1_PUB19_02",
+      "pub_p2",
+      "TFT19_Leona",
+      "TFT_Item_Artifact_MogulsMail",
+      0,
+    ),
+    #(
+      "NA1_PUB19_03",
+      "pub_p3",
+      "TFT19_AkaliKDA",
+      "TFT5_Item_SpearOfShojinRadiant",
+      0,
+    ),
+    #("NA1_PUB19_04", "pub_p4", "TFT19_Leona", "TFT19_Item_KDAEmblemItem", 0),
+    #(
+      "NA1_PUB19_06",
+      "pub_p6",
+      "TFT19_Aphelios",
+      "TFT_Item_Artifact_RapidFirecannon",
+      0,
+    ),
+    #("NA1_PUB19_07", "pub_p7", "TFT19_Yuumi", "TFT4_Item_OrnnMuramana", 0),
+    #(
+      "NA1_PUB19_08",
+      "pub_p8",
+      "TFT19_Aphelios",
+      "TFT5_Item_InfinityEdgeRadiant",
+      0,
+    ),
+    #(
+      "NA1_PUB19_09",
+      "pub_p9",
+      "TFT19_Yuumi",
+      "TFT19_Item_HeartsteelEmblemItem",
+      0,
+    ),
+    #("NA1_PUB19_11", "pub_p11", "TFT19_Vi", "TFT_Item_Artifact_Fishbones", 0),
+    #("NA1_PUB19_12", "pub_p12", "TFT19_Thresh", "TFT19_Item_JazzEmblemItem", 0),
+    #(
+      "NA1_PUB19_13",
+      "pub_p13",
+      "TFT19_Vi",
+      "TFT5_Item_GuinsoosRagebladeRadiant",
+      0,
+    ),
+    #(
+      "NA1_PUB19_16",
+      "pub_p16",
+      "TFT19_Zeri",
+      "TFT4_Item_OrnnZhonyasParadox",
+      0,
+    ),
+    #(
+      "NA1_PUB19_17",
+      "pub_p17",
+      "TFT19_Zeri",
+      "TFT5_Item_JeweledGauntletRadiant",
+      0,
+    ),
+    #(
+      "NA1_PUB19_19",
+      "pub_p19",
+      "TFT19_Ahri",
+      "TFT19_Item_IonicSparkEmblemItem",
+      0,
+    ),
+    // Local Personal scope — Artifacts, Radiant items, Emblems on secondary units
+    #(
+      "NA1_S19_01",
+      "local_player",
+      "TFT19_AkaliKDA",
+      "TFT_Item_Artifact_LichBane",
+      0,
+    ),
+    #(
+      "NA1_S19_02",
+      "local_player",
+      "TFT19_Leona",
+      "TFT5_Item_SpearOfShojinRadiant",
+      0,
+    ),
+    #("NA1_S19_03", "local_player", "TFT19_Vi", "TFT19_Item_JazzEmblemItem", 0),
+    #(
+      "NA1_S19_04",
+      "local_player",
+      "TFT19_Thresh",
+      "TFT_Item_Artifact_MogulsMail",
+      0,
+    ),
+    #(
+      "NA1_S19_06",
+      "local_player",
+      "TFT19_Leona",
+      "TFT19_Item_KDAEmblemItem",
+      0,
+    ),
+    #(
+      "NA1_S19_09",
+      "local_player",
+      "TFT19_Aphelios",
+      "TFT_Item_Artifact_RapidFirecannon",
+      0,
+    ),
+    #(
+      "NA1_S19_10",
+      "local_player",
+      "TFT19_AkaliKDA",
+      "TFT5_Item_JeweledGauntletRadiant",
+      0,
+    ),
+    #("NA1_S19_12", "local_player", "TFT19_Zeri", "TFT4_Item_OrnnMuramana", 0),
+  ]
+  list.try_each(extra_rows, fn(row) {
+    let #(match_id, puuid, unit_id, item_id, slot_idx) = row
+    // `match_unit_items` has no unique key, so `INSERT OR IGNORE` would add
+    // a copy on every boot. The NOT EXISTS guard keeps this step idempotent.
+    sqlight.query(
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+       SELECT ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM match_unit_items
+         WHERE match_id = ? AND puuid = ? AND unit_id = ? AND item_id = ?
+       )",
+      on: conn,
+      with: [
+        sqlight.text(match_id),
+        sqlight.text(puuid),
+        sqlight.text(unit_id),
+        sqlight.text(item_id),
+        sqlight.int(slot_idx),
+        sqlight.text(match_id),
+        sqlight.text(puuid),
+        sqlight.text(unit_id),
+        sqlight.text(item_id),
+      ],
+      expecting: decode.dynamic,
+    )
+    |> result.replace(Nil)
+  })
+}
+
+/// Tags a few demo seed rows with mixed queue IDs (Category 2 audit polish
+/// item 3) so the RANKED | NORMAL | DOUBLE UP filter is immediately testable
+/// offline without a Riot API key. Runs on every boot and is idempotent by
+/// match ID; only ever touches demo seed IDs, never ingested live matches.
+fn tag_demo_queue_ids(conn: Connection) -> Result(Nil, Error) {
+  // Normal (1090): duplicate boards so every archetype keeps ranked rows.
+  use _ <- result.try(sqlight.query(
+    "UPDATE matches SET queue_id = 1090 WHERE match_id IN ('NA1_S19_04', 'NA1_S19_06', 'NA1_PUB19_05')",
+    on: conn,
+    with: [],
+    expecting: decode.dynamic,
+  ))
+  use _ <- result.try(sqlight.query(
+    "UPDATE matches SET queue_id = 1160 WHERE match_id IN ('NA1_S19_12', 'NA1_PUB19_20')",
+    on: conn,
+    with: [],
+    expecting: decode.dynamic,
+  ))
+  Ok(Nil)
 }
 
 fn clear_match_prefix(conn: Connection, prefix: String) -> Result(Nil, Error) {
@@ -136,7 +331,7 @@ fn seed_catalog(conn: Connection) -> Result(Nil, Error) {
     <> "{\"apiName\":\"TFT_Item_JeweledGauntlet\",\"name\":\"Jeweled Gauntlet\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT_Item_WarmogsArmor\",\"name\":\"Warmog's Armor\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT_Item_InfinityEdge\",\"name\":\"Infinity Edge\",\"icon\":\"\"},"
-    <> "{\"apiName\":\"TFT_Item_PowerGauntlet\",\"name\":\"Guardbreaker\",\"icon\":\"\"},"
+    <> "{\"apiName\":\"TFT_Item_PowerGauntlet\",\"name\":\"Striker's Flail\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT_Item_Leviathan\",\"name\":\"Nashor's Tooth\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT19_Augment_PandorasItems\",\"name\":\"Pandora's Items\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT19_Augment_CyberneticUplinkIII\",\"name\":\"Cybernetic Uplink III\",\"icon\":\"\"},"
@@ -231,6 +426,113 @@ fn classical_board() -> List(#(String, Int, Int)) {
   ]
 }
 
+/// Deterministic final-board layout generator (T-082): a PURE function of the
+/// comp archetype board + match id, so repeated seed runs produce identical
+/// layouts. Roles follow the archetype conventions: primary carry in a back
+/// corner (corner side derived from the match id hash), secondary carry in
+/// the opposite corner, utility adjacent to the carry, and zero-item
+/// frontline units center-weighted across rows 2-3 (tank mid-front).
+pub fn seed_board_layout(
+  match_id: String,
+  board_units: List(#(String, Int, Int)),
+  carry_id: String,
+) -> List(#(String, Int, Int)) {
+  // Stable corner choice: fold the match id's UTF codepoints into a hash.
+  let hash =
+    match_id
+    |> string.to_utf_codepoints
+    |> list.fold(0, fn(acc, cp) { acc + string.utf_codepoint_to_int(cp) })
+  let corner_col = case hash % 2 == 0 {
+    True -> 0
+    False -> 6
+  }
+  let opposite_col = 6 - corner_col
+  let adjacent_col = case corner_col == 0 {
+    True -> 1
+    False -> 5
+  }
+
+  // Roles by item count: carry -> secondary (2 items) -> utility (1 item);
+  // every remaining unit is frontline.
+  let secondary =
+    board_units
+    |> list.find(fn(u) { u.0 != carry_id && u.2 >= 2 })
+  let utility =
+    board_units
+    |> list.find(fn(u) {
+      u.0 != carry_id && u.2 == 1 && result_could_be(secondary, u.0)
+    })
+  let frontline =
+    board_units
+    |> list.filter(fn(u) {
+      u.0 != carry_id && !is_found(secondary, u.0) && !is_found(utility, u.0)
+    })
+
+  // Center-weighted front slots (rows 2-3): column 3 first, then symmetric
+  // outward pairs; row 2 before row 3 within each column.
+  let front_cols = [3, 2, 4, 1, 5, 0, 6]
+  let front_slots = list.flat_map(front_cols, fn(c) { [#(2, c), #(3, c)] })
+
+  let carry_pos = #(0, corner_col)
+  let secondary_pos = #(0, opposite_col)
+  let utility_pos = #(1, adjacent_col)
+
+  let assigned =
+    [#(carry_id, carry_pos)]
+    |> list.append(case secondary {
+      Ok(u) -> [#(u.0, secondary_pos)]
+      Error(_) -> []
+    })
+    |> list.append(case utility {
+      Ok(u) -> [#(u.0, utility_pos)]
+      Error(_) -> []
+    })
+
+  let front_assignments =
+    frontline
+    |> list.index_map(fn(u, idx) {
+      let slot = case idx < list.length(front_slots) {
+        True ->
+          case list.drop(front_slots, idx) {
+            [s, ..] -> s
+            [] -> #(2, 3)
+          }
+        // Degenerate overflow (>14 frontline units): keep spreading in range.
+        False -> #(2, idx % 7)
+      }
+      #(u.0, slot)
+    })
+
+  let pos_by_unit =
+    list.append(assigned, front_assignments)
+    |> list.fold(dict.new(), fn(acc, pair) { dict.insert(acc, pair.0, pair.1) })
+
+  board_units
+  |> list.map(fn(u) {
+    case dict.get(pos_by_unit, u.0) {
+      Ok(#(row, col)) -> #(u.0, row, col)
+      Error(_) -> #(u.0, 2, 3)
+    }
+  })
+}
+
+fn is_found(found: Result(#(String, Int, Int), Nil), unit_id: String) -> Bool {
+  case found {
+    Ok(u) -> u.0 == unit_id
+    Error(_) -> False
+  }
+}
+
+fn result_could_be(
+  found: Result(#(String, Int, Int), Nil),
+  unit_id: String,
+) -> Bool {
+  case found {
+    Ok(u) -> u.0 != unit_id
+    Error(_) -> True
+  }
+}
+
 fn insert_board_match(
   conn: Connection,
   match_id: String,
@@ -257,11 +559,19 @@ fn insert_board_match(
     ],
     expecting: decode.dynamic,
   ))
+  // Deterministic final-board positions (T-082) — same layout on every seed.
+  let layout = seed_board_layout(match_id, board_units, carry_id)
   use _ <- result.try(
     list.try_each(board_units, fn(u) {
       let #(uid, stars, icount) = u
+      let #(board_row, board_col) = case
+        list.find(layout, fn(cell) { cell.0 == uid })
+      {
+        Ok(#(_, row, col)) -> #(row, col)
+        Error(_) -> #(2, 3)
+      }
       sqlight.query(
-        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, board_row, board_col) VALUES (?, ?, ?, ?, ?, ?, ?)",
         on: conn,
         with: [
           sqlight.text(match_id),
@@ -269,6 +579,8 @@ fn insert_board_match(
           sqlight.text(uid),
           sqlight.int(stars),
           sqlight.int(icount),
+          sqlight.int(board_row),
+          sqlight.int(board_col),
         ],
         expecting: decode.dynamic,
       )

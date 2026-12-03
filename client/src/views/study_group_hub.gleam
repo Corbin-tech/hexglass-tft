@@ -181,6 +181,7 @@ fn view_match_review_card(
           html.input([
             attribute.class("hg-cmd-input hg-bookmark-input"),
             attribute.attribute("data-test-id", "review-stage-input"),
+            attribute.attribute("aria-label", "Review stage (e.g. 3-2, 4-2)"),
             attribute.placeholder("Stage (e.g. 3-2, 4-2, 5-1)"),
             attribute.value(cfg.review_stage_input),
             event.on_input(cfg.on_review_stage_input),
@@ -188,6 +189,7 @@ fn view_match_review_card(
           html.input([
             attribute.class("hg-cmd-input hg-bookmark-input"),
             attribute.attribute("data-test-id", "review-comment-input"),
+            attribute.attribute("aria-label", "Review note"),
             attribute.placeholder("Add stage-annotated review note..."),
             attribute.value(cfg.review_comment_input),
             event.on_input(cfg.on_review_comment_input),
@@ -226,7 +228,9 @@ fn view_group_ladder(members: List(GroupMember)) -> Element(msg) {
         list.index_map(members, fn(m, idx) {
           html.div(
             [
-              attribute.class("hg-played-row"),
+              attribute.class(
+                "hg-played-row " <> primitives.low_sample_row_class(m.games),
+              ),
               attribute.attribute(
                 "data-test-id",
                 "study-member-" <> m.game_name,
@@ -246,13 +250,16 @@ fn view_group_ladder(members: List(GroupMember)) -> Element(msg) {
               ]),
               html.span([attribute.class("num hg-played-metrics")], [
                 html.text(
-                  int.to_string(m.lp)
+                  int.to_string(m.games)
+                  <> "g · "
+                  <> int.to_string(m.lp)
                   <> " LP · "
                   <> primitives.format_2dp(m.avg_place)
                   <> " avg · "
                   <> primitives.format_2dp(m.top4_rate)
                   <> "% T4",
                 ),
+                primitives.low_n_badge(m.games),
               ]),
             ],
           )
@@ -280,18 +287,28 @@ fn view_pooled_augments(augments: List(GroupAugmentStat)) -> Element(msg) {
       html.div(
         [attribute.class("hg-most-played-list")],
         list.map(augments, fn(a) {
-          html.div([attribute.class("hg-played-row")], [
-            html.span([attribute.class("hg-comp-name")], [html.text(a.name)]),
-            html.span([attribute.class("num hg-hud-mini-stats")], [
-              html.text(
-                int.to_string(a.games)
-                <> "g · "
-                <> primitives.format_2dp(a.avg_place)
-                <> " ",
+          html.div(
+            [
+              attribute.class(
+                "hg-played-row " <> primitives.low_sample_row_class(a.games),
               ),
-              primitives.delta_badge(a.delta),
-            ]),
-          ])
+            ],
+            [
+              html.span([attribute.class("hg-comp-name")], [
+                html.text(a.name),
+              ]),
+              html.span([attribute.class("num hg-hud-mini-stats")], [
+                html.text(
+                  int.to_string(a.games)
+                  <> "g · "
+                  <> primitives.format_2dp(a.avg_place)
+                  <> " ",
+                ),
+                primitives.low_n_badge(a.games),
+                primitives.delta_badge(a.delta),
+              ]),
+            ],
+          )
         }),
       ),
     ],
@@ -324,6 +341,7 @@ fn view_playbooks_section(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           html.input([
             attribute.class("hg-cmd-input hg-bookmark-input"),
             attribute.attribute("data-test-id", "playbook-title-input"),
+            attribute.attribute("aria-label", "New playbook title"),
             attribute.placeholder("New playbook title (e.g. Fast 8 Mecha Ahri)"),
             attribute.value(cfg.title_input),
             event.on_input(cfg.on_title_input),
@@ -331,6 +349,7 @@ fn view_playbooks_section(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           html.input([
             attribute.class("hg-cmd-input hg-bookmark-input"),
             attribute.attribute("data-test-id", "playbook-notes-input"),
+            attribute.attribute("aria-label", "Playbook tempo notes"),
             attribute.placeholder("Key tempo notes, openers, item priority..."),
             attribute.value(cfg.notes_input),
             event.on_input(cfg.on_notes_input),

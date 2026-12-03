@@ -17,44 +17,80 @@ pub fn view(news: NewsResponse) -> Element(msg) {
         html.span([attribute.class("num hg-section-label")], [
           html.text("RECENT TFT NEWS & PATCHES"),
         ]),
-        html.span([attribute.class("num hg-badge-live")], [html.text("SET 19")]),
+        html.span(
+          [
+            attribute.class("num hg-badge-live"),
+            attribute.attribute("data-test-id", "news-as-of"),
+          ],
+          [
+            html.text(case news.as_of {
+              "" -> "CURATED"
+              date -> "CURATED · AS OF " <> date
+            }),
+          ],
+        ),
       ]),
-      html.div(
-        [attribute.class("hg-news-list")],
-        list.map(news.items, view_item),
-      ),
+      html.div([attribute.class("hg-news-list")], case news.items {
+        [] -> [
+          html.div([attribute.class("hg-cond-note")], [
+            html.text(
+              "No curated items in this feed snapshot — check back after the next sync.",
+            ),
+          ]),
+        ]
+        items -> list.map(items, view_item)
+      }),
     ],
   )
 }
 
-/// Strictly allows only https:// URLs to prevent javascript:/data: XSS vectors.
+/// Strictly allows only https:// URLs; anything else returns "" so the
+/// item renders as non-link text (never a dead `href="#"`).
 pub fn safe_https_url(raw: String) -> String {
   let trimmed = string.trim(raw)
   case string.starts_with(string.lowercase(trimmed), "https://") {
     True -> trimmed
-    False -> "#"
+    False -> ""
   }
 }
 
+/// Only https:// URLs become links; anything else renders as plain text
+/// with a short withheld-source note (never a dead `href="#"`).
 fn view_item(item: NewsItem) -> Element(msg) {
-  html.a(
-    [
-      attribute.class("hg-news-item"),
-      attribute.href(safe_https_url(item.url)),
-      attribute.target("_blank"),
-      attribute.rel("noopener noreferrer"),
-    ],
-    [
-      html.div([attribute.class("hg-news-meta")], [
-        html.span([attribute.class("num hg-news-cat")], [
-          html.text(item.category),
-        ]),
-        html.span([attribute.class("num hg-muted")], [
-          html.text(item.date_label),
-        ]),
+  let meta = [
+    html.div([attribute.class("hg-news-meta")], [
+      html.span([attribute.class("num hg-news-cat")], [
+        html.text(item.category),
       ]),
-      html.div([attribute.class("hg-news-title")], [html.text(item.title)]),
-      html.div([attribute.class("hg-cond-note")], [html.text(item.summary)]),
-    ],
-  )
+      html.span([attribute.class("num hg-muted")], [
+        html.text(item.date_label),
+      ]),
+    ]),
+    html.div([attribute.class("hg-news-title")], [html.text(item.title)]),
+    html.div([attribute.class("hg-cond-note")], [html.text(item.summary)]),
+  ]
+  case safe_https_url(item.url) {
+    "" ->
+      html.article(
+        [
+          attribute.class("hg-news-item hg-news-item--unlinked"),
+          attribute.attribute("data-test-id", "news-item-unlinked-" <> item.id),
+        ],
+        list.append(meta, [
+          html.div([attribute.class("hg-cond-note")], [
+            html.text("Source withheld — only https:// links are rendered."),
+          ]),
+        ]),
+      )
+    url ->
+      html.a(
+        [
+          attribute.class("hg-news-item"),
+          attribute.href(url),
+          attribute.target("_blank"),
+          attribute.rel("noopener noreferrer"),
+        ],
+        meta,
+      )
+  }
 }

@@ -1,26 +1,28 @@
 import gleam/dynamic/decode.{type Decoder}
 import gleam/json.{type Json}
+import gleam/option.{None}
 import hexglass/domain.{
-  type AugmentStage, type BisItemStat, type CompArchetype, type CompGuide,
-  type CompTier, type CompTrait, type CompUnit, type CompsResponse,
-  type ConditionKind, type ConditionalComp, type ConditionalCompsResponse,
-  type DataScope, type ExplorerFilter, type ExplorerQuery, type ExplorerResponse,
-  type IntBounds, type LeaderboardEntry, type LeaderboardResponse,
+  type AugmentStage, type AugmentTierStats, type AugmentTiersResponse,
+  type BisItemStat, type CompArchetype, type CompGuide, type CompTier,
+  type CompTrait, type CompUnit, type CompsResponse, type ConditionKind,
+  type ConditionalComp, type ConditionalCompsResponse, type DataScope,
+  type ExplorerFilter, type ExplorerQuery, type ExplorerResponse, type IntBounds,
+  type ItemInsight, type LeaderboardEntry, type LeaderboardResponse,
   type LeaderboardUnit, type MatchHistoryEntry, type MatchHistoryTrait,
   type MatchHistoryUnit, type MetaComp, type NewsItem, type NewsResponse,
   type PivotDimension, type PlayerProfileResponse, type PlayerSummary,
   type RankTier, type SavedBookmark, type SortColumn, type StagedAugmentPick,
-  type StatBucket, AllRanks, BisItemStat, ByAugment, ByCarryTrio, ByItem,
-  ByTrait, ByUnit, Challenger, CompGuide, CompTrait, CompUnit, CompsResponse,
-  ConditionalComp, ConditionalCompsResponse, DiamondPlus, EmeraldPlus,
-  ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit, ExplorerQuery,
-  ExplorerResponse, GrandmasterPlus, GroupSynced, HasAugment, HasItem, HasTrait,
-  HasUnit, IntBounds, LeaderboardEntry, LeaderboardResponse, LeaderboardUnit,
-  LocalPersonal, MasterPlus, MatchHistoryEntry, MatchHistoryTrait,
-  MatchHistoryUnit, MetaComp, NewsItem, NewsResponse, PlayerProfileResponse,
-  PlayerSummary, PublicRiotApi, SavedBookmark, SortByAvgPlace, SortByDelta,
-  SortBySampleSize, SortByTop4Rate, SortByWinRate, Stage21, Stage32, Stage42,
-  StagedAugmentPick, StatBucket,
+  type StatBucket, AllRanks, AugmentTierStats, AugmentTiersResponse, BisItemStat,
+  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, Challenger, CompGuide,
+  CompTrait, CompUnit, CompsResponse, ConditionalComp, ConditionalCompsResponse,
+  DiamondPlus, EmeraldPlus, ExcludeAugment, ExcludeItem, ExcludeTrait,
+  ExcludeUnit, ExplorerQuery, ExplorerResponse, GrandmasterPlus, GroupSynced,
+  HasAugment, HasItem, HasTrait, HasUnit, IntBounds, ItemInsight,
+  LeaderboardEntry, LeaderboardResponse, LeaderboardUnit, LocalPersonal,
+  MasterPlus, MatchHistoryEntry, MatchHistoryTrait, MatchHistoryUnit, MetaComp,
+  NewsItem, NewsResponse, PlayerProfileResponse, PlayerSummary, PublicRiotApi,
+  SavedBookmark, SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate,
+  SortByWinRate, Stage21, Stage32, Stage42, StagedAugmentPick, StatBucket,
 }
 
 // --- Encoders ---
@@ -77,6 +79,8 @@ fn encode_stat_bucket(b: StatBucket) -> Json {
     #("top4_rate", json.float(b.top4_rate)),
     #("win_rate", json.float(b.win_rate)),
     #("pick_rate", json.float(b.pick_rate)),
+    #("ci95", json.float(b.ci95)),
+    #("worst_case", json.float(b.worst_case)),
   ])
 }
 
@@ -256,6 +260,9 @@ fn stat_bucket_decoder() -> Decoder(StatBucket) {
   use top4_rate <- decode.field("top4_rate", decode.float)
   use win_rate <- decode.field("win_rate", decode.float)
   use pick_rate <- decode.field("pick_rate", decode.float)
+  // Optional with 0.0 defaults so payloads from pre-CI servers still decode.
+  use ci95 <- decode.optional_field("ci95", 0.0, decode.float)
+  use worst_case <- decode.optional_field("worst_case", 0.0, decode.float)
   decode.success(StatBucket(
     entity_id:,
     display_name:,
@@ -266,6 +273,8 @@ fn stat_bucket_decoder() -> Decoder(StatBucket) {
     top4_rate:,
     win_rate:,
     pick_rate:,
+    ci95:,
+    worst_case:,
   ))
 }
 
@@ -424,6 +433,8 @@ pub fn encode_meta_comp(c: MetaComp) -> Json {
     #("tank_bis", json.array(c.tank_bis, encode_bis_item_stat)),
     #("utility_items", json.array(c.utility_items, encode_bis_item_stat)),
     #("utility_holder", json.string(c.utility_holder)),
+    #("force_conditions", json.array(c.force_conditions, json.string)),
+    #("thiefs_gloves", json.nullable(c.thiefs_gloves, encode_item_insight)),
   ])
 }
 
@@ -445,6 +456,9 @@ fn encode_comp_unit(u: CompUnit) -> Json {
     #("avg_star", json.float(u.avg_star)),
     #("is_carry", json.bool(u.is_carry)),
     #("bis_items", json.array(u.bis_items, encode_bis_item_stat)),
+    #("star_target", json.int(u.star_target)),
+    #("is_tank", json.bool(u.is_tank)),
+    #("role", json.string(u.role)),
   ])
 }
 
@@ -463,6 +477,34 @@ pub fn comps_response_decoder() -> Decoder(CompsResponse) {
   use total_games <- decode.field("total_games", decode.int)
   use comps <- decode.field("comps", decode.list(meta_comp_decoder()))
   decode.success(CompsResponse(total_games:, comps:))
+}
+
+fn encode_item_insight(i: ItemInsight) -> Json {
+  json.object([
+    #("item_id", json.string(i.item_id)),
+    #("holder_id", json.string(i.holder_id)),
+    #("holder_name", json.string(i.holder_name)),
+    #("sample_size", json.int(i.sample_size)),
+    #("avg_place", json.float(i.avg_place)),
+    #("delta", json.float(i.delta)),
+  ])
+}
+
+fn item_insight_decoder() -> Decoder(ItemInsight) {
+  use item_id <- decode.field("item_id", decode.string)
+  use holder_id <- decode.field("holder_id", decode.string)
+  use holder_name <- decode.field("holder_name", decode.string)
+  use sample_size <- decode.field("sample_size", decode.int)
+  use avg_place <- decode.field("avg_place", decode.float)
+  use delta <- decode.field("delta", decode.float)
+  decode.success(ItemInsight(
+    item_id:,
+    holder_id:,
+    holder_name:,
+    sample_size:,
+    avg_place:,
+    delta:,
+  ))
 }
 
 pub fn meta_comp_decoder() -> Decoder(MetaComp) {
@@ -494,7 +536,18 @@ pub fn meta_comp_decoder() -> Decoder(MetaComp) {
     "",
     decode.string,
   )
+  use force_conditions <- decode.optional_field(
+    "force_conditions",
+    [],
+    decode.list(decode.string),
+  )
+  use thiefs_gloves <- decode.optional_field(
+    "thiefs_gloves",
+    None,
+    decode.optional(item_insight_decoder()),
+  )
   decode.success(MetaComp(
+    thiefs_gloves:,
     comp_id:,
     name:,
     tier:,
@@ -511,6 +564,7 @@ pub fn meta_comp_decoder() -> Decoder(MetaComp) {
     tank_bis:,
     utility_items:,
     utility_holder:,
+    force_conditions:,
   ))
 }
 
@@ -538,7 +592,13 @@ fn comp_unit_decoder() -> Decoder(CompUnit) {
     "bis_items",
     decode.list(bis_item_stat_decoder()),
   )
+  use star_target <- decode.optional_field("star_target", 0, decode.int)
+  use is_tank <- decode.optional_field("is_tank", False, decode.bool)
+  use role <- decode.optional_field("role", "", decode.string)
   decode.success(CompUnit(
+    star_target:,
+    is_tank:,
+    role:,
     unit_id:,
     display_name:,
     icon_path:,
@@ -576,6 +636,9 @@ pub fn encode_comp_guide(g: CompGuide) -> Json {
     #("item_priority", json.array(g.item_priority, json.string)),
     #("tips", json.array(g.tips, json.string)),
     #("unlock_notes", json.array(g.unlock_notes, json.string)),
+    #("opener_tips", json.array(g.opener_tips, json.string)),
+    #("holder_chains", json.array(g.holder_chains, json.string)),
+    #("max_cap_tips", json.array(g.max_cap_tips, json.string)),
   ])
 }
 
@@ -591,6 +654,21 @@ pub fn comp_guide_decoder() -> Decoder(CompGuide) {
   use item_priority <- decode.field("item_priority", decode.list(decode.string))
   use tips <- decode.field("tips", decode.list(decode.string))
   use unlock_notes <- decode.field("unlock_notes", decode.list(decode.string))
+  use opener_tips <- decode.optional_field(
+    "opener_tips",
+    [],
+    decode.list(decode.string),
+  )
+  use holder_chains <- decode.optional_field(
+    "holder_chains",
+    [],
+    decode.list(decode.string),
+  )
+  use max_cap_tips <- decode.optional_field(
+    "max_cap_tips",
+    [],
+    decode.list(decode.string),
+  )
   decode.success(CompGuide(
     comp_id:,
     archetype:,
@@ -600,6 +678,9 @@ pub fn comp_guide_decoder() -> Decoder(CompGuide) {
     item_priority:,
     tips:,
     unlock_notes:,
+    opener_tips:,
+    holder_chains:,
+    max_cap_tips:,
   ))
 }
 
@@ -637,6 +718,9 @@ pub fn encode_conditional_comp(c: ConditionalComp) -> Json {
     #("win_rate", json.float(c.win_rate)),
     #("play_rate", json.float(c.play_rate)),
     #("note", json.string(c.note)),
+    #("paired_bis_items", json.array(c.paired_bis_items, json.string)),
+    #("early_holders", json.array(c.early_holders, json.string)),
+    #("play_tips", json.array(c.play_tips, json.string)),
   ])
 }
 
@@ -662,6 +746,21 @@ pub fn conditional_comp_decoder() -> Decoder(ConditionalComp) {
   use win_rate <- decode.field("win_rate", decode.float)
   use play_rate <- decode.field("play_rate", decode.float)
   use note <- decode.field("note", decode.string)
+  use paired_bis_items <- decode.optional_field(
+    "paired_bis_items",
+    [],
+    decode.list(decode.string),
+  )
+  use early_holders <- decode.optional_field(
+    "early_holders",
+    [],
+    decode.list(decode.string),
+  )
+  use play_tips <- decode.optional_field(
+    "play_tips",
+    [],
+    decode.list(decode.string),
+  )
   decode.success(ConditionalComp(
     comp_id:,
     name:,
@@ -678,6 +777,9 @@ pub fn conditional_comp_decoder() -> Decoder(ConditionalComp) {
     win_rate:,
     play_rate:,
     note:,
+    paired_bis_items:,
+    early_holders:,
+    play_tips:,
   ))
 }
 
@@ -692,6 +794,7 @@ pub fn encode_leaderboard_response(r: LeaderboardResponse) -> Json {
   json.object([
     #("region", json.string(r.region)),
     #("entries", json.array(r.entries, encode_leaderboard_entry)),
+    #("source", json.string(r.source)),
   ])
 }
 
@@ -725,7 +828,8 @@ pub fn leaderboard_response_decoder() -> Decoder(LeaderboardResponse) {
     "entries",
     decode.list(leaderboard_entry_decoder()),
   )
-  decode.success(LeaderboardResponse(region:, entries:))
+  use source <- decode.optional_field("source", "riot", decode.string)
+  decode.success(LeaderboardResponse(region:, entries:, source:))
 }
 
 fn leaderboard_entry_decoder() -> Decoder(LeaderboardEntry) {
@@ -766,7 +870,10 @@ fn leaderboard_unit_decoder() -> Decoder(LeaderboardUnit) {
 }
 
 pub fn encode_news_response(r: NewsResponse) -> Json {
-  json.object([#("items", json.array(r.items, encode_news_item))])
+  json.object([
+    #("items", json.array(r.items, encode_news_item)),
+    #("as_of", json.string(r.as_of)),
+  ])
 }
 
 fn encode_news_item(i: NewsItem) -> Json {
@@ -782,7 +889,8 @@ fn encode_news_item(i: NewsItem) -> Json {
 
 pub fn news_response_decoder() -> Decoder(NewsResponse) {
   use items <- decode.field("items", decode.list(news_item_decoder()))
-  decode.success(NewsResponse(items:))
+  use as_of <- decode.optional_field("as_of", "", decode.string)
+  decode.success(NewsResponse(items:, as_of:))
 }
 
 fn news_item_decoder() -> Decoder(NewsItem) {
@@ -914,4 +1022,182 @@ fn match_history_trait_decoder() -> Decoder(MatchHistoryTrait) {
   use name <- decode.field("name", decode.string)
   use tier_level <- decode.field("tier_level", decode.int)
   decode.success(MatchHistoryTrait(name:, tier_level:))
+}
+
+// --- T-081: Ledger-Driven Augment Tier List Codecs ---
+
+pub fn encode_augment_tiers_response(r: AugmentTiersResponse) -> Json {
+  json.object([
+    #("scope", json.string(r.scope)),
+    #("patch", json.string(r.patch)),
+    #("rows", json.array(r.rows, encode_augment_tier_stats)),
+  ])
+}
+
+fn encode_augment_tier_stats(s: AugmentTierStats) -> Json {
+  json.object([
+    #("augment_id", json.string(s.augment_id)),
+    #("name", json.string(s.name)),
+    #("rarity", json.string(s.rarity)),
+    #("curated_tier", json.string(s.curated_tier)),
+    #("stage_hint", json.string(s.stage_hint)),
+    #("note", json.string(s.note)),
+    #("stage", json.string(s.stage)),
+    #("offers_n", json.int(s.offers_n)),
+    #("picks_n", json.int(s.picks_n)),
+    #("pick_rate", json.float(s.pick_rate)),
+    #(
+      "pick_rate_wilson",
+      json.array([s.pick_rate_wilson.0, s.pick_rate_wilson.1], json.float),
+    ),
+    #("avg_place_picked", json.float(s.avg_place_picked)),
+    #("avg_place_declined", json.float(s.avg_place_declined)),
+    #("offer_conditional_delta", json.float(s.offer_conditional_delta)),
+    #("shrunk_delta", json.float(s.shrunk_delta)),
+    #("sample_size", json.int(s.sample_size)),
+    #("is_low_sample", json.bool(s.is_low_sample)),
+  ])
+}
+
+pub fn augment_tiers_response_decoder() -> Decoder(AugmentTiersResponse) {
+  use scope <- decode.field("scope", decode.string)
+  use patch <- decode.field("patch", decode.string)
+  use rows <- decode.field("rows", decode.list(augment_tier_stats_decoder()))
+  decode.success(AugmentTiersResponse(scope:, patch:, rows:))
+}
+
+fn augment_tier_stats_decoder() -> Decoder(AugmentTierStats) {
+  use augment_id <- decode.field("augment_id", decode.string)
+  use name <- decode.field("name", decode.string)
+  use rarity <- decode.field("rarity", decode.string)
+  use curated_tier <- decode.field("curated_tier", decode.string)
+  use stage_hint <- decode.field("stage_hint", decode.string)
+  use note <- decode.field("note", decode.string)
+  use stage <- decode.field("stage", decode.string)
+  use offers_n <- decode.field("offers_n", decode.int)
+  use picks_n <- decode.field("picks_n", decode.int)
+  use pick_rate <- decode.field("pick_rate", decode.float)
+  use wilson <- decode.field("pick_rate_wilson", wilson_interval_decoder())
+  use avg_place_picked <- decode.field("avg_place_picked", decode.float)
+  use avg_place_declined <- decode.field("avg_place_declined", decode.float)
+  use offer_conditional_delta <- decode.field(
+    "offer_conditional_delta",
+    decode.float,
+  )
+  use shrunk_delta <- decode.field("shrunk_delta", decode.float)
+  use sample_size <- decode.field("sample_size", decode.int)
+  use is_low_sample <- decode.field("is_low_sample", decode.bool)
+  decode.success(AugmentTierStats(
+    augment_id:,
+    name:,
+    rarity:,
+    curated_tier:,
+    stage_hint:,
+    note:,
+    stage:,
+    offers_n:,
+    picks_n:,
+    pick_rate:,
+    pick_rate_wilson: wilson,
+    avg_place_picked:,
+    avg_place_declined:,
+    offer_conditional_delta:,
+    shrunk_delta:,
+    sample_size:,
+    is_low_sample:,
+  ))
+}
+
+fn wilson_interval_decoder() -> Decoder(#(Float, Float)) {
+  use parts <- decode.then(decode.list(decode.float))
+  case parts {
+    [lo, hi] -> decode.success(#(lo, hi))
+    _ -> decode.failure(#(0.0, 0.0), "pick_rate_wilson [lo, hi]")
+  }
+}
+
+// --- T-083: Recommended Comp Positioning Codecs ---
+
+pub fn encode_comp_positioning(p: domain.CompPositioning) -> Json {
+  json.object([
+    #("comp_id", json.string(p.comp_id)),
+    #("variants", json.array(p.variants, encode_positioning_variant)),
+    #("sample_games", json.int(p.sample_games)),
+    #(
+      "provenance",
+      json.string(domain.positioning_provenance_to_string(p.provenance)),
+    ),
+  ])
+}
+
+fn encode_positioning_variant(v: domain.PositioningVariant) -> Json {
+  json.object([
+    #("name", json.string(v.name)),
+    #(
+      "positioned_units",
+      json.array(v.positioned_units, encode_positioned_unit),
+    ),
+    #("sample_n", json.int(v.sample_n)),
+  ])
+}
+
+fn encode_positioned_unit(u: domain.PositionedUnit) -> Json {
+  json.object([
+    #("unit_id", json.string(u.unit_id)),
+    #("name", json.string(u.name)),
+    #("board_row", json.int(u.board_row)),
+    #("board_col", json.int(u.board_col)),
+    #("star_target", json.int(u.star_target)),
+    #("role", json.string(domain.position_role_to_string(u.role))),
+    #("consensus_pct", json.nullable(u.consensus_pct, json.float)),
+  ])
+}
+
+pub fn comp_positioning_decoder() -> Decoder(domain.CompPositioning) {
+  use comp_id <- decode.field("comp_id", decode.string)
+  use variants <- decode.field(
+    "variants",
+    decode.list(positioning_variant_decoder()),
+  )
+  use sample_games <- decode.field("sample_games", decode.int)
+  use provenance_raw <- decode.field("provenance", decode.string)
+  decode.success(domain.CompPositioning(
+    comp_id:,
+    variants:,
+    sample_games:,
+    provenance: domain.positioning_provenance_from_string(provenance_raw),
+  ))
+}
+
+fn positioning_variant_decoder() -> Decoder(domain.PositioningVariant) {
+  use name <- decode.field("name", decode.string)
+  use positioned_units <- decode.field(
+    "positioned_units",
+    decode.list(positioned_unit_decoder()),
+  )
+  use sample_n <- decode.field("sample_n", decode.int)
+  decode.success(domain.PositioningVariant(name:, positioned_units:, sample_n:))
+}
+
+fn positioned_unit_decoder() -> Decoder(domain.PositionedUnit) {
+  use unit_id <- decode.field("unit_id", decode.string)
+  use name <- decode.field("name", decode.string)
+  use board_row <- decode.field("board_row", decode.int)
+  use board_col <- decode.field("board_col", decode.int)
+  use star_target <- decode.field("star_target", decode.int)
+  use role_raw <- decode.field("role", decode.string)
+  use consensus_pct <- decode.optional_field(
+    "consensus_pct",
+    None,
+    decode.optional(decode.float),
+  )
+  decode.success(domain.PositionedUnit(
+    unit_id:,
+    name:,
+    board_row:,
+    board_col:,
+    star_target:,
+    role: domain.position_role_from_string(role_raw),
+    consensus_pct:,
+  ))
 }

@@ -1,4 +1,5 @@
 import api/client as api
+import app/model.{CatalogLoaded, ExplorerLoaded, LoadBookmark} as app_model
 import gleam/dynamic
 import gleam/json
 import gleam/list
@@ -7,15 +8,19 @@ import gleam/string
 import gleeunit/should
 import hexglass/codec
 import hexglass/domain.{
-  AllRanks, ByUnit, ExcludeItem, ExcludeUnit, ExplorerQuery, ExplorerResponse,
-  HasAugment, HasItem, HasTrait, HasUnit, IntBounds, PublicRiotApi,
-  SavedBookmark, SortByAvgPlace, SortByDelta, Stage21, StatBucket,
+  AllRanks, ByUnit, DoubleUpMode, ExcludeItem, ExcludeUnit, ExplorerQuery,
+  ExplorerResponse, HasAugment, HasItem, HasTrait, HasUnit, IntBounds,
+  PublicRiotApi, RankedMode, SavedBookmark, SortByAvgPlace, SortByDelta, Stage21,
+  StatBucket,
 }
-import hexglass_client.{CatalogLoaded, ExplorerLoaded, LoadBookmark}
+import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 import lustre/effect
+import lustre/element
 import rsvp
+import support_dom
+import views/explorer
 
 @external(javascript, "./storage_test_ffi.mjs", "with_storage")
 fn with_storage(run: fn() -> a) -> a
@@ -104,12 +109,12 @@ pub fn dsl_resolves_catalog_commands_and_preserves_bookmark_ids_test() {
   simulate.model(sim).query.filters |> should.equal(filters)
   let saved =
     sim
-    |> simulate.message(hexglass_client.BookmarkLabelChanged("Canonical"))
-    |> simulate.message(hexglass_client.SaveCurrentBookmark)
+    |> simulate.message(app_model.BookmarkLabelChanged("Canonical"))
+    |> simulate.message(app_model.SaveCurrentBookmark)
   let assert [bookmark] = simulate.model(saved).bookmarks
   let loaded =
     saved
-    |> simulate.message(hexglass_client.ClearAllFilters)
+    |> simulate.message(app_model.ClearAllFilters)
     |> simulate.message(LoadBookmark(bookmark))
   simulate.model(loaded).query.filters |> should.equal(filters)
 }
@@ -124,7 +129,7 @@ pub fn dsl_reports_unresolved_tokens_inline_test() {
     )
     |> simulate.submit(on: dsl_form, fields: [])
   simulate.model(sim).query.filters |> should.equal([])
-  simulate.model(sim).command_error |> should.equal(None)
+  simulate.model(sim).explorer_dsl_error |> should.equal(None)
   let submitted =
     sim
     |> simulate.input(
@@ -136,9 +141,12 @@ pub fn dsl_reports_unresolved_tokens_inline_test() {
   list.length(simulate.model(submitted).query.filters) |> should.equal(1)
   simulate.model(submitted).command_input
   |> should.equal("!missing +a item:shojin@unknown +")
-  simulate.model(submitted).command_error
+  simulate.model(submitted).explorer_dsl_error
   |> should.equal(Some("Couldn't resolve: !missing, +a, item:shojin@unknown, +"))
-  query.has(in: simulate.view(submitted), matching: query.test_id("dsl-error"))
+  query.has(
+    in: simulate.view(submitted),
+    matching: query.test_id("dsl-error-pill"),
+  )
   |> should.be_true
 }
 
@@ -164,7 +172,7 @@ pub fn dsl_resolves_unit_item_constraints_and_reports_bad_tokens_test() {
   ])
   query.has(
     in: simulate.view(sim),
-    matching: query.test_id("dsl-error")
+    matching: query.test_id("dsl-error-pill")
       |> query.and(query.text(
         "Couldn't resolve: +ahri[shojin,-unknownitem], +ezreal[shojin]#3-1",
       )),
@@ -180,7 +188,7 @@ pub fn dsl_accepts_uncataloged_canonical_ids_without_rewriting_them_test() {
     )
     |> simulate.input(
       on: query.element(matching: query.test_id("dsl-input")),
-      value: "trait:TFT19_Bodyguard:2 item:TFT_Item_Example@tFt20_NewUnit trait:bodyguard trait:TFT19_",
+      value: "trait:TFT20_MissingTrait:2 item:TFT_Item_Example@tFt20_NewUnit trait:missingtrait trait:TFT19_",
     )
     |> simulate.submit(
       on: query.element(matching: query.test_id("dsl-form")),
@@ -189,11 +197,11 @@ pub fn dsl_accepts_uncataloged_canonical_ids_without_rewriting_them_test() {
 
   simulate.model(sim).query.filters
   |> should.equal([
-    HasTrait("TFT19_Bodyguard", 2, None),
+    HasTrait("TFT20_MissingTrait", 2, None),
     HasItem("TFT_Item_Example", Some("tFt20_NewUnit")),
   ])
-  simulate.model(sim).command_error
-  |> should.equal(Some("Couldn't resolve: trait:bodyguard, trait:TFT19_"))
+  simulate.model(sim).explorer_dsl_error
+  |> should.equal(Some("Couldn't resolve: trait:missingtrait, trait:TFT19_"))
 }
 
 pub fn dsl_canonical_passthrough_rejects_mismatched_filter_kinds_test() {
@@ -216,11 +224,11 @@ pub fn dsl_canonical_passthrough_rejects_mismatched_filter_kinds_test() {
     HasItem("TFT19_Item_New", None),
     HasAugment("tft19_augment_FixtureFuture", None),
   ])
-  simulate.model(sim).command_error
+  simulate.model(sim).explorer_dsl_error
   |> should.equal(Some(
     "Couldn't resolve: +TFT_Item_SpearOfShojin, trait:TFT19_Item_New, aug:TFT_Item_New, item:TFT19_Bodyguard, item:TFT_Item_New@TFT_Item_Other",
   ))
-  query.has(in: simulate.view(sim), matching: query.test_id("dsl-error"))
+  query.has(in: simulate.view(sim), matching: query.test_id("dsl-error-pill"))
   |> should.be_true
 }
 
@@ -242,6 +250,8 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
           72.2,
           22.2,
           15.0,
+          0.42,
+          4.06,
         ),
         StatBucket(
           "healing_orbs",
@@ -253,6 +263,8 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
           51.5,
           12.5,
           53.3,
+          0.24,
+          4.32,
         ),
       ],
     )
@@ -265,7 +277,7 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
     |> simulate.click(
       on: query.element(matching: query.test_id("scope-public")),
     )
-    |> simulate.message(hexglass_client.SelectPivot(domain.ByAugment))
+    |> simulate.message(app_model.SelectPivot(domain.ByAugment))
     |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
 
   simulate.model(sim).query.scope |> should.equal(PublicRiotApi)
@@ -304,6 +316,41 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
   query.find(in: simulate.view(sim), matching: high_row_low_cls)
   |> should.be_error
 
+  // Low-sample row renders the crisp LOW badge beside n (T-068 parity) instead
+  // of whole-row greyscale dimming.
+  query.find(
+    in: simulate.view(sim),
+    matching: query.descendant(
+      of: query.element(matching: query.test_id("row-pandoras")),
+      matching: query.class("hg-low-n-badge"),
+    ),
+  )
+  |> should.be_ok
+
+  // High-sample row never renders the LOW badge
+  query.find(
+    in: simulate.view(sim),
+    matching: query.descendant(
+      of: query.element(matching: query.test_id("row-healing_orbs")),
+      matching: query.class("hg-low-n-badge"),
+    ),
+  )
+  |> should.be_error
+
+  // Shrunk stat tooltip surfaces the 95% CI and worst-case shrunk place so
+  // sample uncertainty stays visible (Category 2 audit polish item 4).
+  query.find(
+    in: simulate.view(sim),
+    matching: query.descendant(
+      of: query.element(matching: query.test_id("row-pandoras")),
+      matching: query.attribute(
+        "title",
+        "Raw: 3.50 | Shrunk (n=18): 3.85 | 95% CI ±0.42 | Worst-case 4.06",
+      ),
+    ),
+  )
+  |> should.be_ok
+
   // Clicking a row drills down by appending a filter pill
   let drilled =
     sim
@@ -321,7 +368,7 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
     |> simulate.click(
       on: query.element(matching: query.test_id("nav-explorer")),
     )
-    |> simulate.message(hexglass_client.SelectPivot(domain.ByItem))
+    |> simulate.message(app_model.SelectPivot(domain.ByItem))
   query.has(
     in: simulate.view(open),
     matching: query.test_id("items-pivot-caption")
@@ -333,9 +380,7 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
   let bound =
     open
     |> simulate.message(
-      hexglass_client.AddGuidedFilter(
-        HasUnit("TFT19_Ezreal", bounds, bounds, [], []),
-      ),
+      app_model.AddGuidedFilter(HasUnit("TFT19_Ezreal", bounds, bounds, [], [])),
     )
   query.has(
     in: simulate.view(bound),
@@ -345,8 +390,11 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
   |> should.be_true
   let drilled =
     simulate.message(
-      bound,
-      hexglass_client.DrillDownRow("TFT_Item_SpearOfShojin"),
+      simulate.message(
+        bound,
+        ExplorerLoaded(Ok(ExplorerResponse(0, 4.5, 50.0, 12.5, []))),
+      ),
+      app_model.DrillDownRow("TFT_Item_SpearOfShojin"),
     )
   list.last(simulate.model(drilled).query.filters)
   |> should.equal(Ok(HasItem("TFT_Item_SpearOfShojin", Some("TFT19_Ezreal"))))
@@ -354,9 +402,7 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
   let multi =
     bound
     |> simulate.message(
-      hexglass_client.AddGuidedFilter(
-        HasUnit("TFT19_Ahri", bounds, bounds, [], []),
-      ),
+      app_model.AddGuidedFilter(HasUnit("TFT19_Ahri", bounds, bounds, [], [])),
     )
   query.has(
     in: simulate.view(multi),
@@ -398,7 +444,7 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
     let ready =
       simulate.message(
         filtered,
-        hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False))),
+        app_model.StatusLoaded(Ok(api.StatusInfo("19.2", False, False, False))),
       )
     let selected = simulate.click(ready, on: query.element(matching: builds))
     let selected_query = simulate.model(selected).query
@@ -408,7 +454,7 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
         let #(_, request_effect) =
           hexglass_client.update(
             simulate.model(ready),
-            hexglass_client.SelectPivot(selected_query.pivot),
+            app_model.SelectPivot(selected_query.pivot),
           )
         effect.perform(
           request_effect,
@@ -430,11 +476,17 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
     let #(reloaded, _) = hexglass_client.init(Nil)
     reloaded.query.pivot |> should.equal(selected_query.pivot)
     reloaded.query.filters |> should.equal(selected_query.filters)
+    let assert Ok(#(shared, _)) =
+      selected_query
+      |> explorer.encode_share_code("NA1")
+      |> explorer.decode_share_code
+    shared.pivot |> should.equal(selected_query.pivot)
+    shared.filters |> should.equal(selected_query.filters)
 
     let saved =
       selected
-      |> simulate.message(hexglass_client.BookmarkLabelChanged("Ezreal Builds"))
-      |> simulate.message(hexglass_client.SaveCurrentBookmark)
+      |> simulate.message(app_model.BookmarkLabelChanged("Ezreal Builds"))
+      |> simulate.message(app_model.SaveCurrentBookmark)
     let assert [bookmark] = simulate.model(saved).bookmarks
     let bookmark_json = codec.encode_bookmark(bookmark) |> json.to_string
     let assert Ok(decoded) = json.parse(bookmark_json, codec.bookmark_decoder())
@@ -453,8 +505,11 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
 
     let drilled =
       selected
-      |> simulate.message(hexglass_client.DrillDownRow("a+a+b"))
-      |> simulate.message(hexglass_client.DrillDownRow("a+a+b"))
+      |> simulate.message(
+        ExplorerLoaded(Ok(ExplorerResponse(0, 4.5, 50.0, 12.5, []))),
+      )
+      |> simulate.message(app_model.DrillDownRow("a+a+b"))
+      |> simulate.message(app_model.DrillDownRow("a+a+b"))
     simulate.model(drilled).query.filters
     |> should.equal([
       HasUnit(
@@ -471,18 +526,18 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
 
     let retargeted =
       selected
-      |> simulate.message(hexglass_client.OmniboxJumpUnit("TFT19_Ahri"))
+      |> simulate.message(app_model.OmniboxJumpUnit("TFT19_Ahri"))
     simulate.model(retargeted).query.pivot
     |> should.equal(domain.ByCarryTrio("TFT19_Ahri"))
 
-    let removed = selected |> simulate.message(hexglass_client.RemoveFilter(0))
+    let removed = selected |> simulate.message(app_model.RemoveFilter(0))
     simulate.model(removed).query.pivot |> should.equal(domain.ByItem)
     query.has(in: simulate.view(removed), matching: disabled) |> should.be_true
 
     let multi =
       selected
       |> simulate.message(
-        hexglass_client.AddGuidedFilter(
+        app_model.AddGuidedFilter(
           HasUnit(
             "TFT19_Lux",
             IntBounds(None, None),
@@ -500,7 +555,7 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
 pub fn build_drilldown_requests_survive_reload_and_bookmark_test() {
   with_storage(fn() {
     let status =
-      hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False)))
+      app_model.StatusLoaded(Ok(api.StatusInfo("19.2", False, False, False)))
     let sim =
       simulate.start(hexglass_client.app(), Nil)
       |> simulate.click(
@@ -518,8 +573,11 @@ pub fn build_drilldown_requests_survive_reload_and_bookmark_test() {
       |> simulate.click(
         on: query.element(matching: query.test_id("pivot-builds")),
       )
+      |> simulate.message(
+        ExplorerLoaded(Ok(ExplorerResponse(0, 4.5, 50.0, 12.5, []))),
+      )
     let drill =
-      hexglass_client.DrillDownRow(
+      app_model.DrillDownRow(
         "TFT_Item_InfinityEdge+TFT_Item_InfinityEdge+TFT_Item_SpearOfShojin",
       )
     let expected = explorer_request_for(simulate.model(sim), drill)
@@ -546,20 +604,20 @@ pub fn build_drilldown_requests_survive_reload_and_bookmark_test() {
     let saved =
       sim
       |> simulate.message(drill)
-      |> simulate.message(hexglass_client.BookmarkLabelChanged("Drilled build"))
-      |> simulate.message(hexglass_client.SaveCurrentBookmark)
+      |> simulate.message(app_model.BookmarkLabelChanged("Drilled build"))
+      |> simulate.message(app_model.SaveCurrentBookmark)
     let assert [bookmark] = simulate.model(saved).bookmarks
     let bookmark_json = codec.encode_bookmark(bookmark) |> json.to_string
     let assert Ok(decoded) = json.parse(bookmark_json, codec.bookmark_decoder())
-    let cleared = simulate.message(saved, hexglass_client.ClearAllFilters)
+    let cleared = simulate.message(saved, app_model.ClearAllFilters)
     explorer_request_for(simulate.model(cleared), LoadBookmark(decoded))
     |> should.equal(expected)
   })
 }
 
 fn explorer_request_for(
-  model: hexglass_client.Model,
-  message: hexglass_client.Msg,
+  model: app_model.Model,
+  message: app_model.Msg,
 ) -> String {
   capture_explorer_request(fn() {
     let #(_, request_effect) = hexglass_client.update(model, message)
@@ -609,7 +667,7 @@ pub fn bookmark_save_and_follow_live_patch_test() {
     sim
     |> simulate.message(LoadBookmark(live_bm))
     |> simulate.message(
-      hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False))),
+      app_model.StatusLoaded(Ok(api.StatusInfo("19.2", False, False, False))),
     )
 
   simulate.model(loaded).query.patch |> should.equal(Some("19.2"))
@@ -629,7 +687,7 @@ pub fn bookmark_save_and_follow_live_patch_test() {
       LoadBookmark(SavedBookmark("bm_pinned", "Pinned", False, pinned_query)),
     )
     |> simulate.message(
-      hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.3", False, False))),
+      app_model.StatusLoaded(Ok(api.StatusInfo("19.3", False, False, False))),
     )
   simulate.model(pinned).query.patch |> should.equal(Some("18.6"))
   simulate.model(pinned).selected_patch |> should.equal(Some("18.6"))
@@ -644,37 +702,64 @@ pub fn fresh_explorer_follows_status_without_overriding_patch_choice_test() {
   model.query.patch |> should.equal(Some(domain.set19_active_patch))
 
   let status =
-    hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False)))
+    app_model.StatusLoaded(Ok(api.StatusInfo("19.2", False, False, False)))
   let live = simulate.message(sim, status)
   simulate.model(live).query.patch |> should.equal(Some("19.2"))
   simulate.model(live).selected_patch |> should.equal(Some("19.2"))
   let stale =
     live
-    |> simulate.message(hexglass_client.ExplorerQueryReturned(
-      model.query,
+    |> simulate.message(app_model.ExplorerLoadedWithSeq(
+      model.explorer_request_seq,
       Ok(ExplorerResponse(99, 4.1, 50.0, 12.5, [])),
     ))
   simulate.model(stale).response.baseline_games |> should.equal(0)
 
   let all =
     sim
-    |> simulate.message(hexglass_client.SelectPatch(None))
+    |> simulate.message(app_model.SelectPatch(None))
     |> simulate.message(status)
   simulate.model(all).query.patch |> should.equal(None)
   simulate.model(all).selected_patch |> should.equal(None)
 
   let offline =
-    simulate.message(sim, hexglass_client.StatusLoaded(Error(rsvp.BadBody)))
+    simulate.message(sim, app_model.StatusLoaded(Error(rsvp.BadBody)))
   simulate.model(offline).live_status_pending |> should.be_false
   simulate.model(offline).query.patch
   |> should.equal(Some(domain.set19_active_patch))
 }
 
+/// UX-1 (a): server shrunk ORDER BY is authoritative — client must NOT re-sort
+/// by raw avg_place (so a 1-game outlier with raw 1.00 / shrunk 4.35 cannot
+/// overtake a 60-game sample with raw 3.90 / shrunk 3.95).
 pub fn sort_column_reorders_rows_test() {
   let sample_resp =
     ExplorerResponse(100, 4.2, 55.0, 14.0, [
-      StatBucket("a", "A", 60, 4.1, 0.2, 4.1, 52.0, 10.0, 60.0),
-      StatBucket("b", "B", 60, 3.9, -0.3, 3.9, 62.0, 18.0, 60.0),
+      StatBucket(
+        "steady",
+        "Steady",
+        60,
+        3.9,
+        -0.3,
+        3.95,
+        62.0,
+        18.0,
+        60.0,
+        0.25,
+        4.05,
+      ),
+      StatBucket(
+        "outlier",
+        "Outlier",
+        1,
+        1.0,
+        -3.2,
+        4.35,
+        100.0,
+        100.0,
+        1.0,
+        1.8,
+        5.2,
+      ),
     ])
 
   let sim =
@@ -682,8 +767,9 @@ pub fn sort_column_reorders_rows_test() {
     |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
 
   simulate.model(sim).query.sort_by |> should.equal(SortByAvgPlace)
-  let assert [first, _] = simulate.model(sim).response.rows
-  first.entity_id |> should.equal("b")
+  let assert [first, second] = simulate.model(sim).response.rows
+  first.entity_id |> should.equal("steady")
+  second.entity_id |> should.equal("outlier")
 }
 
 pub fn place_and_delta_headers_rank_by_shrunk_place_test() {
@@ -699,15 +785,29 @@ pub fn place_and_delta_headers_rank_by_shrunk_place_test() {
         52.0,
         10.0,
         60.0,
+        0.25,
+        4.25,
       ),
-      StatBucket("outlier", "Outlier", 1, 1.0, -3.5, 4.18, 100.0, 100.0, 1.0),
+      StatBucket(
+        "outlier",
+        "Outlier",
+        1,
+        1.0,
+        -3.5,
+        4.18,
+        100.0,
+        100.0,
+        1.0,
+        1.8,
+        5.2,
+      ),
     ])
   let sim =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.click(
       on: query.element(matching: query.test_id("nav-explorer")),
     )
-    |> simulate.message(hexglass_client.SelectPivot(ByUnit))
+    |> simulate.message(app_model.SelectPivot(ByUnit))
     |> simulate.message(ExplorerLoaded(Ok(response)))
   let assert [first, _] = simulate.model(sim).response.rows
   first.entity_id |> should.equal("consistent")
@@ -721,10 +821,19 @@ pub fn place_and_delta_headers_rank_by_shrunk_place_test() {
     )
   }
   let raw = click_header(sim, "Win %")
+  simulate.model(raw).query.sort_by |> should.equal(domain.SortByWinRate)
+  let raw =
+    simulate.message(
+      raw,
+      ExplorerLoaded(Ok(
+        ExplorerResponse(..response, rows: list.reverse(response.rows)),
+      )),
+    )
   let assert [first, _] = simulate.model(raw).response.rows
   first.entity_id |> should.equal("outlier")
   let delta = click_header(raw, "Delta")
   simulate.model(delta).query.sort_by |> should.equal(SortByDelta)
+  let delta = simulate.message(delta, ExplorerLoaded(Ok(response)))
   let assert [first, _] = simulate.model(delta).response.rows
   first.entity_id |> should.equal("consistent")
   let place = click_header(click_header(delta, "Win %"), "Place")
@@ -776,4 +885,408 @@ pub fn guided_filter_picker_and_quick_controls_test() {
       on: query.element(matching: query.test_id("clear-filters-btn")),
     )
   simulate.model(cleared).query.filters |> should.equal([])
+}
+
+/// Category 2 audit polish item 1: RANKED | NORMAL | DOUBLE UP mode chips live
+/// in both EXPLORER and COMPS toolbars, share one persisted game mode, and
+/// refetch both views in lockstep when switched.
+pub fn game_mode_chips_filter_explorer_and_comps_test() {
+  // EXPLORER: mode chips render; clicking RANKED updates the shared mode.
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+  let view = simulate.view(sim)
+  query.has(in: view, matching: query.test_id("mode-ranked"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("mode-normal"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("mode-double-up"))
+  |> should.be_true
+
+  let ranked =
+    sim
+    |> simulate.click(on: query.element(matching: query.test_id("mode-ranked")))
+  simulate.model(ranked).game_mode |> should.equal(RankedMode)
+
+  // COMPS: chips render, reflect the shared mode, and switching there updates
+  // it too.
+  let comps_sim =
+    ranked
+    |> simulate.click(on: query.element(matching: query.test_id("nav-comps")))
+  let active_ranked =
+    query.element(
+      matching: query.test_id("mode-ranked")
+      |> query.and(query.class("hg-tab--active")),
+    )
+  query.find(in: simulate.view(comps_sim), matching: active_ranked)
+  |> should.be_ok
+
+  let double_up =
+    comps_sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("mode-double-up")),
+    )
+  simulate.model(double_up).game_mode |> should.equal(DoubleUpMode)
+
+  // Clearing back to ALL restores the unfiltered mode.
+  let all =
+    double_up
+    |> simulate.click(on: query.element(matching: query.test_id("mode-all")))
+  simulate.model(all).game_mode |> should.equal(domain.AllModes)
+}
+
+pub fn explorer_sub_filters_filter_items_and_units_test() {
+  let items_resp =
+    ExplorerResponse(40, 4.2, 55.0, 15.0, [
+      StatBucket(
+        "TFT_Item_SpearOfShojin",
+        "Spear of Shojin",
+        20,
+        3.8,
+        -0.4,
+        3.9,
+        65.0,
+        20.0,
+        50.0,
+        0.3,
+        4.1,
+      ),
+      StatBucket(
+        "TFT4_Item_OrnnMuramana",
+        "Manazane",
+        10,
+        3.4,
+        -0.8,
+        3.8,
+        70.0,
+        25.0,
+        25.0,
+        0.4,
+        4.0,
+      ),
+      StatBucket(
+        "TFT5_Item_SpearOfShojinRadiant",
+        "Radiant Spear of Shojin",
+        8,
+        3.2,
+        -1.0,
+        3.7,
+        75.0,
+        30.0,
+        20.0,
+        0.4,
+        3.9,
+      ),
+    ])
+
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(app_model.SelectPivot(domain.ByItem))
+    |> simulate.message(ExplorerLoaded(Ok(items_resp)))
+    |> simulate.click(
+      on: query.element(matching: query.test_id("subfilter-artifact")),
+    )
+
+  let view = simulate.view(sim)
+  query.has(in: view, matching: query.test_id("row-TFT4_Item_OrnnMuramana"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("row-TFT_Item_SpearOfShojin"))
+  |> should.be_false
+}
+
+pub fn dsl_tab_autocomplete_completes_unit_and_item_tokens_test() {
+  let dsl_input = query.element(matching: query.test_id("dsl-input"))
+
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.input(on: dsl_input, value: "+ah")
+
+  query.has(
+    in: simulate.view(sim),
+    matching: query.test_id("dsl-autocomplete-chip"),
+  )
+  |> should.be_true
+
+  let completed =
+    sim
+    |> simulate.event(on: dsl_input, name: "keydown", data: [
+      #("key", json.string("Tab")),
+    ])
+
+  simulate.model(completed).command_input |> should.equal("+ahri ")
+
+  let item_completed =
+    completed
+    |> simulate.input(on: dsl_input, value: "item:shoj")
+    |> simulate.event(on: dsl_input, name: "keydown", data: [
+      #("key", json.string("Tab")),
+    ])
+
+  simulate.model(item_completed).command_input
+  |> should.equal("item:spearofshojin ")
+}
+
+pub fn explorer_region_trends_and_share_code_test() {
+  let sample_resp =
+    ExplorerResponse(80, 4.2, 55.0, 15.0, [
+      StatBucket(
+        "TFT19_Ahri",
+        "Ahri",
+        30,
+        3.3,
+        -0.9,
+        3.6,
+        75.0,
+        26.0,
+        37.5,
+        0.3,
+        3.9,
+      ),
+      StatBucket(
+        "TFT19_Gnar",
+        "Gnar",
+        25,
+        5.1,
+        0.9,
+        4.8,
+        32.0,
+        4.0,
+        31.2,
+        0.3,
+        5.1,
+      ),
+    ])
+
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
+    |> simulate.click(
+      on: query.element(matching: query.test_id("exp-region-oc1")),
+    )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("explorer-trends-toggle")),
+    )
+
+  simulate.model(sim).explorer_region |> should.equal("OC1")
+  simulate.model(sim).explorer_show_trends |> should.be_true
+  query.has(
+    in: simulate.view(sim),
+    matching: query.test_id("explorer-trends-strip"),
+  )
+  |> should.be_true
+
+  // Load a share code and verify query + region restore cleanly
+  let loaded =
+    sim
+    |> simulate.input(
+      on: query.element(matching: query.test_id("share-code-input")),
+      value: "HG1|public_riot|item|diamond|5|KR|+ahri",
+    )
+    |> simulate.submit(
+      on: query.element(matching: query.test_id("share-code-form")),
+      fields: [],
+    )
+
+  let m = simulate.model(loaded)
+  m.query.scope |> should.equal(PublicRiotApi)
+  m.query.pivot |> should.equal(domain.ByItem)
+  m.query.rank_floor |> should.equal(domain.DiamondPlus)
+  m.query.min_sample |> should.equal(5)
+  m.explorer_region |> should.equal("KR")
+}
+
+pub fn ux1_invalid_dsl_share_code_picker_escape_and_stale_seq_test() {
+  let dsl_input = query.element(matching: query.test_id("dsl-input"))
+  let dsl_form = query.element(matching: query.test_id("dsl-form"))
+
+  // Invalid DSL token renders inline error pill instead of silent no-op
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.input(on: dsl_input, value: "+ahri:9")
+    |> simulate.submit(on: dsl_form, fields: [])
+
+  query.has(in: simulate.view(sim), matching: query.test_id("dsl-error-pill"))
+  |> should.be_true
+
+  // Invalid share code renders inline error pill
+  let bad_share =
+    sim
+    |> simulate.input(
+      on: query.element(matching: query.test_id("share-code-input")),
+      value: "BROKEN_CODE",
+    )
+    |> simulate.submit(
+      on: query.element(matching: query.test_id("share-code-form")),
+      fields: [],
+    )
+  query.has(
+    in: simulate.view(bad_share),
+    matching: query.test_id("share-code-error"),
+  )
+  |> should.be_true
+
+  // Filter picker closes on GlobalEscapePressed
+  let picker_open =
+    sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("toggle-filter-picker-btn")),
+    )
+  simulate.model(picker_open).picker_open |> should.be_true
+  let picker_closed =
+    picker_open
+    |> simulate.message(app_model.GlobalEscapePressed)
+  simulate.model(picker_closed).picker_open |> should.be_false
+
+  // Stale ExplorerLoadedWithSeq response is ignored
+  let current_seq = simulate.model(sim).explorer_request_seq
+  let stale_resp = ExplorerResponse(999, 2.0, 99.0, 50.0, [])
+  let after_stale =
+    sim
+    |> simulate.message(app_model.ExplorerLoadedWithSeq(
+      current_seq - 1,
+      Ok(stale_resp),
+    ))
+  simulate.model(after_stale).response.baseline_games |> should.equal(0)
+}
+
+/// Boot-time loading (no explorer response received yet) keeps showing the
+/// full "QUERYING SET 19 LEDGER" mascot state.
+pub fn initial_boot_loading_shows_querying_mascot_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+
+  simulate.model(sim).loading |> should.be_true
+  simulate.model(sim).explorer_has_response |> should.be_false
+  query.find(
+    in: simulate.view(sim),
+    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+  )
+  |> should.be_ok
+}
+
+/// Screen-flash fix: re-querying from an EMPTY prior cohort (e.g. DIAMOND+ /
+/// MASTER+ with 0 rows) must keep the previous honest empty state on screen
+/// while loading instead of swapping the whole workspace to the boot-time
+/// "QUERYING" mascot and back. RANK and MIN buttons share the loading path.
+pub fn refetch_from_empty_cohort_does_not_flash_loading_mascot_test() {
+  let empty_resp = ExplorerResponse(0, 0.0, 0.0, 0.0, [])
+
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(ExplorerLoaded(Ok(empty_resp)))
+
+  simulate.model(sim).loading |> should.be_false
+  simulate.model(sim).explorer_has_response |> should.be_true
+  // Prior cohort is honestly empty (LocalPersonal + Augments default).
+  query.find(
+    in: simulate.view(sim),
+    matching: query.element(matching: query.text("NO MATCHING COHORT ROWS")),
+  )
+  |> should.be_ok
+
+  // Switching RANK starts a re-query (loading) with the empty prior rows...
+  let rank_switched =
+    sim
+    |> simulate.click(on: query.element(matching: query.test_id("rank-master")))
+  simulate.model(rank_switched).loading |> should.be_true
+  // ...and the workspace must NOT swap to the boot mascot while loading.
+  query.find(
+    in: simulate.view(rank_switched),
+    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+  )
+  |> should.be_error
+  query.find(
+    in: simulate.view(rank_switched),
+    matching: query.element(matching: query.text("NO MATCHING COHORT ROWS")),
+  )
+  |> should.be_ok
+
+  // MIN-sample buttons behave the same way (same loading path).
+  let min_switched =
+    sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("min-sample-50")),
+    )
+  simulate.model(min_switched).loading |> should.be_true
+  query.find(
+    in: simulate.view(min_switched),
+    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+  )
+  |> should.be_error
+  query.find(
+    in: simulate.view(min_switched),
+    matching: query.element(matching: query.text("NO MATCHING COHORT ROWS")),
+  )
+  |> should.be_ok
+
+  // The KPI strip keeps the prior "0" cohort count during a re-query instead
+  // of flickering to the boot placeholder "—".
+  query.find(
+    in: simulate.view(min_switched),
+    matching: query.descendant(
+      of: query.element(matching: query.test_id("explorer-kpi-strip")),
+      matching: query.text("0"),
+    ),
+  )
+  |> should.be_ok
+}
+
+/// R4-2/4/10: picker category tabs carry aria-pressed, the search input is
+/// labelled, and trait rows no longer fabricate a hardcoded tier "2" next to
+/// every trait.
+pub fn filter_picker_aria_and_honest_trait_rows_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("toggle-filter-picker-btn")),
+    )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("picker-cat-traits")),
+    )
+
+  let html = simulate.view(sim) |> element.to_string
+  // NOTE: lustre's to_string sorts attributes alphabetically.
+  string.contains(
+    html,
+    "aria-pressed=\"true\" class=\"hg-tab hg-tab--active\" data-test-id=\"picker-cat-traits\"",
+  )
+  |> should.be_true
+  string.contains(
+    html,
+    "aria-pressed=\"false\" class=\"hg-tab\" data-test-id=\"picker-cat-units\"",
+  )
+  |> should.be_true
+  string.contains(
+    html,
+    "aria-label=\"Search units, items, traits, or augments\"",
+  )
+  |> should.be_true
+
+  // The trait badge renders icon + name only — no fabricated tier number.
+  let badge =
+    support_dom.segment_between(html, "hg-picker-row", "hg-picker-actions")
+  string.contains(badge, "class=\"num\"") |> should.be_false
 }
