@@ -48,6 +48,7 @@ fn sample_comps() -> CompsResponse {
       tank_bis: [],
       utility_items: [],
       utility_holder: "Neeko",
+      force_conditions: ["UNCONTESTED", "NEEDS 4-COST HIT"],
     ),
     MetaComp(
       comp_id: "TFT18_Bruiser::TFT18_Vi",
@@ -76,6 +77,7 @@ fn sample_comps() -> CompsResponse {
       tank_bis: [],
       utility_items: [],
       utility_holder: "Jax",
+      force_conditions: ["CONTESTED · SCOUT"],
     ),
   ])
 }
@@ -111,6 +113,27 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
   let html_open = simulate.view(sim_open) |> element.to_string
   string.contains(html_open, "Spear of Shojin") |> should.be_true
   string.contains(html_open, "-0.50") |> should.be_true
+
+  // X-Tier does NOT appear on ALL; it appears only when clicking X to the right of C
+  string.contains(html_all, "x-tier-section") |> should.be_false
+  string.contains(html_all, "UNCONTESTED") |> should.be_false
+
+  let sim_x = sim |> simulate.message(hexglass_client.SelectCompsXTier)
+  let html_x = simulate.view(sim_x) |> element.to_string
+  string.contains(html_x, "x-tier-section") |> should.be_true
+  string.contains(html_x, "x-tier-cost-1") |> should.be_true
+  string.contains(html_x, "x-tier-cost-7") |> should.be_true
+  string.contains(html_x, "1-COST BIS") |> should.be_true
+  string.contains(html_x, "7-COST BIS") |> should.be_true
+  string.contains(html_x, "Sona") |> should.be_true
+  string.contains(html_x, "Arcanist Ahri") |> should.be_false
+
+  // Toggle Force List mode
+  let sim_force = sim |> simulate.message(hexglass_client.ToggleCompsForceList)
+  let html_force = simulate.view(sim_force) |> element.to_string
+  string.contains(html_force, "comps-force-banner") |> should.be_true
+  string.contains(html_force, "Arcanist Ahri") |> should.be_true
+  string.contains(html_force, "UNCONTESTED") |> should.be_true
 }
 
 pub fn open_comp_in_explorer_handoff_test() {
@@ -131,4 +154,153 @@ pub fn open_comp_in_explorer_handoff_test() {
     model.query.filters
   trait_id |> should.equal("TFT18_Arcanist")
   unit_id |> should.equal("TFT18_Ahri")
+}
+
+pub fn comps_view_strips_artifacts_radiants_and_emblems_test() {
+  let dirty_comps =
+    CompsResponse(total_games: 10, comps: [
+      MetaComp(
+        comp_id: "TFT19_KDA::TFT19_Ahri",
+        name: "K/DA Ahri",
+        tier: TierS,
+        sample_size: 5,
+        avg_place: 2.4,
+        shrunk_place: 3.33,
+        top4_rate: 100.0,
+        win_rate: 20.0,
+        play_rate: 50.0,
+        primary_trait_id: "TFT19_KDA",
+        primary_carry_id: "TFT19_Ahri",
+        traits: [CompTrait("TFT19_KDA", "K/DA", "", 7)],
+        units: [
+          CompUnit(
+            unit_id: "TFT19_Ahri",
+            display_name: "Ahri",
+            icon_path: "",
+            cost: 4,
+            avg_star: 2.0,
+            is_carry: True,
+            bis_items: [
+              BisItemStat(
+                item_id: "TFT_Item_SpearOfShojin",
+                display_name: "Spear of Shojin",
+                icon_path: "",
+                sample_size: 4,
+                avg_place: 2.0,
+                delta: -0.4,
+              ),
+              BisItemStat(
+                item_id: "TFT_Item_Artifact_LichBane",
+                display_name: "Lich Bane",
+                icon_path: "",
+                sample_size: 2,
+                avg_place: 1.5,
+                delta: -0.9,
+              ),
+              BisItemStat(
+                item_id: "TFT5_Item_SpearOfShojinRadiant",
+                display_name: "Spear of Hirana",
+                icon_path: "",
+                sample_size: 1,
+                avg_place: 1.0,
+                delta: -1.4,
+              ),
+              BisItemStat(
+                item_id: "TFT19_Item_KDAEmblemItem",
+                display_name: "K/DA Emblem",
+                icon_path: "",
+                sample_size: 2,
+                avg_place: 2.0,
+                delta: -0.4,
+              ),
+            ],
+          ),
+        ],
+        tank_bis: [
+          BisItemStat(
+            item_id: "TFT_Item_WarmogsArmor",
+            display_name: "Warmog's Armor",
+            icon_path: "",
+            sample_size: 3,
+            avg_place: 2.3,
+            delta: -0.1,
+          ),
+          BisItemStat(
+            item_id: "TFT_Item_Artifact_MogulsMail",
+            display_name: "Mogul's Mail",
+            icon_path: "",
+            sample_size: 2,
+            avg_place: 2.0,
+            delta: -0.4,
+          ),
+        ],
+        utility_items: [
+          BisItemStat(
+            item_id: "TFT_Item_Morellonomicon",
+            display_name: "Morellonomicon",
+            icon_path: "",
+            sample_size: 3,
+            avg_place: 2.2,
+            delta: -0.2,
+          ),
+          BisItemStat(
+            item_id: "TFT4_Item_OrnnZhonyasParadox",
+            display_name: "Zhonya's Paradox",
+            icon_path: "",
+            sample_size: 1,
+            avg_place: 1.5,
+            delta: -0.9,
+          ),
+        ],
+        utility_holder: "Neeko",
+        force_conditions: [],
+      ),
+    ])
+
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(hexglass_client.SelectViewMode(
+      hexglass_client.MetaComps,
+    ))
+    |> simulate.message(hexglass_client.CompsLoaded(Ok(dirty_comps)))
+    |> simulate.message(hexglass_client.ToggleCompExpanded(
+      "TFT19_KDA::TFT19_Ahri",
+    ))
+
+  let html = simulate.view(sim) |> element.to_string
+  // Regular craftable items remain
+  string.contains(html, "Spear of Shojin") |> should.be_true
+  string.contains(html, "Warmog") |> should.be_true
+  string.contains(html, "Morellonomicon") |> should.be_true
+  // Artifacts, Radiant items, and Emblems are stripped from card + BiS drawer
+  string.contains(html, "Lich Bane") |> should.be_false
+  string.contains(html, "Spear of Hirana") |> should.be_false
+  string.contains(html, "K/DA Emblem") |> should.be_false
+  string.contains(html, "Mogul's Mail") |> should.be_false
+  string.contains(html, "Zhonya") |> should.be_false
+}
+
+// T-094: comp rows with n < 50 carry the low-sample class (Hard Invariant #4)
+// on COMPS and on the HOME top-comps card.
+pub fn low_sample_comps_carry_invariant_class_test() {
+  let comps_html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(hexglass_client.SelectViewMode(
+      hexglass_client.MetaComps,
+    ))
+    |> simulate.message(hexglass_client.CompsLoaded(Ok(sample_comps())))
+    |> simulate.view
+    |> element.to_string
+  string.contains(comps_html, "hg-comp-card hg-row--low-sample")
+  |> should.be_true
+
+  let home_html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(hexglass_client.CompsLoaded(Ok(sample_comps())))
+    |> simulate.message(hexglass_client.SelectViewMode(hexglass_client.HomeView))
+    |> simulate.view
+    |> element.to_string
+  string.contains(home_html, "hg-home-comp-row hg-row--low-sample")
+  |> should.be_true
+  string.contains(home_html, "hg-low-n-badge") |> should.be_true
 }

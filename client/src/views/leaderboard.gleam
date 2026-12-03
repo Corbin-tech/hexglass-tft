@@ -14,23 +14,15 @@ import ui/icons
 import ui/mascot.{LumenSleeping}
 import ui/primitives
 
+/// T-121: rank by LP only. The made-up "comp OTP climb" sort was removed.
 pub type LeaderboardSort {
   SortByRank
-  SortByOtpScore
 }
 
+/// T-121: ranked only. The DOUBLE UP tab rewrote the ranked rows with
+/// invented numbers and was removed until league-v1 Double Up data is wired.
 pub type LeaderboardQueue {
   QueueRanked
-  QueueDoubleUp
-}
-
-pub type OtpProfile {
-  OtpProfile(
-    signature_comp: String,
-    force_rate_pct: Int,
-    lp_climbed_forcing: Int,
-    otp_score: Int,
-  )
 }
 
 pub type LeaderboardConfig(msg) {
@@ -39,54 +31,18 @@ pub type LeaderboardConfig(msg) {
     search_query: String,
     sort_by: LeaderboardSort,
     queue: LeaderboardQueue,
+    visible_count: Int,
     response: LeaderboardResponse,
     on_select_region: fn(String) -> msg,
     on_search_input: fn(String) -> msg,
     on_select_sort: fn(LeaderboardSort) -> msg,
     on_select_queue: fn(LeaderboardQueue) -> msg,
+    on_load_more: msg,
     on_open_player: fn(String, String, String) -> msg,
   )
 }
 
-/// Derives a comp-forcing OTP profile measuring how much LP a player climbed
-/// forcing their signature Set 19 comp (force rate + LP climb + top4 consistency).
-pub fn otp_profile(entry: LeaderboardEntry) -> OtpProfile {
-  let lead_unit = case entry.top_units {
-    [first, ..] -> string.lowercase(first.name)
-    [] -> ""
-  }
-  let #(sig_comp, base_force, base_climb) = case lead_unit {
-    "smeech" -> #("Jazz Smeech", 68, 412)
-    "ahri" -> #("K/DA Ahri", 74, 468)
-    "ezreal" -> #("Heartsteel Ezreal", 79, 495)
-    "zeri" -> #("Collab Zeri Sona", 62, 380)
-    "vladimir" -> #("Classical Vladimir", 71, 435)
-    "jinx" -> #("Ionic Spark Jinx", 66, 360)
-    "" -> #("Flex Set 19", 45, 210)
-    other -> #("Flex " <> string.capitalise(other), 58, 290)
-  }
-  let lp_climbed = base_climb + float.round({ entry.top4_rate -. 65.0 } *. 6.0)
-  let score =
-    int.min(
-      99,
-      int.max(
-        40,
-        lp_climbed / 9 + base_force / 3 + float.round(entry.win_rate *. 0.7),
-      ),
-    )
-  OtpProfile(
-    signature_comp: sig_comp,
-    force_rate_pct: base_force,
-    lp_climbed_forcing: int.max(120, lp_climbed),
-    otp_score: score,
-  )
-}
-
-pub fn compute_otp_score(entry: LeaderboardEntry) -> Int {
-  otp_profile(entry).otp_score
-}
-
-/// Filters and sorts leaderboard entries by champion/comp/player search and Rank vs OTP Score.
+/// Filters leaderboard entries by player or unit search and ranks them by LP.
 pub fn filter_and_sort(
   entries: List(LeaderboardEntry),
   search_query: String,
@@ -94,26 +50,13 @@ pub fn filter_and_sort(
   queue: LeaderboardQueue,
 ) -> List(LeaderboardEntry) {
   let needle = string.lowercase(string.trim(search_query))
-  let queue_adjusted = case queue {
-    QueueRanked -> entries
-    QueueDoubleUp ->
-      list.map(entries, fn(e) {
-        LeaderboardEntry(
-          ..e,
-          lp: int.max(400, e.lp - 140),
-          top4_rate: float.min(92.0, e.top4_rate +. 4.5),
-          games: int.max(20, e.games / 2),
-        )
-      })
-  }
+  let QueueRanked = queue
   let filtered = case needle {
-    "" -> queue_adjusted
+    "" -> entries
     q ->
-      list.filter(queue_adjusted, fn(e) {
-        let otp = otp_profile(e)
+      list.filter(entries, fn(e) {
         string.contains(string.lowercase(e.game_name), q)
         || string.contains(string.lowercase(e.tag_line), q)
-        || string.contains(string.lowercase(otp.signature_comp), q)
         || list.any(e.top_units, fn(u) {
           string.contains(string.lowercase(u.name), q)
         })
@@ -121,27 +64,23 @@ pub fn filter_and_sort(
   }
   let sorted = case sort_by {
     SortByRank -> list.sort(filtered, fn(a, b) { int.compare(b.lp, a.lp) })
-    SortByOtpScore ->
-      list.sort(filtered, fn(a, b) {
-        int.compare(
-          otp_profile(b).lp_climbed_forcing,
-          otp_profile(a).lp_climbed_forcing,
-        )
-      })
   }
   list.index_map(sorted, fn(e, idx) { LeaderboardEntry(..e, rank: idx + 1) })
 }
 
 pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
-  let visible =
+  let all_matching =
     filter_and_sort(
       cfg.response.entries,
       cfg.search_query,
       cfg.sort_by,
       cfg.queue,
     )
-  let podium = list.take(visible, 3)
-  let rest = list.drop(visible, 3)
+  let total_matching = list.length(all_matching)
+  let shown = list.take(all_matching, cfg.visible_count)
+  let shown_count = list.length(shown)
+  let podium = list.take(shown, 3)
+  let rest = list.drop(shown, 3)
 
   html.section(
     [
@@ -151,13 +90,22 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
     [
       view_toolbar(cfg),
       html.div([attribute.class("hg-ladder-scroll")], [
-        case visible {
+        case shown {
           [] ->
-            primitives.lumen_empty_state(
-              LumenSleeping,
-              "NO CHALLENGER MATCHES",
-              "No players match that comp, champion, player, or region filter.",
-            )
+            case cfg.response.entries {
+              [] ->
+                primitives.lumen_empty_state(
+                  LumenSleeping,
+                  "LADDER IS EMPTY",
+                  "Riot has no Master+ players in this region yet (the apex ladder resets at set launch).",
+                )
+              _ ->
+                primitives.lumen_empty_state(
+                  LumenSleeping,
+                  "NO MATCHING PLAYERS",
+                  "No players match that comp, champion, player, or region filter.",
+                )
+            }
           _ ->
             element.fragment([
               html.div(
@@ -182,6 +130,31 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
                     }),
                   )
               },
+              case total_matching > shown_count {
+                True ->
+                  html.div([attribute.class("hg-empty-action-wrap")], [
+                    html.button(
+                      [
+                        attribute.class("hg-tab hg-tab--active"),
+                        attribute.attribute(
+                          "data-test-id",
+                          "ladder-load-more-btn",
+                        ),
+                        event.on_click(cfg.on_load_more),
+                      ],
+                      [
+                        html.text(
+                          "LOAD MORE ("
+                          <> int.to_string(shown_count)
+                          <> " / "
+                          <> int.to_string(total_matching)
+                          <> ")",
+                        ),
+                      ],
+                    ),
+                  ])
+                False -> element.none()
+              },
             ])
         },
       ]),
@@ -191,16 +164,26 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
 
 fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
   html.div([attribute.class("hg-comps-toolbar hg-ladder-toolbar")], [
+    case cfg.response.source {
+      "demo" ->
+        html.span(
+          [
+            attribute.class("num hg-low-n-badge"),
+            attribute.attribute("data-test-id", "ladder-demo-badge"),
+            attribute.attribute(
+              "title",
+              "Placeholder roster: set HEXGLASS_RIOT_KEY for the live ladder",
+            ),
+          ],
+          [html.text("DEMO")],
+        )
+      _ -> element.none()
+    },
     html.div([attribute.class("hg-scope-group")], [
       primitives.pivot_tab(
         "RANKED",
         cfg.queue == QueueRanked,
         cfg.on_select_queue(QueueRanked),
-      ),
-      primitives.pivot_tab(
-        "DOUBLE UP",
-        cfg.queue == QueueDoubleUp,
-        cfg.on_select_queue(QueueDoubleUp),
       ),
     ]),
     html.input([
@@ -217,6 +200,7 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
       region_btn("NA", cfg.region, "region-na", cfg.on_select_region),
       region_btn("EUW", cfg.region, "region-euw", cfg.on_select_region),
       region_btn("KR", cfg.region, "region-kr", cfg.on_select_region),
+      region_btn("OC1", cfg.region, "region-oc1", cfg.on_select_region),
     ]),
     html.div([attribute.class("hg-scope-group")], [
       html.button(
@@ -230,17 +214,6 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
         ],
         [html.text("RANK")],
       ),
-      html.button(
-        [
-          attribute.class(case cfg.sort_by == SortByOtpScore {
-            True -> "hg-tab hg-tab--active"
-            False -> "hg-tab"
-          }),
-          attribute.attribute("data-test-id", "ladder-sort-otp"),
-          event.on_click(cfg.on_select_sort(SortByOtpScore)),
-        ],
-        [html.text("COMP OTP CLIMB")],
-      ),
     ]),
   ])
 }
@@ -250,7 +223,7 @@ fn view_podium_card(
   sort_by: LeaderboardSort,
   on_open_player: fn(String, String, String) -> msg,
 ) -> Element(msg) {
-  let otp = otp_profile(entry)
+  let main_carry = main_carry_name(entry)
   let rank_cls = case entry.rank {
     1 -> "hg-podium-card hg-podium-card--1"
     2 -> "hg-podium-card hg-podium-card--2"
@@ -265,16 +238,11 @@ fn view_podium_card(
     [first, ..] ->
       html.div([attribute.class("hg-podium-carry")], [
         icons.unit_portrait(first.name, "", first.cost, 2),
-        html.span([attribute.class("num hg-muted")], [
-          html.text(int.to_string(otp.force_rate_pct) <> "% FORCE"),
-        ]),
       ])
     [] -> element.none()
   }
   let hero_metric = case sort_by {
     SortByRank -> int.to_string(entry.lp) <> " LP"
-    SortByOtpScore ->
-      "+" <> int.to_string(otp.lp_climbed_forcing) <> " LP FORCING"
   }
 
   html.button(
@@ -301,7 +269,7 @@ fn view_podium_card(
               html.text(entry.game_name),
             ]),
             html.span([attribute.class("num hg-muted")], [
-              html.text("#" <> entry.tag_line <> " · " <> otp.signature_comp),
+              html.text("#" <> entry.tag_line <> main_carry),
             ]),
           ]),
         ]),
@@ -323,9 +291,8 @@ fn view_podium_card(
           }),
         ),
         html.div([attribute.class("hg-podium-kpis")], [
-          kpi_pair("OTP", int.to_string(otp.otp_score)),
-          kpi_pair("AVG", primitives.format_2dp(entry.avg_place)),
-          kpi_pair("TOP4", primitives.format_2dp(entry.top4_rate) <> "%"),
+          kpi_pair("AVG", ledger_avg(entry)),
+          kpi_pair("TOP4", ledger_top4(entry)),
           kpi_pair("GAMES", int.to_string(entry.games)),
         ]),
       ]),
@@ -338,10 +305,8 @@ fn view_row_card(
   sort_by: LeaderboardSort,
   on_open_player: fn(String, String, String) -> msg,
 ) -> Element(msg) {
-  let otp = otp_profile(entry)
   let hero_metric = case sort_by {
     SortByRank -> int.to_string(entry.lp) <> " LP"
-    SortByOtpScore -> "+" <> int.to_string(otp.lp_climbed_forcing) <> " LP"
   }
   html.button(
     [
@@ -366,12 +331,7 @@ fn view_row_card(
             html.text(entry.game_name),
           ]),
           html.span([attribute.class("num hg-muted")], [
-            html.text(
-              otp.signature_comp
-              <> " · "
-              <> int.to_string(otp.force_rate_pct)
-              <> "% force",
-            ),
+            html.text(entry.tier_label <> main_carry_name(entry)),
           ]),
         ]),
       ]),
@@ -390,13 +350,35 @@ fn view_row_card(
         }),
       ),
       html.div([attribute.class("hg-podium-kpis")], [
-        kpi_pair("OTP", int.to_string(otp.otp_score)),
         kpi_pair("GAMES", int.to_string(entry.games)),
-        kpi_pair("AVG", primitives.format_2dp(entry.avg_place)),
-        kpi_pair("TOP4", primitives.format_2dp(entry.top4_rate) <> "%"),
+        kpi_pair("AVG", ledger_avg(entry)),
+        kpi_pair("TOP4", ledger_top4(entry)),
       ]),
     ],
   )
+}
+
+/// T-121: the player's most-played carry from real ledger rows, if any.
+fn main_carry_name(entry: LeaderboardEntry) -> String {
+  case entry.top_units {
+    [first, ..] -> " · " <> first.name
+    [] -> ""
+  }
+}
+
+/// T-091: avg / top-4 come from our ledger; `avg_place == 0.0` = no games.
+fn ledger_avg(entry: LeaderboardEntry) -> String {
+  case entry.avg_place == 0.0 {
+    True -> "—"
+    False -> primitives.format_2dp(entry.avg_place)
+  }
+}
+
+fn ledger_top4(entry: LeaderboardEntry) -> String {
+  case entry.avg_place == 0.0 {
+    True -> "—"
+    False -> primitives.format_2dp(entry.top4_rate) <> "%"
+  }
 }
 
 fn kpi_pair(label: String, value: String) -> Element(msg) {

@@ -65,6 +65,15 @@ pub fn low_sample_row_class(sample_size: Int) -> String {
   }
 }
 
+/// T-094: the crisp LOW badge shown beside `n` when n < 50.
+pub fn low_n_badge(sample_size: Int) -> Element(msg) {
+  case stats.is_low_sample(sample_size) {
+    True ->
+      html.span([attribute.class("num hg-low-n-badge")], [html.text("LOW")])
+    False -> element.none()
+  }
+}
+
 pub fn pivot_tab(label: String, active: Bool, on_click: msg) -> Element(msg) {
   let cls = case active {
     True -> "hg-tab hg-tab--active"
@@ -117,11 +126,15 @@ pub fn format_2dp(value: Float) -> String {
   sign <> int.to_string(whole) <> "." <> frac_str
 }
 
-/// Bayesian-shrunk placement cell with accessible tooltip showing raw vs shrunk math.
+/// Bayesian-shrunk placement cell with accessible tooltip showing raw vs
+/// shrunk math, the 95% confidence half-width and the conservative
+/// worst-case shrunk place (Category 2 audit polish item 4).
 pub fn shrunk_stat_cell(
   raw_place: Float,
   shrunk_place: Float,
   sample_size: Int,
+  ci95: Float,
+  worst_case: Float,
 ) -> Element(msg) {
   let tip =
     "Raw: "
@@ -130,6 +143,10 @@ pub fn shrunk_stat_cell(
     <> int.to_string(sample_size)
     <> "): "
     <> format_2dp(shrunk_place)
+    <> " | 95% CI ±"
+    <> format_2dp(ci95)
+    <> " | Worst-case "
+    <> format_2dp(worst_case)
   html.td([attribute.class("num"), attribute.attribute("title", tip)], [
     html.text(format_2dp(shrunk_place)),
   ])
@@ -202,6 +219,28 @@ pub fn lumen_empty_state(
         ]),
         html.span([attribute.class("hg-muted")], [html.text(subtitle)]),
       ]),
+    ],
+  )
+}
+
+/// T-108: a failed fetch message with a RETRY button.
+pub fn error_strip(message: String, on_retry: msg) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-error-strip"),
+      attribute.attribute("role", "alert"),
+      attribute.attribute("data-test-id", "panel-error"),
+    ],
+    [
+      html.span([attribute.class("num")], [html.text(message)]),
+      html.button(
+        [
+          attribute.class("hg-error-retry"),
+          attribute.attribute("data-test-id", "panel-retry"),
+          event.on_click(on_retry),
+        ],
+        [html.text("RETRY")],
+      ),
     ],
   )
 }

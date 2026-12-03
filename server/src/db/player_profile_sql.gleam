@@ -1,209 +1,199 @@
+import db/demo
 import gleam/dynamic/decode
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import hexglass/collab_solver
 import hexglass/domain.{
-  type MatchHistoryTrait, type MatchHistoryUnit, type PlayerProfileResponse,
-  MatchHistoryEntry, MatchHistoryTrait, MatchHistoryUnit, PlayerProfileResponse,
-  PlayerSummary,
+  type MatchHistoryUnit, type PlayerProfileResponse, MatchHistoryEntry,
+  MatchHistoryTrait, MatchHistoryUnit, PlayerProfileResponse, PlayerSummary,
 }
 import sqlight.{type Connection}
 
-/// Reads the player's local Set 19 match history ledger from SQLite and builds
-/// a Tactics.tools-style profile summary + per-match board breakdown.
+/// Resolves `(game_name, tag_line, region)` to a PUUID (Riot account-v1 in
+/// production; a fixture in tests).
+pub type Resolver =
+  fn(String, String, String) -> Result(String, Nil)
+
+/// Ranked TFT standing for a PUUID: `#(rank_label, lp)` (league-v1).
+pub type RankLookup =
+  fn(String, String) -> Result(#(String, Int), Nil)
+
+/// T-090: the profile of the player the Riot ID names, built from that PUUID's
+/// ledger rows. An unresolvable Riot ID (no key, unknown player) returns an
+/// empty profile with rank "—". Rank and LP come only from Riot.
+/// T-112: four queries in total, whatever the match and unit count.
 pub fn fetch_player_profile(
   conn: Connection,
   riot_id: String,
   region: String,
+  resolve: Resolver,
+  rank_of: RankLookup,
 ) -> Result(PlayerProfileResponse, sqlight.Error) {
   let #(game_name, tag_line) = split_riot_id(riot_id)
   let clean_region = case string.trim(region) {
     "" -> "NA1"
     r -> string.uppercase(r)
   }
-
-  let match_dec = {
-    use match_id <- decode.field(0, decode.string)
-    use puuid <- decode.field(1, decode.string)
-    use patch <- decode.field(2, decode.string)
-    use placement <- decode.field(3, decode.int)
-    use played_at <- decode.field(4, decode.int)
-    decode.success(#(match_id, puuid, patch, placement, played_at))
+  let empty = fn(rank_label, lp) {
+    PlayerProfileResponse(
+      summary: PlayerSummary(
+        game_name:,
+        tag_line:,
+        region: clean_region,
+        rank_label:,
+        lp:,
+        games: 0,
+        avg_place: 0.0,
+        top4_rate: 0.0,
+        win_rate: 0.0,
+      ),
+      matches: [],
+    )
   }
+  case resolve(game_name, tag_line, clean_region) {
+    Error(Nil) -> Ok(empty("—", 0))
+    Ok(puuid) -> {
+      let #(rank_label, lp) = case rank_of(puuid, clean_region) {
+        Ok(standing) -> standing
+        Error(Nil) -> #("—", 0)
+      }
+      use matches <- result.try(load_matches(conn, puuid))
+      let games = list.length(matches)
+      case games {
+        0 -> Ok(empty(rank_label, lp))
+        n -> {
+          let total = list.fold(matches, 0, fn(acc, m) { acc + m.placement })
+          let top4 = list.count(matches, fn(m) { m.placement <= 4 })
+          let wins = list.count(matches, fn(m) { m.placement == 1 })
+          let nf = int.to_float(n)
+          Ok(PlayerProfileResponse(
+            summary: PlayerSummary(
+              game_name:,
+              tag_line:,
+              region: clean_region,
+              rank_label:,
+              lp:,
+              games: n,
+              avg_place: int.to_float(total) /. nf,
+              top4_rate: int.to_float(top4) *. 100.0 /. nf,
+              win_rate: int.to_float(wins) *. 100.0 /. nf,
+            ),
+            matches:,
+          ))
+        }
+      }
+    }
+  }
+}
 
-  use raw_matches <- result.try(sqlight.query(
-    "SELECT match_id, puuid, patch, placement, played_at
-     FROM matches
-     WHERE source_scope = 'local_personal'
-     ORDER BY played_at DESC, match_id DESC
-     LIMIT 20",
-    on: conn,
-    with: [],
-    expecting: match_dec,
-  ))
+/// The 20 newest ledger matches of a PUUID (`?1`), in any scope, with the
+/// T-093 demo guard.
+fn recent_match_ids() -> String {
+  "SELECT match_id FROM matches WHERE puuid = ?1 AND "
+  <> demo.live_rows_only("matches")
+  <> " ORDER BY played_at DESC, match_id DESC LIMIT 20"
+}
 
-  let matches =
-    list.map(raw_matches, fn(row) {
-      let #(match_id, puuid, patch, placement, played_at) = row
-      let units = load_match_units(conn, match_id, puuid)
-      let traits = load_match_traits(conn, match_id, puuid)
-      let augments = load_match_augments(conn, match_id, puuid)
+fn load_matches(
+  conn: Connection,
+  puuid: String,
+) -> Result(List(domain.MatchHistoryEntry), sqlight.Error) {
+  let p = [sqlight.text(puuid)]
+  use rows <- result.try(
+    sqlight.query("SELECT match_id, patch, placement, played_at FROM matches
+     WHERE puuid = ?1 AND match_id IN (" <> recent_match_ids() <> ")
+     ORDER BY played_at DESC, match_id DESC", on: conn, with: p, expecting: {
+      use match_id <- decode.field(0, decode.string)
+      use patch <- decode.field(1, decode.string)
+      use placement <- decode.field(2, decode.int)
+      use played_at <- decode.field(3, decode.int)
+      decode.success(#(match_id, patch, placement, played_at))
+    }),
+  )
+  use unit_rows <- result.try(
+    sqlight.query("SELECT u.match_id, u.unit_id, u.star_level, i.item_id
+     FROM match_units u
+     LEFT JOIN match_unit_items i
+       ON i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id
+     WHERE u.puuid = ?1 AND u.match_id IN (" <> recent_match_ids() <> ")
+     ORDER BY u.match_id, u.star_level DESC, u.item_count DESC, u.unit_id ASC, i.slot_idx ASC", on: conn, with: p, expecting: {
+      use match_id <- decode.field(0, decode.string)
+      use unit_id <- decode.field(1, decode.string)
+      use star_level <- decode.field(2, decode.int)
+      use item_id <- decode.field(3, decode.optional(decode.string))
+      decode.success(#(match_id, unit_id, star_level, item_id))
+    }),
+  )
+  use trait_rows <- result.try(
+    sqlight.query("SELECT match_id, trait_id, tier_level FROM match_traits
+     WHERE puuid = ?1 AND match_id IN (" <> recent_match_ids() <> ")
+     ORDER BY match_id, tier_level DESC, trait_id ASC", on: conn, with: p, expecting: {
+      use match_id <- decode.field(0, decode.string)
+      use trait_id <- decode.field(1, decode.string)
+      use tier_level <- decode.field(2, decode.int)
+      decode.success(#(match_id, trait_id, tier_level))
+    }),
+  )
+  use augment_rows <- result.try(
+    sqlight.query("SELECT match_id, augment_id FROM match_augments
+     WHERE puuid = ?1 AND was_picked = 1 AND match_id IN (" <> recent_match_ids() <> ")
+     ORDER BY match_id, stage ASC", on: conn, with: p, expecting: {
+      use match_id <- decode.field(0, decode.string)
+      use augment_id <- decode.field(1, decode.string)
+      decode.success(#(match_id, augment_id))
+    }),
+  )
+  Ok(
+    list.map(rows, fn(row) {
+      let #(match_id, patch, placement, played_at) = row
       MatchHistoryEntry(
         match_id:,
         patch:,
         placement:,
         played_at:,
-        units:,
-        traits:,
-        augments:,
+        units: units_of(unit_rows, match_id),
+        traits: trait_rows
+          |> list.filter(fn(t) { t.0 == match_id })
+          |> list.map(fn(t) {
+            MatchHistoryTrait(name: prettify_entity_id(t.1), tier_level: t.2)
+          }),
+        augments: augment_rows
+          |> list.filter(fn(a) { a.0 == match_id })
+          |> list.map(fn(a) { prettify_entity_id(a.1) }),
       )
-    })
-
-  let games = list.length(matches)
-  let #(avg_place, top4_rate, win_rate) = case games {
-    0 -> #(4.5, 0.0, 0.0)
-    n -> {
-      let total_place = list.fold(matches, 0, fn(acc, m) { acc + m.placement })
-      let top4_count = list.count(matches, fn(m) { m.placement <= 4 })
-      let win_count = list.count(matches, fn(m) { m.placement == 1 })
-      #(
-        int.to_float(total_place) /. int.to_float(n),
-        int.to_float(top4_count) *. 100.0 /. int.to_float(n),
-        int.to_float(win_count) *. 100.0 /. int.to_float(n),
-      )
-    }
-  }
-
-  let lp = estimate_lp(games, avg_place)
-  let rank_label = case lp {
-    n if n >= 700 -> "GRANDMASTER"
-    n if n >= 300 -> "MASTER"
-    n if n >= 100 -> "DIAMOND I"
-    _ -> "EMERALD II"
-  }
-
-  Ok(PlayerProfileResponse(
-    summary: PlayerSummary(
-      game_name:,
-      tag_line:,
-      region: clean_region,
-      rank_label:,
-      lp:,
-      games:,
-      avg_place:,
-      top4_rate:,
-      win_rate:,
-    ),
-    matches:,
-  ))
+    }),
+  )
 }
 
-fn load_match_units(
-  conn: Connection,
+/// Folds the ordered unit+item join rows of one match into units, keeping
+/// the query's unit order and each unit's item slot order.
+fn units_of(
+  rows: List(#(String, String, Int, Option(String))),
   match_id: String,
-  puuid: String,
 ) -> List(MatchHistoryUnit) {
-  let dec = {
-    use unit_id <- decode.field(0, decode.string)
-    use star_level <- decode.field(1, decode.int)
-    decode.success(#(unit_id, star_level))
-  }
-  case
-    sqlight.query(
-      "SELECT unit_id, star_level FROM match_units
-       WHERE match_id = ? AND puuid = ?
-       ORDER BY star_level DESC, item_count DESC, unit_id ASC",
-      on: conn,
-      with: [sqlight.text(match_id), sqlight.text(puuid)],
-      expecting: dec,
-    )
-  {
-    Ok(rows) ->
-      list.map(rows, fn(r) {
-        let #(unit_id, star_level) = r
+  rows
+  |> list.filter(fn(r) { r.0 == match_id })
+  |> list.fold([], fn(acc: List(MatchHistoryUnit), r) {
+    let #(_, unit_id, star_level, item) = r
+    let items = case item {
+      Some(id) -> [prettify_entity_id(id)]
+      None -> []
+    }
+    case acc {
+      [last, ..rest] if last.unit_id == unit_id -> [
+        MatchHistoryUnit(..last, items: list.append(last.items, items)),
+        ..rest
+      ]
+      _ -> {
         let #(name, cost) = lookup_unit_meta(unit_id)
-        let items = load_unit_items(conn, match_id, puuid, unit_id)
-        MatchHistoryUnit(unit_id:, name:, cost:, star_level:, items:)
-      })
-    Error(_) -> []
-  }
-}
-
-fn load_unit_items(
-  conn: Connection,
-  match_id: String,
-  puuid: String,
-  unit_id: String,
-) -> List(String) {
-  let dec = decode.at([0], decode.string)
-  case
-    sqlight.query(
-      "SELECT item_id FROM match_unit_items
-       WHERE match_id = ? AND puuid = ? AND unit_id = ?
-       ORDER BY slot_idx ASC",
-      on: conn,
-      with: [
-        sqlight.text(match_id),
-        sqlight.text(puuid),
-        sqlight.text(unit_id),
-      ],
-      expecting: dec,
-    )
-  {
-    Ok(ids) -> list.map(ids, prettify_entity_id)
-    Error(_) -> []
-  }
-}
-
-fn load_match_traits(
-  conn: Connection,
-  match_id: String,
-  puuid: String,
-) -> List(MatchHistoryTrait) {
-  let dec = {
-    use trait_id <- decode.field(0, decode.string)
-    use tier_level <- decode.field(1, decode.int)
-    decode.success(MatchHistoryTrait(
-      name: prettify_entity_id(trait_id),
-      tier_level:,
-    ))
-  }
-  case
-    sqlight.query(
-      "SELECT trait_id, tier_level FROM match_traits
-       WHERE match_id = ? AND puuid = ?
-       ORDER BY tier_level DESC, trait_id ASC",
-      on: conn,
-      with: [sqlight.text(match_id), sqlight.text(puuid)],
-      expecting: dec,
-    )
-  {
-    Ok(rows) -> rows
-    Error(_) -> []
-  }
-}
-
-fn load_match_augments(
-  conn: Connection,
-  match_id: String,
-  puuid: String,
-) -> List(String) {
-  let dec = decode.at([0], decode.string)
-  case
-    sqlight.query(
-      "SELECT augment_id FROM match_augments
-       WHERE match_id = ? AND puuid = ? AND was_picked = 1
-       ORDER BY stage ASC",
-      on: conn,
-      with: [sqlight.text(match_id), sqlight.text(puuid)],
-      expecting: dec,
-    )
-  {
-    Ok(ids) -> list.map(ids, prettify_entity_id)
-    Error(_) -> []
-  }
+        [MatchHistoryUnit(unit_id:, name:, cost:, star_level:, items:), ..acc]
+      }
+    }
+  })
+  |> list.reverse
 }
 
 fn split_riot_id(raw: String) -> #(String, String) {
@@ -250,34 +240,5 @@ fn prettify_entity_id(raw: String) -> String {
   case stripped {
     "" -> raw
     s -> s
-  }
-}
-
-fn estimate_lp(games: Int, avg_place: Float) -> Int {
-  case games {
-    0 -> 0
-    _ -> {
-      let delta = 4.5 -. avg_place
-      let bonus = float_to_int_approx(delta *. 220.0)
-      int.max(0, 320 + bonus)
-    }
-  }
-}
-
-fn float_to_int_approx(x: Float) -> Int {
-  case x >=. 0.0 {
-    True ->
-      case int.parse(string.split(string.inspect(x), ".") |> first_or("0")) {
-        Ok(n) -> n
-        Error(_) -> 0
-      }
-    False -> 0
-  }
-}
-
-fn first_or(xs: List(String), fallback: String) -> String {
-  case xs {
-    [head, ..] -> head
-    [] -> fallback
   }
 }

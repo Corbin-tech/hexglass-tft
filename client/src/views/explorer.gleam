@@ -1,18 +1,20 @@
 import api/client.{type CatalogMetadata}
+import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/domain.{
   type CompsResponse, type DataScope, type ExplorerFilter, type ExplorerQuery,
-  type ExplorerResponse, type PivotDimension, type RankTier, type SavedBookmark,
-  type SortColumn, type StatBucket, AllRanks, ByAugment, ByCarryTrio, ByItem,
-  ByTrait, ByUnit, DiamondPlus, EmeraldPlus, ExcludeAugment, ExcludeItem,
-  ExcludeTrait, ExcludeUnit, GroupSynced, LocalPersonal, MasterPlus,
-  PublicRiotApi, SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate,
-  SortByWinRate,
+  type ExplorerResponse, type GameMode, type PivotDimension, type RankTier,
+  type SavedBookmark, type SortColumn, type StatBucket, AllModes, AllRanks,
+  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, DiamondPlus, DoubleUpMode,
+  EmeraldPlus, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
+  GroupSynced, LocalPersonal, MasterPlus, NormalMode, PublicRiotApi, RankedMode,
+  SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate,
 }
 import hexglass/query_parser
+import hexglass/set19_catalog
 import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
@@ -49,7 +51,18 @@ pub type ViewConfig(msg) {
     on_picker_query_input: fn(String) -> msg,
     on_add_guided_filter: fn(ExplorerFilter) -> msg,
     on_select_scope: fn(DataScope) -> msg,
+    game_mode: GameMode,
+    on_select_mode: fn(GameMode) -> msg,
     on_select_pivot: fn(PivotDimension) -> msg,
+    sub_filter: String,
+    on_select_sub_filter: fn(String) -> msg,
+    region: String,
+    on_select_region: fn(String) -> msg,
+    show_trends: Bool,
+    on_toggle_trends: msg,
+    share_code_input: String,
+    on_share_code_input: fn(String) -> msg,
+    on_load_share_code: msg,
     on_select_rank_floor: fn(RankTier) -> msg,
     on_select_min_sample: fn(Int) -> msg,
     on_select_patch: fn(Option(String)) -> msg,
@@ -72,6 +85,7 @@ pub fn view(cfg: ViewConfig(msg)) -> Element(msg) {
       view_baseline_bar(cfg),
       view_filter_bar(cfg),
       html.div([attribute.class("hg-explorer-scroll")], [
+        view_trends_strip(cfg),
         view_unit_intel_card(cfg),
         view_explorer_table(cfg),
       ]),
@@ -128,6 +142,7 @@ fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
       [attribute.class("hg-bookmark-list")],
       list.map(cfg.bookmarks, fn(bm) { view_bookmark_item(bm, cfg) }),
     ),
+    view_share_code_panel(cfg),
   ])
 }
 
@@ -187,6 +202,32 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           cfg.query.scope,
           "scope-group",
           cfg.on_select_scope,
+        ),
+      ]),
+      // Game-mode chips (Category 2 audit polish item 1): shared RANKED |
+      // NORMAL | DOUBLE UP filter, persisted across reloads.
+      html.div([attribute.class("hg-scope-group")], [
+        mode_btn("ALL", AllModes, cfg.game_mode, "mode-all", cfg.on_select_mode),
+        mode_btn(
+          "RANKED",
+          RankedMode,
+          cfg.game_mode,
+          "mode-ranked",
+          cfg.on_select_mode,
+        ),
+        mode_btn(
+          "NORMAL",
+          NormalMode,
+          cfg.game_mode,
+          "mode-normal",
+          cfg.on_select_mode,
+        ),
+        mode_btn(
+          "DOUBLE UP",
+          DoubleUpMode,
+          cfg.game_mode,
+          "mode-double-up",
+          cfg.on_select_mode,
         ),
       ]),
       html.div(
@@ -282,6 +323,27 @@ fn scope_btn(
       attribute.class(cls),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(scope)),
+    ],
+    [html.text(label)],
+  )
+}
+
+fn mode_btn(
+  label: String,
+  mode: GameMode,
+  active: GameMode,
+  test_id: String,
+  on_select: fn(GameMode) -> msg,
+) -> Element(msg) {
+  let cls = case mode == active {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.button(
+    [
+      attribute.class(cls),
+      attribute.attribute("data-test-id", test_id),
+      event.on_click(on_select(mode)),
     ],
     [html.text(label)],
   )
@@ -407,7 +469,44 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           cfg.on_select_patch,
         ),
       ]),
+      html.div(
+        [
+          attribute.class("hg-scope-group"),
+          attribute.attribute("data-test-id", "explorer-region-group"),
+        ],
+        [
+          html.span([attribute.class("hg-muted")], [html.text("REGION")]),
+          ..list.map(["ALL", "NA1", "EUW1", "KR", "OC1"], fn(reg) {
+            html.button(
+              [
+                attribute.class(case cfg.region == reg {
+                  True -> "hg-tab hg-tab--active"
+                  False -> "hg-tab"
+                }),
+                attribute.attribute(
+                  "data-test-id",
+                  "exp-region-" <> string.lowercase(reg),
+                ),
+                event.on_click(cfg.on_select_region(reg)),
+              ],
+              [html.text(reg)],
+            )
+          })
+        ],
+      ),
+      html.button(
+        [
+          attribute.class(case cfg.show_trends {
+            True -> "hg-tab hg-tab--active"
+            False -> "hg-tab"
+          }),
+          attribute.attribute("data-test-id", "explorer-trends-toggle"),
+          event.on_click(cfg.on_toggle_trends),
+        ],
+        [html.text("TRENDS")],
+      ),
     ]),
+    view_sub_filter_bar(cfg),
     html.div([attribute.class("hg-dsl-row")], [
       html.button(
         [
@@ -431,7 +530,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "dsl-input"),
             attribute.placeholder(
-              "Filter DSL: +ahri:2+ !item:bt trait:arcanist:4 aug:2-1:pandoras  [Enter]",
+              "Filter DSL: +ahri:2+ !item:bt trait:kda:3 aug:pandoras  [Tab to complete · Enter]",
             ),
             attribute.value(cfg.command_input),
             event.on_input(cfg.on_command_input),
@@ -439,6 +538,18 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           ]),
         ],
       ),
+      case autocomplete_suggestion(cfg.command_input, cfg.catalog) {
+        Some(suggestion) ->
+          html.button(
+            [
+              attribute.class("hg-tab hg-tab--active"),
+              attribute.attribute("data-test-id", "dsl-autocomplete-chip"),
+              event.on_click(cfg.on_command_input(suggestion)),
+            ],
+            [html.text("TAB -> " <> string.trim(suggestion))],
+          )
+        None -> element.none()
+      },
       case cfg.query.filters {
         [] -> element.none()
         _ ->
@@ -466,28 +577,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       False -> element.none()
     },
     case cfg.query.filters {
-      [] ->
-        html.div(
-          [
-            attribute.class("hg-preset-row"),
-            attribute.attribute("data-test-id", "explorer-quick-presets"),
-          ],
-          [
-            html.span([attribute.class("num hg-muted")], [
-              html.text("QUICK START"),
-            ]),
-            preset_unit_btn("Ahri", "TFT19_Ahri", cfg.on_add_guided_filter),
-            preset_unit_btn("Ezreal", "TFT19_Ezreal", cfg.on_add_guided_filter),
-            preset_unit_btn("Smeech", "TFT19_Smeech", cfg.on_add_guided_filter),
-            preset_unit_btn("Sona", "TFT19_Sona", cfg.on_add_guided_filter),
-            preset_trait_btn(
-              "K/DA 3+",
-              "TFT19_KDA",
-              3,
-              cfg.on_add_guided_filter,
-            ),
-          ],
-        )
+      [] -> view_dynamic_quick_start(cfg)
       filters ->
         html.div(
           [attribute.class("hg-pill-row")],
@@ -497,6 +587,262 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         )
     },
   ])
+}
+
+/// Dynamically builds Quick Start buttons from top-performing units and traits
+/// in the live comps cohort, falling back cleanly when no comps are loaded yet.
+fn view_dynamic_quick_start(cfg: ViewConfig(msg)) -> Element(msg) {
+  let top_units =
+    cfg.comps_response.comps
+    |> list.fold([], fn(acc, comp) {
+      case
+        list.any(acc, fn(pair: #(String, String)) {
+          pair.1 == comp.primary_carry_id
+        })
+      {
+        True -> acc
+        False -> {
+          let label = case
+            list.find(comp.units, fn(u) { u.unit_id == comp.primary_carry_id })
+          {
+            Ok(u) -> u.display_name
+            Error(_) -> clean_entity_name(comp.primary_carry_id)
+          }
+          list.append(acc, [#(label, comp.primary_carry_id)])
+        }
+      }
+    })
+    |> list.take(3)
+
+  let top_traits =
+    cfg.comps_response.comps
+    |> list.fold([], fn(acc, comp) {
+      case
+        list.any(acc, fn(item: #(String, String, Int)) {
+          item.1 == comp.primary_trait_id
+        })
+      {
+        True -> acc
+        False -> {
+          let #(tname, tier) = case comp.traits {
+            [first, ..] -> #(first.display_name, first.tier_level)
+            [] -> #(clean_entity_name(comp.primary_trait_id), 2)
+          }
+          list.append(acc, [
+            #(
+              tname <> " " <> int.to_string(tier) <> "+",
+              comp.primary_trait_id,
+              tier,
+            ),
+          ])
+        }
+      }
+    })
+    |> list.take(2)
+
+  let buttons = case top_units, top_traits {
+    [], [] -> [
+      preset_unit_btn("Ahri", "TFT19_Ahri", cfg.on_add_guided_filter),
+      preset_unit_btn("Ezreal", "TFT19_Ezreal", cfg.on_add_guided_filter),
+      preset_unit_btn("Smeech", "TFT19_Smeech", cfg.on_add_guided_filter),
+      preset_unit_btn("Sona", "TFT19_Sona", cfg.on_add_guided_filter),
+      preset_trait_btn("K/DA 3+", "TFT19_KDA", 3, cfg.on_add_guided_filter),
+    ]
+    us, ts ->
+      list.append(
+        list.map(us, fn(u) {
+          preset_unit_btn(u.0, u.1, cfg.on_add_guided_filter)
+        }),
+        list.map(ts, fn(t) {
+          preset_trait_btn(t.0, t.1, t.2, cfg.on_add_guided_filter)
+        }),
+      )
+  }
+
+  html.div(
+    [
+      attribute.class("hg-preset-row"),
+      attribute.attribute("data-test-id", "explorer-quick-presets"),
+    ],
+    [
+      html.span([attribute.class("num hg-muted")], [
+        html.text("TOP PERFORMING"),
+      ]),
+      ..buttons
+    ],
+  )
+}
+
+/// Computes an inline Tab-autocomplete suggestion for the last token of the
+/// Explorer Filter DSL input across Set 19 units, items, traits, and augments.
+pub fn autocomplete_suggestion(
+  input: String,
+  catalog: CatalogMetadata,
+) -> Option(String) {
+  let trimmed_end = string.trim_end(input)
+  case trimmed_end == "" || string.ends_with(input, " ") {
+    True -> None
+    False -> {
+      let parts = string.split(trimmed_end, " ")
+      case list.reverse(parts) {
+        [] -> None
+        [last, ..rev_prefix] -> {
+          let prefix = case rev_prefix {
+            [] -> ""
+            _ -> string.join(list.reverse(rev_prefix), " ") <> " "
+          }
+          case match_dsl_token(last, catalog) {
+            Some(completed) if completed != last ->
+              Some(prefix <> completed <> " ")
+            _ -> None
+          }
+        }
+      }
+    }
+  }
+}
+
+fn match_dsl_token(token: String, catalog: CatalogMetadata) -> Option(String) {
+  let lower = string.lowercase(token)
+  case
+    string.starts_with(lower, "item:"),
+    string.starts_with(lower, "!item:"),
+    string.starts_with(lower, "trait:"),
+    string.starts_with(lower, "!trait:"),
+    string.starts_with(lower, "aug:"),
+    string.starts_with(lower, "!aug:")
+  {
+    True, _, _, _, _, _ ->
+      find_item_slug(string.drop_start(lower, 5), catalog)
+      |> option.map(fn(s) { "item:" <> s })
+    _, True, _, _, _, _ ->
+      find_item_slug(string.drop_start(lower, 6), catalog)
+      |> option.map(fn(s) { "!item:" <> s })
+    _, _, True, _, _, _ ->
+      find_trait_slug(string.drop_start(lower, 6), catalog)
+      |> option.map(fn(s) { "trait:" <> s })
+    _, _, _, True, _, _ ->
+      find_trait_slug(string.drop_start(lower, 7), catalog)
+      |> option.map(fn(s) { "!trait:" <> s })
+    _, _, _, _, True, _ ->
+      find_augment_slug(string.drop_start(lower, 4), catalog)
+      |> option.map(fn(s) { "aug:" <> s })
+    _, _, _, _, _, True ->
+      find_augment_slug(string.drop_start(lower, 5), catalog)
+      |> option.map(fn(s) { "!aug:" <> s })
+    _, _, _, _, _, _ -> {
+      let #(sign, raw_needle) = case
+        string.starts_with(lower, "+"),
+        string.starts_with(lower, "!")
+      {
+        True, _ -> #("+", string.drop_start(lower, 1))
+        _, True -> #("!", string.drop_start(lower, 1))
+        _, _ -> #("+", lower)
+      }
+      case string.length(raw_needle) < 2 {
+        True -> None
+        False ->
+          find_unit_slug(raw_needle, catalog)
+          |> option.map(fn(s) { sign <> s })
+      }
+    }
+  }
+}
+
+fn slugify(raw: String) -> String {
+  raw
+  |> string.lowercase
+  |> string.replace("tft19_", "")
+  |> string.replace("tft_item_", "")
+  |> string.replace(" ", "")
+  |> string.replace("'", "")
+  |> string.replace("/", "")
+}
+
+fn find_unit_slug(needle: String, catalog: CatalogMetadata) -> Option(String) {
+  let from_cat =
+    list.find(catalog.units, fn(u) {
+      string.starts_with(slugify(u.name), needle)
+      || string.starts_with(slugify(u.api_name), needle)
+    })
+  case from_cat {
+    Ok(u) -> Some(slugify(u.name))
+    Error(_) ->
+      case
+        list.find(unit_intel.all_set19_units(), fn(u) {
+          string.starts_with(slugify(u.name), needle)
+        })
+      {
+        Ok(u) -> Some(slugify(u.name))
+        Error(_) -> None
+      }
+  }
+}
+
+fn find_item_slug(needle: String, catalog: CatalogMetadata) -> Option(String) {
+  case needle == "" {
+    True -> None
+    False ->
+      case
+        list.find(set19_catalog.all_set19_items(), fn(i) {
+          string.starts_with(slugify(i.name), needle)
+          || string.contains(slugify(i.name), needle)
+        })
+      {
+        Ok(i) -> Some(slugify(i.name))
+        Error(_) ->
+          case
+            list.find(catalog.items, fn(i) {
+              string.contains(slugify(i.name), needle)
+            })
+          {
+            Ok(i) -> Some(slugify(i.name))
+            Error(_) -> None
+          }
+      }
+  }
+}
+
+fn find_trait_slug(needle: String, catalog: CatalogMetadata) -> Option(String) {
+  case needle == "" {
+    True -> None
+    False ->
+      case
+        list.find(set19_catalog.all_set19_trait_names(), fn(t) {
+          string.starts_with(slugify(t), needle)
+        })
+      {
+        Ok(t) -> Some(slugify(t))
+        Error(_) ->
+          case
+            list.find(catalog.traits, fn(t) {
+              string.starts_with(slugify(t.name), needle)
+            })
+          {
+            Ok(t) -> Some(slugify(t.name))
+            Error(_) -> None
+          }
+      }
+  }
+}
+
+fn find_augment_slug(
+  needle: String,
+  catalog: CatalogMetadata,
+) -> Option(String) {
+  case needle == "" {
+    True -> None
+    False ->
+      case
+        list.find(catalog.augments, fn(a) {
+          string.contains(slugify(a.name), needle)
+          || string.contains(slugify(a.api_name), needle)
+        })
+      {
+        Ok(a) -> Some(slugify(a.name))
+        Error(_) -> None
+      }
+  }
 }
 
 fn preset_unit_btn(
@@ -748,49 +1094,215 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
             },
           ])
       }
-    _, rows ->
-      html.div([attribute.class("hg-table-wrap")], [
-        html.table([attribute.class("hg-table")], [
-          html.thead([], [
-            html.tr([], [
-              html.th([], [html.text("Entity (click row to drill down)")]),
-              sort_header(
-                "Place",
-                SortByAvgPlace,
-                cfg.query.sort_by,
-                cfg.on_select_sort,
-              ),
-              sort_header(
-                "Delta",
-                SortByDelta,
-                cfg.query.sort_by,
-                cfg.on_select_sort,
-              ),
-              html.th([], [html.text("Shrunk")]),
-              sort_header(
-                "Top 4",
-                SortByTop4Rate,
-                cfg.query.sort_by,
-                cfg.on_select_sort,
-              ),
-              sort_header(
-                "Win %",
-                SortByWinRate,
-                cfg.query.sort_by,
-                cfg.on_select_sort,
-              ),
-              html.th([], [html.text("Dist")]),
-              sort_header(
-                "n",
-                SortBySampleSize,
-                cfg.query.sort_by,
-                cfg.on_select_sort,
+    _, raw_rows -> {
+      let rows =
+        apply_sub_filter(
+          cfg.loaded_pivot,
+          cfg.sub_filter,
+          raw_rows,
+          cfg.catalog,
+        )
+      case rows {
+        [] ->
+          html.div([attribute.class("hg-empty-action-wrap")], [
+            primitives.lumen_empty_state(
+              LumenSleeping,
+              "NO ROWS IN THIS SUB-FILTER",
+              "Switch back to ALL or broaden your filters to see matching entities.",
+            ),
+            html.button(
+              [
+                attribute.class("hg-tab hg-tab--active"),
+                attribute.attribute("data-test-id", "subfilter-reset-btn"),
+                event.on_click(cfg.on_select_sub_filter("all")),
+              ],
+              [html.text("SHOW ALL")],
+            ),
+          ])
+        _ ->
+          html.div([attribute.class("hg-table-wrap")], [
+            html.table([attribute.class("hg-table")], [
+              html.thead([], [
+                html.tr([], [
+                  html.th([], [html.text("Entity (click row to drill down)")]),
+                  sort_header(
+                    "Place",
+                    SortByAvgPlace,
+                    cfg.query.sort_by,
+                    cfg.on_select_sort,
+                  ),
+                  sort_header(
+                    "Delta",
+                    SortByDelta,
+                    cfg.query.sort_by,
+                    cfg.on_select_sort,
+                  ),
+                  html.th([], [html.text("Shrunk")]),
+                  sort_header(
+                    "Top 4",
+                    SortByTop4Rate,
+                    cfg.query.sort_by,
+                    cfg.on_select_sort,
+                  ),
+                  sort_header(
+                    "Win %",
+                    SortByWinRate,
+                    cfg.query.sort_by,
+                    cfg.on_select_sort,
+                  ),
+                  html.th([], [html.text("Dist")]),
+                  sort_header(
+                    "n",
+                    SortBySampleSize,
+                    cfg.query.sort_by,
+                    cfg.on_select_sort,
+                  ),
+                ]),
+              ]),
+              html.tbody(
+                [],
+                list.map(rows, fn(row) { view_stat_row(row, cfg) }),
               ),
             ]),
-          ]),
-          html.tbody([], list.map(rows, fn(row) { view_stat_row(row, cfg) })),
-        ]),
-      ])
+          ])
+      }
+    }
+  }
+}
+
+fn view_sub_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
+  let options = case cfg.query.pivot {
+    ByItem -> [
+      #("ALL", "all"),
+      #("REGULAR", "regular"),
+      #("ARTIFACTS", "artifact"),
+      #("RADIANT", "radiant"),
+      #("EMBLEMS", "emblem"),
+    ]
+    ByTrait -> [
+      #("ALL", "all"),
+      #("BRONZE", "bronze"),
+      #("SILVER", "silver"),
+      #("GOLD", "gold"),
+      #("PRISMATIC", "prismatic"),
+    ]
+    ByAugment -> [
+      #("ALL", "all"),
+      #("SILVER", "silver"),
+      #("GOLD", "gold"),
+      #("PRISMATIC", "prismatic"),
+    ]
+    ByUnit -> [
+      #("ALL", "all"),
+      #("1g", "1"),
+      #("2g", "2"),
+      #("3g", "3"),
+      #("4g", "4"),
+      #("5g", "5"),
+      #("7g", "7"),
+    ]
+    ByCarryTrio(_) -> []
+  }
+  case options {
+    [] -> element.none()
+    opts ->
+      html.div(
+        [
+          attribute.class("hg-scope-group"),
+          attribute.attribute("data-test-id", "explorer-sub-filters"),
+        ],
+        [
+          html.span([attribute.class("hg-muted")], [html.text("FILTER")]),
+          ..list.map(opts, fn(pair) {
+            let #(label, val) = pair
+            let active = cfg.sub_filter == val
+            html.button(
+              [
+                attribute.class(case active {
+                  True -> "hg-tab hg-tab--active"
+                  False -> "hg-tab"
+                }),
+                attribute.attribute("data-test-id", "subfilter-" <> val),
+                event.on_click(cfg.on_select_sub_filter(val)),
+              ],
+              [html.text(label)],
+            )
+          })
+        ],
+      )
+  }
+}
+
+fn apply_sub_filter(
+  pivot: PivotDimension,
+  sub_filter: String,
+  rows: List(StatBucket),
+  catalog: CatalogMetadata,
+) -> List(StatBucket) {
+  case sub_filter {
+    "" | "all" -> rows
+    want ->
+      list.filter(rows, fn(row) {
+        case pivot {
+          ByItem -> {
+            let cat =
+              set19_catalog.classify_item(row.entity_id, row.display_name)
+            set19_catalog.item_category_to_string(cat) == want
+          }
+          ByTrait -> {
+            let #(trait_id, bp) = case string.split(row.entity_id, ":") {
+              [id, t_str] ->
+                case int.parse(t_str) {
+                  Ok(t) -> #(id, t)
+                  Error(_) -> #(id, 1)
+                }
+              _ -> #(row.entity_id, 1)
+            }
+            let name = case
+              list.find(catalog.traits, fn(t) {
+                string.lowercase(t.api_name) == string.lowercase(trait_id)
+              })
+            {
+              Ok(t) -> t.name
+              Error(_) -> clean_entity_name(trait_id)
+            }
+            let tier = set19_catalog.trait_tier_for_count(name, bp)
+            set19_catalog.trait_tier_to_string(tier) == want
+          }
+          ByAugment -> {
+            let tier = case
+              list.find(catalog.augments, fn(a) {
+                string.lowercase(a.api_name) == string.lowercase(row.entity_id)
+              })
+            {
+              Ok(a) -> string.lowercase(a.tier)
+              Error(_) -> "silver"
+            }
+            tier == want
+          }
+          ByUnit -> {
+            let lower_id = string.lowercase(row.entity_id)
+            let cost = case
+              list.find(catalog.units, fn(u) {
+                string.lowercase(u.api_name) == lower_id
+              })
+            {
+              Ok(u) -> u.cost
+              Error(_) ->
+                case
+                  list.find(unit_intel.all_set19_units(), fn(u) {
+                    string.lowercase(u.unit_id) == lower_id
+                  })
+                {
+                  Ok(u) -> u.cost
+                  Error(_) -> 0
+                }
+            }
+            int.to_string(cost) == want
+          }
+          ByCarryTrio(_) -> True
+        }
+      })
   }
 }
 
@@ -816,29 +1328,78 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
     "" -> "hg-row--clickable"
     low -> "hg-row--clickable " <> low
   }
-  html.tr(
-    [
-      attribute.class(base_cls),
-      attribute.attribute("data-test-id", "row-" <> row.entity_id),
-      event.on_click(cfg.on_drill_down(row.entity_id)),
-    ],
-    [
-      html.td([], [
-        view_entity_cell(cfg.loaded_pivot, row, cfg.catalog, cfg.comps_response),
-      ]),
+  let dash_cell = html.td([attribute.class("num hg-muted")], [html.text("—")])
+  let metric_cells = case row.sample_size == 0 {
+    True -> [
+      dash_cell,
+      dash_cell,
+      dash_cell,
+      dash_cell,
+      dash_cell,
+      dash_cell,
+    ]
+    False -> [
       primitives.stat_cell(row.avg_place),
       html.td([], [primitives.delta_badge(row.delta)]),
       primitives.shrunk_stat_cell(
         row.avg_place,
         row.shrunk_place,
         row.sample_size,
+        row.ci95,
+        row.worst_case,
       ),
       primitives.pct_cell(row.top4_rate),
       primitives.pct_cell(row.win_rate),
       html.td([], [primitives.placement_bar(row.top4_rate, row.win_rate)]),
-      primitives.int_cell(row.sample_size),
+    ]
+  }
+  html.tr(
+    [
+      attribute.class(base_cls),
+      attribute.attribute("data-test-id", "row-" <> row.entity_id),
+      event.on_click(cfg.on_drill_down(row.entity_id)),
     ],
+    list.flatten([
+      [
+        html.td([], [
+          view_entity_cell(
+            cfg.loaded_pivot,
+            row,
+            cfg.catalog,
+            cfg.comps_response,
+          ),
+        ]),
+      ],
+      metric_cells,
+      [sample_cell(row.sample_size)],
+    ]),
   )
+}
+
+/// Sample-size cell with the crisp LOW badge for n < 50 (T-068 parity): the
+/// row stays at full contrast and the badge beside n carries the
+/// honest-sample signal instead of whole-row greyscale dimming.
+fn sample_cell(n: Int) -> Element(msg) {
+  let is_low = primitives.low_sample_row_class(n) != ""
+  html.td([attribute.class("num hg-sample-cell")], [
+    html.span([attribute.class("hg-sample-val")], [
+      html.span([attribute.class("num")], [html.text(int.to_string(n))]),
+      case is_low {
+        True ->
+          html.span(
+            [
+              attribute.class("num hg-low-n-badge"),
+              attribute.attribute(
+                "title",
+                "Low sample size (n < 50) — interpret with caution",
+              ),
+            ],
+            [html.text("LOW")],
+          )
+        False -> element.none()
+      },
+    ]),
+  ])
 }
 
 fn view_entity_cell(
@@ -870,13 +1431,22 @@ fn view_entity_cell(
     }
 
     ByItem -> {
+      let lower_id = string.lowercase(row.entity_id)
       let #(name, icon_url) = case
         list.find(catalog.items, fn(i) {
-          string.lowercase(i.api_name) == string.lowercase(row.entity_id)
+          string.lowercase(i.api_name) == lower_id
         })
       {
         Ok(i) -> #(i.name, i.icon)
-        Error(_) -> #(clean_entity_name(row.display_name), "")
+        Error(_) ->
+          case
+            list.find(set19_catalog.all_set19_items(), fn(i) {
+              string.lowercase(i.api_name) == lower_id
+            })
+          {
+            Ok(i) -> #(i.name, "")
+            Error(_) -> #(clean_entity_name(row.display_name), "")
+          }
       }
       html.div([attribute.class("hg-entity-cell")], [
         icons.item_icon(name, icon_url),
@@ -964,5 +1534,217 @@ fn find_unit_bis_items(
       Ok(u) -> list.map(u.bis_items, fn(i) { #(i.display_name, i.icon_path) })
       Error(_) -> []
     }
+  }
+}
+
+fn view_trends_strip(cfg: ViewConfig(msg)) -> Element(msg) {
+  let observed_rows =
+    list.filter(cfg.response.rows, fn(r) { r.sample_size > 0 })
+  case cfg.show_trends, observed_rows {
+    False, _ | _, [] -> element.none()
+    True, rows -> {
+      let gainers =
+        rows
+        |> list.sort(fn(a, b) { float.compare(a.delta, b.delta) })
+        |> list.take(3)
+      let fallers =
+        rows
+        |> list.sort(fn(a, b) { float.compare(b.delta, a.delta) })
+        |> list.take(3)
+      html.section(
+        [
+          attribute.class("hg-unit-intel-card"),
+          attribute.attribute("data-test-id", "explorer-trends-strip"),
+        ],
+        [
+          html.div([attribute.class("hg-hud-card-head")], [
+            html.span([attribute.class("num hg-section-label")], [
+              html.text(
+                "PATCH "
+                <> option.unwrap(cfg.selected_patch, cfg.active_patch)
+                <> " · "
+                <> cfg.region
+                <> " DELTA TRENDS",
+              ),
+            ]),
+            html.span([attribute.class("num hg-muted")], [
+              html.text("CLICK ANY ENTITY TO DRILL DOWN"),
+            ]),
+          ]),
+          html.div([attribute.class("hg-unit-intel-grid")], [
+            html.div([attribute.class("hg-intel-col")], [
+              html.span([attribute.class("num hg-section-label")], [
+                html.text("TOP GAINERS (BEST DELTA)"),
+              ]),
+              html.div(
+                [attribute.class("hg-bis-list")],
+                list.map(gainers, fn(r) { view_trend_row(r, cfg.on_drill_down) }),
+              ),
+            ]),
+            html.div([attribute.class("hg-intel-col")], [
+              html.span([attribute.class("num hg-section-label")], [
+                html.text("BIGGEST FALLERS (WORST DELTA)"),
+              ]),
+              html.div(
+                [attribute.class("hg-bis-list")],
+                list.map(fallers, fn(r) { view_trend_row(r, cfg.on_drill_down) }),
+              ),
+            ]),
+          ]),
+        ],
+      )
+    }
+  }
+}
+
+fn view_trend_row(
+  row: StatBucket,
+  on_drill: fn(String) -> msg,
+) -> Element(msg) {
+  html.button(
+    [
+      attribute.class("hg-played-row"),
+      event.on_click(on_drill(row.entity_id)),
+    ],
+    [
+      html.span([], [html.text(clean_entity_name(row.display_name))]),
+      html.span([attribute.class("hg-bis-metrics")], [
+        primitives.delta_badge(row.delta),
+        html.span([attribute.class("num hg-muted")], [
+          html.text("n=" <> int.to_string(row.sample_size)),
+        ]),
+      ]),
+    ],
+  )
+}
+
+fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
+  let code = encode_share_code(cfg.query, cfg.region)
+  html.div(
+    [
+      attribute.class("hg-bookmark-form"),
+      attribute.attribute("data-test-id", "explorer-share-panel"),
+    ],
+    [
+      html.span([attribute.class("num hg-section-label")], [
+        html.text("SHARE VIEW CODE"),
+      ]),
+      html.input([
+        attribute.class("hg-cmd-input hg-bookmark-input"),
+        attribute.attribute("data-test-id", "share-code-current"),
+        attribute.readonly(True),
+        attribute.value(code),
+      ]),
+      html.form(
+        [
+          attribute.class("hg-bookmark-controls"),
+          attribute.attribute("data-test-id", "share-code-form"),
+          event.on_submit(fn(_) { cfg.on_load_share_code }),
+        ],
+        [
+          html.input([
+            attribute.class("hg-cmd-input hg-bookmark-input"),
+            attribute.attribute("data-test-id", "share-code-input"),
+            attribute.placeholder("Paste HG1|... code"),
+            attribute.value(cfg.share_code_input),
+            event.on_input(cfg.on_share_code_input),
+          ]),
+          html.button(
+            [
+              attribute.type_("submit"),
+              attribute.class("hg-tab"),
+              attribute.attribute("data-test-id", "share-code-load-btn"),
+            ],
+            [html.text("LOAD")],
+          ),
+        ],
+      ),
+    ],
+  )
+}
+
+pub fn encode_share_code(q: ExplorerQuery, region: String) -> String {
+  let scope_s = domain.scope_to_string(q.scope)
+  let pivot_s = case q.pivot {
+    ByUnit -> "unit"
+    ByItem -> "item"
+    ByTrait -> "trait"
+    ByAugment -> "augment"
+    ByCarryTrio(_) -> "item"
+  }
+  let rank_s = case q.rank_floor {
+    AllRanks -> "all"
+    EmeraldPlus -> "emerald"
+    DiamondPlus -> "diamond"
+    MasterPlus -> "master"
+    domain.GrandmasterPlus -> "grandmaster"
+    domain.Challenger -> "challenger"
+  }
+  let dsl =
+    q.filters
+    |> list.map(query_parser.format_filter)
+    |> string.join(" ")
+  "HG1|"
+  <> scope_s
+  <> "|"
+  <> pivot_s
+  <> "|"
+  <> rank_s
+  <> "|"
+  <> int.to_string(q.min_sample)
+  <> "|"
+  <> region
+  <> "|"
+  <> dsl
+}
+
+pub fn decode_share_code(raw: String) -> Result(#(ExplorerQuery, String), Nil) {
+  case string.split(string.trim(raw), "|") {
+    ["HG1", scope_s, pivot_s, rank_s, min_s, region_s, ..dsl_parts] -> {
+      let scope = case string.lowercase(scope_s) {
+        "public_riot" -> PublicRiotApi
+        "group_synced" -> GroupSynced
+        _ -> LocalPersonal
+      }
+      let pivot = case string.lowercase(pivot_s) {
+        "unit" -> ByUnit
+        "item" -> ByItem
+        "trait" -> ByTrait
+        _ -> ByAugment
+      }
+      let rank_floor = case string.lowercase(rank_s) {
+        "emerald" -> EmeraldPlus
+        "diamond" -> DiamondPlus
+        "master" -> MasterPlus
+        "grandmaster" -> domain.GrandmasterPlus
+        "challenger" -> domain.Challenger
+        _ -> AllRanks
+      }
+      let min_sample = case int.parse(min_s) {
+        Ok(n) if n == 1 || n == 5 || n == 20 || n == 50 -> n
+        _ -> 1
+      }
+      let region = case string.uppercase(string.trim(region_s)) {
+        "NA1" | "EUW1" | "KR" | "OC1" -> string.uppercase(string.trim(region_s))
+        _ -> "ALL"
+      }
+      let filters = case string.trim(string.join(dsl_parts, "|")) {
+        "" -> []
+        dsl -> query_parser.parse_tokens(dsl)
+      }
+      Ok(#(
+        domain.ExplorerQuery(
+          patch: None,
+          rank_floor: rank_floor,
+          scope: scope,
+          filters: filters,
+          pivot: pivot,
+          min_sample: min_sample,
+          sort_by: SortByAvgPlace,
+        ),
+        region,
+      ))
+    }
+    _ -> Error(Nil)
   }
 }

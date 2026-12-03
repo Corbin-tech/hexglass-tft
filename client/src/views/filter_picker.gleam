@@ -10,6 +10,7 @@ import hexglass/domain.{
   type ExplorerFilter, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
   HasAugment, HasItem, HasTrait, HasUnit, IntBounds, Stage21,
 }
+import hexglass/set19_catalog
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -75,22 +76,35 @@ pub fn fallback_catalog() -> CatalogMetadata {
   ]
   let pool_units =
     list.map(collab_solver.set19_collab_pool(), fn(u) {
-      UnitOption(u.unit_id, u.name, u.cost, "", u.traits, None)
+      UnitOption(
+        u.unit_id,
+        u.name,
+        u.cost,
+        "",
+        u.traits,
+        set19_catalog.lookup_unlock_condition(u.unit_id),
+      )
+    })
+  let all_traits =
+    list.map(set19_catalog.all_set19_trait_names(), fn(t) {
+      let api_id =
+        "TFT19_"
+        <> {
+          t
+          |> string.replace(" ", "")
+          |> string.replace("/", "")
+          |> string.replace("&", "")
+        }
+      TraitOption(api_id, t, "", t == "Collab")
+    })
+  let all_items =
+    list.map(set19_catalog.all_set19_items(), fn(it) {
+      ItemOption(it.api_name, it.name, "")
     })
   CatalogMetadata(
     units: list.append(seven_costs, pool_units),
-    traits: [
-      TraitOption("TFT19_Collab", "Collab", "", True),
-      TraitOption("TFT19_KDA", "K/DA", "", False),
-      TraitOption("TFT19_Jazz", "Jazz", "", False),
-      TraitOption("TFT19_EDM", "EDM", "", False),
-    ],
-    items: [
-      ItemOption("TFT_Item_SpearOfShojin", "Spear of Shojin", ""),
-      ItemOption("TFT_Item_GuinsoosRageblade", "Guinsoo's Rageblade", ""),
-      ItemOption("TFT_Item_JeweledGauntlet", "Jeweled Gauntlet", ""),
-      ItemOption("TFT_Item_WarmogsArmor", "Warmog's Armor", ""),
-    ],
+    traits: all_traits,
+    items: all_items,
     augments: augment_logger.fallback_augments(),
   )
 }

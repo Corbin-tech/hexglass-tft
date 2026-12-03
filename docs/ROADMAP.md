@@ -1,642 +1,264 @@
-# Hexglass Execution Roadmap (v0.1 -> v1.0)
+# Hexglass Active Roadmap
 
-## Dependency Graph & Parallel Worktree Tracks
+> **How to use (AX)**: do not read this whole file. Take the next task ID from the `STATE.md` queue, then read only its block:
+> `grep -n "#### T-0NN" docs/ROADMAP.md` and read from that line to the next `####`.
+> Finished phases 0–15 are in `docs/history/ROADMAP_ARCHIVE.md` (read only for history).
+> Statuses: READY · BLOCKED (reason) · DONE (date). Mark DONE here and add ≤6 lines to `STATE.md`.
 
-After `T-001` and `T-002` land, **4 independent tracks** execute in parallel with zero file overlap:
+## Phase 16 — Sitewide Audit Remediation (`T-090`..`T-116`, Milestones `M1`..`M7`)
 
-```text
-                    [T-001] Harness & Makefile
-                               │
-              ┌────────────────┴────────────────┐
-              ▼                                 ▼
-      [T-002] shared/ AST                [T-009] desktop/
-      Math, DSL & Codecs                 Tauri v2 Shell + LCU
-              │                                 │
-   ┌──────────┼──────────┐                      │
-   ▼          ▼          ▼                      │
-[T-003]    [T-004]    [T-005]                   │
-SQLite +   CDragon    CSS Tokens +              │
-CTE SQL    Ingest     UI Primitives             │
-   │          │          │                      │
-   └────┬─────┘          │                      │
-        ├────────┐       │                      │
-        ▼        ▼       │                      │
-    [T-006]   [T-007]    │                      │
-    Wisp API  Augment    │                      │
-    + Seeds   Reconciler │                      │
-        │        │       │                      │
-        └────────┼───────┘                      │
-                 ▼                              │
-            [T-008] Lustre v5                   │
-            Explorer + Bookmarks                │
-                 │                              │
-                 └──────────────┬───────────────┘
-                                ▼
-                       [T-010] Compact HUD +
-                       1.5s Augment Logger
-                                │
-             ┌──────────────────┼──────────────────┐
-             ▼                  ▼                  ▼
-         [T-011]            [T-012]            [T-013]
-         Opt-in OCR         Group Sync +       CI & Release
-         (Pixels Only)      DuckDB Adapter     (.msi / .dmg)
-```
-
-## Phase 0 — Foundation & Mechanical Harness
-
-### T-001 · Monorepo Bootstrap, Makefile & Mechanical Enforcers
-- **Track**: Core | **Depends On**: None | **Unblocks**: T-002, T-009
-- **Owns Files**: `Makefile`, `scripts/check_invariants.sh`, `shared/AGENTS.md`, `server/AGENTS.md`, `client/AGENTS.md`, `desktop/AGENTS.md`
-- **Verification Gate**: `bash scripts/check_invariants.sh` exits 0 on clean tree and exits non-zero when a forbidden hex color or memory API string is injected in a dry test.
-
-### T-002 · Shared Domain AST, Stats Math, Query DSL & JSON Codecs
-- **Track**: Shared | **Depends On**: T-001 | **Unblocks**: T-003, T-004, T-005
-- **Owns Files**: `shared/gleam.toml`, `shared/src/hexglass/{domain,stats,query_parser,codec}.gleam`, `shared/test/hexglass_shared_test.gleam`
-- **Interface Contract**: Lossless JSON round-trip codecs for all types in `docs/ARCHITECTURE.md §3`, stats math (`placement_delta/2`, `bayesian_shrunk_place/4`, `rate_pct/2`, `offered_pick_rate/2`, `is_low_sample/1`), and DSL parser (`+unit`, `+unit:3`, `+unit:2+`, `!unit`, `item:x`, `item:x@unit`, `!item:x`, `trait:x:4`, `!trait:x`, `aug:2-1:x`, `!aug:x`).
-- **Non-Goals**: Zero I/O, zero SQL, zero Lustre/HTML imports. Must compile identically on `erlang` and `javascript`.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript)`
-
-## Phase 1 — Parallel Core Engines
-
-### T-003 · SQLite WAL Schema, Migrator & AST-to-CTE Explorer Compiler
-- **Track**: A (Backend DB) | **Depends On**: T-002 | **Unblocks**: T-006, T-007
-- **Owns Files**: `server/gleam.toml`, `server/src/db/{schema.sql,migrate.gleam,explorer_sql.gleam}`, `server/priv/fixtures/sample_matches.sql`, `server/test/explorer_sql_test.gleam`
-- **Interface Contract**: `migrate.up(conn)`, `explorer_sql.compile(ExplorerQuery)`, `explorer_sql.execute(conn, query) -> Result(ExplorerResponse, Error)`.
-- **Verification Gate**: `(cd server && gleam test)` against in-memory SQLite fixture covering inclusions, exclusions, `ByAugment`, and `ByCarryTrio`.
-
-### T-004 · CommunityDragon Static Set & Augment Catalog Sync
-- **Track**: B (Metadata) | **Depends On**: T-002 | **Unblocks**: T-006, T-007, T-011
-- **Owns Files**: `server/src/ingest/cdragon.gleam`, `server/test/cdragon_test.gleam`, `server/test/fixtures/cdragon_mini.json`
-- **Interface Contract**: ETag-cached pull of `https://raw.communitydragon.org/latest/cdragon/tft/en_us.json`, extracting active set units, traits, items, all augments, and ranked fuzzy alias lookup.
-- **Verification Gate**: `(cd server && gleam test)` with offline fixture parsing and fuzzy-alias assertions.
-
-### T-005 · Locked "Un-Slop" CSS Tokens & Typed Lustre v5 UI Primitives
-- **Track**: C (Frontend UI) | **Depends On**: T-002 | **Unblocks**: T-008
-- **Owns Files**: `client/gleam.toml`, `client/priv/static/{index.html,tokens.css,surface.css}`, `client/src/ui/primitives.gleam`, `client/test/primitives_test.gleam`
-- **Interface Contract**: Closed-type components `delta_badge`, `stat_cell`, `pct_cell`, `int_cell`, `filter_pill`, `pivot_tab`, `kbd_hint`, `low_sample_row_class`, `format_2dp`.
-- **Verification Gate**: `(cd client && gleam test)` + `bash scripts/check_invariants.sh`.
-
-## Phase 2 — End-to-End Explorer & Augment Placement Ledger
-
-### T-006 · Wisp/Mist HTTP API, Bookmarks CRUD & Local Fixture Seeder
-- **Track**: A (Backend API) | **Depends On**: T-003, T-004 | **Unblocks**: T-008
-- **Owns Files**: `server/src/hexglass_server.gleam`, `server/src/db/bookmarks_store.gleam`, `server/src/web/{router.gleam,handlers.gleam}`, `server/test/router_test.gleam`
-- **Interface Contract**: Loopback `127.0.0.1:4180` endpoints per `docs/ARCHITECTURE.md §3` + `--seed` dev flag.
-- **Verification Gate**: `(cd server && gleam test)` via `wisp/testing`.
-
-### T-007 · Augment Staging Store & Riot Match-v1 Post-Game Reconciler
-- **Track**: A (Telemetry) | **Depends On**: T-003, T-004 | **Unblocks**: T-010, T-012
-- **Owns Files**: `server/src/db/augment_store.gleam`, `server/src/ingest/riot_match.gleam`, `server/test/reconcile_test.gleam`
-- **Interface Contract**: Records picked + unpicked offers (`was_picked = 1/0`), fetches Riot Match-v1 post-game, idempotently joins staged sessions by `(puuid, match_end_window)`.
-- **Verification Gate**: `(cd server && gleam test)` with mocked Match-v1 payload verifying exact join and idempotency.
-
-### T-008 · Lustre v5 Explorer Workspace & Saved Bookmarks
-- **Track**: C (Frontend) | **Depends On**: T-005, T-006 | **Unblocks**: T-010, T-012, T-013
-- **Owns Files**: `client/src/hexglass_client.gleam`, `client/src/api/client.gleam`, `client/src/views/explorer.gleam`, `client/test/explorer_sim_test.gleam`
-- **Interface Contract**: DSL bar (`/` focus, `Enter` apply, `Backspace` pop), Scope switcher, Pivot tabs, sorting, low-sample dimming, row drill-down, Saved Bookmarks (`follow_live_patch`).
-- **Verification Gate**: `(cd client && gleam test)` using `lustre/dev/simulate`.
-
-## Phase 3 — Native Overlay, 1.5s Augment Logger & Policy-Safe HUD
-
-### T-009 · Tauri v2 Transparent Click-Through Overlay & LCU Watcher
-- **Track**: D (Desktop) | **Depends On**: T-001 | **Unblocks**: T-010, T-011, T-013
-- **Owns Files**: `desktop/src-tauri/{Cargo.toml,build.rs,tauri.conf.json}`, `desktop/src-tauri/capabilities/default.json`, `desktop/src-tauri/src/{main.rs,lib.rs,lcu_watcher.rs}`
-- **Interface Contract**: Frameless transparent always-on-top window, shortcuts (`Alt+T`, `Alt+X`, `Alt+A`), official LCU lockfile watcher firing `POST /api/reconcile` on `EndOfGame`.
-- **Verification Gate**: `cargo test --manifest-path desktop/src-tauri/Cargo.toml && bash scripts/check_invariants.sh`
-
-### T-010 · Compact Pinned HUD Mode & 1.5s Keyboard Augment Logger
-- **Track**: C (Frontend Overlay) | **Depends On**: T-008, T-009 | **Unblocks**: T-011, T-013
-- **Owns Files**: `client/src/views/{hud_strip.gleam,augment_logger.gleam}`, `client/test/augment_logger_sim_test.gleam`
-- **Interface Contract**: 340px static reference HUD strip + `Alt+A` fuzzy augment logger (`2-1 -> 3-2 -> 4-2`, `Enter` logs pick, optional `Tab` logs unpicked offers).
-- **Verification Gate**: `(cd client && gleam test)` simulating `2-1 -> 3-2 -> 4-2` sequence via `lustre/dev/simulate`.
-
-## Phase 4 — Hardening, Optional Screen-Region OCR & Releases
-
-### T-011 · Optional User-Triggered Screen-Region Augment OCR (Pure Pixels)
-- **Track**: D (Desktop) | **Depends On**: T-004, T-009, T-010
-- **Owns Files**: `desktop/src-tauri/src/augment_ocr.rs`
-- **Verification Gate**: Offline unit test running OCR matcher against static PNG crops.
-
-### T-012 · Opt-In Study-Group Sync & DuckDB High-Volume Adapter
-- **Track**: A+C (Scale) | **Depends On**: T-007, T-008
-- **Owns Files**: `server/src/sync/group_sync.gleam`, `server/src/db/duckdb_adapter.gleam`
-- **Verification Gate**: `(cd server && gleam test)` verifying NDJSON deduplication and SQLite/DuckDB parity.
-
-### T-013 · GitHub Actions CI & Signed Desktop Release Pipeline
-- **Track**: Release | **Depends On**: T-008, T-009, T-010
-- **Owns Files**: `.github/workflows/{ci.yml,release.yml}`
-- **Verification Gate**: `actionlint` passes cleanly on both workflows.
-
-## Phase 5 — Meta Tier List, Guided Explorer & Visual Iconography
+> Source: `docs/AUDIT_SITEWIDE_2026-12-02.md` (Pass 4). Each task names the audit finding IDs (`A-xx`) that it closes. Order of importance: correct → safe → holds under load → tested → fast → lean. **M1 and M2 block any public deploy** (the `HEXGLASS_TRUSTED_ORIGINS` flip from T-086).
+>
+> **Numbering note**: IDs are unique repo-wide. `T-084`..`T-086` were STATE-only work. The former duplicate Phase 14 identity block is now `T-130`..`T-138` (see Backlog).
 
 ```text
-          [T-014] CDragon Icon Assets
-          & Cost-Coded UI Primitives
-                      │
-        ┌─────────────┼─────────────┐
-        ▼             ▼             ▼
-    [T-015]       [T-017]           │
-    Comp Tiers    Guided Visual     │
-    & BiS Engine  Explorer Builder  │
-        │             │             │
-        ▼             │             │
-    [T-016]           │             │
-    Meta Comps UI     │             │
-    (S/A/B/C + BiS)   │             │
-        └──────┬──────┴─────────────┘
-               ▼
-          [T-018] Rich Explorer Rows,
-          Tooltips & Polish Pass
+M1 Data Honesty ──► M2 Ingest Correctness ──► M3 Augment Ledger E2E
+       │                                              │
+       └──► M6 Client Resilience           M4 Desktop Distribution ◄┘
+M5 Compliance & Guardrails (parallel, start now)
+M7 Perf, Lean & Docs (parallel; T-114 commit hygiene FIRST)
 ```
 
-### T-014 · Live CommunityDragon Icon Pipeline & Cost-Coded Icon Primitives
-- **Track**: B+C (Assets & UI) | **Depends On**: T-004, T-005 | **Unblocks**: T-015, T-016, T-017, T-018
-- **Owns Files**: `server/src/ingest/cdragon.gleam`, `server/src/db/seed.gleam`, `client/priv/static/{tokens.css,surface.css}`, `client/src/ui/icons.gleam`, `client/test/icons_test.gleam`
-- **Interface Contract**: Normalizes CommunityDragon `.tex`/`.dds` icon paths into live CDN `.png` URLs (with ETag cache + populated demo seed icons); adds typed Lustre icon primitives (`unit_portrait`, `item_icon`, `trait_badge`, `augment_badge`, `tier_badge`) using cost-tier hairline border tokens (`--cost-1`..`--cost-5`) and clean monogram fallbacks. Zero inline styles, zero gradients, max `4px` radius.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-015 · Comp Clustering, BiS Item Aggregation & S/A/B/C Tier List Engine
-- **Track**: Shared+A (Analytics) | **Depends On**: T-003, T-014 | **Unblocks**: T-016
-- **Owns Files**: `shared/src/hexglass/{domain,stats,codec}.gleam`, `server/src/db/comps_sql.gleam`, `server/src/web/{router,handlers}.gleam`, `server/test/comps_sql_test.gleam`
-- **Interface Contract**: Groups match boards into canonical comps by core carry/trait signature, assigns deterministic `S` / `A` / `B` / `C` tiers (Bayesian-shrunk placement + Top-4 rate + minimum sample floor), computes top-3 BiS items per carry with item placement deltas, and exposes `GET /api/comps` (filtering by patch, rank floor, and scope).
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd server && gleam test)`
-
-### T-016 · Tiered Meta Comps UI (`S / A / B / C` Cards, Unit Strips & BiS Items)
-- **Track**: C (Frontend) | **Depends On**: T-014, T-015 | **Unblocks**: T-018
-- **Owns Files**: `client/src/api/client.gleam`, `client/src/views/comps.gleam`, `client/src/hexglass_client.gleam`, `client/priv/static/surface.css`, `client/test/comps_sim_test.gleam`
-- **Interface Contract**: Adds top-level `COMPS` view displaying `S / A / B / C` tiered comp rows with cost-coded unit portraits, 3 stacked BiS item icons under each carry, active trait chips, tabular stats (`Avg`, `Top 4%`, `Win%`, `Play%`, `n`), expandable item/augment details, and a one-click "Open in Explorer" handoff.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-017 · Guided Visual Data Explorer & Autocomplete Filter Builder
-- **Track**: C (Frontend) | **Depends On**: T-008, T-014 | **Unblocks**: T-018
-- **Owns Files**: `client/src/views/{explorer,filter_picker}.gleam`, `client/src/hexglass_client.gleam`, `client/priv/static/surface.css`, `client/test/explorer_sim_test.gleam`
-- **Interface Contract**: Upgrades Explorer from DSL-only input to a guided visual builder alongside the keyboard DSL: icon-backed autocomplete picker (`Units`, `Items`, `Traits`, `Augments`) with one-click Include (`+`) / Exclude (`!`) and star/tier toggles, visible Patch / Rank Floor / Min Sample / Pivot selectors, and contextual drill-down shortcuts (e.g., Unit -> BiS Items -> Augments).
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-018 · Enriched Explorer Rows, Placement Distribution & UI Polish
-- **Track**: C (Frontend Polish) | **Depends On**: T-016, T-017
-- **Owns Files**: `client/src/views/{explorer,hud_strip}.gleam`, `client/src/ui/primitives.gleam`, `client/priv/static/{tokens.css,surface.css}`, `docs/DESIGN_SYSTEM.md`
-- **Interface Contract**: Renders unit/item/trait/augment icons directly inside Explorer table rows and Compact HUD, adds inline BiS mini-strips on Unit pivot rows, clean placement distribution bars (`1st`–`8th`) built from CSS token classes, and accessible tooltips showing item recipes and raw vs. shrunk placement math.
-- **Verification Gate**: `make check` + live visual review in browser/Tauri overlay.
-
-## Phase 6–11 — AX-Optimized Execution Order (`T-019`..`T-033`)
-
-> **Why this order gives the best AX & final result:** Establish the visual contract (`T-019`) and real Riot/CDragon API plumbing (`T-031`) *first* so every downstream view is built once against real data and final tokens with zero churn. Then ship Set 19's highest-value comp workflows (`T-022`, `T-023`, `T-026`), followed by discovery & player analytics (`T-020`, `T-027`, `T-028`), overlay integration (`T-024`, `T-025`), the Study Group moat (`T-029`, `T-030`), and finally full E2E QA & security hardening (`T-032`, `T-033`).
-
-```text
-  1. Foundation:      [T-021 DONE] -> [T-019 Brand/Tokens] -> [T-031 Live Riot/CDragon API]
-                                                                          │
-  2. Set 19 Comps:    [T-022 Comp Detail] -> [T-023 Off-Meta/Cond] -> [T-026 Collab Builder]
-                                                                          │
-  3. Discovery/Prof:  [T-020 Omnibox/Ladder/News] -> [T-027 Account/History] -> [T-028 Review/Graph]
-                                                                          │
-  4. Overlay Mastery: [T-024 In-Overlay Explorer] -> [T-025 Opt-In Augment Tier Popup]
-                                                                          │
-  5. Study Group:     [T-029 Study Group Hub] -> [T-030 Match Review & Signed Sync]
-                                                                          │
-  6. Launch Gate:     [T-032 E2E Overlay QA Matrix] -> [T-033 Bug Hunt & Security Audit]
-```
-
-## Phase 6 — Brand Identity, DPM.LOL-Inspired UI/UX & Set 19 Readiness
-
-### T-019 · Hexglass Brand Identity & Visual Language Spec
-- **Track**: Design | **Depends On**: T-018 | **Unblocks**: T-020, T-022, T-024
-- **Owns Files**: `docs/BRAND_IDENTITY.md`, `docs/DESIGN_SYSTEM.md`, `client/priv/static/tokens.css`
-- **Interface Contract**: Defines Hexglass brand voice, logo/wordmark lockup, surface elevation rules, high-contrast `S+ / S / A / B / C` tier badge system, DPM.LOL-inspired crisp cropped champion portrait framing (cost hairline + subtle inner bevel + 7-cost Prismatic Tour treatment), and `Ctrl+K` global omnibox search pattern — preserving the zero-slop contract (no gradients, no Overwolf bloat, tabular numerals).
-- **Verification Gate**: `bash scripts/check_invariants.sh` + design spec sign-off.
-
-### T-020 · UI/UX Research Pass, DPM.LOL-Style Leaderboard & TFT News/Patch Feed
-- **Track**: C (Frontend) + A (API) | **Depends On**: T-019 | **Unblocks**: T-022, T-023, T-027
-- **Owns Files**: `client/src/views/{leaderboard,news_feed,omnibox}.gleam`, `server/src/web/{router,handlers}.gleam`, `server/src/ingest/news_feed.gleam`, `client/priv/static/surface.css`
-- **Interface Contract**:
-  - **Tier List & Comp Layout Refresh**: Adapts DPM.LOL's ultra-scannable row hierarchy (crisp portrait tiles, trend deltas, sample badges, quick Off-Meta toggle) and `Ctrl+K` global search across comps, units, items, augments, and players.
-  - **Stylish Regional Leaderboard**: Challenger/GM ladder table by region (`NA`, `EUW`, `KR`, etc.) with rank badge, LP, win/top-4%, and top-3 most-played unit portrait strips per player.
-  - **TFT News & Patch Notes Feed**: Compact DPM.LOL-style Recent News strip pulling official TFT patch notes, Set 19 hotfixes/B-patches, and tournament recaps.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-021 · Set 19: Prismatic Tour Live Catalog, 7-Cost & Unlockables Support
-- **Track**: B (Metadata) | **Depends On**: T-014 | **Unblocks**: T-022, T-026, T-031
-- **Owns Files**: `server/src/ingest/cdragon.gleam`, `shared/src/hexglass/domain.gleam`, `client/src/ui/icons.gleam`, `client/priv/static/tokens.css`
-- **Interface Contract**: Adds Set 19 (*Prismatic Tour*, live Dec 2, 2026) support: 7-cost unit cost-frame token (`--cost-7` for Baron Nashor, Rakan, Smeech, Sona), 32 unlockable champion metadata & unlock condition strings, and dynamic `Collab` trait metadata.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd server && gleam test) && (cd client && gleam test)`
-
-## Phase 7 — Deep Comp Guides & Off-Meta / Conditional Comps
-
-### T-022 · Interactive Comp Detail View (Starting Board, Item Priority, Archetype & Tips)
-- **Track**: Shared + A + C | **Depends On**: T-016, T-020, T-021 | **Unblocks**: T-023, T-024
-- **Owns Files**: `shared/src/hexglass/{domain,codec}.gleam`, `server/src/db/comp_guides.gleam`, `client/src/views/comp_detail.gleam`, `client/test/comp_detail_sim_test.gleam`
-- **Interface Contract**: Clicking any comp opens a full guide panel/page containing:
-  - **Comp Archetype Badge**: `Lvl 5/6 Slow Roll`, `Lvl 7 Reroll`, `Fast 8`, `Fast 9`, `Vertical`, or `Flex` with level/gold tempo markers (`3-2`, `4-1`, `4-2`, `5-1`).
-  - **Starting Board & Early/Mid Transitions**: Recommended Stage 2 opener units, item holder, and Stage 3–4 pivot board.
-  - **Item Priority Chain**: Ordered component priority strip (`Bow > Sword > Rod ...`) plus carry/tank BiS and flexible slam alternatives.
-  - **How-to-Play Tips & Unlock Callouts**: Concise stage-by-stage bullet tips, positioning notes, and Set 19 champion unlock conditions (e.g., Smeech 9-trait unlock, Sona Collab inspirations).
-- **Verification Gate**: `(cd client && gleam test) && (cd server && gleam test) && bash scripts/check_invariants.sh`
-
-### T-023 · Off-Meta & Conditional Comps Hub (Artifact, Spat, Hero & Trait Augments)
-- **Track**: A + C | **Depends On**: T-015, T-022 | **Unblocks**: T-024
-- **Owns Files**: `server/src/db/conditional_comps_sql.gleam`, `client/src/views/conditional_comps.gleam`, `client/test/conditional_comps_sim_test.gleam`
-- **Interface Contract**: Dedicated **CONDITIONAL / OFF-META** page (plus quick toggle on Comps) surfacing high-delta, lower-playrate comps segmented by trigger condition:
-  - **Artifact-Dependent** (e.g., high-delta Ornn/Artifact carry lines)
-  - **Emblem / Spat-Dependent** (vertical trait caps & +1 Emblem spikes)
-  - **Hero Augment-Dependent** (champion-specific carry augments)
-  - **Trait Augment-Dependent** (trait-transforming augments)
-  - Displays explicit trigger badge, placement delta vs. baseline, and honest sample-size dimming (`n < 50`).
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-## Phase 8 — Next-Gen Overlay, In-Overlay Explorer & Set 19 Collab Builder
-
-### T-024 · In-Overlay Data Explorer & Zero-Friction Overlay UX
-- **Track**: C + D | **Depends On**: T-017, T-020, T-022 | **Unblocks**: T-025, T-026, T-032
-- **Owns Files**: `client/src/views/hud_strip.gleam`, `client/src/hexglass_client.gleam`, `desktop/src-tauri/src/lib.rs`, `client/priv/static/surface.css`
-- **Interface Contract**: Makes the guided Data Explorer and Comp Detail cards natively accessible inside the Tauri overlay via a collapsible drawer (`Alt+E`) without alt-tabbing, with `Ctrl+K` instant jump, resizable opacity/compact presets, and clear click-through lock indicators (`Alt+X`).
-- **Verification Gate**: `(cd client && gleam test) && cargo test --manifest-path desktop/src-tauri/Cargo.toml && bash scripts/check_invariants.sh`
-
-### T-025 · Opt-In Augment Tier & Personal-Stats Popup (Policy-Safe Pixel OCR)
-- **Track**: C + D | **Depends On**: T-011, T-024 | **Unblocks**: T-032
-- **Owns Files**: `desktop/src-tauri/src/augment_ocr.rs`, `desktop/src-tauri/src/lib.rs`, `client/src/views/augment_popup.gleam`, `client/test/augment_popup_sim_test.gleam`
-- **Interface Contract**: When the user opts in and triggers `Alt+Shift+A` on an augment selection screen, pure-pixel screen-region OCR identifies the 3 visible augment titles and displays a compact non-blocking popup showing curated editorial tier badges (`S/A/B/C`) alongside the user's own local + study-group historical placement and pick-when-offered stats. Zero process-memory reads, zero hidden-info exposure, and zero Riot-API augment stat scraping (100% compliant with Riot's Oct 2026 memory block & TFT third-party policy).
-- **Verification Gate**: `cargo test --manifest-path desktop/src-tauri/Cargo.toml && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-026 · Set 19 Collab Champion Detector & Custom Comp Builder
-- **Track**: Shared + A + C + D | **Depends On**: T-021, T-024 | **Unblocks**: T-032
-- **Owns Files**: `shared/src/hexglass/collab_solver.gleam`, `desktop/src-tauri/src/collab_ocr.rs`, `client/src/views/collab_builder.gleam`, `shared/test/collab_solver_test.gleam`
-- **Interface Contract**: Supports Set 19's per-game randomized **Collab** trait:
-  - Captures the current lobby's Collab champion set via opt-in screen-region OCR or a 1-second manual chip selector on Stage 1/2.
-  - Pure deterministic synergy solver (`collab_solver.gleam`) generates 2–3 custom comp templates maximizing overlapping traits, frontline/backline balance, carry BiS items, and a **7-cost Sona** unlock path (20 Collab inspirations at Level 10).
-  - Surfaces matching Explorer queries and lets the user pin the custom comp to their Compact HUD.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd client && gleam test) && cargo test --manifest-path desktop/src-tauri/Cargo.toml`
-
-## Phase 9 — Tactics.tools-Style Player Profile & Performance Review
-
-### T-027 · Riot Account Connection & Rich Match History Ledger
-- **Track**: Shared + A + C | **Depends On**: T-020, T-031 | **Unblocks**: T-028
-- **Owns Files**: `server/src/ingest/riot_account.gleam`, `server/src/db/player_profile_sql.gleam`, `client/src/views/player_profile.gleam`, `server/test/player_profile_test.gleam`
-- **Interface Contract**: Connects any Riot ID (`GameName#TAG` + region) via official Riot Account-v1 + TFT-League-v1 + TFT-Match-v1 APIs; renders Tactics.tools-style match history cards with placement, duration, stage eliminated, full board unit portraits + star levels + items, active traits, and locally captured augments.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test)`
-
-### T-028 · Player Review Scorecard, LP Climb Graph & Most-Played Analytics
-- **Track**: Shared + A + C | **Depends On**: T-027 | **Unblocks**: T-029
-- **Owns Files**: `shared/src/hexglass/player_review.gleam`, `client/src/views/player_review.gleam`, `client/src/ui/charts.gleam`, `shared/test/player_review_test.gleam`
-- **Interface Contract**: Computes and visualizes Tactics.tools-style personal analytics:
-  - **LP & Rank Climb Graph**: Pure SVG/CSS-token line chart tracking LP & rank progression across recent games/patches.
-  - **Player Review Scorecard**: Multi-axis letter grades (`S+`..`D`) for **Economy**, **Itemization**, **Flexibility**, **Execution**, and **Consistency** derived from real match telemetry (board value, item completion, comp diversity, placement variance).
-  - **Most-Played Breakdown**: Top units, traits, items, and comps with Avg Place, Top-4%, Win%, and personal delta vs. ladder baseline.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-## Phase 10 — Differentiated Study Group Collaboration
-
-### T-029 · Study Group Hub — Shared Playbooks, Meta Snapshots & Group Ladder
-- **Track**: A + C | **Depends On**: T-012, T-028 | **Unblocks**: T-030
-- **Owns Files**: `server/src/sync/group_hub.gleam`, `client/src/views/study_group.gleam`, `server/test/group_hub_test.gleam`
-- **Interface Contract**: Turns Hexglass's study-group sync into a standout competitive feature missing from MetaTFT/Tactics.tools:
-  - **Shared Comp Playbooks**: Pin patch-scoped group tier lists, custom comp notes, and "lines our group is climbing with" snapshots.
-  - **Combined Group Augment Ledger**: Aggregates opt-in member augment logs (with anonymized PUUIDs) so a 4–10 player study group builds a real high-elo augment dataset together.
-  - **Group Climb Feed**: Side-by-side LP deltas, recent Top-4 streaks, and comp diversity across group members.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-030 · Collaborative Match Review & Signed Sync Workflow
-- **Track**: A + C | **Depends On**: T-029 | **Unblocks**: T-032
-- **Owns Files**: `server/src/sync/group_sync.gleam`, `client/src/views/match_review.gleam`, `server/test/phase4_sync_test.gleam`
-- **Interface Contract**: Lets study-group members export/import annotated matches (stage notes like "2-1 missed econ", "4-2 wrong slam"), compare boards side-by-side against group averages, and verify HMAC/Ed25519 signatures on imported NDJSON bundles.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test)`
-
-## Phase 11 — Live API Integration, End-to-End Testing, Bug Hunt & Security Audit
-
-### T-031 · Live Riot API & CommunityDragon Integration Verification
-- **Track**: A + B (Infra) | **Depends On**: T-004, T-007, T-021 | **Unblocks**: T-027, T-032
-- **Owns Files**: `server/src/ingest/{riot_http.gleam,cdragon_http.gleam}`, `server/test/api_integration_test.gleam`, `docs/API_SETUP.md`
-- **Interface Contract**: Connects real HTTP clients for Riot Account-v1 / TFT-League-v1 / TFT-Match-v1 (with `RIOT_API_KEY` env loading, regional routing `americas`/`europe`/`asia`, `429 Retry-After` token-bucket rate limiter) and live CommunityDragon Set 19 JSON + icon ETag caching, with clean offline fallback when no key or network is present.
-- **Verification Gate**: `(cd server && gleam test)` + live smoke test script against `/api/health`, `/api/metadata`, `/api/comps`, and `/api/explorer`.
-
-### T-032 · End-to-End Overlay & Feature QA Matrix
-- **Track**: D + QA | **Depends On**: T-024, T-025, T-026, T-030, T-031 | **Unblocks**: T-033
-- **Owns Files**: `docs/QA_MATRIX.md`, `scripts/smoke_test.sh`, `desktop/src-tauri/tests/e2e_overlay_test.rs`
-- **Interface Contract**: Automated API smoke script + structured macOS/Windows manual QA checklist verifying: Tauri transparent window rendering over borderless-windowed TFT, global hotkeys (`Alt+T`, `Alt+X`, `Alt+A`, `Alt+Shift+A`, `Alt+E`), click-through handoff, LCU `EndOfGame` auto-reconcile, Augment OCR & Collab Builder accuracy on Set 19 screenshots, and zero FPS drop.
-- **Verification Gate**: `make check && bash scripts/smoke_test.sh && cargo test --manifest-path desktop/src-tauri/Cargo.toml`
-
-### T-033 · Comprehensive Bug Hunt & Security Hardening Audit
-- **Track**: Security + Core | **Depends On**: T-032
-- **Owns Files**: `docs/SECURITY_AUDIT.md`, `scripts/check_invariants.sh`, `desktop/src-tauri/capabilities/default.json`
-- **Interface Contract**: Systematic bug hunt & security review covering:
-  - **SQL & Input Safety**: Verify 100% parameterized `sqlight` queries across `explorer_sql`, `comps_sql`, `conditional_comps_sql`, and `player_profile_sql`; fuzz DSL parser & JSON decoders.
-  - **XSS & Frontend Safety**: Audit Lustre views for zero `unsafe_raw_html` on untrusted strings and strict URL scheme allowlists on icons/links.
-  - **API Key & Localhost Hardening**: Verify `RIOT_API_KEY` is never logged, serialized to client, or committed; lock Wisp server strictly to `127.0.0.1` with explicit origin checks and payload size caps.
-  - **Study-Group Sync Integrity**: Enforce signature verification, PUUID anonymization, and strict NDJSON schema bounds on import.
-  - **Tauri & Riot TOS Audit**: Least-privilege Tauri capabilities, zero forbidden memory/hook APIs, opt-in-only OCR default-off regression check.
-- **Verification Gate**: `make check && cargo test --manifest-path desktop/src-tauri/Cargo.toml` + zero high/medium findings open in `docs/SECURITY_AUDIT.md`.
-
-### T-034 · macOS Native Overlay, Keybinding & Notarization Support
-- **Track**: D (macOS Desktop) | **Depends On**: T-024, T-032
-- **Owns Files**: `desktop/src-tauri/{src/lib.rs,tauri.conf.json,Info.plist}`, `.github/workflows/release.yml`, `docs/MACOS_SUPPORT.md`
-- **Interface Contract**: Full first-class macOS experience for Apple Silicon & Intel Macs:
-  - Native `Cmd+K` / `Option` (`Alt`) shortcut ergonomics and non-activating transparent `NSPanel` overlay behavior over borderless-windowed TFT on macOS Spaces.
-  - Clear onboarding check for macOS Accessibility (global hotkeys) and Screen Recording (opt-in pixel OCR only) permissions without ever reading process memory.
-  - Signed and notarized `.dmg` universal/arm64 release artifacts in `.github/workflows/release.yml`.
-- **Verification Gate**: `cargo test --manifest-path desktop/src-tauri/Cargo.toml` + macOS overlay smoke verification in `docs/MACOS_SUPPORT.md`.
-
-## Phase 12 — Custom Brand Identity, Mascot, Iconography & Visual Polish (`T-035`..`T-044`)
-
-> Guided by **Competence + Sophistication** brand personality principles (`docs/BRAND_RESEARCH.md`) with **Lumen the Prism Owl** as mascot and **Obsidian & Champagne Brass** as primary theme (plus a 3-theme toggle for Nocturne Violet & Graphite Verdigris).
-
-### T-035 · Brand Mascot (Lumen the Prism Owl), Wordmark & Character Sheet
-- **Track**: Design + C | **Depends On**: T-019
-- **Owns Files**: `docs/BRAND_RESEARCH.md`, `client/src/ui/mascot.gleam`, `client/priv/static/surface.css`
-- **Interface Contract**: Ships **Lumen the Prism Owl** as a pure-SVG geometric character (`Observant`, `Crowned`, `Sleeping`, `Focused` poses) plus a `22×22` topbar wordmark mark integrated across the top bar, Omnibox, and Compact HUD.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-036 · Custom Geometric Icon Set & Stylized Tier/Rank Crests
-- **Track**: Design + C | **Depends On**: T-035
-- **Owns Files**: `client/src/ui/{icons.gleam,glyphs.gleam}`, `client/priv/static/surface.css`, `client/test/icons_test.gleam`
-- **Interface Contract**: Builds a cohesive `24×24` `1.5px`-stroke hex-chamfered SVG icon library for all 7 navigation tabs, HUD controls, Lock/OCR badges, Study Group seals, and expanded `S+ / S / A / B / C` faceted shield crests.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-037 · 3-Theme Color Switcher, Typography & Surface Elevation Pass
-- **Track**: Design + C | **Depends On**: T-035
-- **Owns Files**: `client/priv/static/{tokens.css,surface.css}`, `client/src/hexglass_client.gleam`, `docs/DESIGN_SYSTEM.md`
-- **Interface Contract**: Sets **Obsidian & Champagne Brass** as the default primary palette and adds a 1-click top-bar theme switcher cycling between all 3 Competence + Sophistication palettes (`Obsidian Brass`, `Nocturne Violet`, `Graphite Verdigris`) via CSS custom properties, enforcing WCAG AAA numeral contrast.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-038 · Rectangular Splash Portrait System & Branded Empty/Loading States
-- **Track**: C + B | **Depends On**: T-035, T-036, T-037
-- **Owns Files**: `client/src/ui/icons.gleam`, `server/src/ingest/cdragon.gleam`, `client/src/views/*.gleam`
-- **Interface Contract**: Polishes rectangular splash-cropped champion cards (DDragon/CDragon centered splash art + TFT-original art mapping + crisp cost hairlines), adds branded mascot-anchored empty/loading states, and adds a DPM.LOL-inspired compact discovery header with `⌘K` omnibox spotlight.
-- **Verification Gate**: `make check` + visual review in browser and macOS Tauri overlay.
-
-### T-039 · Podium Leaderboard UI (Top-3 Hero Cards & Elevated Ranked Rows)
-- **Track**: C (Frontend) | **Depends On**: T-036, T-038
-- **Owns Files**: `client/src/views/leaderboard.gleam`, `client/priv/static/surface.css`, `client/test/t020_discovery_sim_test.gleam`
-- **Interface Contract**: Redesigns the `LADDER` view to match the DPM.LOL leaderboard layout adapted for TFT:
-  - **Top-3 Podium Hero Cards (`#1 / #2 / #3`)**: 3-column spotlight strip with gold/silver/bronze rank numerals, region pill, player `GameName#TAG`, top-right rectangular signature-carry splash card + play-rate%, centered Challenger crest + large tabular LP callout, and bottom strip showing core items + `Avg Place / Top 4% / Games`.
-  - **Elevated `#4+` Row Cards**: Distinct card rows with rank, region pill, clickable player name (jumping straight into `PROFILE`), LP + rank crest, signature carry splash + play rate + core items, and right-aligned tabular `Games / Avg / Top 4%`.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-040 · Leaderboard Champion/Comp Filter, One-Trick Score & Queue Controls
-- **Track**: Shared + A + C | **Depends On**: T-039
-- **Owns Files**: `shared/src/hexglass/{domain,codec}.gleam`, `server/src/db/leaderboard_sql.gleam`, `client/src/views/leaderboard.gleam`, `client/src/hexglass_client.gleam`
-- **Interface Contract**: Adds the DPM.LOL-inspired leaderboard filter toolbar: live `Search champion/comp...` filter (e.g., find top Ahri or Ezreal players), `Rank | One-Trick Score` sort toggle, `Ranked | Double Up` queue toggle, and region selector backed by enriched `LeaderboardEntry` stats (`signature_play_rate`, `core_items`, `otp_score`).
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-041 · TFT Set 19 In-Game Shop Portraits & Face-Zoom Framing
-- **Track**: B + C | **Depends On**: T-038
-- **Owns Files**: `server/src/ingest/cdragon.gleam`, `client/src/ui/icons.gleam`, `client/priv/static/surface.css`, `client/test/icons_test.gleam`
-- **Interface Contract**: Replaces generic base League splashes with authentic **Set 19 TFT in-game shop card art** from CommunityDragon (`tileIcon` / `icon` paths for all 94 Set 19 units, including TFT-original champions like `Smeech`, `Kobuko`, `Alune`, `Baron Nashor`, `Locke`, `Yunara`, `Tibbers`) and tunes face-centered zoom/crop framing across `48×30`, `32×20`, and podium portrait cards.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-042 · Cross-App Visual Unification (Profile, Study, Explorer, Off-Meta & HUD)
-- **Track**: C (Frontend) | **Depends On**: T-036, T-037, T-041
-- **Owns Files**: `client/src/ui/icons.gleam`, `client/src/views/{player_profile,augment_popup,conditional_comps,study_group_hub,hud_strip}.gleam`, `client/priv/static/surface.css`
-- **Interface Contract**: Unifies all remaining views under the new Hexglass visual system: replaces legacy square `grade_badge` boxes in **PROFILE** (KPI header + 5-Axis Player Review), **AUGMENT POPUP**, **OFF-META**, **STUDY**, and **HUD** with the custom faceted SVG shield crests, aligns card/pill elevation and spacing, and fixes the `PROFILE` match-history flex-shrink collapse so match cards render full-height cleanly.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh` + full visual pass across all 7 tabs & Compact HUD.
-
-### T-043 · Paired 3-Item Synergy BiS Engine & Live Item Artwork
-- **Track**: Shared + A + C | **Depends On**: T-041
-- **Owns Files**: `server/src/db/comps_sql.gleam`, `client/src/ui/icons.gleam`, `server/test/comps_sql_test.gleam`, `client/test/icons_test.gleam`
-- **Interface Contract**: Ranks carry BiS by **3-item paired trio delta** (capturing item synergies like `Infinity Edge + Guardbreaker + Last Whisper` or `Jeweled Gauntlet + Guardbreaker + Shojin`) instead of taking 3 independent single-item deltas, and replaces 2-letter item monograms with live TFT item icon artwork across Comps, Collab, Profile, Explorer, and HUD.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-### T-044 · Smart Collab Subset Solver (Best 3-of-5 / All-5) & Level 10 Producer Sona Board
-- **Track**: Shared + C | **Depends On**: T-026
-- **Owns Files**: `shared/src/hexglass/collab_solver.gleam`, `client/src/views/collab_builder.gleam`, `shared/test/hexglass_shared_test.gleam`
-- **Interface Contract**: Evaluates all `C(n,3)` 3-unit Collab subsets plus the full 5-unit Collab board to select the highest-synergy 3-Collab or 5-Collab comp, builds a complete **10-unit Level 10 Sona Capstone board**, and explicitly optimizes **Sona's Producer featured trait** to complete the highest-impact band breakpoint (e.g., `5/7 K/DA`, `5/7 Heartsteel`, `5/7 Pentakill`, `5/7 Ionic Spark`, `4/6 Classical`).
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd client && gleam test) && bash scripts/check_invariants.sh`
-
-## Phase 13 — Audit-Driven Landing, Patch Integrity & Post-Game Coaching (`T-059`..`T-066`)
-
-> Driven by the 2026-12-02 full audit (`docs/AUDIT_2026-12-02.md`) and the three research reports under `docs/research/` (competitor landscape, brand expansion, Riot-compliant Game Review specs). All coaching features are strictly **post-game** (Riot-approved use case: "training tools that allow players to view their own match histories and aggregate stats"); augment insights come only from the player's own logged picks (Riot removed augments from the API in Set 13).
-
-### T-059 · HOME Landing Hero, Grouped Nav, Footer & Riot Boilerplate
-- **Track**: C (Frontend) | **Depends On**: T-058 | **Status**: DONE
-- **Owns Files**: `client/src/views/{home,footer}.gleam`, `client/src/hexglass_client.gleam`, `client/src/ui/glyphs.gleam`, `client/priv/static/surface.css`, `client/test/home_sim_test.gleam`
-- **Interface Contract**: New `HomeView` landing (kicker, two-tone HEX|GLASS wordmark + Lumen, tagline, CTA trio, trust line, live KPI strip, TOP COMPS + TOP TRENDS cards); grouped nav (HOME ▏ COMPS · OFF-META · COLLAB ▏ LADDER · PROFILE · STUDY ▏ NEWS · EXPLORER) with hairline dividers, live PATCH badge, and `data-test-id` on every tab; app-wide footer with link columns + verbatim Riot legal boilerplate, hidden in HUD mode.
-- **Verification Gate**: `(cd client && gleam test)` (36 tests) + `bash scripts/check_invariants.sh` + live browser walkthrough.
-
-### T-060 · Patch Selector, Shrunk-Order Integrity & Loopback Origin Guard
-- **Track**: A + Shared + Sec | **Depends On**: T-059 | **Status**: DONE
-- **Owns Files**: `server/src/db/explorer_sql.gleam`, `server/src/web/router.gleam`, `client/src/api/client.gleam`, `client/src/views/{explorer,comps}.gleam`, `client/src/hexglass_client.gleam`, `server/test/{router,explorer_sql}_test.gleam`
-- **Interface Contract**:
-  - **Patch chips (`LIVE 19.1 | ALL`)** in Explorer + Comps filter bars; `SelectPatch` keeps Explorer + Comps in lockstep (`ExplorerQuery.patch`, `?patch=` on `/api/comps`); `active_patch` flows `/api/status` → topbar badge + hero + footer.
-  - **Honest ordering:** Explorer `ORDER BY` now uses the Empirical-Bayes shrunk estimate (prior = filtered baseline, weight 10) instead of raw `avg_place`/`delta`, so low-sample flukes cannot top the table. Regression: `explorer_sort_is_not_skewed_by_low_sample_outliers_test`.
-  - **Security fix F-1:** loopback origin guard (Host allowlist + Origin allowlist) blocks DNS-rebinding reads and browser CSRF writes against `127.0.0.1:4180` while leaving the LCU watcher and curl smoke tests unaffected. 4 router tests + live 403/200 verification.
-- **Verification Gate**: `make check` (server 22, client 36) + `bash scripts/smoke_test.sh` (12/12).
-
-### T-061 · Game Review Shell & Econ Discipline Debrief (P0)
-- **Track**: Shared + A + C | **Depends On**: T-060 | **Status**: READY
-- **Owns Files**: `shared/src/hexglass/game_review.gleam`, `server/src/db/player_profile_sql.gleam` (full lobby boards in match payload), `client/src/views/game_review.gleam`, `shared/test/game_review_test.gleam`
-- **Interface Contract**: Clicking a match in PROFILE opens the Game Review page: header (placement, LP delta via league-v1 diff, duration, exit round decoded from `last_round`, level, gold left, damage, eliminations), your final board with items & trait breakpoints, lobby scoreboard with all 8 final boards, and **econ verdict chips** ("held too long": gold_left ≥ 30 at exit below expected level; "rolled too early": gold_left < 10 from stage 4 with placement ≥ 5; lobby gold/level/exit-round comparison). All from match-v5-style payloads already ingested locally; computed strictly post-game. See `docs/research/GAME_REVIEW_SPECS.md` P0-1/P0-2.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`.
-
-### T-062 · Contested/Pivot, Board-Strength & Max-Cap Review, Item Audit (P1)
-- **Track**: Shared + A + C | **Depends On**: T-061 | **Status**: READY
-- **Owns Files**: `shared/src/hexglass/game_review.gleam` (extended), `client/src/views/game_review.gleam` (extended), `shared/test/game_review_test.gleam`
-- **Interface Contract**: (1) **Contested & pivot**: lobby comp clustering by carry-set overlap + pool-size context (10×4-cost/9×5-cost), "Contested ⚠" badge, 2–3 pivot option cards scored by item fit and zero contest — always multiple options, never a command. (2) **Board strength & max-cap**: board value vs lobby average, level 9/10 attainment vs stage, 2★ 5-cost chase roll-cost math (L9 15%/slot vs L10 25%), trait breakpoint audit with drop/add suggestions. (3) **Item audit**: equipped vs static BiS per carry, flexible-vs-committed classification, un-transferred holder items flagged (items on ≤2-cost units at exit). See specs P1-3/4/5.
-- **Verification Gate**: same as T-061 + review of every insight card for the "multiple choices" Riot policy requirement.
-
-### T-063 · Marketing Polish Below the Fold (Pricing, Comparison, Reviews, Compliance Page)
-- **Track**: C + Content | **Depends On**: T-059 | **Status**: READY
-- **Owns Files**: `client/src/views/home.gleam` (extended), `client/priv/static/surface.css`, `docs/COMPLIANCE.md`
-- **Interface Contract**: HOME below-fold sections (flat, zero-gradient): stat strip, feature grid as hairline-divided cells, "we play the live set ourselves" proof module, verified-reviews module, comparison matrix vs overlay tools (data source / memory reads / Overwolf / platforms / price), set countdown, closing CTA; plus a `/study-hall`-style compliance page quoting the Riot developer policy verbatim (tftsense pattern) and linking the footer boilerplate.
-- **Verification Gate**: `(cd client && gleam test)` + `bash scripts/check_invariants.sh` + legal copy review.
-
-### T-064 · Best Comps to Force (Per-Patch Force Lists with Conditions)
-- **Track**: Shared + A + C | **Depends On**: T-060 | **Status**: READY
-- **Owns Files**: `server/src/db/comps_sql.gleam` (force-condition tags), `shared/src/hexglass/domain.gleam` (+`force_conditions` on `MetaComp` with codec round-trip tests), `client/src/views/comps.gleam`
-- **Interface Contract**: Per-patch "force list" mode on COMPS: top comps by shrunk placement with **force-condition chips** ("uncontested", "items fit", "needs 4-cost hit", "HP-gated"), derived from play-rate/contest data; always presented as a menu of options with conditions (Riot decision-diversity policy), never "always force X".
-- **Verification Gate**: `make check` + shared round-trip tests for the new codec fields.
-
-### T-065 · Explorer UX Pass 2 (Region Selector, Per-Patch Trends, Shareable Views)
-- **Track**: A + C | **Depends On**: T-060 | **Status**: READY
-- **Owns Files**: `client/src/views/explorer.gleam`, `server/src/web/handlers.gleam` (region param), `client/src/api/client.gleam`
-- **Interface Contract**: tactics.tools-style region selector (NA/EUW/KR/…) on Explorer + Leaderboard, a per-patch TRENDS pivot (avg place + delta movement between patches), and bookmarkable/shareable explorer views via short codes (base64url of `ExplorerQuery`).
-- **Verification Gate**: `make check` + sim tests for region + share-code round-trip.
-
-### T-066 · Comp Guide Enrichment (Openers by Delta, Item-Holder Chains, Max-Cap Tables)
-- **Track**: Shared + A + C | **Depends On**: T-073, T-074 | **Status**: READY
-- **Owns Files**: `server/src/db/comp_guides.gleam`, `shared/src/hexglass/domain.gleam` (`CompGuide` + `opener_tips`, `holder_chains`, `max_cap_tips` with codec round-trip tests), `client/src/views/comp_detail.gleam`
-- **Interface Contract**: Every comp guide gains: (1) **best openers by delta** — static per-patch opener guidance plus the player's own per-comp avg-placement delta (match-v5 has no stage-2 boards, so own-history deltas are computed on final comps); (2) **early-game item-holder chains** — per-comp holder → carry transfer diagrams, with warnings when items sat on ≤2-cost units at exit; (3) **max-cap tables** — what to drop/add at level 9/10, 2★ 5-cost chase odds, trait breakpoint steppers. Content authored per Set 19 archetype, then verified per comp.
-- **Verification Gate**: `make check` + shared round-trip tests + spot review of 3 comps' guide content.
-
-## Phase 14 — Categorized Master Roadmap (`T-067`..`T-080` + `T-061`..`T-066`)
-
-> Synthesizes all three `docs/research/` specs (`COMPETITOR_LANDSCAPE.md`, `GAME_REVIEW_SPECS.md`, `BRAND_EXPANSION.md`), live gameplay feedback, screenshot audits, and related codebase bug findings into **7 cohesive categories** ordered for **best AX (Agent Experience) and end result**.
-
-### AX-Optimized Execution Order (Run Sequentially by Category)
-
-```text
-  Cat 1 · Shell, Contrast & State Stability:   T-067 -> T-068 -> T-069
-                                                                     │
-  Cat 2 · Stats Math, Game Modes & OCE Live:   T-070 -> T-071 -> T-072
-                                                                     │
-  Cat 3 · Comps, BiS, Unlocks & X-Tier:        T-073 -> T-074 -> T-064 -> T-066
-                                                                     │
-  Cat 4 · Collab Solver & Producer Sona:       T-075 -> T-076
-                                                                     │
-  Cat 5 · Data Explorer Depth & Tab UX:        T-077 -> T-078 -> T-065
-                                                                     │
-  Cat 6 · Off-Meta Hub & Top-100 Ladder:       T-079 -> T-080
-                                                                     │
-  Cat 7 · Post-Game Coaching & Brand Polish:   T-061 -> T-062 -> T-063
-```
-
-### Category 1 — Shell, Layout, Visual Contrast & State Stability (`T-067`..`T-069`)
-
-#### T-067 · Viewport Overscroll Fix, Compact Footer, Responsive Nav & Hero Lumen Scale
-- **Track**: C (CSS/Layout) | **Depends On**: T-060 | **Status**: READY
-- **Owns Files**: `client/priv/static/{index.html,tokens.css,surface.css}`, `client/src/views/{home,footer}.gleam`, `client/src/hexglass_client.gleam`
-- **Interface Contract**:
-  - **Zero overscroll whitespace**: Set `html, body { background: var(--bg-canvas); overscroll-behavior: none; }` so dragging/rubber-banding on macOS never exposes a white browser canvas above `.hg-shell`.
-  - **Compact footer footprint**: Move `.hg-footer` out of the fixed viewport grid row (`grid-template-rows: 36px 1fr`) into a slim collapsible/scroll-end compliance bar (`<= 34px` default bar with expandable links + Riot boilerplate on HOME/scroll) so it stops eating ~170px of vertical screen space on Comps, Explorer, Collab, Ladder, and Profile.
-  - **Responsive topbar nav**: Add `@media (max-width: 1280px)` and `@media (max-width: 980px)` rules tightening tab padding, hiding non-essential text hints (`Alt+T`, `· ⌘K`), and allowing horizontal scroll without wrapping/clipping on smaller windows.
-  - **Bigger Hero Lumen**: Scale `.hg-hero-mascot .hg-lumen-companion` on HOME from `26px` to `48px–52px` so Lumen visually anchors the `44px` `HEX|GLASS` wordmark.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh` + live narrow & standard viewport check.
-
-#### T-068 · Full-Contrast Comps & Off-Meta Cards (Fix Greyscale Dimming)
-- **Track**: C (Frontend UI) | **Depends On**: T-067 | **Status**: READY
-- **Owns Files**: `client/src/views/{comps,conditional_comps}.gleam`, `client/src/ui/primitives.gleam`, `client/priv/static/surface.css`
-- **Interface Contract**:
-  - Remove whole-card `.hg-row--low-sample { opacity: 0.52; }` from `.hg-comp-card` in `COMPS` and `OFF-META` (which made all cards with `n < 50` look washed-out greyscale compared to Explorer/Ladder/Profile).
-  - Keep comp cards, tier crests, and unit portraits at full 100% contrast; signal small samples honestly via a compact `LOW N` / confidence-interval indicator directly on the `N` stat cell instead of dimming the entire card.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`.
-
-#### T-069 · Zero-Flash Scope/Reload Transitions & Route + Explorer Query Persistence
-- **Track**: C (Frontend State) | **Depends On**: T-067 | **Status**: READY
-- **Owns Files**: `client/src/storage_ffi.mjs`, `client/src/hexglass_client.gleam`, `client/src/views/{explorer,comps}.gleam`, `client/test/explorer_sim_test.gleam`
-- **Interface Contract**:
-  - **Route persistence**: Save/restore active `ViewMode` (`HOME`, `COMPS`, `OFF-META`, `COLLAB`, `LADDER`, `PROFILE`, `STUDY`, `NEWS`, `EXPLORER`) via allowlisted `storage_ffi.mjs` (`hexglass_route`) + URL hash sync so page reloads stay on the exact page instead of resetting to HOME.
-  - **Explorer query persistence**: Persist active Explorer `scope`, `pivot`, `patch`, `rank_floor`, `min_sample`, `game_mode`, and serialized DSL `filters` (`hexglass_explorer_query`, bounded & sanitized) so reloads restore the exact query seamlessly.
-  - **Zero-flash transitions**: Track `loaded_scope` alongside `loaded_pivot` and keep previous valid rows/KPIs mounted during background refetches (never flashing `0 / 4.50 / 0.00%` or empty states mid-switch between `PUBLIC RIOT`, `LOCAL PERSONAL`, and `GROUP` or on page reload).
-- **Verification Gate**: `(cd client && gleam test)` with reload/hydration + scope-switch sim tests + `bash scripts/check_invariants.sh`.
-
-### Category 2 — Core Stats Math, Game Modes & Live OCE Set 19 Ingestion (`T-070`..`T-072`)
-
-#### T-070 · Competitor-Grade Stats Math (95% CI, Worst-Case Shrink, Exact 3-Item Trio Delta & Tank/Utility BiS)
-- **Track**: Shared + A (Stats Engine) | **Depends On**: T-060 | **Status**: READY
-- **Owns Files**: `shared/src/hexglass/{domain,stats,codec}.gleam`, `server/src/db/{comps_sql,explorer_sql}.gleam`, `shared/test/hexglass_shared_test.gleam`, `server/test/comps_sql_test.gleam`
-- **Interface Contract**:
-  - **Competitor math synthesis** (MetaTFT + Tactics.tools): Add sample variance (`sum_sq_place`), **95% confidence interval half-width** (`1.96 * sd / sqrt(n)`), **worst-case (upper-bound) shrunk placement** for reliable low-sample ranking, and **place-adjusted delta** (`E[place | condition] - E[place | baseline without condition]` to prevent the 95% play-rate dilution bias).
-  - **Fix 2-item BiS bug**: Remove `list.unique` truncation in `comps_sql.aggregate_bis_items` so valid duplicate BiS builds (e.g., `2x Guinsoo's`, `2x Spear of Shojin`) preserve all 3 slots, and guarantee **3-item paired trio BiS** (falling back to top-3 complementary items by conditional delta when trio `n` is thin).
-  - **Tank & Utility BiS + Best Utility Holder**: Compute dedicated **Tank BiS** (top 3 defensive items on the comp's primary frontline tank) and **Utility BiS** (Anti-heal: `Sunfire Cape` / `Morellonomicon` / `Red Buff`; Shred/Sunder: `Last Whisper` / `Evenshroud` / `Ionic Spark` / `Statikk Shiv`) plus deterministic **best utility holder** selection from the comp's non-primary-carry board units.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd server && gleam test)`.
-
-#### T-071 · Game Mode Filtering (`RANKED | NORMAL | DOUBLE UP`) & Complete Set 19 Item/Trait/Unlock Catalog
-- **Track**: Shared + A + B | **Depends On**: T-070 | **Status**: READY
-- **Owns Files**: `server/src/db/{schema.sql,migrate.gleam,explorer_sql.gleam,comps_sql.gleam,seed.gleam}`, `shared/src/hexglass/{domain,codec,set19_catalog.gleam}`, `client/src/ui/icons.gleam`, `client/src/views/filter_picker.gleam`
-- **Interface Contract**:
-  - **Game mode column & filter**: Add `queue_id` / `game_mode` (`Ranked` `1100`, `Normal` `1090`, `DoubleUp` `1160`, `AllModes`) across `matches`, `ExplorerQuery`, `/api/explorer`, `/api/comps`, and `/api/player`.
-  - **Complete Set 19 item & icon catalog**: Populate all **9 base components** (fixing missing Carousel icons: `B.F. Sword`, `Recurve Bow`, `Needlessly Large Rod`, `Tear of the Goddess`, `Chain Vest`, `Negatron Cloak`, `Giant's Belt`, `Sparring Gloves`, `Spatula`), **39 craftable items**, **33 Ornn Artifacts**, **36 Radiant items**, and **Set 19 Emblems** with item category tags (`Regular | Artifact | Radiant | Emblem`) and verified Data Dragon/CDragon PNG mappings.
-  - **Verified Set 19 trait breakpoints & 32 unlockables**: Centralize canonical Set 19 trait breakpoints (Bronze/Silver/Gold/Prismatic tiers) and all 32 unlockable champion conditions (including `Seraphine`, `K/DA Akali`, `Smeech`, `Sona`, `Baron Nashor`, `Rakan`, etc.) in `shared/src/hexglass/set19_catalog.gleam` so Explorer, Comps, Guides, and Collab share one source of truth.
-- **Verification Gate**: `make check` + unit tests verifying 0 unmapped base/radiant/artifact icons and exact Set 19 trait breakpoints.
-
-#### T-072 · Live OCE (`oc1` / `sea`) Set 19 Match Crawler & Live Meta Ingestion Pipeline
-- **Track**: A + B (Live Ingest) | **Depends On**: T-071 | **Status**: READY
-- **Owns Files**: `server/src/ingest/{oce_crawler.gleam,riot_match.gleam,riot_http.gleam}`, `server/src/web/{router,handlers}.gleam`, `server/test/api_integration_test.gleam`
-- **Interface Contract**:
-  - Wire Riot's `oc1` (`sea.api.riotgames.com`) Challenger/GM/Master league ladder -> `tft-match-v1` match IDs -> Match-v5 ingestion into `public_riot` (preserving `queue_id`, `patch` `19.1`, `rank_tier`, `units`, `items`, `traits`, and match-end telemetry `level`/`gold_left`/`last_round`/`total_damage_to_players`).
-  - Expose `POST /api/sync/live?region=oc1` (loopback-guarded, `429 Retry-After` rate-limited, idempotent `INSERT OR IGNORE`, strictly zero augment scraping from Match-v1) so Hexglass pulls live Set 19 OCE comps and Explorer stats immediately when `HEXGLASS_RIOT_KEY` is configured, while cleanly falling back to Set 19 seed data offline.
-- **Verification Gate**: `(cd server && gleam test)` with mocked OCE Match-v5 fixtures + live smoke check.
-
-### Category 3 — Comps, Guides, X-Tier BiS & Force Lists (`T-073`, `T-074`, `T-064`, `T-066`)
-
-#### T-073 · Comp Detail Fixes: Carousel Component Art, Early-Game Unlock Callouts, 3-Item Carry + Tank + Utility BiS
-- **Track**: Shared + A + C | **Depends On**: T-068, T-071 | **Status**: READY
-- **Owns Files**: `server/src/db/comp_guides.gleam`, `client/src/views/{comps,comp_detail}.gleam`, `client/test/comp_detail_sim_test.gleam`
-- **Interface Contract**:
-  - **Carousel item images**: Render real TFT component PNGs in `ITEM PRIORITY (CAROUSEL)` via `T-071`'s component icon mappings.
-  - **Early-game unlock callouts**: Cross-check every comp's `starting_board` and mid-game units against `set19_catalog.gleam`'s 32 unlockables — explicitly adding **Seraphine**'s unlock condition to Ahri's `SET 19 UNLOCK CALLOUTS` and auditing every other comp guide for early/mid unlockable units.
-  - **Complete 3-item BiS + Tank + Utility drawer**: Show all **3 paired BiS items** per carry (fixing the 2-item display bug), add dedicated **Tank BiS** items on the comp's main frontline unit, and add a **Utility Items & Best Holder** block (Shred/Sunder + Anti-heal + recommended holder on the board) in both the Comps `BIS` drawer and `Comp Detail` view.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`.
-
-#### T-074 · Comps `X-Tier` (Cost-Grouped Unit BiS Reference: 1g / 2g / 3g / 4g / 5g / 7g)
-- **Track**: Shared + A + C | **Depends On**: T-070, T-073 | **Status**: READY
-- **Owns Files**: `server/src/db/comps_sql.gleam`, `client/src/views/comps.gleam`, `client/priv/static/surface.css`, `client/test/comps_sim_test.gleam`
-- **Interface Contract**:
-  - Add an **X-Tier** section rendered below `S / A / B / C` tiers (plus an `X` filter chip in the Comps toolbar) containing 6 collapsible/scannable cost cards: `1-COST BIS`, `2-COST BIS`, `3-COST BIS`, `4-COST BIS`, `5-COST BIS`, and `7-COST BIS`.
-  - Each card lists every Set 19 champion of that cost with their zoomed face portrait, paired 3-item BiS icons ranked by delta, avg placement, and 1-click jump to Explorer.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`.
-
-- **Followed by**: `T-064` (*Best Comps to Force — Per-Patch Force Lists with Conditions*) and `T-066` (*Comp Guide Enrichment — Openers by Delta, Item-Holder Chains, Max-Cap Tables*) defined in Phase 13 above.
-
-### Category 4 — Set 19 Collab Solver & Producer Sona Mastery (`T-075`, `T-076`)
-
-#### T-075 · Balanced Collab Solver Math (3-Min Gate, Role Balance, Minimal Negative-Delta Subset & Viability Grade)
-- **Track**: Shared + A | **Depends On**: T-070, T-071 | **Status**: READY
-- **Owns Files**: `shared/src/hexglass/collab_solver.gleam`, `shared/test/hexglass_shared_test.gleam`, `server/src/web/handlers.gleam`
-- **Interface Contract**:
-  - **Minimum 3 Collab gate & count status**: Require at least **3** selected Collab units before returning comps; expose explicit selection progress (`"4 / 6 Collab champions added"` when 4 or 5 are selected).
-  - **Frontline / Damage balance constraint**: Enforce hard role bounds (`>= 3 Frontline` and `>= 2 Carry/Damage` on Level 8; `>= 4 Frontline` and `>= 3 Carry/Damage` on Level 10) so boards never collapse into all-tanks or zero-frontline glass cannons.
-  - **Minimal optimal subset + negative-delta scoring**: Never force all selected Collab units onto the board; score `3`-unit and `5`-unit Collab subsets plus filler units using a composite objective: `w_delta * (-unit_delta) + w_bp * trait_breakpoint_value + w_role * role_balance + w_curve * cost_curve_score` (ignoring noisy 1-of-1 solo traits unless high-value 5-costs).
-  - **Collab Viability Rating (`S / A / B / C / D`)**: Grade how strong playing Collab is for the current lobby's rolled units based on subset synergy, frontline/carry balance, average unit delta, and Inspiration tempo.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript)` with tests proving balanced frontline/carry counts, 3-unit minimum gating, and subset pruning.
-
-#### T-076 · Interactive Sona Producer Trait Picker, Variant BiS, Fast-10 Tips & Best Collab Augments
-- **Track**: Shared + C | **Depends On**: T-075 | **Status**: READY
-- **Owns Files**: `shared/src/hexglass/collab_solver.gleam`, `client/src/views/collab_builder.gleam`, `client/priv/static/surface.css`, `client/test/collab_builder_sim_test.gleam`
-- **Interface Contract**:
-  - **Sona Producer trait selector**: Let the user pick which band/trait Sona rolled in their game (`Heartsteel`, `K/DA`, `Ionic Spark`, `Pentakill`, `Classical`, `Beach Pop`, `Hyperpop`, `Rock`, `R&B`, `Auto Best`), dynamically recomputing the Level 10 board and **tailored Sona BiS items** for that specific Sona trait variant.
-  - **UI gating & banners**: Display a clear Lumen prompt when `< 3` Collab units are selected (`"Add at least 3 Collab champions to build optimal boards"`), and show a compact notice (`"4 of 6 Collab champions added — showing best board so far"`) when 4–5 are selected.
-  - **Coaching cards**: Render the **Collab Viability Crest (`S/A/B/C/D`)**, **Fast 10 Sona Roadmap Tips** (econ/HP/inspiration pacing to hit Level 10 + 15–20 inspirations), and **Best Augments for Collab** (curated econ/XP/trait/combat picks with Silver/Gold/Prismatic badges).
-  - **TFT-original portraits**: Map CommunityDragon tile art for `Yunara`, `Alune`, `Kobuko`, `Smeech`, `Baron Nashor`, `Locke`, `Tibbers` where available so Collab chips show real artwork instead of monograms.
-- **Verification Gate**: `(cd client && gleam test) && bash scripts/check_invariants.sh`.
-
-### Category 5 — Data Explorer Depth, Filtering & Tab Autocomplete (`T-077`, `T-078`, `T-065`)
-
-#### T-077 · Explorer Complete Item/Trait/Augment/Unit Filters, Verified Breakpoints & Game Mode Bar
-- **Track**: A + C | **Depends On**: T-069, T-071 | **Status**: READY
-- **Owns Files**: `server/src/db/explorer_sql.gleam`, `client/src/views/{explorer,filter_picker}.gleam`, `client/src/hexglass_client.gleam`, `client/priv/static/surface.css`
-- **Interface Contract**:
-  - **Accurate Set 19 trait breakpoints**: Snap trait rows in Explorer to verified Set 19 breakpoints (`set19_catalog.gleam`) and tag each row with its trait tier (`Bronze | Silver | Gold | Prismatic`).
-  - **Full item universe**: Include all Regular, **Ornn Artifact**, **Radiant**, and Emblem items in Explorer and `filter_picker`.
-  - **Context-aware sub-filters per pivot**:
-    - `ITEMS`: `ALL | REGULAR | ARTIFACTS | RADIANT | EMBLEMS`
-    - `TRAITS`: `ALL | BRONZE | SILVER | GOLD | PRISMATIC`
-    - `AUGMENTS*`: `ALL | SILVER | GOLD | PRISMATIC`
-    - `UNITS`: `ALL | 1g | 2g | 3g | 4g | 5g | 7g`
-  - **Game mode selector**: Add `RANKED | NORMAL | DOUBLE UP` chips in Explorer and Comps toolbars wired to `T-071`'s `queue_id` backend filter.
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`.
-
-#### T-078 · Dynamic Best-Performing Quick Start & `Tab` Inline Autocomplete on Search/DSL Bar
-- **Track**: C (Frontend UX) | **Depends On**: T-077 | **Status**: READY
-- **Owns Files**: `client/src/views/{explorer,omnibox}.gleam`, `client/src/hexglass_client.gleam`, `client/priv/static/surface.css`, `client/test/explorer_sim_test.gleam`
-- **Interface Contract**:
-  - **Dynamic Quick Start**: Replace hardcoded `+Ahri / +Ezreal / +Smeech / +Sona / +K/DA 3+` chips with the top-performing units and traits by shrunk delta for the active patch, scope, and game mode (with clean fallback if cohort is empty).
-  - **`Tab` inline autocomplete**: As the user types in the Explorer Filter DSL bar (or `⌘K` Omnibox), compute the best prefix/fuzzy match across units, items, traits, and augments, show an inline ghost-text completion + compact suggestion strip, and accept it cleanly on `Tab` without losing focus.
-- **Verification Gate**: `(cd client && gleam test)` with `Tab` completion simulation tests + `bash scripts/check_invariants.sh`.
-
-- **Followed by**: `T-065` (*Explorer UX Pass 2 — Region Selector, Per-Patch Trends, Shareable Views*) defined in Phase 13 above.
-
-### Category 6 — Complete Off-Meta / Conditional Comps & Top-100 Ladder (`T-079`, `T-080`)
-
-#### T-079 · Complete Set 19 Conditional Comps Catalog, Play Tips, Holders & Artifact+2 BiS Explorer Handoff
-- **Track**: Shared + A + C | **Depends On**: T-071, T-073 | **Status**: READY
-- **Owns Files**: `server/src/db/conditional_comps_sql.gleam`, `shared/src/hexglass/{domain,codec}.gleam`, `client/src/views/conditional_comps.gleam`, `client/src/hexglass_client.gleam`
-- **Interface Contract**:
-  - **Complete Set 19 catalog**: Expand `conditional_comps_sql.gleam` beyond 4 benchmarks to cover all high-impact Set 19 **Artifact-dependent**, **Spat/Emblem-dependent**, **Hero Augment**, and **Trait Augment** comps.
-  - **Play tips & early holders**: Attach concise stage-by-stage **How to Play tips** to every conditional comp, plus **Early-Game Artifact / Emblem Holders** for Artifact and Spat comps.
-  - **Artifact + 2 BiS Explorer handoff**: Clicking `EXPLORE` on an Artifact-dependent comp opens Explorer pre-loaded with the **Artifact + its 2 paired BiS items** on the carry (not just the single artifact), immediately showing the 3-item build stats and alternatives.
-- **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && (cd server && gleam test) && (cd client && gleam test)`.
-
-#### T-080 · Top-100 Regional Ladder with Top-20 Preview & `LOAD MORE` Pagination
-- **Track**: A + C | **Depends On**: T-072 | **Status**: READY
-- **Owns Files**: `server/src/db/leaderboard_sql.gleam`, `client/src/views/leaderboard.gleam`, `client/src/hexglass_client.gleam`, `client/test/t020_discovery_sim_test.gleam`
-- **Interface Contract**:
-  - Serve up to **Top 100** Challenger/GM players per region (backed by live Riot `tft-league-v1` when configured, with deterministic 100-player Set 19 roster fallback).
-  - Render **Top 20** initially (Top-3 Gold/Silver/Bronze Podium + `#4–#20` rows) with a **`LOAD MORE (20 / 100)`** button stepping cleanly down to `#100` (and preserving search/filter across all 100 players).
-- **Verification Gate**: `(cd server && gleam test) && (cd client && gleam test) && bash scripts/check_invariants.sh`.
-
-### Category 7 — Post-Game Coaching, Advanced 6-Axis Hexglass Review & Brand Polish (`T-061`, `T-062`, `T-063`)
-
-- **`T-061` (Enhanced) · Game Review Shell, Econ Discipline & Advanced 6-Axis Hexglass Review**:
-  - Builds on Phase 13's `T-061` spec AND upgrades `shared/src/hexglass/player_review.gleam` so all 6 Hexglass Review axes use advanced competitive criteria:
-    - **Economy**: Interest-breakpoint discipline (`10g/20g/30g/40g/50g`), gold-left vs exit stage, and econ-to-board conversion.
-    - **Items**: Explicit per-game checks for **Shred/Sunder** (`Last Whisper`, `Evenshroud`, `Ionic Spark`, `Statikk Shiv`) and **Anti-Heal** (`Sunfire Cape`, `Morellonomicon`, `Red Buff`), plus paired BiS fit on carries/tanks.
-    - **Tempo**: Player level & board strength vs standard Set 19 stage breakpoints (`Lvl 6 @ 3-2`, `Lvl 7 @ 3-5/4-1`, `Lvl 8 @ 4-2`, `Lvl 9 @ 5-2`) and lobby average.
-- **`T-062` · Contested/Pivot, Board-Strength & Max-Cap Review, Item Audit (P1)** (see Phase 13 spec).
-- **`T-063` · Marketing Polish Below the Fold & Compliance Study-Hall Page** (see Phase 13 spec).
-
-## Phase 14 — Identity, Storage & Statistics Engine (`T-067`..`T-075`)
+### Milestone M1 — Data Honesty & Public-Site Blockers (P0)
+
+#### T-090 · Player Profile Lookup by Riot ID + Real Rank (A-01, A-02, A-21)
+- **Track**: A + C | **Depends On**: T-114 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/player_profile_sql.gleam`, `server/src/web/handlers.gleam` (`handle_player_profile`), `client/src/views/player_profile.gleam`, `server/test/` (new `player_profile_sql_test.gleam`)
+- **Interface Contract**: Resolve `riot_id` to a PUUID with `riot_http.fetch_account_by_riot_id`. Filter `matches` by that PUUID. Get rank and LP from league-v1 `by-puuid` (`league_entries_by_puuid_url`). Delete `estimate_lp`. If there is no key or no rows, return an empty profile with `rank_label: "—"`, and the client shows an honest empty state. The `load_*` helpers return `Result`, and the handler maps a DB error to 500.
+- **Non-Goals**: no new identity model (M3 owns local identity), no LP history (Riot gives no LP time series).
+- **Verification Gate**: a test where two different Riot IDs return disjoint match lists. A test that an unknown ID returns 0 games and "—" rank. `make check`.
+- **Result**: fetch_player_profile(conn, riot_id, region, resolve, rank_of): the Riot ID resolves to a PUUID (handler: account-v1), and matches are that PUUID's in any scope with the demo guard. Rank/LP come only from league-v1 RANKED_TFT (new riot_http.fetch_league_entries_by_puuid), else '—'. estimate_lp was deleted. An unresolvable ID returns an empty profile. Errors propagate (no more Error(_) -> []). Client: the rank pill shows UNRANKED / UNKNOWN for '—', and the graph is relabelled 'EST. LP TREND · FROM PLACEMENTS' with ~ values. Live check: a real synced player shows PLATINUM IV · 82 LP and 1 real match. Nobody#EUW shows —/0/0. Tests player_profile_sql_test (3). Gate PASS (server 93).
+
+#### T-091 · Real Challenger Ladder from League-v1 (A-03)
+- **Track**: A + C | **Depends On**: T-095 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/leaderboard_sql.gleam`, `server/src/db/schema.sql` + `migrate.gleam` (new `ladder_cache` table), `server/src/web/handlers.gleam`, `client/src/views/leaderboard.gleam`, `client/src/views/home.gleam` (ladder card)
+- **Interface Contract**: `GET /api/leaderboard?region=` reads a SQLite cache filled from `riot_http.fetch_challenger_league`, with a TTL. An unknown region returns 400. With no key, the response carries `source: "demo"`, the hard-coded roster uses placeholder names (no real players), and the UI shows a DEMO badge. Avg place and top-4 are shown only when they come from ingested matches (otherwise "—").
+- **Non-Goals**: no live scouting of opponents (Hard Invariant #1).
+- **Verification Gate**: a test that no real-name fixture entry exists in demo mode. A test that an unknown region returns 400. A test that the cache TTL refetches. `make check`.
+- **Result**: leaderboard_sql rewritten around injected ApexFetch/NameLookup (live: Challenger+GM+Master via riot_http, account-v1 via new fetch_account_by_puuid). New tables ladder_cache (15-min TTL, stale cache on fetch failure) and riot_names (durable; at most 20 new lookups per request). Games = league wins+losses. Avg/top-4/win and top units come only from real ledger rows (avg_place 0.0 = unknown, shown as '—'). No key and no cache gives 100 'Demo Player N' rows with source 'demo' and a DEMO badge. The real-name roster was deleted. Shared: LeaderboardResponse.source (optional decode, default 'riot') with a round-trip test. Handler: unknown region 400 and alias normalization (na -> NA1). Client: DEMO badge, '—' for unknown stats on the ladder and HOME, and a 'LADDER IS EMPTY' state. Live: NA1 apex is still empty, so riot/0 entries; XYZ gives 400. Tests leaderboard_sql_test (5), router 400, shared round-trip, client demo badge. Gate PASS (server 99, client 80).
+
+#### T-092 · Honest News Feed (A-04)
+- **Track**: A + C | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/ingest/news_feed.gleam`, `client/src/views/news_feed.gleam`, `client/src/views/home.gleam` (news card)
+- **Interface Contract**: Each item carries `as_of`. The UI labels the feed "CURATED · as of <date>". Check every URL by hand, and remove any that do not resolve. Optional: a cached fetch from an official RSS/JSON source behind a feature flag.
+- **Verification Gate**: a test that every item has a non-empty `as_of` and an `https://` URL. `make check`.
+- **Result**: NewsResponse.as_of (shared, optional decode, round-trip test). news_feed.as_of = 2026-12-03 with a re-check rule. All 7 URLs were verified live (HTTP 200; a made-up path on the same site returns 404, so the 200s are real). The client news header reads 'CURATED · AS OF <date>'. Deviation: as_of is feed-level, not per item (items keep date_label). Test news_feed_is_dated_and_https_test. Gate PASS (shared 27, server 100).
+
+#### T-093 · Demo-Data Isolation (A-10)
+- **Track**: A + C | **Depends On**: T-095 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/{schema.sql,migrate.gleam,seed.gleam}`, `server/src/config.gleam`, every `server/src/db/*_sql.gleam` read path (WHERE clause only), `client/src/hexglass_client.gleam` (banner), `client/priv/static/surface.css`
+- **Interface Contract**: `matches.is_demo INTEGER NOT NULL DEFAULT 0` (idempotent ALTER, same pattern as T-082). The seed writes `is_demo = 1`. The seed runs only when `trusted_origins == []` (local mode) or `HEXGLASS_SEED_DEMO=1`. Aggregates leave out demo rows as soon as any non-demo row exists in the scope. `/api/status` returns `demo_data: Bool`, and the client shows a DEMO banner and drops "TELEMETRY LIVE" while it is true.
+- **Verification Gate**: a migration test on a legacy DB. A test that mixed demo and real rows aggregate only the real rows. `make check`.
+- **Result**: matches.is_demo (schema + pre-schema ALTER like queue_id, idx_matches_live). NEW db/demo.gleam: live_rows_only(alias) guard (demo rows count only while their scope has no real rows) applied to explorer, comps, augment tiers, conditional comps (both queries), profile and positioning; demo_data_visible for /api/status demo_data. seed.mark_demo_rows (idempotent, seed prefixes only). config.seed_demo (HEXGLASS_SEED_DEMO; default on locally, off in trusted mode), and the server skips the seed when off. Client: StatusInfo.demo_data, and the HOME kicker reads DEMO DATA in place of TELEMETRY LIVE. Fixed alongside: comp_positioning carry subquery compared m.puuid = m.puuid (always true), so the carry was picked from all 8 players' units; now u.puuid = m.puuid. Live check: public scope now counts only the 8 real players. Tests: demo_isolation_test (3), seed_demo_defaults_test, client demo_data test. Gate PASS (server 90, client 79).
+
+#### T-094 · Sample-Size Honesty Sitewide (A-11)
+- **Track**: Shared + C | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `shared/src/hexglass/stats.gleam` (`assign_comp_tier`), `shared/test/hexglass_shared_test.gleam`, `client/src/views/{home,comps,player_profile}.gleam`, `client/test/{home,comps}_sim_test.gleam`
+- **Interface Contract**: S and A tiers need `sample_size >= 20`. Below that, the tier is `TierC` with the "UNRANKED" label, or a new `Unranked` constructor with a codec round-trip. Every comp row and card on HOME, COMPS, and PROFILE carries `hg-row--low-sample` and the `LOW` badge when n < 50. HOME TOP TRENDS sorts by shrunk delta, with a floor of `n >= 5`.
+- **Verification Gate**: a shared test that n = 4 with a perfect record is not S. Sim tests that assert the class on HOME and COMPS rows. `make check`.
+
+### Milestone M2 — Ingest Correctness & Live Sync (P0/P1)
+- **Result**: stats.assign_comp_tier caps n<20 at B (no new type; n<3 stays C), and the old n=12 S/A test expectations moved to n=25. New primitives.low_n_badge. hg-row--low-sample + LOW badge on HOME comp rows, HOME trend rows, COMPS cards and PROFILE played unit/trait rows. HOME TOP TRENDS sorts by |shrunk_place - baseline| with n>=5. Tests: shared tier cap, client low_sample_comps_carry_invariant_class_test. Gate PASS (client 76).
+
+#### T-095 · Atomic Participant Ingest (A-07)
+- **Track**: A | **Depends On**: T-114 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/ingest/riot_match.gleam`, `server/test/reconcile_test.gleam`
+- **Interface Contract**: `insert_participant` runs inside `BEGIN IMMEDIATE` / `COMMIT` with `sqlight.exec`, and runs `ROLLBACK` on any error. The existence check moves inside the transaction. `ingest_and_reconcile` and `ingest_public_match` keep their signatures.
+- **Verification Gate**: a test that a forced failure on a unit insert leaves zero rows for that `(match_id, puuid)`, and that a retry then ingests the full board. `make check`.
+- **Result**: insert_participant runs in BEGIN IMMEDIATE/COMMIT with ROLLBACK on error (rows moved to insert_participant_rows). Test participant_ingest_is_atomic_test forces a failure with a SQLite trigger: 0 partial rows, then a retry writes the full board. Gate PASS (server 80).
+
+#### T-096 · Per-Participant Rank on Crawl (A-08)
+- **Track**: A | **Depends On**: T-095 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/ingest/oce_crawler.gleam`, `server/src/ingest/riot_match.gleam` (`ingest_public_match` signature), `server/test/` crawler tests
+- **Interface Contract**: Only the seed Challenger PUUIDs get `Challenger`. Other participants get a rank from a cached league `by-puuid` lookup, within the rate budget, or `rank_tier = 0` (unknown). Rank-floored queries leave out unknown ranks.
+- **Verification Gate**: a fixture lobby with 1 known Challenger stores exactly 1 Challenger row. `make check`.
+- **Result**: riot_match.ingest_public_match now takes rank_of: fn(puuid) -> RankTier. The crawler passes the seed tier only for its seed PUUIDs and AllRanks (stored 0 = unknown) for the rest of the lobby, so rank-floored queries no longer count Master/GM lobby members as Challenger. Test only_seed_players_get_the_seed_rank_test (real fixture: exactly 1 Challenger row). Gate PASS (server 101).
+
+#### T-097 · Verify Live Payload, Map Patch + Live IDs (A-09, A-29, T-082 follow-up)
+- **Track**: Shared + A | **Depends On**: Riot dev key | **Status**: DONE (2026-12-02)
+- **Owns Files**: `shared/src/hexglass/riot_ids.gleam` (NEW), `server/src/ingest/riot_match.gleam`, `server/test/riot_live_payload_test.gleam` (NEW), `server/test/fixtures/riot_v1_live_set19.json` (NEW, anonymized), `shared/test/hexglass_shared_test.gleam`
+- **Result**: 12 live ranked Set 19 matches were sampled. `game_version` is `"TFT Unreal Version ?.?.?.?"` (no numbers), so the patch falls back to the active patch (`shortcut:` marker, upgrade at 19.2: a `game_datetime` patch calendar). Units carry no `position`. All IDs use the `DA_` scheme (`DA_KSante19`, `DA_Bodyguard19`, `DA_EdgeOfNight`, `DA_Mosher19_Emblem`). `riot_ids.{unit_id,trait_id,item_id}` maps them to catalog IDs at decode time: units 94/94, and all items in the fixture resolve to the catalog. Cost = `rarity + 1`, but 5-costs and 7-costs both report rarity 4.
+
+#### T-117 · Reconcile the Set 19 Catalog with Live Data (A-30)
+- **Track**: Shared + C | **Depends On**: T-097 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `shared/src/hexglass/{set19_catalog,collab_solver,riot_ids}.gleam`, `client/src/ui/icons.gleam`, `shared/test/hexglass_shared_test.gleam`
+- **Sources**: Riot Data Dragon 16.23.1 (`tft-champion.json`, `tft-trait.json`, `tft-item.json`: authoritative Set 19 names and costs, with `DA_` keys) plus 70 live ranked Set 19 matches (560 boards) for the unit → trait membership, which Data Dragon does not give.
+- **Result**: Units: all 94 names and costs already matched. Traits: all 28 non-unique names already matched. 16 units had wrong trait lists: removals backed by 2–35 boards each, and additions accepted only when they explain every board's `num_units` with emblems counted. Items: 4 stale names fixed (Void Staff, Striker's Flail, Spirit Visage, Kraken's Fury, plus their Radiants). Emblems: Renegade added, and Hyperpop/Encore/Prodigy/Trickshot removed (not in Set 19). Artifacts: 6 added, 7 removed. Added Frying Pan and `special_items()` (Tactician's Cape/Crown/Shield, Chalice, Randuin's, Zeke's). `riot_ids` gained the Data Dragon trait aliases (GlitterBomb→Hyperpop, Heavenscale→GuFeng, emblem capitalization variants) and the new item aliases.
+- **Live resolution (70 matches)**: units 4855/4855, items 6636/6674 (the rest are trait tokens such as Gu Feng scrolls, Bard's horn, Zz'Rot Portal, and Riot's own `TFT_Emblem_CHANGEME` placeholder), traits 6211/6257 (only Seraphine's Superstar/Rising Star form traits are unnamed).
+- **Known limits**: Seraphine has 3 forms (`DA_Seraphine19_{Indie,…}`) that all collapse to `TFT19_Seraphine`, and the catalog cannot represent form-specific traits. K/DA and Collab `num_units` do not equal their member counts (special trait counting), so their membership was only checked by removal.
+
+#### T-118 · Off-Meta Artifact Comps Use Non-Set-19 Artifacts (A-32)
+- **Track**: A + Content | **Depends On**: T-117 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/{conditional_comps_sql,seed,comp_guides}.gleam`, `shared/src/hexglass/{unit_intel,collab_solver}.gleam`, `client/src/views/fundamentals.gleam`, `client/test/{comps_sim,icons}_test.gleam`, `server/test/conditional_comps_catalog_test.gleam` (NEW)
+- **Replacements** (Set 19 pool per Data Dragon 16.23.1, with each artifact's mechanic matched to the comp's need): Ezreal comp: Sniper's Focus → **Rapid Firecannon** (+1 range that grows on kills, the same backline range role; comp id `cond_artifact_ezreal_rfc`). Leona comp: Unending Despair → **Mogul's Mail** (resist stacks while tanking and gold at full stacks; the artifact live players most often put on Leona and Thresh across 70 matches; comp id `cond_artifact_leona_moguls`, and the early holder Amumu → Jax because Amumu is no longer Bodyguard). `unit_intel` generic artifact suggestions: Sniper's Focus → Blighting Jewel (AP), Rapid Firecannon (AD), Lightshield Crest (utility). Seed demo rows use the same artifacts.
+- **Renamed-item text**: "Guardbreaker", "Redemption" and regular-item "Statikk Shiv" were changed to Striker's Flail, Spirit Visage and Void Staff in the default BiS lists, the `unit_intel` combos, the comp guide opener, the Fundamentals tips and the seeded catalog JSON.
+- **Fixed alongside**: `seed_extended_items_if_missing` ran on every boot with `INSERT OR IGNORE` on a table with no unique key, so it added a copy of all 21 demo item rows each server start. It now uses a `NOT EXISTS` guard.
+- **Tests**: every artifact trigger and paired-BiS name of a conditional comp is in `set19_catalog`. Comp text does not name retired items. The seed is idempotent across 3 boots.
+
+#### T-119 · Discovered Artifact Comps Use Placeholder Content (A-33)
+- **Track**: A | **Depends On**: T-118 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/conditional_comps_sql.gleam`
+- **Interface Contract**: The ledger-discovered artifact comps (`conditional_comps_sql.gleam:80-99`) give every holder the same `paired_bis_items: ["Spear of Shojin", "Jeweled Gauntlet"]` and `early_holders: ["Seraphine", "Lux"]` (Thresh, a tank, gets AP carry items), and their labels are `humanize_id` fragments ("OrnnHorizonFocus", "MogulsMail"). Use the catalog display names, the holder's role BiS (`collab_solver` role defaults), and the real co-holder data, or leave those fields empty.
+- **Verification Gate**: a test that a discovered tank comp gets no AP-carry BiS and that its label is the catalog name. `make check`.
+- **Result**: Discovered artifact/emblem comps now take the holder's name, real cost and first 2 role BiS items from unit_intel (a tank gets Warmog's/Gargoyle, not AP items), the trigger label from set19_catalog display names, and early holders from other <=3-cost units seen holding the same item (else []). The 'Seraphine, Lux' and 'Shojin + JG' placeholders and carry_cost 4 are gone. Test discovered_tank_comp_uses_real_content_test. Gate PASS (server 107).
+
+#### T-120 · Authored Conditional-Comp Stats Are Not Measured (A-34)
+- **Track**: A + C | **Depends On**: T-093 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/conditional_comps_sql.gleam`, `client/src/views/conditional_comps.gleam`
+- **Interface Contract**: The authored comps hard-code `sample_size`, `avg_place`, `top4_rate`, `win_rate` and `play_rate` (for example Ezreal n=46, avg 3.41). Nothing measured these numbers. Compute them from the ledger for the comp's trigger + carry, or show "—" with an `EDITORIAL` badge when n = 0.
+- **Verification Gate**: a test that an authored comp with no ledger rows reports n = 0 and no invented rates. `make check`.
+- **Result**: conditional_comps_sql.measure: each authored comp takes stats from the ledger rows for its trigger item on its carry, or n=0 with zeroed rates (no more hard-coded n=46/avg 3.41 shown as data). Augment-triggered comps stay editorial until augment ledger rows exist. Client: n=0 renders an EDITORIAL badge with '—' AVG/TOP4 and hides delta/win/play. Tests authored_comps_report_measured_or_zero_stats_test, unmeasured_comp_renders_editorial_test. Gate PASS (server 108, client 82).
+
+#### T-098 · Region Validation (A-19)
+- **Track**: A | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/ingest/riot_http.gleam` (`platform_from_string` → `Result`), `server/src/web/handlers.gleam`, `server/test/router_test.gleam`
+- **Interface Contract**: An unknown region returns 400 `{"error":"unknown region"}` on `/api/sync/live` and `/api/leaderboard`. The default stays `oc1` when the param is absent.
+- **Verification Gate**: router tests for `region=zz` → 400. `make check`.
+- **Result**: riot_http.parse_platform -> Result (NA aliases added) is the single platform table, and platform_from_string delegates to it. The handle_sync_live guard reject_unknown_region returns 400 'unknown region'. The ladder region is validated in T-091. Test sync_live_rejects_unknown_region_test. Gate PASS (server 81).
+
+#### T-099 · Background Sync Job + Schedule (A-18)
+- **Track**: A | **Depends On**: T-095, T-098 | **Status**: DONE (2026-12-02)
+- **Owns Files**: new `server/src/sync/live_sync_job.gleam`, `server/src/hexglass_server.gleam`, `server/src/web/{router,handlers}.gleam`, `server/src/config.gleam`
+- **Interface Contract**: `POST /api/sync/live` starts a supervised process and returns `202 {job_id}`. `GET /api/sync/status` reports progress and the last result. Only one job runs at a time (a second POST returns `409`). The optional `HEXGLASS_SYNC_INTERVAL_MIN` starts a periodic crawl. The Riot rate budget is shared across the job.
+- **Verification Gate**: a test that two concurrent POSTs give 202 + 409. A smoke test with no key gives a 503 job result. `make check`.
+
+### Milestone M3 — Augment Ledger End to End (P0)
+- **Result**: NEW sync/live_sync_job.gleam over Erlang FFI (sync_start/sync_running/sync_last in hexglass_http_ffi.erl): a registered worker (atomic register/2, so the second start is refused and the worker killed), and the last result JSON in persistent_term (a crash records a failed result). POST /api/sync/live returns 503 with no key (synchronous), 202 {job_id}, or 409 while running. NEW GET /api/sync/status {running, last}. handlers.live_sync_run is the job body. config.sync_interval_min (HEXGLASS_SYNC_INTERVAL_MIN, 0 = off) with a scheduled ticker in hexglass_server that skips a tick when busy. Live check: 202, 409, then status finished with the synced report (8 participants). Tests live_sync_job_test (2), sync_interval_defaults_off_test. Gate PASS (server 104).
+
+#### T-100 · Real Local Identity (A-05a) — supersedes old Phase 14 identity T-067/T-068 scope where they overlap
+- **Track**: A + C | **Depends On**: T-090 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/hexglass_server.gleam`, `server/src/config.gleam`, new `server/src/db/local_profile.gleam`, `server/src/web/handlers.gleam`, `client/src/views/home.gleam` ("SET UP PROFILE" CTA)
+- **Interface Contract**: `POST /api/profile/local {riot_id, region}` resolves and stores the PUUID. `Context.local_puuid` reads it at request time instead of the literal `"local_player"`. Seed rows keep `local_player` under `is_demo = 1` (T-093).
+- **Verification Gate**: a test where reconcile with a payload that contains the stored PUUID returns `reconciled: 1`. `make check`.
+- **Result**: NEW local_profile table (singleton) + db/local_profile.gleam (get/set/puuid_or). handlers.local_puuid(ctx) (stored PUUID, else the ctx default) replaces every ctx.local_puuid use: personal augment tiers, stage pick, reconcile. NEW GET/POST /api/profile/local (POST resolves the Riot ID through account-v1; 404 when not found or no key; 400 for a bad shape). Client: api.set_local_profile, SetLocalProfile/LocalProfileSaved, a 'SET AS MY PROFILE' button and a 'MY PROFILE · Name#TAG' label on the Profile view. Seed rows keep local_player (is_demo). Not done: the client does not read GET /api/profile/local at startup yet. Tests stored_profile_drives_reconcile_test (reconciled:1 while ctx still says local_player), saved_local_profile_is_shown_test. Gate PASS (server 105, client 81).
+
+#### T-101 · Server-Side "Reconcile Latest Match" (A-05c)
+- **Track**: A | **Depends On**: T-100, T-095 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/web/{router,handlers}.gleam`, `server/src/ingest/riot_match.gleam`
+- **Interface Contract**: `POST /api/reconcile/latest` fetches the newest match ID for the local PUUID (`fetch_match_ids`, count 1), then `fetch_match_by_id`, then `ingest_and_reconcile`. It is idempotent (a second call reconciles 0). The old body-based `/api/reconcile` stays for tests and manual import. Note (A-31): its decoder (`decode_match_json`) expects a custom flat shape, not Riot's `metadata`/`info` envelope. The new path must use `decode_riot_v1_match_json`.
+- **Verification Gate**: an offline test with an injected fetcher. `make check`.
+- **Result**: riot_match.reconcile_latest(conn, puuid, fetch_latest) decodes the official Match-v1 envelope (closes A-31 for this path) and runs ingest_and_reconcile into local_personal. NEW POST /api/reconcile/latest: 503 with no key, 409 with no local profile; otherwise match-v1 by-puuid ids?count=1, then the match by id, then reconcile; 502 with a reason on fetch failure. Test reconcile_latest_is_idempotent_test (real fixture: 1 then 0, plus the error path). Gate PASS (server 106).
+
+#### T-102 · Desktop LCU Watcher Runtime (A-05b)
+- **Track**: D (desktop) | **Depends On**: T-101 | **Status**: READY
+- **Owns Files**: `desktop/src-tauri/src/lib.rs`, `desktop/src-tauri/Cargo.toml` (add a minimal HTTP client; **ask before adding the dependency**)
+- **Interface Contract**: Read the official lockfile. Poll `/lol-gameflow/v1/gameflow-phase` over the LCU local HTTPS endpoint every 5 s, and only while the client runs. On the existing `observe()` → `true` edge, call `POST http://127.0.0.1:4180/api/reconcile/latest` with retry and backoff. No memory APIs, and no capture.
+- **Verification Gate**: `cargo test` covers the lockfile → URL/auth build and the edge-trigger debounce. `bash scripts/check_invariants.sh`.
+
+### Milestone M4 — Desktop Distribution (P0/P1)
+
+#### T-103 · Release-Build API Base + Server Sidecar (A-06)
+- **Track**: C + D | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `client/src/api/client.gleam` (one `api_base()` helper used by every URL), new `client/src/api_base_ffi.mjs`, `desktop/src-tauri/tauri.conf.json`, `.github/workflows/release.yml`
+- **Interface Contract**: `api_base()` returns `""` on http(s) origins (the dev proxy and same-origin public deploy) and `http://127.0.0.1:4180` on `tauri:` origins. Bundle the Erlang release as a Tauri sidecar, or document a required launch step in `docs/API_SETUP.md` if the sidecar is deferred.
+- **Verification Gate**: a client unit test for `api_base` on both origins. A packaged overlay loads `/api/status`.
+- **Result**: client api_base_for(origin): relative on web origins, http://127.0.0.1:4180 on tauri://localhost and http(s)://tauri.localhost (new api_base_ffi.mjs current_origin). All 15 /api URLs go through api_base(). Wiring: router.gleam answers CORS (echoes allowed Origin, Vary) and OPTIONS preflight 204 for guard-passing origins only. The sidecar bundle is DEFERRED, and the launch step is documented in docs/API_SETUP.md. Tests: 2 client api_base tests, 3 router CORS tests (tauri 200+ACAO, preflight 204, evil 403 with no ACAO). Gate PASS.
+
+#### T-104 · Tauri CSP (A-17)
+- **Track**: D | **Depends On**: T-103 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `desktop/src-tauri/tauri.conf.json`
+- **Interface Contract**: `app.security.csp` allows `'self'`, `connect-src http://127.0.0.1:4180`, and `img-src` for `'self'`, `ddragon.leagueoflegends.com`, and `raw.communitydragon.org`. No `unsafe-eval`.
+- **Verification Gate**: `cargo check`. The overlay renders with images and API data and has no CSP console errors.
+- **Result**: tauri.conf.json app.security.csp: default-src 'self'; img-src self/data/ddragon/raw.communitydragon (the only remote hosts the client uses, verified by grep); connect-src self, ipc:, http://ipc.localhost, http://127.0.0.1:4180; script-src 'self' (no unsafe-eval); style-src adds 'unsafe-inline' for style attributes; object-src none; frame-ancestors none. devCsp also allows the Lustre dev server http/ws://localhost:1234. cargo check validates the config (tauri-build schema). NOT verified: the packaged overlay at runtime (needs a desktop build).
+
+#### T-105 · Windows Bundles (A-27)
+- **Track**: D | **Depends On**: T-103 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `desktop/src-tauri/tauri.conf.json` (`bundle.targets`), `.github/workflows/release.yml`
+- **Interface Contract**: Add `msi` and `nsis` targets and a `windows-latest` release job (draft release, unsigned until a cert exists).
+- **Verification Gate**: the release workflow produces a Windows artifact on a tag dry-run.
+
+### Milestone M5 — Compliance & Guardrails (P1, parallel)
+- **Result**: bundle.targets 'all' (each platform bundles its own formats: dmg/app on macOS, msi/nsis on Windows). release.yml already had a windows-latest matrix job, which bundled nothing while the targets were dmg/app only. Draft release, unsigned. NOT verified: a tag dry-run of the release workflow (needs GitHub Actions).
+
+#### T-106 · In-Game Augment Popup Policy Decision (A-13)
+- **Track**: C + Docs | **Depends On**: **user decision** | **Status**: BLOCKED (decision)
+- **Owns Files**: `client/src/views/augment_popup.gleam`, `client/src/views/hud_strip.gleam`, `docs/COMPLIANCE.md`
+- **Interface Contract**: Option A (recommended): in game, show only the logger (name + "logged"). The tiers and stats move to the post-game AUGMENTS page. Option B: keep the tiers, with a dated, cited Riot policy note in `docs/COMPLIANCE.md` that explains why curated tiers are not a "pick this now" prescription.
+- **Verification Gate**: a sim test that the popup renders no `grade_crest` (Option A). `make check`.
+
+#### T-107 · Harden `check_invariants.sh` (A-12)
+- **Track**: Harness | **Depends On**: T-094 (so that the new #4 check passes) | **Status**: DONE (2026-12-02)
+- **Owns Files**: `scripts/check_invariants.sh`, new `client/test/invariant_numeric_test.gleam`
+- **Interface Contract**: Add these checks: `border-radius` > 4px in `client/priv/static/*.css` and `client/src/**`; unquoted `#rrggbb` in `client/src/**/*.gleam`; desktop greps for `WriteProcessMemory|CreateRemoteThread|LoadLibrary|task_for_pid|vm_read`; `server/` and `client/` `gleam.toml` path deps only to `../shared`. Invariant #4: a sim test renders each stat-bearing view from fixtures and asserts that every numeric stat cell has `num` and that every n < 50 row has `hg-row--low-sample`.
+- **Verification Gate**: each new grep fails on a planted violation (manual check). `make check` is green.
+
+### Milestone M6 — Client Resilience & UX (P1)
+- **Result**: check_invariants.sh now also catches WriteProcessMemory/CreateRemoteThread/VirtualAllocEx/LoadLibrary/task_for_pid/vm_read_overwrite in desktop/, unquoted #rrggbb in client .gleam, border-radius >4px in client/src and priv/static, and sibling path deps other than ../shared (server/client) or any (shared). Each new rule was proven with a planted violation (caught, then removed). Invariant #4: NEW client/test/invariant_numeric_test.gleam (every numeric explorer <td> has num, with a >=10-cell guard, and n<50 rows carry hg-row--low-sample). AGENTS.md's enforcement claim was already corrected in T-115. Gate PASS (client 78).
+
+#### T-108 · Per-Panel Error States (A-14)
+- **Track**: C | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `client/src/hexglass_client.gleam` (`*Loaded(Error(_))` branches), `client/src/ui/primitives.gleam` (one `error_state` primitive), the affected views
+- **Interface Contract**: Map `rsvp.Error` to `Offline | ClientError(status) | ServerError(status)`. Each panel (ladder, news, profile, guide, bookmarks, catalog) shows its own message and a RETRY button. "API OFFLINE" appears only on network failure.
+- **Verification Gate**: sim tests for 500 → "server error" and network → "API OFFLINE" on two panels. `make check`.
+- **Result**: api.error_label maps rsvp errors to API OFFLINE / SERVER ERROR nnn / REQUEST ERROR nnn / BAD RESPONSE / BAD REQUEST URL, and is used in every *Loaded(Error) branch (Explorer, Comps, Conditional, Augments, Guide, Ladder, News, Profile). The guide, ladder, news and profile branches were silent before. A shell-level primitives.error_strip with RETRY (re-dispatches SelectViewMode for the current view) shows on HOME/Ladder/News/Profile, which render no error themselves. Navigation clears a stale error. CSS .hg-error-strip uses tokens only. Tests panel_error_sim_test (3). Gate PASS (client 75).
+
+#### T-109 · Query-String Encoding (A-15)
+- **Track**: C | **Depends On**: T-103 (same file) | **Status**: DONE (2026-12-02)
+- **Owns Files**: `client/src/api/client.gleam`
+- **Interface Contract**: Every query value goes through `uri.percent_encode`.
+- **Verification Gate**: a unit test where `"A&B+C#NA1"` round-trips to the expected URL. `make check`.
+- **Result**: client query_value = uri.percent_encode plus '+' -> %2B (Gleam keeps '+', which query parsers read as a space; caught by the test). Applied to patch, comp_id, region, stage, riot_id (the manual '#' replace was removed) and the bookmark id. Test query_values_are_percent_encoded_test. Gate PASS (client 72).
+
+#### T-110 · Augment Display Names Everywhere (A-16)
+- **Track**: A + C | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/explorer_sql.gleam` (name lookup), `server/src/db/seed.gleam` (ID casing), `server/test/explorer_sql_test.gleam`
+- **Interface Contract**: The name lookup ignores case against the CDragon and curated catalogs. A seeded augment ID matches a catalog key.
+- **Verification Gate**: a test that no `ByAugment` row has `display_name == entity_id` for catalog augments. `make check`.
+- **Result**: explorer_sql resolve_augment_label maps ByAugment entity IDs to the curated augment_tiers display name (exact ID, ignoring case), with the raw ID as fallback. This fixes the HOME TOP TRENDS raw IDs. Test by_augment_rows_use_display_names_test. Gate PASS (server 83).
+
+#### T-111 · Narrow-Width HOME Hero (A-28)
+- **Track**: C (CSS) | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `client/priv/static/surface.css`
+- **Interface Contract**: The hero CTA row wraps below 960 px, and both CTAs stay visible at 800 px.
+- **Verification Gate**: a manual check at 800×600 and 1440×900. `make check`.
+
+### Milestone M7 — Performance, Lean & Docs Hygiene (P2, parallel)
+- **Result**: The root cause was wider than the hero: .hg-shell (and .hg-main) had implicit grid columns sized to their widest child, so the whole app rendered 1179px wide and clipped on any window under ~1180px. Fix: grid-template-columns: minmax(0, 1fr) on both, KPI grid auto-fit, .hg-table-wrap overflow-x:auto, and the explorer baseline bar plus scope chips wrap. Verified in the browser: all 11 routes have 0 clipped controls at 800x600, and 1440x900 is unchanged. CSS only. Gate PASS.
+
+#### T-114 · Commit Hygiene + DB Path (A-24, A-20) — do this FIRST
+- **Track**: Harness | **Depends On**: none | **Status**: PARTIAL — code done 2026-12-02. The commit slices wait for the user's OK.
+- **Owns Files**: `.gitignore`, `server/src/config.gleam`, `server/src/hexglass_server.gleam`
+- **Interface Contract**: Commit the 93-file working tree in reviewable slices on a branch, with CI green. Add `HEXGLASS_DB_PATH` (default `hexglass.db`). `.gitignore` covers `*.db`, `*.db-shm`, and `*.db-wal`. Delete the stray empty `server/priv/hexglass.db` (after confirming with the user).
+- **Verification Gate**: `git status` is clean. CI is green on the branch. `make check`.
+- **Result**: `HEXGLASS_DB_PATH` (default `hexglass.db`) in `config.gleam`, used by `hexglass_server.gleam`. `.gitignore` now covers `*.db`, `*.db-shm` and `*.db-wal`, so both `server/hexglass.db` and the stray `server/priv/hexglass.db` are ignored. `.env.example` documents the variable. Test `db_path_defaults_and_overrides_test`.
+
+#### T-112 · Profile Query Batching + Child Indexes (A-22)
+- **Track**: A | **Depends On**: T-090 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/player_profile_sql.gleam`, `server/src/db/{schema.sql,migrate.gleam}`
+- **Interface Contract**: At most 4 queries for each profile (matches, units+items JOIN, traits, augments). Add `idx_units_match`, `idx_items_match`, and `idx_traits_match` on `(match_id, puuid)`.
+- **Verification Gate**: the existing profile tests stay green. A migration test covers the new indexes.
+- **Result**: Profile loads in 4 queries (matches, units LEFT JOIN items, traits, augments) via a shared recent_match_ids() subquery (numbered param ?1), folded in Gleam with unit and slot order kept. New indexes idx_matches_puuid, idx_units_match, idx_items_match, idx_traits_match (schema + migrate mirror). Covered by two_riot_ids_get_disjoint_profiles_test (item slot order after the join).
+
+#### T-113 · Single-Source Shrinkage Prior (A-23)
+- **Track**: A | **Depends On**: none | **Status**: DONE (2026-12-02)
+- **Owns Files**: `server/src/db/explorer_sql.gleam`
+- **Interface Contract**: The SQL sort binds `stats.default_prior_weight` as a parameter. The hard-coded `10.0` goes away.
+- **Verification Gate**: `explorer_sql_test` is green.
+- **Result**: shrunk_place_expr builds its SQL from stats.default_prior_weight, so the hard-coded 10.0 is gone. Test sort_prior_matches_shared_prior_weight_test. Gate PASS (server 82).
+
+#### T-115 · Roadmap & Architecture Reconciliation (A-25)
+- **Track**: Docs | **Status**: DONE (2026-12-02)
+- **Result**: Phases 0–15 moved to `docs/history/ROADMAP_ARCHIVE.md` (statuses DONE). The duplicate identity block was renumbered to T-130..T-138 (Backlog). STATE history moved to `docs/history/STATE_ARCHIVE.md`, and `STATE.md` is now a short ledger with an execution queue. AGENTS.md now has a read-one-block loop and an accurate invariant-enforcement claim. DESIGN_SYSTEM has a Recorded Exceptions list. ARCHITECTURE §3 lists all 20 live routes. Agent-read docs went from about 172 KB to about 45 KB.
+
+#### T-116 · Split `hexglass_client.gleam` by Job (A-26)
+- **Track**: C | **Depends On**: M6 (avoid merge churn) | **Status**: BLOCKED (decision) — 2026-12-03
+- **Owns Files**: `client/src/hexglass_client.gleam`, new `client/src/app/{route,model}.gleam` + per-hub update modules
+- **Interface Contract**: Move only, with no behavior change. Keep the `Msg` and `Model` contracts stable for the tests.
+- **Verification Gate**: client tests are unchanged and green. `make check`.
+- **Why blocked**: 18 client test files import `Msg`, `Model` and `ViewMode` constructors from `hexglass_client`, and Gleam cannot re-export constructors. A split by job that moves those types breaks every test import. The spec requires "keep the Msg and Model contracts stable for the tests". Options: (a) move only pure helpers (prefs, theme, route slugs) and leave the types, a small gain; or (b) move the types to `app/model.gleam` and migrate all test imports in one dedicated change. Needs the user's choice.
+
+#### T-121 · Client Ladder Fabrications: OTP Score, Force Rate, Double Up Transform (A-36)
+- **Track**: C | **Depends On**: T-091 | **Status**: DONE (2026-12-02)
+- **Owns Files**: `client/src/views/leaderboard.gleam`, `client/test/*leaderboard*`
+- **Interface Contract**: `otp_profile` makes up "OTP score", "force rate %" and "LP climbed forcing" from hard-coded per-champion constants (`"smeech" -> #("Jazz Smeech", 68, 412)` …), and the DOUBLE UP toggle rewrites the ranked rows (`lp - 140`, `top4 + 4.5`, `games / 2`). Remove the made-up metrics, or compute them from real ledger rows (share of a player's games on their most-played carry). Make DOUBLE UP read `queue=RANKED_TFT_DOUBLE_UP` from league-v1, or hide it.
+- **Verification Gate**: a sim test that no OTP/force/climb number shows without ledger data, and that DOUBLE UP never changes the ranked rows. `make check`.
+
+## Backlog — Identity, Storage & Statistics Engine (`T-130`..`T-138`, formerly the duplicate "Phase 14" `T-067`..`T-075`)
 
 > Driven by the 2026-12-02 storage/identity and advanced-stats research (`docs/research/STORAGE_IDENTITY.md`, `docs/research/ADVANCED_STATS.md`). Core principle from the research: **a public lookup is never a login** — private data (bookmarks, saved queries, study-group membership, augment ledgers, HUD prefs) is scoped to locally-verified connected accounts, while public profile lookups only ever read/write `public_riot` scope with no owner.
+- **Result**: Removed otp_profile/compute_otp_score (hard-coded per-champion 'force %', 'LP climbed forcing', 'OTP score'), the COMP OTP CLIMB sort and the DOUBLE UP tab, which rewrote ranked rows (lp-140, top4+4.5, games/2). The sort/queue types keep one variant until T-116. Cards show LP, real games, ledger avg/top-4 ('—' when unknown) and the main carry from real top_units. Search matches names and units. The t020 fixture's real player name was replaced with a placeholder. Test asserts no 'FORCE' label and that the real main carry shows. Gate PASS (client 82).
 
-### T-067 · Local Profiles, Connected Accounts & Scope Discipline (Lookup ≠ Login)
+#### T-130 · Local Profiles, Connected Accounts & Scope Discipline (Lookup ≠ Login)
 - **Track**: A (Backend) + C | **Depends On**: T-060 | **Status**: READY
 - **Owns Files**: `server/src/db/{schema.sql,migrate.gleam,scoped_queries.gleam}`, `server/src/db/identity_store.gleam`, `server/src/web/{router,handlers}.gleam`, `shared/src/hexglass/domain.gleam` (+codec round-trips), `server/test/{identity,scoped_queries}_test.gleam`
 - **Interface Contract** (see `STORAGE_IDENTITY.md` §B/E.1–E.2):
@@ -646,44 +268,44 @@ CTE SQL    Ingest     UI Primitives             │
   - PUUID is the only durable player key; Riot IDs are display caches refreshed via account-v1 with TTL; `rtbf(...)` markers drop associations.
 - **Verification Gate**: `make check` + migration upgrade tests from a v0 fixture + scope-leak regression tests + second-profile isolation test.
 
-### T-068 · Identity Connect Flows (LCU Detect, BYO Dev Key, Icon Challenge)
-- **Track**: A + D (Tauri) + C | **Depends On**: T-067 | **Status**: READY
+#### T-131 · Identity Connect Flows (LCU Detect, BYO Dev Key, Icon Challenge)
+- **Track**: A + D (Tauri) + C | **Depends On**: T-130 | **Status**: READY
 - **Owns Files**: `server/src/ingest/riot_account.gleam` (extend), `server/src/web/{router,handlers}.gleam`, `desktop/src-tauri/src/lib.rs` (LCU current-summoner), `client/src/views/player_profile.gleam` (Connect UI)
 - **Interface Contract** (STORAGE_IDENTITY.md §B.1/B.3): `POST /api/identity/connect` (Riot ID + region + optional dev key → account-v1 resolve → connected_accounts row); `POST /api/identity/verify-icon` (profileIconId challenge, one-time, stamps verified_at); Tauri LCU watcher offers "Hexglass found Player#NA1 — connect?" via lockfile → `/lol-summoner/v1/current-summoner`. Dev keys stored in the OS keychain via Tauri (never in SQLite/binaries), with `key_state: ok|expired` (keys expire every 24h). Manual claims never unlock private scopes.
 - **Verification Gate**: `(cd server && gleam test)` + `cargo test --manifest-path desktop/src-tauri/Cargo.toml` + `bash scripts/check_invariants.sh`.
 
-### T-069 · SQLite Hardening: Versioned Migrations, Cache Split, Backups, Pragmas
-- **Track**: A (Infra) | **Depends On**: T-067 | **Status**: READY
+#### T-132 · SQLite Hardening: Versioned Migrations, Cache Split, Backups, Pragmas
+- **Track**: A (Infra) | **Depends On**: T-130 | **Status**: READY
 - **Owns Files**: `server/src/db/{migrate.gleam,seed.gleam}`, `server/src/hexglass_server.gleam`
 - **Interface Contract** (STORAGE_IDENTITY.md §C): `PRAGMA user_version` in-transaction migrations with checksums; per-connection pragmas (`busy_timeout=5000`, `cache_size=-65536`, `temp_store=MEMORY`, `mmap_size`, `wal_autocheckpoint`); split volatile `cdragon_meta` into ATTACHed `cache.db` (never in the same txn as user-data writes); weekly + pre-migration `VACUUM INTO backups/`; startup `PRAGMA quick_check` + `foreign_key_check` gates (refuse to open on newer schema); batched insert transactions in ingest paths.
 - **Verification Gate**: `make check` + cache-deletion rebuild test + backup snapshot `quick_check` test.
 
-### T-070 · Study-Group Privacy: Salted Member IDs, No Riot IDs Over the Wire
-- **Track**: Shared + A | **Depends On**: T-067 | **Status**: READY
+#### T-133 · Study-Group Privacy: Salted Member IDs, No Riot IDs Over the Wire
+- **Track**: Shared + A | **Depends On**: T-130 | **Status**: READY
 - **Owns Files**: `server/src/sync/signed_sync.gleam` (extend), `shared/src/hexglass/study_group.gleam`, `server/src/db/group_store.gleam`, `server/test/group_privacy_test.gleam`
 - **Interface Contract** (STORAGE_IDENTITY.md §D): `member_id = HMAC-SHA256(HKDF(group_secret, salt="hexglass-member-id", info=group_id), puuid)` — keyed, per-group salted, unlinkable across groups; bundle header gains `secret_version` (rotation = ejection) + `prev_bundle_hash`; bundle writer never emits PUUIDs/Riot IDs (display labels are locally-chosen pen names); reader accepts v1 legacy during one transition window; `groups`/`group_members` tables; `retired_member_ids` tombstone handling. Address security candidate C-1: move the group secret out of request bodies into local config.
 - **Verification Gate**: `(cd server && gleam test)` — tampered-bundle rejection, wrong-secret_version rejection, raw-PUUID-field import refusal, member-isolation tests.
 
-### T-071 · Honesty Engine: Wilson Intervals, BH Chips & MDE-Aware Sample Labels
+#### T-134 · Honesty Engine: Wilson Intervals, BH Chips & MDE-Aware Sample Labels
 - **Track**: Shared + A + C | **Depends On**: T-060 | **Status**: READY
 - **Owns Files**: `shared/src/hexglass/stats.gleam`, `server/src/db/explorer_sql.gleam`, `client/src/ui/primitives.gleam`, `shared/test/hexglass_shared_test.gleam`
 - **Interface Contract** (ADVANCED_STATS.md §5): Wilson score intervals (Evan Miller SQL form) on every rate (top4/win/pick); rank by Wilson lower bound by default with a raw toggle; Benjamini-Hochberg at q=0.05 for entity rankings ("✓ above noise" chips for survivors); MDE-aware sample labels ("n=45 → differences smaller than ±15pp top4 are indistinguishable from noise") replacing the raw n<50 dimming criterion with CI-width-driven dimming; Wilson LB shown WITH point estimate.
 - **Verification Gate**: `(cd shared && gleam test --target erlang && gleam test --target javascript) && make check` + verified-number regression tests (12/30 → [0.246, 0.577] etc.).
 
-### T-072 · Same-Lobby Plackett-Luce Comp Ratings + EB 2.0 + TierScore
-- **Track**: Shared + A + C | **Depends On**: T-071 | **Status**: READY
+#### T-135 · Same-Lobby Plackett-Luce Comp Ratings + EB 2.0 + TierScore
+- **Track**: Shared + A + C | **Depends On**: T-134 | **Status**: READY
 - **Owns Files**: `shared/src/hexglass/ratings.gleam` (new), `server/src/db/comps_sql.gleam`, `server/src/db/ratings_store.gleam`, `client/src/views/comps.gleam`, `shared/test/ratings_test.gleam`
 - **Interface Contract** (ADVANCED_STATS.md §1): Plackett-Luce MM over full lobby orders (suffix-sum SQL view; 50–100 Gleam iterations; persist converged π per patch on import) with Elo-style display (`1500 + (400/ln10)·ln π`); EB 2.0 — estimate the shrinkage prior weight from data (`k̂₀ = σ̂²/τ̂²`; verified example ≈ 36 games, not our fixed 10), play-rate-weighted μ̂, beta-binomial shrinkage for rates, patch power-prior carry-over (δ≈0.5) for day-1-of-patch stability; transparent composite TierScore `0.60·z(−shrunk_place) + 0.25·z(top4 Wilson LB) + 0.15·z(win Wilson LB)` with fixed cutoffs; Top-4 Share (popularity-adjusted strength) reported next to avg place with a "contested" flag when they disagree.
 - **Verification Gate**: `make check` + MM-vs-brute-force likelihood regression test (toy 3-entity), "weak-lobby farmer" artifact test (avg place crowns comp B; BT buries it).
 
-### T-073 · Item Intelligence 2.0: Necessity Deltas, Pair Lift & Shapley Trios
-- **Track**: Shared + A + C | **Depends On**: T-071 | **Status**: READY
+#### T-136 · Item Intelligence 2.0: Necessity Deltas, Pair Lift & Shapley Trios
+- **Track**: Shared + A + C | **Depends On**: T-134 | **Status**: READY
 - **Owns Files**: `server/src/db/comps_sql.gleam` (BiS engine), `shared/src/hexglass/stats.gleam` (Shapley, Fisher/log-gamma), `client/src/views/{comps,comp_detail,unit_intel_integrations}.gleam`, `server/test/item_stats_test.gleam`
 - **Interface Contract** (ADVANCED_STATS.md §2): primary metric = within-carry conditional "Necessity" delta (`avg_place(carry games WITHOUT item) − WITH item`, restricted to same comp, n≥20, Wilson-LB'd top4 delta alongside); pair analysis = co-occurrence lift + confidence + Fisher exact (log-gamma in Gleam) + BH, displayed next to pair placement deltas; Shapley decomposition for trio attribution (exact m≤3 where support ≥ 50, 16-permutation sampling above); demote exact-trio ranking to display-only with n≥50 gate; replace the hand-curated `paired_synergy_bonus` with data-driven pair lift; label substitutable item classes (mana items etc.) to avoid split-Necessity artifacts.
 - **Verification Gate**: `make check` + Shapley sum-property test (φ sums to v({ABC})) + lift/Fisher verified-number tests (N=200 example → lift 1.667).
 
-### T-074 · Board Strength, Cap Score & Comp Difficulty Index
-- **Track**: Shared + A + C | **Depends On**: T-072 | **Status**: READY
+#### T-137 · Board Strength, Cap Score & Comp Difficulty Index
+- **Track**: Shared + A + C | **Depends On**: T-135 | **Status**: READY
 - **Owns Files**: `shared/src/hexglass/{ratings,board_review}.gleam`, `server/src/db/comps_sql.gleam`, `client/src/views/{comps,comp_detail}.gleam`, `shared/test/board_review_test.gleam`
 - **Interface Contract** (ADVANCED_STATS.md §3–4):
   - **Cap Score**: reference-class percentiles by exit level — `cap_place = E[place | comp, exit level ≥ 9]`, `cap_p90` (10th percentile), `reach9 = P(exit level ≥ 9)`; composite `0.5·z(−cap_place) + 0.3·z(−cap_p90) + 0.2·z(reach9)`; display "Cap: 2.8 avg (n=210) when it reaches L9 — happens 31% of games".
@@ -691,8 +313,10 @@ CTE SQL    Ingest     UI Primitives             │
   - **Contest & pool toolkit**: contested flag per game, hypergeometric expected-gold-per-copy calculators (4-cost @ L8: 10.26%/shop → 19.5g uncontested → +59% at 4 copies taken), `Binomial(7, pick_share)` expected-contesters; contest-sensitivity feeds the difficulty index and pivot advice.
 - **Verification Gate**: `make check` + verified-number tests (pool math, DI worked examples) + cap-score percentile tests.
 
-### T-075 (Research Track) · Conditional-Logit Board Ratings & Augment Offer-Conditional Analysis
-- **Track**: Shared + A | **Depends On**: T-072, T-074 | **Status**: SPECCED
+#### T-138 (Research Track) · Conditional-Logit Board Ratings & Augment Offer-Conditional Analysis
+- **Track**: Shared + A | **Depends On**: T-135, T-137 | **Status**: SPECCED
 - **Owns Files**: `shared/src/hexglass/board_model.gleam`, `server/src/db/ratings_store.gleam`
 - **Interface Contract** (ADVANCED_STATS.md §3.2/§6.4): offline conditional-logit (McFadden) Bradley-Terry with board covariates (board_value, trait-tier one-hots, item count, 5-cost density, level, gold_left) fit via IRLS in Gleam (~60 lines); serving = one SQL dot product; augment offer-conditional estimators (`pick_rate_given_offered`, `offer_conditional_delta` stratified by stage + co-offered bundle, EB-shrunk) — our staged-offer data is the differentiator almost no public site can replicate. Optional: DuckDB `sqlite_scanner` read-side adapter for scan-shaped refits (behind the analytics interface; `make check` never requires DuckDB).
 - **Verification Gate**: `make check` + IRLS convergence tests + offer-conditional stratification tests.
+
+> **Overlap**: T-100 (real local identity) supersedes the PUUID-binding part of T-130/T-131. Do T-100 first.

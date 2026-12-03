@@ -6,8 +6,8 @@ import hexglass/domain.{
   LocalPersonal, SortByAvgPlace,
 }
 import hexglass_client.{
-  CompsLoaded, ExplorerLoaded, ExplorerWorkspace, HomeView, MetaComps,
-  SelectPatch, ToggleViewMode,
+  CompsLoaded, ConditionalComps, ExplorerLoaded, ExplorerWorkspace, HomeView,
+  MetaComps, SelectPatch, ToggleViewMode,
 }
 import lustre/dev/query
 import lustre/dev/simulate
@@ -29,16 +29,19 @@ pub fn home_landing_renders_hero_and_nav_test() {
   |> should.be_true
   query.has(in: view, matching: query.test_id("home-kpi-strip"))
   |> should.be_true
+  query.has(in: view, matching: query.test_id("home-search-trigger"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("home-ladder-card"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("home-news-card"))
+  |> should.be_true
   query.has(in: view, matching: query.test_id("patch-badge"))
   |> should.be_true
 
-  // Grouped nav: HOME + all 8 views reachable
+  // Consolidated 6-hub topbar nav: HOME | COMPS | EXPLORER | LADDER | PROFILE | NEWS
   let assert Ok(_) =
     list.try_each(
-      [
-        "home", "comps", "off-meta", "collab", "ladder", "profile", "study",
-        "news", "explorer",
-      ],
+      ["home", "comps", "explorer", "ladder", "profile", "news"],
       fn(tab) {
         case query.has(in: view, matching: query.test_id("nav-" <> tab)) {
           True -> Ok(Nil)
@@ -46,6 +49,44 @@ pub fn home_landing_renders_hero_and_nav_test() {
         }
       },
     )
+}
+
+pub fn consolidated_hub_subnav_routes_correctly_test() {
+  // COMPS hub exposes META COMPS, OFF-META, COLLAB, and AUGMENTS sub-tabs
+  let comps_sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(on: query.element(matching: query.test_id("nav-comps")))
+  let comps_view = simulate.view(comps_sim)
+  query.has(in: comps_view, matching: query.test_id("hub-subnav-comps"))
+  |> should.be_true
+  query.has(in: comps_view, matching: query.test_id("nav-off-meta"))
+  |> should.be_true
+  query.has(in: comps_view, matching: query.test_id("nav-collab"))
+  |> should.be_true
+  query.has(in: comps_view, matching: query.test_id("nav-augments"))
+  |> should.be_true
+
+  let off_meta_sim =
+    comps_sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-off-meta")),
+    )
+  simulate.model(off_meta_sim).mode |> should.equal(ConditionalComps)
+
+  // PROFILE hub exposes MY PROFILE and STUDY GROUP sub-tabs
+  let profile_sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(on: query.element(matching: query.test_id("nav-profile")))
+  let profile_view = simulate.view(profile_sim)
+  query.has(in: profile_view, matching: query.test_id("hub-subnav-profile"))
+  |> should.be_true
+  query.has(in: profile_view, matching: query.test_id("nav-study"))
+  |> should.be_true
+
+  let study_sim =
+    profile_sim
+    |> simulate.click(on: query.element(matching: query.test_id("nav-study")))
+  simulate.model(study_sim).mode |> should.equal(hexglass_client.StudyGroup)
 }
 
 /// T-059 acceptance: hero CTAs deep-link into the product views.
@@ -74,6 +115,17 @@ pub fn footer_renders_in_app_but_not_hud_test() {
   query.has(
     in: simulate.view(app_sim),
     matching: query.test_id("footer-link-comps"),
+  )
+  |> should.be_true
+
+  // Full Riot boilerplate stays hover-readable via the title tooltip even when
+  // the single-line legal bar ellipsizes on narrow windows (audit item 5).
+  query.has(
+    in: simulate.view(app_sim),
+    matching: query.attribute(
+      "title",
+      "Hexglass isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing League of Legends. League of Legends™ and Teamfight Tactics™ are trademarks or registered trademarks of Riot Games, Inc.",
+    ),
   )
   |> should.be_true
 
@@ -152,4 +204,16 @@ pub fn home_hydration_avoids_zero_flash_test() {
   let sim = simulate.start(hexglass_client.app(), Nil)
   let view = simulate.view(sim)
   query.has(in: view, matching: query.text("—")) |> should.be_true
+}
+
+/// Audit polish item 3: the URL hash mirrors route slugs (#/comps, #/explorer)
+/// so browser Back/Forward navigates the app naturally.
+pub fn route_hash_parse_test() {
+  hexglass_client.parse_hash("#/comps") |> should.equal(MetaComps)
+  hexglass_client.parse_hash("#/explorer")
+  |> should.equal(ExplorerWorkspace)
+  hexglass_client.parse_hash("#off-meta")
+  |> should.equal(ConditionalComps)
+  hexglass_client.parse_hash("") |> should.equal(HomeView)
+  hexglass_client.parse_hash("#/unknown-view") |> should.equal(HomeView)
 }

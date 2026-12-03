@@ -29,6 +29,9 @@ fn sample_conditionals() -> ConditionalCompsResponse {
       win_rate: 23.8,
       play_rate: 1.8,
       note: "Low-mana fox-fire casts proc Lich Bane every 2s.",
+      paired_bis_items: ["Spear of Shojin", "Nashor's Tooth"],
+      early_holders: ["Zoe", "Seraphine"],
+      play_tips: ["Hold Lich Bane on Zoe or Seraphine until Ahri 2*."],
     ),
     ConditionalComp(
       comp_id: "cond_spat_smeech",
@@ -46,6 +49,9 @@ fn sample_conditionals() -> ConditionalCompsResponse {
       win_rate: 30.5,
       play_rate: 1.4,
       note: "Emblem accelerates 9-trait unlock on Level 9.",
+      paired_bis_items: ["Bloodthirster", "Titan's Resolve"],
+      early_holders: ["Bard", "Ekko"],
+      play_tips: ["Hit 9 traits on Level 9 to unlock Smeech."],
     ),
     ConditionalComp(
       comp_id: "cond_trait_sona",
@@ -63,6 +69,9 @@ fn sample_conditionals() -> ConditionalCompsResponse {
       win_rate: 36.8,
       play_rate: 0.7,
       note: "Extra Collab slot farms 20 inspirations early.",
+      paired_bis_items: ["Spear of Shojin", "Guinsoo's Rageblade"],
+      early_holders: ["Seraphine"],
+      play_tips: ["Field 3 Collab early and hold 50g for Fast 10."],
     ),
   ])
 }
@@ -80,6 +89,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   let html_all = simulate.view(sim) |> element.to_string
   string.contains(html_all, "Lich Bane K/DA Ahri") |> should.be_true
   string.contains(html_all, "+1 Jazz Emblem Smeech") |> should.be_true
+  string.contains(html_all, "EARLY HOLDERS:") |> should.be_true
   string.contains(html_all, "hg-low-n-badge") |> should.be_true
   string.contains(html_all, "hg-row--low-sample") |> should.be_false
 
@@ -93,7 +103,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   string.contains(html_spat, "+1 Jazz Emblem Smeech") |> should.be_true
   string.contains(html_spat, "Lich Bane K/DA Ahri") |> should.be_false
 
-  // Handoff Artifact comp -> Explorer with HasItem + HasUnit
+  // Handoff Artifact comp -> Explorer with Artifact + 2 paired BiS items + HasUnit
   let assert [artifact_comp, _, trait_aug_comp] = sample_conditionals().comps
   let sim_exp_item =
     sim
@@ -101,10 +111,16 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   let m1 = simulate.model(sim_exp_item)
   m1.mode |> should.equal(hexglass_client.ExplorerWorkspace)
   m1.query.pivot |> should.equal(ByUnit)
-  list.length(m1.query.filters) |> should.equal(2)
-  let assert [HasItem(item_id, _), HasUnit(unit_id, _, _, _, _)] =
-    m1.query.filters
+  list.length(m1.query.filters) |> should.equal(4)
+  let assert [
+    HasItem(item_id, _),
+    HasItem(bis1, _),
+    HasItem(bis2, _),
+    HasUnit(unit_id, _, _, _, _),
+  ] = m1.query.filters
   item_id |> should.equal("TFT_Item_Artifact_LichBane")
+  bis1 |> should.equal("TFT_Item_SpearOfShojin")
+  bis2 |> should.equal("TFT_Item_Leviathan")
   unit_id |> should.equal("TFT19_Ahri")
 
   // Handoff Trait Augment comp -> Explorer with HasAugment + HasUnit
@@ -117,4 +133,26 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
     simulate.model(sim_exp_aug).query.filters
   aug_id |> should.equal("tft19_augment_trait_collab_crest")
   sona_id |> should.equal("TFT19_Sona")
+}
+
+// T-120: a comp with no measured games renders as EDITORIAL with "—" stats.
+pub fn unmeasured_comp_renders_editorial_test() {
+  let resp = sample_conditionals()
+  let editorial =
+    domain.ConditionalCompsResponse(
+      ..resp,
+      comps: list.map(resp.comps, fn(c) {
+        domain.ConditionalComp(..c, sample_size: 0, avg_place: 0.0)
+      }),
+    )
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(hexglass_client.SelectViewMode(
+      hexglass_client.ConditionalComps,
+    ))
+    |> simulate.message(hexglass_client.ConditionalCompsLoaded(Ok(editorial)))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "EDITORIAL") |> should.be_true
+  string.contains(html, "0.00%") |> should.be_false
 }

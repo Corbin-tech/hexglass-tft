@@ -1,15 +1,23 @@
+import config
 import db/augment_store
+import db/augment_tiers_sql
 import db/bookmarks_store
 import db/comp_guides
+import db/comp_positioning_sql
 import db/comps_sql
 import db/conditional_comps_sql
+import db/demo
 import db/explorer_sql
 import db/leaderboard_sql
+import db/local_profile
 import db/player_profile_sql
 import gleam/dynamic/decode
+import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/result
+import gleam/string
 import gleam/string_tree
 import hexglass/codec
 import hexglass/domain.{
@@ -19,14 +27,24 @@ import hexglass/domain.{
 import ingest/cdragon
 import ingest/cdragon_http
 import ingest/news_feed
+import ingest/oce_crawler
 import ingest/riot_http
 import ingest/riot_match
 import sqlight.{type Connection}
+import sync/live_sync_job
 import sync/signed_sync
 import wisp.{type Request, type Response}
 
 pub type Context {
-  Context(conn: Connection, local_puuid: String)
+  Context(conn: Connection, local_puuid: String, config: config.Config)
+}
+
+@external(erlang, "hexglass_http_ffi", "now_unix")
+fn now_unix() -> Int
+
+/// T-100: the stored local player's PUUID, or the context default.
+fn local_puuid(ctx: Context) -> String {
+  local_profile.puuid_or(ctx.conn, ctx.local_puuid)
 }
 
 pub fn health() -> Response {
@@ -48,13 +66,14 @@ pub fn handle_status(ctx: Context) -> Response {
     #("riot_api_configured", json.bool(riot_http.is_api_key_configured())),
     #("cdragon_cached", json.bool(cdragon_cached)),
     #("cdragon_etag", json.nullable(cdragon_etag, json.string)),
+    #("demo_data", json.bool(demo.demo_data_visible(ctx.conn) == Ok(True))),
   ])
   |> json.to_string_tree
   |> wisp.json_response(200)
 }
 
 pub fn handle_sync_cdragon(ctx: Context) -> Response {
-  case cdragon_http.sync_live_catalog(ctx.conn, "en_us", 0) {
+  case cdragon_http.sync_live_catalog(ctx.conn, "en_us", now_unix()) {
     cdragon_http.Synced(etag:, bytes:) ->
       json.object([
         #("status", json.string("synced")),
@@ -71,6 +90,64 @@ pub fn handle_sync_cdragon(ctx: Context) -> Response {
       |> json.to_string_tree
       |> wisp.json_response(200)
     cdragon_http.SyncFailed(reason:) -> error_json(reason, 502)
+  }
+}
+
+pub fn handle_sync_live(req: Request, ctx: Context) -> Response {
+  let params = wisp.get_query(req)
+  use <- reject_unknown_region(params)
+  let region = case list.key_find(params, "region") {
+    Ok(r) if r != "" -> r
+    _ -> "oc1"
+  }
+  let max_players = case list.key_find(params, "players") {
+    Ok(raw) ->
+      case int.parse(raw) {
+        Ok(n) -> n
+        Error(_) -> 5
+      }
+    Error(_) -> 5
+  }
+  let matches_per_player = case list.key_find(params, "matches") {
+    Ok(raw) ->
+      case int.parse(raw) {
+        Ok(n) -> n
+        Error(_) -> 5
+      }
+    Error(_) -> 5
+  }
+  let tier_override = case list.key_find(params, "tier") {
+    Ok(t) if t != "" -> Some(t)
+    _ -> None
+  }
+  let riot_id_override = case list.key_find(params, "riot_id") {
+    Ok(id) if id != "" -> Some(id)
+    _ -> None
+  }
+
+  // T-099: the crawl runs as a background job; this request only starts it.
+  case riot_http.is_api_key_configured() {
+    False -> error_json("HEXGLASS_RIOT_KEY not configured", 503)
+    True ->
+      case
+        live_sync_job.start(live_sync_run(
+          ctx.conn,
+          region,
+          max_players,
+          matches_per_player,
+          tier_override,
+          riot_id_override,
+        ))
+      {
+        Ok(job_id) ->
+          json.object([
+            #("status", json.string("started")),
+            #("job_id", json.int(job_id)),
+          ])
+          |> json.to_string_tree
+          |> wisp.json_response(202)
+        Error(Nil) -> error_json("a live sync is already running", 409)
+      }
   }
 }
 
@@ -93,13 +170,39 @@ pub fn handle_comps(req: Request, ctx: Context) -> Response {
     Ok("") | Error(_) -> None
     Ok(p) -> Some(p)
   }
+  let mode = case list.key_find(query_params, "mode") {
+    Ok(m) -> domain.game_mode_from_string(m)
+    Error(_) -> domain.AllModes
+  }
 
-  case comps_sql.list_comps(ctx.conn, patch, rank_floor, scope) {
+  case comps_sql.list_comps_for_mode(ctx.conn, patch, rank_floor, scope, mode) {
     Ok(resp) ->
       codec.encode_comps_response(resp)
       |> json.to_string_tree
       |> wisp.json_response(200)
     Error(_) -> error_json("Comps aggregation failed", 500)
+  }
+}
+
+/// T-083: recommended comp positioning — consensus top-4 boards refined by
+/// the authored archetype template below the n >= 20 data floor. Both
+/// STANDARD | CORNER variants always ship (decision diversity).
+pub fn handle_comp_positioning(req: Request, ctx: Context) -> Response {
+  let query_params = wisp.get_query(req)
+  let comp_id = case list.key_find(query_params, "comp_id") {
+    Ok(id) -> id
+    Error(_) -> "flex"
+  }
+  let patch = case list.key_find(query_params, "patch") {
+    Ok("") | Error(_) -> None
+    Ok(p) -> Some(p)
+  }
+  case comp_positioning_sql.positioning_for_comp(ctx.conn, comp_id, patch) {
+    Ok(positioning) ->
+      codec.encode_comp_positioning(positioning)
+      |> json.to_string_tree
+      |> wisp.json_response(200)
+    Error(_) -> error_json("Comp positioning query failed", 500)
   }
 }
 
@@ -113,6 +216,43 @@ pub fn handle_comp_guide(req: Request) -> Response {
   |> codec.encode_comp_guide
   |> json.to_string_tree
   |> wisp.json_response(200)
+}
+
+/// T-081: ledger-driven augment tier list. Curated editorial catalog merged
+/// with offer-conditional personal/group ledger stats; the personal scope is
+/// keyed to the locally verified player (ctx.local_puuid).
+pub fn handle_augment_tiers(req: Request, ctx: Context) -> Response {
+  let query_params = wisp.get_query(req)
+  let scope = case list.key_find(query_params, "scope") {
+    Ok("group") -> GroupSynced
+    _ -> LocalPersonal
+  }
+  let patch = case list.key_find(query_params, "patch") {
+    Ok("") | Error(_) -> None
+    Ok(p) -> Some(p)
+  }
+  // Stage must be one of the three augment rounds (or all stages pooled).
+  let stage = case list.key_find(query_params, "stage") {
+    Ok("2-1") -> "2-1"
+    Ok("3-2") -> "3-2"
+    Ok("4-2") -> "4-2"
+    _ -> "all"
+  }
+  case
+    augment_tiers_sql.list_augment_tiers(
+      ctx.conn,
+      scope,
+      local_puuid(ctx),
+      patch,
+      stage,
+    )
+  {
+    Ok(resp) ->
+      codec.encode_augment_tiers_response(resp)
+      |> json.to_string_tree
+      |> wisp.json_response(200)
+    Error(_) -> error_json("Augment tier aggregation failed", 500)
+  }
 }
 
 pub fn handle_conditional_comps(req: Request, ctx: Context) -> Response {
@@ -140,15 +280,60 @@ pub fn handle_conditional_comps(req: Request, ctx: Context) -> Response {
   }
 }
 
-pub fn handle_leaderboard(req: Request) -> Response {
+pub fn handle_leaderboard(req: Request, ctx: Context) -> Response {
   let region = case list.key_find(wisp.get_query(req), "region") {
     Ok(r) -> r
     Error(_) -> "ALL"
   }
-  leaderboard_sql.list_leaderboard(region)
-  |> codec.encode_leaderboard_response
-  |> json.to_string_tree
-  |> wisp.json_response(200)
+  // T-098 / T-091: ALL or a real platform; anything else is a 400.
+  let known = case string.uppercase(string.trim(region)) {
+    "" | "ALL" -> True
+    r -> riot_http.parse_platform(r) |> result.is_ok
+  }
+  case known {
+    False -> error_json("unknown region", 400)
+    True ->
+      case
+        leaderboard_sql.list_leaderboard(
+          ctx.conn,
+          normalize_platform(region),
+          now_unix(),
+          leaderboard_sql.live_apex_fetch,
+          leaderboard_sql.live_name_lookup,
+        )
+      {
+        Ok(resp) ->
+          codec.encode_leaderboard_response(resp)
+          |> json.to_string_tree
+          |> wisp.json_response(200)
+        Error(_) -> error_json("Leaderboard query failed", 500)
+      }
+  }
+}
+
+/// `na` / `euw` / `oce` aliases -> canonical platform IDs (`NA1`, `EUW1`, `OC1`).
+fn normalize_platform(region: String) -> String {
+  case string.uppercase(string.trim(region)) {
+    "" | "ALL" -> "ALL"
+    r ->
+      case riot_http.parse_platform(r) {
+        Ok(riot_http.Na1) -> "NA1"
+        Ok(riot_http.Euw1) -> "EUW1"
+        Ok(riot_http.Eun1) -> "EUN1"
+        Ok(riot_http.Kr) -> "KR"
+        Ok(riot_http.Jp1) -> "JP1"
+        Ok(riot_http.Br1) -> "BR1"
+        Ok(riot_http.La1) -> "LA1"
+        Ok(riot_http.La2) -> "LA2"
+        Ok(riot_http.Oc1) -> "OC1"
+        Ok(riot_http.Tr1) -> "TR1"
+        Ok(riot_http.Ru) -> "RU"
+        Ok(riot_http.Sg2) -> "SG2"
+        Ok(riot_http.Tw2) -> "TW2"
+        Ok(riot_http.Vn2) -> "VN2"
+        Error(Nil) -> r
+      }
+  }
 }
 
 pub fn handle_news() -> Response {
@@ -168,7 +353,15 @@ pub fn handle_player_profile(req: Request, ctx: Context) -> Response {
     Ok(r) -> r
     Error(_) -> "NA1"
   }
-  case player_profile_sql.fetch_player_profile(ctx.conn, riot_id, region) {
+  case
+    player_profile_sql.fetch_player_profile(
+      ctx.conn,
+      riot_id,
+      region,
+      resolve_puuid,
+      ranked_standing,
+    )
+  {
     Ok(resp) ->
       codec.encode_player_profile_response(resp)
       |> json.to_string_tree
@@ -178,11 +371,15 @@ pub fn handle_player_profile(req: Request, ctx: Context) -> Response {
 }
 
 pub fn handle_explorer(req: Request, ctx: Context) -> Response {
+  let mode = case list.key_find(wisp.get_query(req), "mode") {
+    Ok(m) -> domain.game_mode_from_string(m)
+    Error(_) -> domain.AllModes
+  }
   use body <- wisp.require_string_body(req)
   case json.parse(body, codec.explorer_query_decoder()) {
     Error(_) -> error_json("Invalid ExplorerQuery JSON", 400)
     Ok(query) ->
-      case explorer_sql.execute(ctx.conn, query) {
+      case explorer_sql.execute_for_mode(ctx.conn, query, mode) {
         Ok(resp) ->
           codec.encode_explorer_response(resp)
           |> json.to_string_tree
@@ -253,7 +450,7 @@ pub fn handle_stage_augment(req: Request, ctx: Context) -> Response {
   case json.parse(body, codec.staged_augment_pick_decoder()) {
     Error(_) -> error_json("Invalid StagedAugmentPick JSON", 400)
     Ok(pick) ->
-      case augment_store.stage_pick(ctx.conn, ctx.local_puuid, pick) {
+      case augment_store.stage_pick(ctx.conn, local_puuid(ctx), pick) {
         Ok(session_id) ->
           json.object([#("session_id", json.string(session_id))])
           |> json.to_string_tree
@@ -278,7 +475,7 @@ pub fn handle_reconcile(req: Request, ctx: Context) -> Response {
             riot_match.ingest_and_reconcile(
               ctx.conn,
               payload,
-              ctx.local_puuid,
+              local_puuid(ctx),
               AllRanks,
               LocalPersonal,
             )
@@ -290,6 +487,39 @@ pub fn handle_reconcile(req: Request, ctx: Context) -> Response {
             Error(_) -> error_json("Reconciliation failed", 500)
           }
       }
+  }
+}
+
+/// T-101: `POST /api/reconcile/latest`: fetch the local player's newest
+/// match from Riot and reconcile staged augment picks against it.
+pub fn handle_reconcile_latest(ctx: Context) -> Response {
+  case riot_http.is_api_key_configured(), local_profile.get(ctx.conn) {
+    False, _ -> error_json("HEXGLASS_RIOT_KEY not configured", 503)
+    True, Ok(Some(profile)) ->
+      case
+        riot_match.reconcile_latest(ctx.conn, profile.puuid, fn(puuid) {
+          let platform = riot_http.platform_from_string(profile.region)
+          case riot_http.fetch_match_ids(platform, puuid, 1) {
+            Error(_) -> Error("could not list recent matches")
+            Ok(body) ->
+              case json.parse(body, decode.list(decode.string)) {
+                Ok([newest, ..]) ->
+                  riot_http.fetch_match_by_id(platform, newest)
+                  |> result.replace_error("could not fetch the newest match")
+                _ -> Error("no recent matches")
+              }
+          }
+        })
+      {
+        Ok(count) ->
+          json.object([#("reconciled", json.int(count))])
+          |> json.to_string_tree
+          |> wisp.json_response(200)
+        Error(reason) -> error_json(reason, 502)
+      }
+    True, Ok(None) ->
+      error_json("Set your profile first (POST /api/profile/local)", 409)
+    True, Error(_) -> error_json("Failed to load local profile", 500)
   }
 }
 
@@ -327,6 +557,198 @@ pub fn handle_verify_group_sync(req: Request) -> Response {
       |> json.to_string_tree
       |> wisp.json_response(status)
     }
+  }
+}
+
+/// T-099: the crawl as a job body. Returns the report (or error) as JSON.
+pub fn live_sync_run(
+  conn: Connection,
+  region: String,
+  max_players: Int,
+  matches_per_player: Int,
+  tier_override: option.Option(String),
+  riot_id_override: option.Option(String),
+) -> fn() -> String {
+  fn() {
+    case
+      oce_crawler.sync_live_region_with_options(
+        conn,
+        region,
+        max_players,
+        matches_per_player,
+        tier_override,
+        riot_id_override,
+      )
+    {
+      Ok(report) ->
+        json.object([
+          #("status", json.string("synced")),
+          #("region", json.string(report.region)),
+          #("tier_used", json.string(report.tier_used)),
+          #("players_scanned", json.int(report.players_scanned)),
+          #("matches_fetched", json.int(report.matches_fetched)),
+          #("participants_ingested", json.int(report.participants_ingested)),
+          #("skipped_non_set19", json.int(report.skipped_non_set19)),
+          #("rate_limited", json.bool(report.rate_limited)),
+        ])
+      Error(oce_crawler.MissingKey) ->
+        sync_error("HEXGLASS_RIOT_KEY not configured")
+      Error(oce_crawler.AuthError) ->
+        sync_error("Riot API key rejected (401/403)")
+      Error(oce_crawler.RateLimitError(secs)) ->
+        json.object([
+          #("status", json.string("failed")),
+          #("error", json.string("Riot API rate limit hit")),
+          #("retry_after_secs", json.int(secs)),
+        ])
+      Error(oce_crawler.FetchFailed(reason)) -> sync_error(reason)
+    }
+    |> json.to_string
+  }
+}
+
+fn sync_error(message: String) -> json.Json {
+  json.object([
+    #("status", json.string("failed")),
+    #("error", json.string(message)),
+  ])
+}
+
+/// T-099: `GET /api/sync/status`: whether a job runs, plus the last result.
+pub fn handle_sync_status() -> Response {
+  let last = case live_sync_job.last_result() {
+    Some(raw) -> raw
+    None -> "null"
+  }
+  let running = case live_sync_job.is_running() {
+    True -> "true"
+    False -> "false"
+  }
+  string_tree.from_string(
+    "{\"running\":" <> running <> ",\"last\":" <> last <> "}",
+  )
+  |> wisp.json_response(200)
+}
+
+/// T-098: a `region` that names no Riot platform is a 400, not a silent NA1
+/// crawl. An absent or empty region keeps the crawler default.
+fn reject_unknown_region(
+  params: List(#(String, String)),
+  next: fn() -> Response,
+) -> Response {
+  case list.key_find(params, "region") {
+    Ok(raw) ->
+      case string.trim(raw), riot_http.parse_platform(raw) {
+        "", _ -> next()
+        _, Ok(_) -> next()
+        _, Error(Nil) -> error_json("unknown region", 400)
+      }
+    Error(_) -> next()
+  }
+}
+
+/// T-100: `GET /api/profile/local`.
+pub fn handle_get_local_profile(ctx: Context) -> Response {
+  case local_profile.get(ctx.conn) {
+    Ok(Some(p)) ->
+      json.object([
+        #("configured", json.bool(True)),
+        #("game_name", json.string(p.game_name)),
+        #("tag_line", json.string(p.tag_line)),
+        #("region", json.string(p.region)),
+      ])
+      |> json.to_string_tree
+      |> wisp.json_response(200)
+    Ok(None) ->
+      json.object([#("configured", json.bool(False))])
+      |> json.to_string_tree
+      |> wisp.json_response(200)
+    Error(_) -> error_json("Failed to load local profile", 500)
+  }
+}
+
+/// T-100: `POST /api/profile/local {riot_id, region}` resolves the Riot ID
+/// through account-v1 and stores it as the local player.
+pub fn handle_set_local_profile(req: Request, ctx: Context) -> Response {
+  use body <- wisp.require_string_body(req)
+  let dec = {
+    use riot_id <- decode.field("riot_id", decode.string)
+    use region <- decode.optional_field("region", "NA1", decode.string)
+    decode.success(#(riot_id, region))
+  }
+  case json.parse(body, dec) {
+    Error(_) -> error_json("Invalid body: {riot_id, region}", 400)
+    Ok(#(riot_id, region)) ->
+      case string.split_once(string.trim(riot_id), "#") {
+        Ok(#(name, tag)) if name != "" && tag != "" ->
+          case resolve_puuid(name, tag, region) {
+            Error(Nil) ->
+              error_json("Riot ID not found, or HEXGLASS_RIOT_KEY not set", 404)
+            Ok(puuid) ->
+              case
+                local_profile.set(
+                  ctx.conn,
+                  local_profile.LocalProfile(
+                    puuid:,
+                    game_name: name,
+                    tag_line: tag,
+                    region: string.uppercase(region),
+                  ),
+                  now_unix(),
+                )
+              {
+                Ok(Nil) -> handle_get_local_profile(ctx)
+                Error(_) -> error_json("Failed to save local profile", 500)
+              }
+          }
+        _ -> error_json("riot_id must look like Name#TAG", 400)
+      }
+  }
+}
+
+/// T-090: Riot ID -> PUUID through account-v1 (needs HEXGLASS_RIOT_KEY).
+fn resolve_puuid(
+  game_name: String,
+  tag_line: String,
+  region: String,
+) -> Result(String, Nil) {
+  let platform = riot_http.platform_from_string(region)
+  case riot_http.fetch_account_by_riot_id(platform, game_name, tag_line) {
+    Ok(body) ->
+      json.parse(body, decode.at(["puuid"], decode.string))
+      |> result.replace_error(Nil)
+    Error(_) -> Error(Nil)
+  }
+}
+
+/// T-090: ranked TFT tier and LP from league-v1, never estimated.
+fn ranked_standing(
+  puuid: String,
+  region: String,
+) -> Result(#(String, Int), Nil) {
+  let platform = riot_http.platform_from_string(region)
+  let entry = {
+    use queue <- decode.field("queueType", decode.string)
+    use tier <- decode.field("tier", decode.string)
+    use rank <- decode.optional_field("rank", "", decode.string)
+    use lp <- decode.field("leaguePoints", decode.int)
+    decode.success(#(queue, tier, rank, lp))
+  }
+  case riot_http.fetch_league_entries_by_puuid(platform, puuid) {
+    Error(_) -> Error(Nil)
+    Ok(body) ->
+      case json.parse(body, decode.list(entry)) {
+        Error(_) -> Error(Nil)
+        Ok(entries) ->
+          case list.find(entries, fn(e) { e.0 == "RANKED_TFT" }) {
+            Error(_) -> Error(Nil)
+            Ok(#(_, tier, rank, lp)) ->
+              case tier {
+                "MASTER" | "GRANDMASTER" | "CHALLENGER" -> Ok(#(tier, lp))
+                _ -> Ok(#(tier <> " " <> rank, lp))
+              }
+          }
+      }
   }
 }
 

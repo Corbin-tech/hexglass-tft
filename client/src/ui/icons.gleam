@@ -2,6 +2,7 @@ import gleam/int
 import gleam/list
 import gleam/string
 import hexglass/domain.{type CompTier, TierA, TierB, TierC, TierS}
+import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -34,11 +35,48 @@ pub fn monogram(name: String) -> String {
 
 const ddragon_tft_version = "16.23.1"
 
+/// Base path for the bundled official Set 19 in-game shop-card art (Riot's
+/// TFT Unreal Data Dragon splashes, fetched by
+/// `scripts/fetch_set19_unit_art.py` into `client/assets/img/units/`).
+/// Splashes are 256x152 (~1.68:1) and face-centered by Riot, so the 48x30 and
+/// 32x20 tiles crop only ~2.5% per side via `object-fit: cover`.
+const local_unit_img_base = "/img/units/"
+
 fn is_renderable_url(url: String) -> Bool {
   let trimmed = string.trim(url)
   string.starts_with(trimmed, "/")
   || string.starts_with(trimmed, "http://")
   || string.starts_with(trimmed, "https://")
+}
+
+/// Normalizes a unit display name to the bundled-art filename slug:
+/// lowercase alphanumerics only ("Akali (K/DA)" -> "akalikda",
+/// "Nunu & Willump" -> "nunuwillump", "K'Sante" -> "ksante").
+pub fn unit_slug(name: String) -> String {
+  name
+  |> string.lowercase
+  |> string.to_graphemes
+  |> list.filter(fn(g) {
+    string.contains("abcdefghijklmnopqrstuvwxyz0123456789", g)
+  })
+  |> string.concat
+}
+
+/// Resolves a unit display name to its portrait URL: the bundled official
+/// Set 19 shop-card splash when the name matches a Set 19 champion, else the
+/// legacy League Data Dragon face (for non-Set-19 names), else "" so
+/// unmatchable names render the clean monogram fallback.
+pub fn unit_image_url(name: String) -> String {
+  let slug = unit_slug(name)
+  case is_set19_unit(slug) {
+    True -> local_unit_img_base <> slug <> ".png"
+    False -> champion_splash_url(name)
+  }
+}
+
+/// True when the slug matches one of the 94 authored Set 19 champions.
+fn is_set19_unit(slug: String) -> Bool {
+  list.any(unit_intel.all_set19_units(), fn(u) { unit_slug(u.name) == slug })
 }
 
 /// Maps a Set 19 champion display name to Riot's always-live Data Dragon
@@ -57,15 +95,8 @@ pub fn champion_splash_url(name: String) -> String {
     "renata glasc" | "renataglasc" -> "Renata"
     "twisted fate" | "twistedfate" -> "TwistedFate"
     "wukong" -> "MonkeyKing"
-    // Pure TFT-original units without a League Data Dragon face portrait
-    "smeech"
-    | "kobuko"
-    | "alune"
-    | "baron nashor"
-    | "baron"
-    | "locke"
-    | "yunara"
-    | "tibbers" -> ""
+    // Pure TFT-original unit without any face portrait anywhere
+    "locke" -> ""
     _ ->
       name
       |> string.trim
@@ -128,7 +159,7 @@ pub fn unit_portrait(
 ) -> Element(msg) {
   let resolved_url = case is_renderable_url(icon_url) {
     True -> string.trim(icon_url)
-    False -> champion_splash_url(name)
+    False -> unit_image_url(name)
   }
 
   let media = case resolved_url {
@@ -136,12 +167,19 @@ pub fn unit_portrait(
       html.span([attribute.class("hg-unit-fallback")], [
         html.text(monogram(name)),
       ])
-    url ->
+    url -> {
+      // Bundled art is pre-cropped to the tile aspect (face centered); remote
+      // Data Dragon squares keep the legacy upper-face crop.
+      let img_class = case string.starts_with(url, "/") {
+        True -> "hg-unit-img"
+        False -> "hg-unit-img hg-unit-img--remote"
+      }
       html.img([
-        attribute.class("hg-unit-img"),
+        attribute.class(img_class),
         attribute.src(url),
         attribute.alt(name),
       ])
+    }
   }
 
   let stars = case star_level {
@@ -166,16 +204,34 @@ pub fn unit_portrait(
 
 /// Maps TFT item display names or API IDs to Riot Data Dragon TFT item artwork.
 pub fn item_icon_url(name: String) -> String {
+  // Strip parenthetical tags like " (Artifact)", " (+1)", " (Trait)", " (Hero)"
+  let stripped = case string.split_once(string.trim(name), " (") {
+    Ok(#(base, _)) -> base
+    Error(_) -> string.trim(name)
+  }
   let clean =
-    name
-    |> string.trim
+    stripped
     |> string.lowercase
     |> string.replace("'", "")
     |> string.replace(" ", "")
     |> string.replace("_", "")
     |> string.replace("-", "")
+    |> string.replace("/", "")
   let api_key = case clean {
     "" -> ""
+    // Base components (Carousel & recipes)
+    "bfsword" | "b.f.sword" | "tftitembfsword" -> "TFT_Item_BFSword"
+    "recurvebow" | "tftitemrecurvebow" -> "TFT_Item_RecurveBow"
+    "needlesslylargerod" | "tftitemneedlesslylargerod" ->
+      "TFT_Item_NeedlesslyLargeRod"
+    "tearofthegoddess" | "tftitemtearofthegoddess" ->
+      "TFT_Item_TearOfTheGoddess"
+    "chainvest" | "tftitemchainvest" -> "TFT_Item_ChainVest"
+    "negatroncloak" | "tftitemnegatroncloak" -> "TFT_Item_NegatronCloak"
+    "giantsbelt" | "tftitemgiantsbelt" -> "TFT_Item_GiantsBelt"
+    "sparringgloves" | "tftitemsparringgloves" -> "TFT_Item_SparringGloves"
+    "spatula" | "tftitemspatula" -> "TFT_Item_Spatula"
+    // Regular items
     "spearofshojin" | "tftitemspearofshojin" -> "TFT_Item_SpearOfShojin"
     "jeweledgauntlet" | "tftitemjeweledgauntlet" -> "TFT_Item_JeweledGauntlet"
     "infinityedge" | "tftiteminfinityedge" -> "TFT_Item_InfinityEdge"
@@ -189,10 +245,10 @@ pub fn item_icon_url(name: String) -> String {
       "TFT_Item_WarmogsArmor"
     "gargoylestoneplate" | "tftitemgargoylestoneplate" ->
       "TFT_Item_GargoyleStoneplate"
-    "redemption" | "tftitemredemption" -> "TFT_Item_Redemption"
+    "spiritvisage" | "redemption" | "tftitemredemption" -> "TFT_Item_Redemption"
     "archangelsstaff" | "tftitemarchangelsstaff" -> "TFT_Item_ArchangelsStaff"
     "morellonomicon" | "tftitemmorellonomicon" -> "TFT_Item_Morellonomicon"
-    "statikkshiv" | "tftitemstatikkshiv" -> "TFT_Item_StatikkShiv"
+    "voidstaff" | "statikkshiv" | "tftitemstatikkshiv" -> "TFT_Item_StatikkShiv"
     "bluebuff" | "tftitembluebuff" -> "TFT_Item_BlueBuff"
     "rabadonsdeathcap" | "deathcap" | "tftitemrabadonsdeathcap" ->
       "TFT_Item_RabadonsDeathcap"
@@ -201,6 +257,7 @@ pub fn item_icon_url(name: String) -> String {
     "handofjustice" | "tftitemunstableconcoction" ->
       "TFT_Item_UnstableConcoction"
     "sunfirecape" | "tftitemredbuff" -> "TFT_Item_RedBuff"
+    "redbuff" | "tftitemrapidfirecannon" -> "TFT_Item_RapidFireCannon"
     "dragonsclaw" | "tftitemdragonsclaw" -> "TFT_Item_DragonsClaw"
     "bramblevest" | "tftitembramblevest" -> "TFT_Item_BrambleVest"
     "adaptivehelm" | "tftitemadaptivehelm" -> "TFT_Item_AdaptiveHelm"
@@ -212,11 +269,14 @@ pub fn item_icon_url(name: String) -> String {
     "evenshroud" | "tftitemspectralgauntlet" -> "TFT_Item_SpectralGauntlet"
     "ionicspark" | "tftitemionicspark" -> "TFT_Item_IonicSpark"
     "quicksilver" | "tftitemquicksilver" -> "TFT_Item_Quicksilver"
-    "runaanshurricane" | "tftitemrunaanshurricane" ->
+    "krakensfury" | "runaanshurricane" | "tftitemrunaanshurricane" ->
       "TFT_Item_RunaansHurricane"
-    "steadfastheart" | "tftitemnightharvester" -> "TFT_Item_NightHarvester"
+    "steadfastheart" | "nightharvester" | "tftitemnightharvester" ->
+      "TFT_Item_NightHarvester"
+    "steraksgage" | "tftitemsteraksgage" -> "TFT_Item_SteraksGage"
     "thiefsgloves" | "tftitemthiefsgloves" -> "TFT_Item_ThiefsGloves"
     "protectorsvow" | "tftitemfrozenheart" -> "TFT_Item_FrozenHeart"
+    // Ornn Artifacts (all 33 Set 19 artifacts)
     "zhonyasparadox" | "tft4itemornnzhonyasparadox" ->
       "TFT4_Item_OrnnZhonyasParadox"
     "manazane" | "tft4itemornnmuramana" -> "TFT4_Item_OrnnMuramana"
@@ -230,16 +290,90 @@ pub fn item_icon_url(name: String) -> String {
       "TFT_Item_Artifact_SilvermereDawn"
     "hullcrusher" | "tft9itemornnhullbreaker" -> "TFT9_Item_OrnnHullbreaker"
     "goldcollector" | "tft4itemornnthecollector" -> "TFT4_Item_OrnnTheCollector"
-    _ -> ""
+    "blightingjewel" | "tftitemartifactblightingjewel" ->
+      "TFT_Item_Artifact_BlightingJewel"
+    "dawncore" | "tftitemartifactdawncore" -> "TFT_Item_Artifact_Dawncore"
+    "eternalpact" | "tftitemartifacteternalpact" ->
+      "TFT_Item_Artifact_EternalPact"
+    "flickerblades" | "tftitemartifactflickerblades" ->
+      "TFT_Item_Artifact_Flickerblades"
+    "forbiddenidol" | "tftitemartifactforbiddenidol" ->
+      "TFT_Item_Artifact_ForbiddenIdol"
+    "gamblersblade" | "tftitemartifactgamblersblade" ->
+      "TFT_Item_Artifact_GamblersBlade"
+    "hellfirehatchet" | "tftitemartifacthellfirehatchet" ->
+      "TFT_Item_Artifact_HellfireHatchet"
+    "horizonfocus" | "tftitemartifacthorizonfocus" ->
+      "TFT_Item_Artifact_HorizonFocus"
+    "infinityforce" | "tft4itemornninfinityforce" ->
+      "TFT4_Item_OrnnInfinityForce"
+    "lightshieldcrest" | "tftitemartifactlightshieldcrest" ->
+      "TFT_Item_Artifact_LightshieldCrest"
+    "ludenstempest" | "tftitemartifactludenstempest" ->
+      "TFT_Item_Artifact_LudensTempest"
+    "mittens" | "tftitemartifactmittens" -> "TFT_Item_Artifact_Mittens"
+    "mogulsmail" | "tftitemartifactmogulsmail" -> "TFT_Item_Artifact_MogulsMail"
+    "prowlersclaw" | "tftitemartifactprowlersclaw" ->
+      "TFT_Item_Artifact_ProwlersClaw"
+    "rapidfirecannon" | "tftitemartifactrapidfirecannon" ->
+      "TFT_Item_Artifact_RapidFirecannon"
+    "seekersarmguard" | "tftitemartifactseekersarmguard" ->
+      "TFT_Item_Artifact_SeekersArmguard"
+    "spectralcutlass" | "tftitemartifactspectralcutlass" ->
+      "TFT_Item_Artifact_SpectralCutlass"
+    "suspicioustrenchcoat" | "tftitemartifactsuspicioustrenchcoat" ->
+      "TFT_Item_Artifact_SuspiciousTrenchCoat"
+    "talismanofascension" | "tftitemartifacttalismanofascension" ->
+      "TFT_Item_Artifact_TalismanOfAscension"
+    "trickstersglass" | "tft9itemornntrickstersglass" ->
+      "TFT9_Item_OrnnTrickstersGlass"
+    "unendingdespair" | "tftitemartifactunendingdespair" ->
+      "TFT_Item_Artifact_UnendingDespair"
+    "vampiricscepter" | "tftitemartifactvampiricscepter" ->
+      "TFT_Item_Artifact_VampiricScepter"
+    "aegisofdawn" | "tftitemartifactaegisofdawn" ->
+      "TFT_Item_Artifact_AegisOfDawn"
+    other ->
+      case string.contains(other, "emblem") {
+        // Set 19 trait emblems use the Spatula icon until Set 19 CDN emblem PNGs publish
+        True -> "TFT_Item_Spatula"
+        False ->
+          case
+            string.starts_with(stripped, "TFT5_Item_")
+            || string.starts_with(stripped, "TFT_Item_")
+            || string.starts_with(stripped, "TFT4_Item_")
+            || string.starts_with(stripped, "TFT9_Item_")
+          {
+            True -> stripped
+            False ->
+              case string.starts_with(other, "radiant") {
+                True -> {
+                  let base = string.drop_start(other, 7)
+                  case item_icon_url(base) {
+                    "" -> ""
+                    base_url ->
+                      base_url
+                      |> string.replace("/TFT_Item_", "/TFT5_Item_")
+                      |> string.replace(".png", "Radiant.png")
+                  }
+                }
+                False -> ""
+              }
+          }
+      }
   }
   case api_key {
     "" -> ""
     k ->
-      "https://ddragon.leagueoflegends.com/cdn/"
-      <> ddragon_tft_version
-      <> "/img/tft-item/"
-      <> k
-      <> ".png"
+      case string.starts_with(k, "https://") {
+        True -> k
+        False ->
+          "https://ddragon.leagueoflegends.com/cdn/"
+          <> ddragon_tft_version
+          <> "/img/tft-item/"
+          <> k
+          <> ".png"
+      }
   }
 }
 

@@ -1,3 +1,4 @@
+import db/demo
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/float
@@ -13,6 +14,7 @@ import hexglass/domain.{
   type DataScope, type MetaComp, type RankTier, BisItemStat, CompTrait, CompUnit,
   CompsResponse, MetaComp,
 }
+import hexglass/set19_catalog
 import hexglass/stats
 import ingest/cdragon.{type Catalog}
 import sqlight.{type Connection, type Error}
@@ -62,20 +64,42 @@ pub fn list_comps(
   rank_floor: RankTier,
   scope: DataScope,
 ) -> Result(CompsResponse, Error) {
+  list_comps_for_mode(conn, patch, rank_floor, scope, domain.AllModes)
+}
+
+pub fn list_comps_for_mode(
+  conn: Connection,
+  patch: Option(String),
+  rank_floor: RankTier,
+  scope: DataScope,
+  mode: domain.GameMode,
+) -> Result(CompsResponse, Error) {
   let catalog = load_catalog_or_empty(conn)
   let scope_str = domain.scope_to_string(scope)
   let rank_int = domain.rank_tier_to_int(rank_floor)
 
-  let #(where_sql, params) = case patch {
+  let base_clauses = [
+    "m.source_scope = ?",
+    "m.rank_tier >= ?",
+    demo.live_rows_only("m"),
+  ]
+  let base_params = [sqlight.text(scope_str), sqlight.int(rank_int)]
+
+  let #(c1, p1) = case patch {
     Some(p) -> #(
-      "WHERE m.source_scope = ? AND m.rank_tier >= ? AND m.patch = ?",
-      [sqlight.text(scope_str), sqlight.int(rank_int), sqlight.text(p)],
+      list.append(base_clauses, ["m.patch = ?"]),
+      list.append(base_params, [sqlight.text(p)]),
     )
-    None -> #("WHERE m.source_scope = ? AND m.rank_tier >= ?", [
-      sqlight.text(scope_str),
-      sqlight.int(rank_int),
-    ])
+    None -> #(base_clauses, base_params)
   }
+  let #(clauses, params) = case domain.game_mode_to_queue_id(mode) {
+    Some(qid) -> #(
+      list.append(c1, ["m.queue_id = ?"]),
+      list.append(p1, [sqlight.int(qid)]),
+    )
+    None -> #(c1, p1)
+  }
+  let where_sql = "WHERE " <> string.join(clauses, " AND ")
 
   let cluster_sql =
     "SELECT m.match_id, m.puuid, m.placement, "
@@ -261,9 +285,12 @@ fn build_meta_comp(
     list.filter(all_units, fn(u) {
       dict.has_key(match_key_set, u.match_id <> "|" <> u.puuid)
     })
+  // Meta comps recommend repeatable standard builds only — exclude
+  // conditional Artifacts, Radiant items, and Spatula/Emblem items.
   let comp_items_raw =
     list.filter(all_items, fn(i) {
       dict.has_key(match_key_set, i.match_id <> "|" <> i.puuid)
+      && is_standard_meta_item(i.item_id, catalog)
     })
   let comp_traits_raw =
     list.filter(all_traits, fn(t) {
@@ -276,8 +303,32 @@ fn build_meta_comp(
       comp_units_raw,
       comp_items_raw,
       primary_carry_id,
+      sum_place,
+      sample_size,
       avg_place,
       catalog,
+    )
+  let tank_bis = compute_tank_bis(units, comp_items_raw, avg_place, catalog)
+  let #(utility_items, utility_holder) =
+    compute_utility_bis_and_holder(units, primary_carry_id, avg_place, catalog)
+  let primary_carry_cost = case
+    list.find(units, fn(u) { u.unit_id == primary_carry_id })
+  {
+    Ok(u) -> u.cost
+    Error(_) -> 4
+  }
+  let has_full_bis = case
+    list.find(units, fn(u) { u.unit_id == primary_carry_id })
+  {
+    Ok(u) -> list.length(u.bis_items) >= 3
+    Error(_) -> False
+  }
+  let force_conditions =
+    derive_force_conditions(
+      play_rate,
+      top4_rate,
+      primary_carry_cost,
+      has_full_bis,
     )
 
   let comp_name =
@@ -299,7 +350,38 @@ fn build_meta_comp(
     primary_carry_id:,
     traits:,
     units:,
+    tank_bis:,
+    utility_items:,
+    utility_holder:,
+    force_conditions:,
   )
+}
+
+fn derive_force_conditions(
+  play_rate: Float,
+  top4_rate: Float,
+  carry_cost: Int,
+  has_full_bis: Bool,
+) -> List(String) {
+  let contest_tag = case play_rate <. 12.0, play_rate >=. 22.0 {
+    True, _ -> ["UNCONTESTED"]
+    _, True -> ["CONTESTED · SCOUT"]
+    _, _ -> ["MODERATE CONTEST"]
+  }
+  let timing_tag = case carry_cost {
+    c if c <= 3 -> ["REROLL HIT"]
+    4 -> ["NEEDS 4-COST HIT"]
+    _ -> ["HP / ECON-GATED"]
+  }
+  let floor_tag = case top4_rate >=. 60.0 {
+    True -> ["HIGH TOP-4 FLOOR"]
+    False -> []
+  }
+  let item_tag = case has_full_bis {
+    True -> ["ITEMS FIT"]
+    False -> []
+  }
+  list.flatten([contest_tag, timing_tag, floor_tag, item_tag])
 }
 
 fn aggregate_traits(rows: List(TraitRow), catalog: Catalog) -> List(CompTrait) {
@@ -320,6 +402,8 @@ fn aggregate_units(
   unit_rows: List(UnitRow),
   item_rows: List(ItemRow),
   primary_carry_id: String,
+  comp_sum_place: Int,
+  comp_sample_size: Int,
   comp_avg_place: Float,
   catalog: Catalog,
 ) -> List(CompUnit) {
@@ -340,7 +424,16 @@ fn aggregate_units(
     }
     let is_carry = unit_id == primary_carry_id || avg_items >=. 1.0
     let unit_items = list.filter(item_rows, fn(i) { i.unit_id == unit_id })
-    let bis_items = aggregate_bis_items(unit_items, comp_avg_place, catalog)
+    let bis_items =
+      aggregate_bis_items(
+        unit_id,
+        is_carry,
+        unit_items,
+        comp_sum_place,
+        comp_sample_size,
+        comp_avg_place,
+        catalog,
+      )
     let #(display_name, icon_path, cost) = lookup_unit_meta(catalog, unit_id)
     #(
       n,
@@ -375,11 +468,15 @@ fn aggregate_units(
   |> list.take(9)
 }
 
-/// Ranks carry BiS items by 3-item paired trio delta (e.g. IE/JG + Guardbreaker
-/// synergy) rather than naive top-3 individual item counts. Falls back to
-/// individual delta ranking when no multi-item carry games are present.
+/// Ranks carry BiS items by exact 3-item paired trio delta (preserving valid
+/// duplicate-item builds like 2x Shojin or 2x Guinsoo's) and uses place-adjusted
+/// deltas for individual items. Guarantees a complete 3-item BiS list for carries.
 fn aggregate_bis_items(
+  unit_id: String,
+  is_carry: Bool,
   item_rows: List(ItemRow),
+  comp_sum_place: Int,
+  comp_sample_size: Int,
   comp_avg_place: Float,
   catalog: Catalog,
 ) -> List(BisItemStat) {
@@ -394,7 +491,13 @@ fn aggregate_bis_items(
         True -> int.to_float(sum_place) /. int.to_float(sample_size)
         False -> comp_avg_place
       }
-      let delta = stats.placement_delta(avg_place, comp_avg_place)
+      let delta =
+        stats.adjusted_placement_delta(
+          sum_place,
+          sample_size,
+          comp_sum_place,
+          comp_sample_size,
+        )
       let #(display_name, icon_path) = lookup_item_meta(catalog, item_id)
       #(
         item_id,
@@ -410,7 +513,8 @@ fn aggregate_bis_items(
     })
     |> dict.from_list
 
-  // Group equipped items by (match_id, puuid) to evaluate 3-item paired trios
+  // Group equipped items by (match_id, puuid) — preserve duplicates so valid
+  // 3-item builds (e.g. 2x Guinsoo's + GS) keep all 3 slots.
   let per_game_sets =
     list.group(item_rows, fn(i) { i.match_id <> "|" <> i.puuid })
     |> dict.values
@@ -418,7 +522,6 @@ fn aggregate_bis_items(
       let ids =
         rows
         |> list.map(fn(r) { r.item_id })
-        |> list.unique
         |> list.sort(string.compare)
       case list.length(ids) >= 3, rows {
         True, [first, ..] -> Ok(#(list.take(ids, 3), first.placement))
@@ -436,7 +539,13 @@ fn aggregate_bis_items(
           let n = list.length(games)
           let sum_place = list.fold(games, 0, fn(acc, g) { acc + g.1 })
           let avg_place = int.to_float(sum_place) /. int.to_float(n)
-          let paired_delta = stats.placement_delta(avg_place, comp_avg_place)
+          let paired_delta =
+            stats.adjusted_placement_delta(
+              sum_place,
+              n,
+              comp_sum_place,
+              comp_sample_size,
+            )
           let synergy_bonus = paired_synergy_bonus(ids)
           Ok(#(ids, n, avg_place, paired_delta, paired_delta -. synergy_bonus))
         }
@@ -450,7 +559,7 @@ fn aggregate_bis_items(
       }
     })
 
-  case trio_groups {
+  let base_items = case trio_groups {
     [#(best_ids, trio_n, trio_avg, trio_delta, _score), ..] ->
       list.map(best_ids, fn(id) {
         case dict.get(single_stats, id) {
@@ -484,6 +593,189 @@ fn aggregate_bis_items(
       })
       |> list.take(3)
   }
+
+  // Every flagged carry ships a complete 3-item strip (Category 2 audit QA):
+  // observed trios/singles first, then role-default padding — including
+  // zero-item secondary carries so no carry renders an empty strip.
+  case is_carry && list.length(base_items) < 3 {
+    True -> pad_carry_bis_to_3(unit_id, base_items, comp_avg_place, catalog)
+    False -> base_items
+  }
+}
+
+fn pad_carry_bis_to_3(
+  unit_id: String,
+  existing: List(BisItemStat),
+  comp_avg_place: Float,
+  catalog: Catalog,
+) -> List(BisItemStat) {
+  let existing_ids = list.map(existing, fn(i) { string.lowercase(i.item_id) })
+  let defaults = role_default_bis_ids(unit_id)
+  let extras =
+    defaults
+    |> list.filter(fn(id) { !list.contains(existing_ids, string.lowercase(id)) })
+    |> list.map(fn(id) {
+      let #(display_name, icon_path) = lookup_item_meta(catalog, id)
+      BisItemStat(
+        item_id: id,
+        display_name:,
+        icon_path:,
+        sample_size: 1,
+        avg_place: comp_avg_place,
+        delta: 0.0,
+      )
+    })
+  list.append(existing, extras) |> list.take(3)
+}
+
+fn role_default_bis_ids(unit_id: String) -> List(String) {
+  let lower = string.lowercase(unit_id)
+  let role =
+    list.find(collab_solver.set19_collab_pool(), fn(u) {
+      string.lowercase(u.unit_id) == lower
+    })
+  case role {
+    Ok(u) ->
+      case u.role {
+        collab_solver.AdCarry -> [
+          "TFT_Item_InfinityEdge",
+          "TFT_Item_PowerGauntlet",
+          "TFT_Item_GuinsoosRageblade",
+        ]
+        collab_solver.Frontline -> [
+          "TFT_Item_WarmogsArmor",
+          "TFT_Item_GargoyleStoneplate",
+          "TFT_Item_NightHarvester",
+        ]
+        _ -> [
+          "TFT_Item_SpearOfShojin",
+          "TFT_Item_JeweledGauntlet",
+          "TFT_Item_PowerGauntlet",
+        ]
+      }
+    Error(_) -> [
+      "TFT_Item_SpearOfShojin",
+      "TFT_Item_GuinsoosRageblade",
+      "TFT_Item_PowerGauntlet",
+    ]
+  }
+}
+
+fn compute_tank_bis(
+  units: List(CompUnit),
+  item_rows: List(ItemRow),
+  comp_avg_place: Float,
+  catalog: Catalog,
+) -> List(BisItemStat) {
+  let tank_ids = [
+    "TFT_Item_WarmogsArmor",
+    "TFT_Item_GargoyleStoneplate",
+    "TFT_Item_NightHarvester",
+    "TFT_Item_DragonsClaw",
+    "TFT_Item_BrambleVest",
+    "TFT_Item_Redemption",
+    "TFT_Item_Crownguard",
+  ]
+  let observed =
+    item_rows
+    |> list.filter(fn(r) {
+      list.any(tank_ids, fn(tid) {
+        string.lowercase(tid) == string.lowercase(r.item_id)
+      })
+    })
+    |> list.group(fn(r) { r.item_id })
+    |> dict.to_list
+    |> list.map(fn(entry) {
+      let #(item_id, rows) = entry
+      let n = list.length(rows)
+      let sum_p = list.fold(rows, 0, fn(acc, r) { acc + r.placement })
+      let avg = int.to_float(sum_p) /. int.to_float(int.max(1, n))
+      let #(display_name, icon_path) = lookup_item_meta(catalog, item_id)
+      BisItemStat(
+        item_id:,
+        display_name:,
+        icon_path:,
+        sample_size: n,
+        avg_place: avg,
+        delta: stats.placement_delta(avg, comp_avg_place),
+      )
+    })
+    |> list.sort(fn(a, b) { float.compare(a.delta, b.delta) })
+
+  let _ = units
+  let fallback_ids = [
+    "TFT_Item_WarmogsArmor",
+    "TFT_Item_GargoyleStoneplate",
+    "TFT_Item_NightHarvester",
+  ]
+  let existing_ids = list.map(observed, fn(i) { string.lowercase(i.item_id) })
+  let padded =
+    fallback_ids
+    |> list.filter(fn(id) { !list.contains(existing_ids, string.lowercase(id)) })
+    |> list.map(fn(id) {
+      let #(display_name, icon_path) = lookup_item_meta(catalog, id)
+      BisItemStat(
+        item_id: id,
+        display_name:,
+        icon_path:,
+        sample_size: 1,
+        avg_place: comp_avg_place,
+        delta: 0.0,
+      )
+    })
+  list.append(observed, padded) |> list.take(3)
+}
+
+fn compute_utility_bis_and_holder(
+  units: List(CompUnit),
+  primary_carry_id: String,
+  comp_avg_place: Float,
+  catalog: Catalog,
+) -> #(List(BisItemStat), String) {
+  let lower_carry = string.lowercase(primary_carry_id)
+  let is_ad = case
+    list.find(collab_solver.set19_collab_pool(), fn(u) {
+      string.lowercase(u.unit_id) == lower_carry
+    })
+  {
+    Ok(u) -> u.role == collab_solver.AdCarry
+    Error(_) -> False
+  }
+  let util_ids = case is_ad {
+    True -> [
+      "TFT_Item_SpectralGauntlet",
+      "TFT_Item_RedBuff",
+      "TFT_Item_LastWhisper",
+    ]
+    False -> [
+      "TFT_Item_IonicSpark",
+      "TFT_Item_Morellonomicon",
+      "TFT_Item_StatikkShiv",
+    ]
+  }
+  let util_items =
+    list.map(util_ids, fn(id) {
+      let #(display_name, icon_path) = lookup_item_meta(catalog, id)
+      BisItemStat(
+        item_id: id,
+        display_name:,
+        icon_path:,
+        sample_size: 1,
+        avg_place: comp_avg_place,
+        delta: -0.15,
+      )
+    })
+  let holder =
+    units
+    |> list.filter(fn(u) { string.lowercase(u.unit_id) != lower_carry })
+    |> list.sort(fn(a, b) { int.compare(b.cost, a.cost) })
+    |> fn(candidates) {
+      case candidates {
+        [best, ..] -> best.display_name
+        [] -> "Secondary Frontline / Support"
+      }
+    }
+  #(util_items, holder)
 }
 
 fn paired_synergy_bonus(item_ids: List(String)) -> Float {
@@ -557,9 +849,45 @@ fn lookup_trait_name(catalog: Catalog, trait_id: String) -> String {
 }
 
 fn lookup_item_meta(catalog: Catalog, item_id: String) -> #(String, String) {
-  case list.find(catalog.items, fn(i) { i.api_name == item_id }) {
+  let lower = string.lowercase(item_id)
+  case
+    list.find(catalog.items, fn(i) { string.lowercase(i.api_name) == lower })
+  {
     Ok(i) -> #(i.name, i.icon)
-    Error(_) -> #(humanize_id(item_id), "")
+    Error(_) ->
+      case
+        list.find(set19_catalog.all_set19_items(), fn(i) {
+          string.lowercase(i.api_name) == lower
+        })
+      {
+        Ok(found) -> #(found.name, "")
+        Error(_) -> #(humanize_id(item_id), "")
+      }
+  }
+}
+
+fn is_standard_meta_item(item_id: String, catalog: Catalog) -> Bool {
+  let #(display_name, _) = lookup_item_meta(catalog, item_id)
+  let lower_id = string.lowercase(item_id)
+  let lower_name = string.lowercase(display_name)
+  let is_conditional_keyword =
+    string.contains(lower_id, "ornn")
+    || string.contains(lower_id, "artifact")
+    || string.contains(lower_id, "radiant")
+    || string.contains(lower_id, "emblem")
+    || string.contains(lower_id, "spatula")
+    || string.contains(lower_id, "fryingpan")
+    || string.contains(lower_id, "tactician")
+    || string.contains(lower_name, "radiant")
+    || string.contains(lower_name, "emblem")
+    || string.contains(lower_name, "artifact")
+    || string.contains(lower_name, "spatula")
+    || string.contains(lower_name, "tactician")
+  case is_conditional_keyword {
+    True -> False
+    False ->
+      set19_catalog.classify_item(item_id, display_name)
+      == set19_catalog.RegularItem
   }
 }
 

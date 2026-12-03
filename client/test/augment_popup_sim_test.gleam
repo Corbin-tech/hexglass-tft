@@ -21,6 +21,8 @@ pub fn augment_tier_popup_ocr_opt_in_and_pick_test() {
         75.0,
         25.0,
         40.0,
+        0.85,
+        4.03,
       ),
     ])
 

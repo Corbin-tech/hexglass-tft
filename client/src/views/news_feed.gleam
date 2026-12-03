@@ -17,7 +17,18 @@ pub fn view(news: NewsResponse) -> Element(msg) {
         html.span([attribute.class("num hg-section-label")], [
           html.text("RECENT TFT NEWS & PATCHES"),
         ]),
-        html.span([attribute.class("num hg-badge-live")], [html.text("SET 19")]),
+        html.span(
+          [
+            attribute.class("num hg-badge-live"),
+            attribute.attribute("data-test-id", "news-as-of"),
+          ],
+          [
+            html.text(case news.as_of {
+              "" -> "CURATED"
+              date -> "CURATED · AS OF " <> date
+            }),
+          ],
+        ),
       ]),
       html.div(
         [attribute.class("hg-news-list")],

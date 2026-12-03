@@ -21,6 +21,8 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
         75.0,
         25.0,
         66.7,
+        0.6,
+        3.92,
       ),
     ])
 

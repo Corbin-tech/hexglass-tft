@@ -27,32 +27,39 @@ pub fn set19_collab_costs_verified_test() {
 
 pub fn leaderboard_news_and_omnibox_jump_test() {
   let ladder =
-    LeaderboardResponse(region: "ALL", entries: [
-      LeaderboardEntry(
-        rank: 1,
-        game_name: "Dishsoap",
-        tag_line: "NA1",
-        region: "NA",
-        lp: 1642,
-        tier_label: "CHALLENGER",
-        games: 118,
-        avg_place: 3.31,
-        top4_rate: 72.9,
-        win_rate: 24.6,
-        top_units: [LeaderboardUnit("TFT19_Smeech", "Smeech", 7)],
-      ),
-    ])
+    LeaderboardResponse(
+      region: "ALL",
+      entries: [
+        LeaderboardEntry(
+          rank: 1,
+          game_name: "LadderTester",
+          tag_line: "NA1",
+          region: "NA",
+          lp: 1642,
+          tier_label: "CHALLENGER",
+          games: 118,
+          avg_place: 3.31,
+          top4_rate: 72.9,
+          win_rate: 24.6,
+          top_units: [LeaderboardUnit("TFT19_Smeech", "Smeech", 7)],
+        ),
+      ],
+      source: "riot",
+    )
   let news =
-    NewsResponse(items: [
-      NewsItem(
-        id: "n1",
-        title: "Set 19: Prismatic Tour launches live",
-        category: "SET 19",
-        date_label: "Dec 2",
-        summary: "94 champions and 32 unlockables.",
-        url: "https://teamfighttactics.leagueoflegends.com/",
-      ),
-    ])
+    NewsResponse(
+      items: [
+        NewsItem(
+          id: "n1",
+          title: "Set 19: Prismatic Tour launches live",
+          category: "SET 19",
+          date_label: "Dec 2",
+          summary: "94 champions and 32 unlockables.",
+          url: "https://teamfighttactics.leagueoflegends.com/",
+        ),
+      ],
+      as_of: "2026-12-03",
+    )
 
   let sim =
     simulate.start(hexglass_client.app(), Nil)
@@ -63,10 +70,12 @@ pub fn leaderboard_news_and_omnibox_jump_test() {
     |> simulate.message(hexglass_client.NewsLoaded(Ok(news)))
 
   let html = simulate.view(sim) |> element.to_string
-  string.contains(html, "Dishsoap") |> should.be_true
+  string.contains(html, "LadderTester") |> should.be_true
   string.contains(html, "1642 LP") |> should.be_true
   string.contains(html, "hg-unit-frame--cost-7") |> should.be_true
-  string.contains(html, "Jazz Smeech") |> should.be_true
+  // T-121: the main carry comes from real top_units, with no invented comp label.
+  string.contains(html, "Smeech") |> should.be_true
+  string.contains(html, "FORCE") |> should.be_false
 
   // News is now a dedicated full-width tab separate from Ladder
   let news_sim =
@@ -96,4 +105,64 @@ pub fn leaderboard_news_and_omnibox_jump_test() {
   m.query.pivot |> should.equal(ByItem)
   let assert [HasUnit(unit_id, _, _, _, _)] = m.query.filters
   unit_id |> should.equal("TFT19_Yuumi")
+}
+
+pub fn categories_4_to_7_audit_regressions_test() {
+  // 1. Redesigned HOME omits comparison matrix & standalone compliance wall
+  let home_sim = simulate.start(hexglass_client.app(), Nil)
+  let home_view = simulate.view(home_sim)
+  query.has(in: home_view, matching: query.test_id("home-comparison-matrix"))
+  |> should.be_false
+  query.has(in: home_view, matching: query.test_id("home-compliance-card"))
+  |> should.be_false
+  query.has(in: home_view, matching: query.test_id("home-search-trigger"))
+  |> should.be_true
+
+  // 2. Top-100 Ladder previews 20 and LoadMoreLeaderboard steps to 40
+  let ladder_sim =
+    home_sim
+    |> simulate.message(hexglass_client.SelectViewMode(
+      hexglass_client.Leaderboard,
+    ))
+  simulate.model(ladder_sim).leaderboard_visible_count |> should.equal(20)
+  let more_sim =
+    ladder_sim
+    |> simulate.message(hexglass_client.LoadMoreLeaderboard)
+  simulate.model(more_sim).leaderboard_visible_count |> should.equal(40)
+
+  // 3. Per-match Game Review opens from Profile and returns cleanly
+  let sample_match =
+    domain.MatchHistoryEntry(
+      match_id: "NA1_REVIEW_1",
+      patch: "19.1",
+      placement: 2,
+      played_at: 1_760_000_000,
+      units: [
+        domain.MatchHistoryUnit("TFT19_Ahri", "Ahri", 2, 4, [
+          "Spear of Shojin", "Jeweled Gauntlet", "Nashor's Tooth",
+        ]),
+      ],
+      traits: [domain.MatchHistoryTrait("K/DA", 7)],
+      augments: ["Pandora's Items"],
+    )
+  let review_sim =
+    home_sim
+    |> simulate.message(hexglass_client.SelectViewMode(
+      hexglass_client.PlayerProfile,
+    ))
+    |> simulate.message(hexglass_client.OpenMatchReview(sample_match))
+  query.has(
+    in: simulate.view(review_sim),
+    matching: query.test_id("game-review-view"),
+  )
+  |> should.be_true
+
+  let back_sim =
+    review_sim
+    |> simulate.message(hexglass_client.CloseMatchReview)
+  query.has(
+    in: simulate.view(back_sim),
+    matching: query.test_id("game-review-view"),
+  )
+  |> should.be_false
 }

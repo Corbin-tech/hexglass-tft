@@ -2,7 +2,10 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
-import hexglass/collab_solver.{type CollabCandidate, type CustomCollabComp}
+import hexglass/collab_solver.{
+  type CollabAugmentTip, type CollabCandidate, type CollabViability,
+  type CustomCollabComp,
+}
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -16,8 +19,10 @@ pub type CollabConfig(msg) {
     inspirations: Int,
     search_query: String,
     cost_filter: Option(Int),
+    sona_producer_trait: String,
     on_search_input: fn(String) -> msg,
     on_select_cost: fn(Option(Int)) -> msg,
+    on_select_sona_trait: fn(String) -> msg,
     on_toggle_unit: fn(String) -> msg,
     on_clear_units: msg,
     on_adjust_inspirations: fn(Int) -> msg,
@@ -44,7 +49,15 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
       }
       cost_ok && query_ok
     })
-  let generated = collab_solver.build_custom_comps(cfg.selected_ids)
+  let selected_units =
+    list.filter(pool, fn(u) { list.contains(cfg.selected_ids, u.unit_id) })
+  let selected_count = list.length(selected_units)
+  let generated =
+    collab_solver.build_custom_comps_with_sona(
+      cfg.selected_ids,
+      cfg.sona_producer_trait,
+    )
+  let viability = collab_solver.evaluate_collab_viability(cfg.selected_ids)
   let sona_ready = cfg.inspirations >= 20
 
   html.section(
@@ -56,16 +69,11 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
       html.div([attribute.class("hg-comps-toolbar")], [
         html.div([attribute.class("hg-scope-group")], [
           html.span([attribute.class("num hg-section-label")], [
-            html.text("SET 19 COLLAB ROSTER"),
+            html.text("SET 19 COLLAB SOLVER"),
           ]),
           icons.dynamic_trait_tag(),
           html.span([attribute.class("num hg-muted")], [
-            html.text(
-              int.to_string(list.length(cfg.selected_ids))
-              <> " SELECTED · "
-              <> int.to_string(list.length(pool))
-              <> " UNITS",
-            ),
+            html.text(int.to_string(selected_count) <> " / 6 SELECTED"),
           ]),
           case cfg.selected_ids {
             [] -> element.none()
@@ -121,30 +129,11 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
         ]),
       ]),
       html.div([attribute.class("hg-collab-body")], [
-        case generated {
-          [] ->
-            html.div([attribute.class("hg-collab-hint")], [
-              html.span([attribute.class("hg-muted")], [
-                html.text(
-                  "Select 1–5 Collab champions rolled in your game below to synthesize custom boards and a 7-cost Sona unlock path.",
-                ),
-              ]),
-            ])
-          comps ->
-            html.div(
-              [
-                attribute.class("hg-collab-results"),
-                attribute.attribute("data-test-id", "collab-recommended-boards"),
-              ],
-              list.map(comps, fn(c) { view_generated_comp(c, cfg) }),
-            )
-        },
+        // 1. Anchored Champion Picker (never jumps off-screen when toggling units)
         html.div([attribute.class("hg-detail-card")], [
           html.div([attribute.class("hg-hud-card-head")], [
             html.span([attribute.class("num hg-section-label")], [
-              html.text(
-                "TAP YOUR LOBBY'S COLLAB CHAMPIONS (OR ALT+SHIFT+C WITH OPT-IN OCR)",
-              ),
+              html.text("LOBBY COLLAB CHAMPIONS (PICK 3-6)"),
             ]),
             html.div([attribute.class("hg-scope-group")], [
               primitives.pivot_tab(
@@ -179,11 +168,29 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
               ),
             ]),
           ]),
+          case selected_units {
+            [] -> element.none()
+            units ->
+              html.div([attribute.class("hg-collab-selected-bar")], [
+                html.span([attribute.class("num hg-muted")], [
+                  html.text("ACTIVE:"),
+                ]),
+                ..list.map(units, fn(u) {
+                  html.button(
+                    [
+                      attribute.class("hg-tab hg-tab--active"),
+                      event.on_click(cfg.on_toggle_unit(u.unit_id)),
+                    ],
+                    [html.text(u.name <> " ×")],
+                  )
+                })
+              ])
+          },
           html.input([
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "collab-search-input"),
             attribute.placeholder(
-              "Filter all 90 Set 19 champions by name or trait (e.g. Ezreal, Yuumi, K/DA)...",
+              "Filter Set 19 champions by name or trait (e.g. Ezreal, Syndra, Rock)...",
             ),
             attribute.value(cfg.search_query),
             event.on_input(cfg.on_search_input),
@@ -199,9 +206,184 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
             }),
           ),
         ]),
+        // 2. Solver Output (clean single-flow layout: Rating + Sona Producer -> Boards -> Tips)
+        case selected_count < 3 {
+          True ->
+            html.div(
+              [
+                attribute.class("hg-collab-hint"),
+                attribute.attribute("data-test-id", "collab-min-gate"),
+              ],
+              [
+                html.span([attribute.class("hg-muted")], [
+                  html.text(
+                    "Add at least 3 Collab champions ("
+                    <> int.to_string(selected_count)
+                    <> "/3) to generate Reroll, Fast 8 Tempo, and Fast 10 Sona boards.",
+                  ),
+                ]),
+              ],
+            )
+          False ->
+            html.div([attribute.class("hg-collab-results")], [
+              case selected_count == 4 || selected_count == 5 {
+                True ->
+                  html.div(
+                    [
+                      attribute.class("hg-collab-partial-banner"),
+                      attribute.attribute(
+                        "data-test-id",
+                        "collab-partial-banner",
+                      ),
+                    ],
+                    [
+                      html.span([attribute.class("num hg-section-label")], [
+                        html.text(
+                          int.to_string(selected_count)
+                          <> " OF 6 COLLAB CHAMPIONS ADDED",
+                        ),
+                      ]),
+                      html.span([attribute.class("hg-muted")], [
+                        html.text(
+                          "Solver automatically picks 3 or 5 Collab based on whichever builds the stronger 8-unit board.",
+                        ),
+                      ]),
+                    ],
+                  )
+                False -> element.none()
+              },
+              view_compact_summary_card(viability, cfg),
+              html.div(
+                [
+                  attribute.class("hg-collab-results"),
+                  attribute.attribute(
+                    "data-test-id",
+                    "collab-recommended-boards",
+                  ),
+                ],
+                list.map(generated, fn(c) { view_generated_comp(c, cfg) }),
+              ),
+              view_collab_coaching_cards(),
+            ])
+        },
       ]),
     ],
   )
+}
+
+fn view_compact_summary_card(
+  v: CollabViability,
+  cfg: CollabConfig(msg),
+) -> Element(msg) {
+  let effective_trait = case cfg.sona_producer_trait {
+    "" -> "Auto Best"
+    t -> t
+  }
+  let bis = collab_solver.sona_bis_for_trait(cfg.sona_producer_trait)
+  html.div(
+    [
+      attribute.class("hg-detail-card hg-collab-viability"),
+      attribute.attribute("data-test-id", "collab-viability-card"),
+    ],
+    [
+      html.div([attribute.class("hg-collab-viability-inline")], [
+        html.div([attribute.class("hg-scope-group")], [
+          icons.grade_crest(v.grade),
+          html.div([], [
+            html.div([attribute.class("num hg-section-label")], [
+              html.text(
+                "COLLAB LOBBY RATING · " <> int.to_string(v.score) <> "/100",
+              ),
+            ]),
+            html.div([attribute.class("hg-comp-name")], [html.text(v.headline)]),
+          ]),
+        ]),
+        html.div(
+          [
+            attribute.class("hg-scope-group"),
+            attribute.attribute("data-test-id", "collab-sona-picker"),
+          ],
+          [
+            html.span([attribute.class("num hg-muted")], [
+              html.text("SONA (" <> string.uppercase(effective_trait) <> ")"),
+            ]),
+            icons.bis_item_strip(list.map(bis, fn(name) { #(name, "") })),
+          ],
+        ),
+      ]),
+      html.div([attribute.class("hg-scope-group hg-collab-sona-pills")], [
+        html.span([attribute.class("num hg-muted")], [html.text("PRODUCER")]),
+        html.button(
+          [
+            attribute.class(case cfg.sona_producer_trait == "" {
+              True -> "hg-tab hg-tab--active"
+              False -> "hg-tab"
+            }),
+            attribute.attribute("data-test-id", "sona-trait-auto"),
+            event.on_click(cfg.on_select_sona_trait("")),
+          ],
+          [html.text("AUTO")],
+        ),
+        ..list.map(collab_solver.sona_producer_options(), fn(trait) {
+          let active = cfg.sona_producer_trait == trait
+          html.button(
+            [
+              attribute.class(case active {
+                True -> "hg-tab hg-tab--active"
+                False -> "hg-tab"
+              }),
+              attribute.attribute(
+                "data-test-id",
+                "sona-trait-" <> string.lowercase(trait),
+              ),
+              event.on_click(cfg.on_select_sona_trait(trait)),
+            ],
+            [html.text(trait)],
+          )
+        })
+      ]),
+    ],
+  )
+}
+
+fn view_collab_coaching_cards() -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-collab-coach-grid"),
+      attribute.attribute("data-test-id", "collab-coaching-cards"),
+    ],
+    [
+      html.div([attribute.class("hg-detail-card")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("FAST 10 SONA GAMEPLAN"),
+        ]),
+        html.ul(
+          [attribute.class("hg-tips-list")],
+          list.map(collab_solver.fast10_sona_tips(), fn(tip) {
+            html.li([], [html.text(tip)])
+          }),
+        ),
+      ]),
+      html.div([attribute.class("hg-detail-card")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("BEST COLLAB AUGMENTS"),
+        ]),
+        html.ul(
+          [attribute.class("hg-tips-list")],
+          list.map(collab_solver.best_collab_augments(), view_augment_tip),
+        ),
+      ]),
+    ],
+  )
+}
+
+fn view_augment_tip(tip: CollabAugmentTip) -> Element(msg) {
+  html.li([], [
+    html.span([attribute.class("num hg-arch-badge")], [
+      html.text(string.uppercase(tip.tier)),
+    ]),
+    html.text(" " <> tip.name <> " — " <> tip.note),
+  ])
 }
 
 fn view_unit_toggle(
@@ -236,6 +418,8 @@ fn view_generated_comp(
   cfg: CollabConfig(msg),
 ) -> Element(msg) {
   let all_units = list.append(comp.collab_units, comp.support_units)
+  let is_reroll = string.contains(comp.archetype_label, "REROLL")
+  let is_sona_cap = comp.primary_carry_id == "TFT19_Sona"
   html.article(
     [
       attribute.class("hg-comp-card"),
@@ -269,11 +453,13 @@ fn view_generated_comp(
           [attribute.class("hg-comp-units")],
           list.map(all_units, fn(u) {
             let is_carry = u.unit_id == comp.primary_carry_id
+            let star = case is_carry, is_reroll {
+              True, True -> 3
+              True, False -> 2
+              False, _ -> 1
+            }
             html.div([attribute.class("hg-comp-unit-col")], [
-              icons.unit_portrait(u.name, "", u.cost, case is_carry {
-                True -> 2
-                False -> 1
-              }),
+              icons.unit_portrait(u.name, "", u.cost, star),
               case is_carry {
                 True ->
                   icons.bis_item_strip(
@@ -285,8 +471,14 @@ fn view_generated_comp(
           }),
         ),
         html.div([attribute.class("hg-cond-note")], [
-          icons.unlock_tag(comp.sona_unlock_note),
-          html.text(" " <> comp.sona_unlock_note),
+          case is_sona_cap {
+            True -> icons.unlock_tag(comp.sona_unlock_note)
+            False -> element.none()
+          },
+          html.text(case is_sona_cap {
+            True -> " " <> comp.sona_unlock_note
+            False -> comp.sona_unlock_note
+          }),
         ]),
       ]),
     ],

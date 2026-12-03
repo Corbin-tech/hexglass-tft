@@ -1,13 +1,25 @@
 import db/augment_store
 import gleam/dynamic/decode
+import gleam/int
 import gleam/json
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
-import hexglass/domain.{type DataScope, type RankTier}
+import gleam/string
+import hexglass/domain.{type DataScope, type RankTier, PublicRiotApi}
+import hexglass/riot_ids
 import sqlight.{type Connection, type Error}
 
 pub type RiotUnit {
-  RiotUnit(character_id: String, tier: Int, item_names: List(String))
+  RiotUnit(
+    character_id: String,
+    tier: Int,
+    item_names: List(String),
+    /// Final-board cell as normalized `(board_row, board_col)` — row 0 is
+    /// the back row nearest the player's own bench, rows cover only the
+    /// player's own half, columns span 0-6. `None` = unknown.
+    position: option.Option(#(Int, Int)),
+  )
 }
 
 pub type RiotTrait {
@@ -28,51 +40,213 @@ pub type RiotMatchPayload {
     match_id: String,
     patch: String,
     game_end_unix: Int,
+    queue_id: Int,
     participants: List(RiotParticipant),
   )
+}
+
+/// T-082 position-field finding (verified live 2026-12-02 on 12 ranked Set 19
+/// matches): Riot's TFT Match-v1 units carry only `character_id`,
+/// `itemNames`, `name` (empty), `rarity` and `tier`. There is NO `position`
+/// object (an open request upstream: RiotGames/developer-relations#186), so
+/// this decode stays OPTIONAL and works if Riot ever ships the field.
+///
+/// Canonical mapping (matching the roadmap's expected semantics, and the
+/// documented CoordinateDTO shape if it ever lands on units): the payload
+/// reports `position: {"x": <col 0-6>, "y": <row 0-3>}` on the player's OWN
+/// half with row 0 = back row nearest the own bench. Out-of-range values are
+/// treated as unknown (NULL) rather than stored garbage.
+fn unit_decoder() -> decode.Decoder(RiotUnit) {
+  use character_id <- decode.field("character_id", decode.string)
+  use tier <- decode.field("tier", decode.int)
+  use item_names <- decode.optional_field(
+    "itemNames",
+    [],
+    decode.list(decode.string),
+  )
+  use raw_position <- decode.optional_field(
+    "position",
+    option.None,
+    decode.optional(position_decoder()),
+  )
+  decode.success(RiotUnit(
+    character_id: riot_ids.unit_id(character_id),
+    tier:,
+    item_names: list.map(item_names, riot_ids.item_id),
+    position: normalize_position(raw_position),
+  ))
+}
+
+fn position_decoder() -> decode.Decoder(#(Int, Int)) {
+  use x <- decode.field("x", decode.int)
+  use y <- decode.field("y", decode.int)
+  decode.success(#(y, x))
+}
+
+/// Keeps only in-range own-half cells: rows 0-3, columns 0-6.
+fn normalize_position(
+  raw: option.Option(#(Int, Int)),
+) -> option.Option(#(Int, Int)) {
+  case raw {
+    option.Some(#(row, col)) ->
+      case row >= 0 && row <= 3 && col >= 0 && col <= 6 {
+        True -> option.Some(#(row, col))
+        False -> option.None
+      }
+    option.None -> option.None
+  }
+}
+
+fn trait_decoder() -> decode.Decoder(RiotTrait) {
+  use name <- decode.field("name", decode.string)
+  use tier_current <- decode.field("tier_current", decode.int)
+  decode.success(RiotTrait(name: riot_ids.trait_id(name), tier_current:))
+}
+
+fn participant_decoder() -> decode.Decoder(RiotParticipant) {
+  use puuid <- decode.field("puuid", decode.string)
+  use placement <- decode.field("placement", decode.int)
+  use units <- decode.field("units", decode.list(unit_decoder()))
+  use traits <- decode.field("traits", decode.list(trait_decoder()))
+  decode.success(RiotParticipant(puuid:, placement:, units:, traits:))
 }
 
 pub fn decode_match_json(
   raw: String,
 ) -> Result(RiotMatchPayload, json.DecodeError) {
-  let unit_dec = {
-    use character_id <- decode.field("character_id", decode.string)
-    use tier <- decode.field("tier", decode.int)
-    use item_names <- decode.field("itemNames", decode.list(decode.string))
-    decode.success(RiotUnit(character_id:, tier:, item_names:))
-  }
-
-  let trait_dec = {
-    use name <- decode.field("name", decode.string)
-    use tier_current <- decode.field("tier_current", decode.int)
-    decode.success(RiotTrait(name:, tier_current:))
-  }
-
-  let participant_dec = {
-    use puuid <- decode.field("puuid", decode.string)
-    use placement <- decode.field("placement", decode.int)
-    use units <- decode.field("units", decode.list(unit_dec))
-    use traits <- decode.field("traits", decode.list(trait_dec))
-    decode.success(RiotParticipant(puuid:, placement:, units:, traits:))
-  }
-
   let payload_dec = {
     use match_id <- decode.field("match_id", decode.string)
     use patch <- decode.field("patch", decode.string)
     use game_end_unix <- decode.field("game_end_unix", decode.int)
+    use queue_id <- decode.optional_field("queue_id", 1100, decode.int)
     use participants <- decode.field(
       "participants",
-      decode.list(participant_dec),
+      decode.list(participant_decoder()),
     )
     decode.success(RiotMatchPayload(
       match_id:,
       patch:,
       game_end_unix:,
+      queue_id:,
       participants:,
     ))
   }
 
   json.parse(raw, payload_dec)
+}
+
+/// Returns the Set 19 patch label (for example `"19.1"`) for a match.
+///
+/// Verified live 2026-12-02: `info.game_version` is
+/// `"TFT Unreal Version ?.?.?.?"` and carries no numbers, so it cannot give
+/// a patch. Only a `19.x` token is trusted (no other major can be a Set 19
+/// patch). Every other value falls back to the active patch.
+/// shortcut: every live Set 19 match is labelled with the active patch.
+/// Upgrade when patch 19.2 ships: map `game_datetime` to a patch calendar.
+pub fn extract_patch_from_version(raw: String) -> String {
+  let numeric =
+    raw
+    |> string.replace("(", " ")
+    |> string.split(" ")
+    |> list.find_map(fn(token) {
+      case string.split(token, ".") {
+        ["19", minor, ..] ->
+          case int.parse(minor) {
+            Ok(_) -> Ok("19." <> minor)
+            Error(_) -> Error(Nil)
+          }
+        _ -> Error(Nil)
+      }
+    })
+  case numeric {
+    Ok(patch) -> patch
+    Error(Nil) -> domain.set19_active_patch
+  }
+}
+
+/// Decodes an official Riot TFT Match-v1 JSON payload (`metadata` + `info`),
+/// returning `#(tft_set_number, RiotMatchPayload)`. Never decodes augments.
+pub fn decode_riot_v1_match_json(
+  raw: String,
+) -> Result(#(Int, RiotMatchPayload), json.DecodeError) {
+  let metadata_dec = {
+    use match_id <- decode.field("match_id", decode.string)
+    decode.success(match_id)
+  }
+
+  let info_dec = {
+    use game_datetime <- decode.field("game_datetime", decode.int)
+    use game_version <- decode.optional_field(
+      "game_version",
+      domain.set19_active_patch,
+      decode.string,
+    )
+    use queue_id <- decode.optional_field("queue_id", 1100, decode.int)
+    use tft_set_number <- decode.optional_field(
+      "tft_set_number",
+      19,
+      decode.int,
+    )
+    use participants <- decode.field(
+      "participants",
+      decode.list(participant_decoder()),
+    )
+    decode.success(#(
+      game_datetime,
+      game_version,
+      queue_id,
+      tft_set_number,
+      participants,
+    ))
+  }
+
+  let envelope_dec = {
+    use match_id <- decode.field("metadata", metadata_dec)
+    use #(game_datetime, game_version, queue_id, tft_set_number, participants) <- decode.field(
+      "info",
+      info_dec,
+    )
+    let played_at = case game_datetime > 10_000_000_000 {
+      True -> game_datetime / 1000
+      False -> game_datetime
+    }
+    let patch = extract_patch_from_version(game_version)
+    decode.success(#(
+      tft_set_number,
+      RiotMatchPayload(
+        match_id:,
+        patch:,
+        game_end_unix: played_at,
+        queue_id:,
+        participants:,
+      ),
+    ))
+  }
+
+  json.parse(raw, envelope_dec)
+}
+
+/// T-101: reconcile the local player's newest match. `fetch_latest` returns
+/// the raw official Match-v1 JSON (`metadata` + `info`) of that player's
+/// newest match, or an error message. A second run reconciles 0 (idempotent).
+pub fn reconcile_latest(
+  conn: Connection,
+  puuid: String,
+  fetch_latest: fn(String) -> Result(String, String),
+) -> Result(Int, String) {
+  use raw <- result.try(fetch_latest(puuid))
+  case decode_riot_v1_match_json(raw) {
+    Error(_) -> Error("invalid Riot Match-v1 payload")
+    Ok(#(_set, payload)) ->
+      ingest_and_reconcile(
+        conn,
+        payload,
+        puuid,
+        domain.AllRanks,
+        domain.LocalPersonal,
+      )
+      |> result.map_error(fn(_) { "reconciliation failed" })
+  }
 }
 
 /// Idempotently ingests a Riot Match-v1 participant record and reconciles any
@@ -94,6 +268,7 @@ pub fn ingest_and_reconcile(
         payload.match_id,
         payload.patch,
         payload.game_end_unix,
+        payload.queue_id,
         rank_tier,
         scope,
         participant,
@@ -123,83 +298,190 @@ pub fn ingest_and_reconcile(
   Ok(reconciled_count)
 }
 
+/// Idempotently ingests all participants from a live Riot Match-v1 match into
+/// the `public_riot` scope. Strictly never writes to `match_augments`.
+/// Returns the number of newly inserted participant rows.
+/// `rank_of` gives each participant's rank (T-096): a crawl knows only its
+/// seed players' tier, and the rest of the lobby is unknown (`AllRanks`).
+pub fn ingest_public_match(
+  conn: Connection,
+  payload: RiotMatchPayload,
+  rank_of: fn(String) -> RankTier,
+) -> Result(Int, Error) {
+  list.try_fold(payload.participants, 0, fn(acc, participant) {
+    use inserted <- result.try(insert_participant(
+      conn,
+      payload.match_id,
+      payload.patch,
+      payload.game_end_unix,
+      payload.queue_id,
+      rank_of(participant.puuid),
+      PublicRiotApi,
+      participant,
+    ))
+    case inserted {
+      True -> Ok(acc + 1)
+      False -> Ok(acc)
+    }
+  })
+}
+
+fn match_participant_exists(
+  conn: Connection,
+  match_id: String,
+  puuid: String,
+) -> Result(Bool, Error) {
+  use rows <- result.try(sqlight.query(
+    "SELECT 1 FROM matches WHERE match_id = ? AND puuid = ? LIMIT 1",
+    on: conn,
+    with: [sqlight.text(match_id), sqlight.text(puuid)],
+    expecting: decode.at([0], decode.int),
+  ))
+  Ok(rows != [])
+}
+
+/// Writes one participant's match, unit, item and trait rows in a single
+/// transaction (T-095): a failure part way through leaves no partial board,
+/// so a retry ingests the full board instead of skipping it.
 fn insert_participant(
   conn: Connection,
   match_id: String,
   patch: String,
   played_at: Int,
+  queue_id: Int,
   rank_tier: RankTier,
   scope: DataScope,
   participant: RiotParticipant,
-) -> Result(Nil, Error) {
-  use _ <- result.try(sqlight.query(
-    "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)",
-    on: conn,
-    with: [
-      sqlight.text(match_id),
-      sqlight.text(participant.puuid),
-      sqlight.text(patch),
-      sqlight.int(domain.rank_tier_to_int(rank_tier)),
-      sqlight.int(participant.placement),
-      sqlight.text(domain.scope_to_string(scope)),
-      sqlight.int(played_at),
-    ],
-    expecting: decode.dynamic,
-  ))
+) -> Result(Bool, Error) {
+  use _ <- result.try(sqlight.exec("BEGIN IMMEDIATE", conn))
+  let written =
+    insert_participant_rows(
+      conn,
+      match_id,
+      patch,
+      played_at,
+      queue_id,
+      rank_tier,
+      scope,
+      participant,
+    )
+    |> result.try(fn(inserted) {
+      sqlight.exec("COMMIT", conn) |> result.replace(inserted)
+    })
+  case written {
+    Ok(inserted) -> Ok(inserted)
+    Error(e) -> {
+      let _ = sqlight.exec("ROLLBACK", conn)
+      Error(e)
+    }
+  }
+}
 
-  use _ <- result.try(
-    list.try_each(participant.units, fn(u) {
+fn insert_participant_rows(
+  conn: Connection,
+  match_id: String,
+  patch: String,
+  played_at: Int,
+  queue_id: Int,
+  rank_tier: RankTier,
+  scope: DataScope,
+  participant: RiotParticipant,
+) -> Result(Bool, Error) {
+  use exists <- result.try(match_participant_exists(
+    conn,
+    match_id,
+    participant.puuid,
+  ))
+  case exists {
+    True -> Ok(False)
+    False -> {
       use _ <- result.try(sqlight.query(
-        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES (?, ?, ?, ?, ?)",
+        "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, queue_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         on: conn,
         with: [
           sqlight.text(match_id),
           sqlight.text(participant.puuid),
-          sqlight.text(u.character_id),
-          sqlight.int(u.tier),
-          sqlight.int(list.length(u.item_names)),
+          sqlight.text(patch),
+          sqlight.int(domain.rank_tier_to_int(rank_tier)),
+          sqlight.int(participant.placement),
+          sqlight.text(domain.scope_to_string(scope)),
+          sqlight.int(played_at),
+          sqlight.int(queue_id),
         ],
         expecting: decode.dynamic,
       ))
 
-      u.item_names
-      |> list.index_map(fn(item_id, idx) { #(item_id, idx) })
-      |> list.try_each(fn(pair) {
-        let #(item_id, slot_idx) = pair
-        sqlight.query(
-          "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES (?, ?, ?, ?, ?)",
-          on: conn,
-          with: [
-            sqlight.text(match_id),
-            sqlight.text(participant.puuid),
-            sqlight.text(u.character_id),
-            sqlight.text(item_id),
-            sqlight.int(slot_idx),
-          ],
-          expecting: decode.dynamic,
-        )
-        |> result.replace(Nil)
-      })
-    }),
-  )
+      use _ <- result.try(
+        list.try_each(participant.units, fn(u) {
+          use _ <- result.try(sqlight.query(
+            "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, board_row, board_col) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            on: conn,
+            with: [
+              sqlight.text(match_id),
+              sqlight.text(participant.puuid),
+              sqlight.text(u.character_id),
+              sqlight.int(u.tier),
+              sqlight.int(list.length(u.item_names)),
+              position_param(u.position, 0),
+              position_param(u.position, 1),
+            ],
+            expecting: decode.dynamic,
+          ))
 
-  list.try_each(participant.traits, fn(t) {
-    case t.tier_current > 0 {
-      True ->
-        sqlight.query(
-          "INSERT INTO match_traits (match_id, puuid, trait_id, tier_level) VALUES (?, ?, ?, ?)",
-          on: conn,
-          with: [
-            sqlight.text(match_id),
-            sqlight.text(participant.puuid),
-            sqlight.text(t.name),
-            sqlight.int(t.tier_current),
-          ],
-          expecting: decode.dynamic,
-        )
-        |> result.replace(Nil)
-      False -> Ok(Nil)
+          u.item_names
+          |> list.index_map(fn(item_id, idx) { #(item_id, idx) })
+          |> list.try_each(fn(pair) {
+            let #(item_id, slot_idx) = pair
+            sqlight.query(
+              "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES (?, ?, ?, ?, ?)",
+              on: conn,
+              with: [
+                sqlight.text(match_id),
+                sqlight.text(participant.puuid),
+                sqlight.text(u.character_id),
+                sqlight.text(item_id),
+                sqlight.int(slot_idx),
+              ],
+              expecting: decode.dynamic,
+            )
+            |> result.replace(Nil)
+          })
+        }),
+      )
+
+      use _ <- result.try(
+        list.try_each(participant.traits, fn(t) {
+          case t.tier_current > 0 {
+            True ->
+              sqlight.query(
+                "INSERT INTO match_traits (match_id, puuid, trait_id, tier_level) VALUES (?, ?, ?, ?)",
+                on: conn,
+                with: [
+                  sqlight.text(match_id),
+                  sqlight.text(participant.puuid),
+                  sqlight.text(t.name),
+                  sqlight.int(t.tier_current),
+                ],
+                expecting: decode.dynamic,
+              )
+              |> result.replace(Nil)
+            False -> Ok(Nil)
+          }
+        }),
+      )
+
+      Ok(True)
     }
-  })
+  }
+}
+
+/// Binds the row (idx 0) or column (idx 1) half of an optional board
+/// position; unknown positions bind SQL NULL.
+fn position_param(position: Option(#(Int, Int)), idx: Int) -> sqlight.Value {
+  case position, idx {
+    Some(#(row, _)), 0 -> sqlight.int(row)
+    Some(#(_, col)), _ -> sqlight.int(col)
+    None, _ -> sqlight.null()
+  }
 }

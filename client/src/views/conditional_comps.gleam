@@ -127,6 +127,14 @@ fn view_card(
   comp: ConditionalComp,
   cfg: ConditionalConfig(msg),
 ) -> Element(msg) {
+  let bis_preview = case comp.condition_kind {
+    ArtifactDependent | SpatDependent -> [
+      #(comp.trigger_entity_id, ""),
+      ..list.map(comp.paired_bis_items, fn(i) { #(i, "") })
+    ]
+    _ -> list.map(comp.paired_bis_items, fn(i) { #(i, "") })
+  }
+  let has_details = comp.early_holders != [] || comp.play_tips != []
   html.article(
     [
       attribute.class("hg-comp-card"),
@@ -135,7 +143,13 @@ fn view_card(
     [
       html.div([attribute.class("hg-cond-row")], [
         html.div([attribute.class("hg-comp-identity")], [
-          icons.unit_portrait(comp.carry_name, "", comp.carry_cost, 2),
+          html.div([attribute.class("hg-comp-unit-col")], [
+            icons.unit_portrait(comp.carry_name, "", comp.carry_cost, 2),
+            case bis_preview {
+              [] -> element.none()
+              items -> icons.bis_item_strip(items)
+            },
+          ]),
           html.div([attribute.class("hg-comp-title-block")], [
             html.div([attribute.class("hg-cond-title-line")], [
               html.span([attribute.class("hg-comp-name")], [
@@ -153,17 +167,41 @@ fn view_card(
             html.div([attribute.class("hg-cond-note")], [html.text(comp.note)]),
           ]),
         ]),
-        html.div([attribute.class("hg-comp-stats")], [
-          stat_pair("AVG", primitives.format_2dp(comp.avg_place)),
-          html.div([attribute.class("hg-comp-stat")], [
-            html.span([attribute.class("hg-muted")], [html.text("DELTA")]),
-            primitives.delta_badge(comp.delta),
-          ]),
-          stat_pair("TOP4", primitives.format_2dp(comp.top4_rate) <> "%"),
-          stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
-          stat_pair("PLAY", primitives.format_2dp(comp.play_rate) <> "%"),
-          sample_stat_pair(comp.sample_size),
-        ]),
+        // T-120: n = 0 means no measured games; show the comp as editorial.
+        case comp.sample_size {
+          0 ->
+            html.div([attribute.class("hg-comp-stats")], [
+              html.span(
+                [
+                  attribute.class("num hg-cond-badge"),
+                  attribute.attribute(
+                    "data-test-id",
+                    "cond-editorial-" <> comp.comp_id,
+                  ),
+                  attribute.attribute(
+                    "title",
+                    "Editorial pick: no measured games yet",
+                  ),
+                ],
+                [html.text("EDITORIAL")],
+              ),
+              stat_pair("AVG", "—"),
+              stat_pair("TOP4", "—"),
+              sample_stat_pair(0),
+            ])
+          _ ->
+            html.div([attribute.class("hg-comp-stats")], [
+              stat_pair("AVG", primitives.format_2dp(comp.avg_place)),
+              html.div([attribute.class("hg-comp-stat")], [
+                html.span([attribute.class("hg-muted")], [html.text("DELTA")]),
+                primitives.delta_badge(comp.delta),
+              ]),
+              stat_pair("TOP4", primitives.format_2dp(comp.top4_rate) <> "%"),
+              stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
+              stat_pair("PLAY", primitives.format_2dp(comp.play_rate) <> "%"),
+              sample_stat_pair(comp.sample_size),
+            ])
+        },
         html.div([attribute.class("hg-comp-actions")], [
           html.button(
             [
@@ -178,6 +216,43 @@ fn view_card(
           ),
         ]),
       ]),
+      case has_details {
+        False -> element.none()
+        True ->
+          html.div([attribute.class("hg-cond-details")], [
+            case comp.early_holders {
+              [] -> element.none()
+              holders ->
+                html.div(
+                  [
+                    attribute.class("hg-force-chips"),
+                    attribute.attribute(
+                      "data-test-id",
+                      "cond-holders-" <> comp.comp_id,
+                    ),
+                  ],
+                  [
+                    html.span([attribute.class("num hg-muted")], [
+                      html.text("EARLY HOLDERS:"),
+                    ]),
+                    ..list.map(holders, fn(h) {
+                      html.span([attribute.class("num hg-force-chip")], [
+                        html.text(h),
+                      ])
+                    })
+                  ],
+                )
+            },
+            case comp.play_tips {
+              [] -> element.none()
+              tips ->
+                html.ul(
+                  [attribute.class("hg-tips-list")],
+                  list.map(tips, fn(t) { html.li([], [html.text(t)]) }),
+                )
+            },
+          ])
+      },
     ],
   )
 }

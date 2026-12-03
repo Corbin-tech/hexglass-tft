@@ -1,15 +1,21 @@
+import db/demo
+import gleam/dict
 import gleam/dynamic/decode
+import gleam/float
+import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
+import hexglass/augment_tiers
 import hexglass/domain.{
   type ExplorerFilter, type ExplorerQuery, type ExplorerResponse,
-  type SortColumn, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit,
-  ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit, ExplorerResponse,
-  HasAugment, HasItem, HasTrait, HasUnit, SortByAvgPlace, SortByDelta,
-  SortBySampleSize, SortByTop4Rate, SortByWinRate, StatBucket,
+  type SortColumn, type StatBucket, ByAugment, ByCarryTrio, ByItem, ByTrait,
+  ByUnit, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
+  ExplorerResponse, HasAugment, HasItem, HasTrait, HasUnit, SortByAvgPlace,
+  SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate, StatBucket,
 }
+import hexglass/set19_catalog
 import hexglass/stats
 import sqlight.{type Connection, type Error, type Value}
 
@@ -22,6 +28,7 @@ type RawRow {
     entity_id: String,
     n: Int,
     sum_place: Int,
+    sum_sq_place: Int,
     avg_place: Float,
     delta: Float,
     top4_rate: Float,
@@ -34,11 +41,29 @@ type RawRow {
 }
 
 pub fn compile(query: ExplorerQuery) -> CompiledQuery {
-  let base_clauses = ["m.source_scope = ?", "m.rank_tier >= ?"]
+  compile_for_mode(query, domain.AllModes)
+}
+
+pub fn compile_for_mode(
+  query: ExplorerQuery,
+  mode: domain.GameMode,
+) -> CompiledQuery {
+  let base_clauses = [
+    "m.source_scope = ?",
+    "m.rank_tier >= ?",
+    demo.live_rows_only("m"),
+  ]
   let base_params = [
     sqlight.text(domain.scope_to_string(query.scope)),
     sqlight.int(domain.rank_tier_to_int(query.rank_floor)),
   ]
+  let #(base_clauses, base_params) = case domain.game_mode_to_queue_id(mode) {
+    Some(qid) -> #(
+      list.append(base_clauses, ["m.queue_id = ?"]),
+      list.append(base_params, [sqlight.int(qid)]),
+    )
+    None -> #(base_clauses, base_params)
+  }
 
   let #(clauses_with_patch, params_with_patch) = case query.patch {
     Some(p) -> #(
@@ -127,6 +152,7 @@ pub fn compile(query: ExplorerQuery) -> CompiledQuery {
       " <> entity_expr <> " AS entity_id,
       COUNT(*) AS n,
       SUM(f.placement) AS sum_place,
+      SUM(f.placement * f.placement) AS sum_sq_place,
       AVG(f.placement) AS avg_place,
       AVG(f.placement) - b.base_avg AS delta,
       AVG(CASE WHEN f.placement <= 4 THEN 100.0 ELSE 0.0 END) AS top4_rate,
@@ -158,7 +184,15 @@ pub fn execute(
   conn: Connection,
   query: ExplorerQuery,
 ) -> Result(ExplorerResponse, Error) {
-  let compiled = compile(query)
+  execute_for_mode(conn, query, domain.AllModes)
+}
+
+pub fn execute_for_mode(
+  conn: Connection,
+  query: ExplorerQuery,
+  mode: domain.GameMode,
+) -> Result(ExplorerResponse, Error) {
+  let compiled = compile_for_mode(query, mode)
   use raw_rows <- result.try(sqlight.query(
     compiled.sql,
     on: conn,
@@ -169,11 +203,20 @@ pub fn execute(
   case raw_rows {
     [] -> Ok(ExplorerResponse(0, stats.lobby_prior_mean, 0.0, 0.0, []))
     [first, ..] -> {
+      let normalized_rows = case query.pivot {
+        ByTrait -> snap_and_merge_trait_rows(raw_rows)
+        _ -> raw_rows
+      }
       let buckets =
-        list.map(raw_rows, fn(r) {
+        list.map(normalized_rows, fn(r) {
+          let label = case query.pivot {
+            ByItem -> resolve_item_label(r.entity_id)
+            ByAugment -> resolve_augment_label(r.entity_id)
+            _ -> r.entity_id
+          }
           StatBucket(
             entity_id: r.entity_id,
-            display_name: r.entity_id,
+            display_name: label,
             sample_size: r.n,
             avg_place: r.avg_place,
             delta: r.delta,
@@ -186,16 +229,156 @@ pub fn execute(
             top4_rate: r.top4_rate,
             win_rate: r.win_rate,
             pick_rate: stats.rate_pct(r.n, r.total_games),
+            ci95: stats.ci95_half_width(r.sum_place, r.sum_sq_place, r.n),
+            worst_case: stats.worst_case_shrunk_place(
+              r.sum_place,
+              r.sum_sq_place,
+              r.n,
+              r.base_avg,
+              stats.default_prior_weight,
+            ),
           )
         })
+      let final_buckets = case query.pivot, query.filters, query.min_sample {
+        ByItem, [], min_n if min_n <= 1 ->
+          merge_missing_set19_items(buckets, first.base_avg)
+        _, _, _ -> buckets
+      }
       Ok(ExplorerResponse(
         baseline_games: first.total_games,
         baseline_avg_place: first.base_avg,
         baseline_top4_rate: first.base_top4,
         baseline_win_rate: first.base_win,
-        rows: buckets,
+        rows: final_buckets,
       ))
     }
+  }
+}
+
+/// Ensures every Set 19 Regular item, Ornn Artifact, Radiant item, and Emblem
+/// is present in Data Explorer `ITEMS` (sorted after observed match rows) so
+/// `REGULAR | ARTIFACTS | RADIANT | EMBLEMS` sub-filters never miss catalog items.
+fn merge_missing_set19_items(
+  observed: List(StatBucket),
+  base_avg: Float,
+) -> List(StatBucket) {
+  let seen = list.map(observed, fn(b) { string.lowercase(b.entity_id) })
+  let extras =
+    set19_catalog.all_set19_items()
+    |> list.filter(fn(item) {
+      item.category != set19_catalog.ComponentItem
+      && !list.contains(seen, string.lowercase(item.api_name))
+    })
+    |> list.map(fn(item) {
+      StatBucket(
+        entity_id: item.api_name,
+        display_name: item.name,
+        sample_size: 0,
+        avg_place: base_avg,
+        delta: 0.0,
+        shrunk_place: base_avg,
+        top4_rate: 50.0,
+        win_rate: 12.5,
+        pick_rate: 0.0,
+        ci95: 0.0,
+        worst_case: base_avg,
+      )
+    })
+  list.append(observed, extras)
+}
+
+fn resolve_item_label(item_id: String) -> String {
+  let lower = string.lowercase(item_id)
+  case
+    list.find(set19_catalog.all_set19_items(), fn(i) {
+      string.lowercase(i.api_name) == lower
+    })
+  {
+    Ok(found) -> found.name
+    Error(_) -> item_id
+  }
+}
+
+/// T-110: augment rows show the curated display name. Exact ID match only,
+/// ignoring case (the ledger stores lowercase IDs).
+fn resolve_augment_label(augment_id: String) -> String {
+  let lower = string.lowercase(augment_id)
+  case
+    list.find(augment_tiers.set19_curated_tiers(), fn(e) {
+      string.lowercase(e.augment_id) == lower
+    })
+  {
+    Ok(found) -> found.name
+    Error(_) -> augment_id
+  }
+}
+
+fn snap_and_merge_trait_rows(rows: List(RawRow)) -> List(RawRow) {
+  let grouped =
+    list.fold(rows, dict.new(), fn(acc, r) {
+      let #(trait_id, raw_count) = case string.split(r.entity_id, ":") {
+        [id, cnt_str] ->
+          case int.parse(cnt_str) {
+            Ok(c) -> #(id, c)
+            Error(_) -> #(id, 1)
+          }
+        _ -> #(r.entity_id, 1)
+      }
+      let clean_name = clean_trait_display(trait_id)
+      let bp = set19_catalog.snap_trait_breakpoint(clean_name, raw_count)
+      case bp <= 0 {
+        True -> acc
+        False -> {
+          let key = trait_id <> ":" <> int.to_string(bp)
+          case dict.get(acc, key) {
+            Error(_) -> dict.insert(acc, key, RawRow(..r, entity_id: key))
+            Ok(prev) -> {
+              let n = prev.n + r.n
+              let sum_p = prev.sum_place + r.sum_place
+              let sum_sq = prev.sum_sq_place + r.sum_sq_place
+              let nf = int.to_float(int.max(1, n))
+              let avg = int.to_float(sum_p) /. nf
+              let prev_f = int.to_float(prev.n)
+              let r_f = int.to_float(r.n)
+              let top4 =
+                { prev.top4_rate *. prev_f +. r.top4_rate *. r_f } /. nf
+              let win = { prev.win_rate *. prev_f +. r.win_rate *. r_f } /. nf
+              dict.insert(
+                acc,
+                key,
+                RawRow(
+                  ..prev,
+                  n: n,
+                  sum_place: sum_p,
+                  sum_sq_place: sum_sq,
+                  avg_place: avg,
+                  delta: avg -. prev.base_avg,
+                  top4_rate: top4,
+                  win_rate: win,
+                ),
+              )
+            }
+          }
+        }
+      }
+    })
+  dict.values(grouped)
+  |> list.sort(fn(a, b) { float.compare(a.avg_place, b.avg_place) })
+}
+
+fn clean_trait_display(trait_id: String) -> String {
+  let stripped =
+    trait_id
+    |> string.replace("TFT19_", "")
+    |> string.replace("Set19_", "")
+  case string.lowercase(stripped) {
+    "kda" -> "K/DA"
+    "truedamage" -> "True Damage"
+    "ionicspark" -> "Ionic Spark"
+    "beachpop" -> "Beach Pop"
+    "gufeng" -> "Gu Feng"
+    "rb" | "r&b" -> "R&B"
+    _ -> stripped
   }
 }
 
@@ -203,18 +386,20 @@ fn raw_row_decoder() -> decode.Decoder(RawRow) {
   use entity_id <- decode.field(0, decode.string)
   use n <- decode.field(1, decode.int)
   use sum_place <- decode.field(2, decode.int)
-  use avg_place <- decode.field(3, decode.float)
-  use delta <- decode.field(4, decode.float)
-  use top4_rate <- decode.field(5, decode.float)
-  use win_rate <- decode.field(6, decode.float)
-  use total_games <- decode.field(7, decode.int)
-  use base_avg <- decode.field(8, decode.float)
-  use base_top4 <- decode.field(9, decode.float)
-  use base_win <- decode.field(10, decode.float)
+  use sum_sq_place <- decode.field(3, decode.int)
+  use avg_place <- decode.field(4, decode.float)
+  use delta <- decode.field(5, decode.float)
+  use top4_rate <- decode.field(6, decode.float)
+  use win_rate <- decode.field(7, decode.float)
+  use total_games <- decode.field(8, decode.int)
+  use base_avg <- decode.field(9, decode.float)
+  use base_top4 <- decode.field(10, decode.float)
+  use base_win <- decode.field(11, decode.float)
   decode.success(RawRow(
     entity_id:,
     n:,
     sum_place:,
+    sum_sq_place:,
     avg_place:,
     delta:,
     top4_rate:,
@@ -233,7 +418,13 @@ fn raw_row_decoder() -> decode.Decoder(RawRow) {
 /// delta sorts share the expression. Uses explicit aggregates (not output
 /// aliases) so the ORDER BY resolves in any SQL engine.
 fn shrunk_place_expr() -> String {
-  "((b.base_avg * 10.0 + AVG(f.placement) * COUNT(*)) / (10.0 + COUNT(*)))"
+  // One source for the prior (T-113): the sort and the shown value agree.
+  let prior = float.to_string(stats.default_prior_weight)
+  "((b.base_avg * "
+  <> prior
+  <> " + AVG(f.placement) * COUNT(*)) / ("
+  <> prior
+  <> " + COUNT(*)))"
 }
 
 fn sort_column_to_sql(sort: SortColumn) -> String {
