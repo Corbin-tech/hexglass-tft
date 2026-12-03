@@ -155,6 +155,8 @@ pub type Model {
     session_picks: List(StagedAugmentPick),
     active_patch: String,
     selected_patch: Option(String),
+    patch_follows_live: Bool,
+    live_status_pending: Bool,
     loading: Bool,
     error: Option(String),
   )
@@ -236,7 +238,9 @@ pub type Msg {
   LoggerAddUnpicked(String)
   LoggerCommitPick(String)
   ExplorerLoaded(Result(ExplorerResponse, rsvp.Error))
+  ExplorerQueryReturned(ExplorerQuery, Result(ExplorerResponse, rsvp.Error))
   CompsLoaded(Result(CompsResponse, rsvp.Error))
+  CompsPatchReturned(Option(String), Result(CompsResponse, rsvp.Error))
   CompGuideLoaded(Result(CompGuide, rsvp.Error))
   ConditionalCompsLoaded(Result(ConditionalCompsResponse, rsvp.Error))
   LeaderboardLoaded(Result(LeaderboardResponse, rsvp.Error))
@@ -269,7 +273,19 @@ fn global_keys_effect() -> Effect(Msg) {
 }
 
 pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
-  let initial_query = load_saved_explorer_query()
+  let saved_scope = load_pref("hexglass_explorer_scope", "")
+  let saved_patch =
+    load_pref("hexglass_explorer_patch", case saved_scope {
+      "" -> "live"
+      _ -> "all"
+    })
+  let patch_follows_live = saved_patch == "live"
+  let patch = case saved_patch {
+    "live" -> Some(domain.set19_active_patch)
+    "all" -> None
+    value -> Some(value)
+  }
+  let initial_query = load_saved_explorer_query(saved_scope, patch)
   let saved_mode = parse_route(load_pref("hexglass_route", "home"))
   let empty_resp = ExplorerResponse(0, 4.5, 50.0, 12.5, [])
   let empty_comps = CompsResponse(0, [])
@@ -343,6 +359,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       session_picks: [],
       active_patch: domain.set19_active_patch,
       selected_patch: initial_query.patch,
+      patch_follows_live:,
+      live_status_pending: True,
       loading: True,
       error: None,
     )
@@ -350,13 +368,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
     effect.batch([
       global_keys_effect(),
       api.fetch_status(StatusLoaded),
-      api.fetch_explorer(initial_query, ExplorerLoaded),
-      api.fetch_comps(
-        initial_query.scope,
-        initial_query.rank_floor,
-        initial_query.patch,
-        CompsLoaded,
-      ),
+      fetch_current_explorer(model),
+      fetch_current_comps(model),
       api.fetch_conditional_comps(initial_query.scope, ConditionalCompsLoaded),
       api.fetch_leaderboard("ALL", LeaderboardLoaded),
       api.fetch_news(NewsLoaded),
@@ -393,13 +406,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           selected_comp_guide: None,
         ),
         case next_mode {
-          MetaComps ->
-            api.fetch_comps(
-              model.query.scope,
-              model.query.rank_floor,
-              model.selected_patch,
-              CompsLoaded,
-            )
+          MetaComps -> fetch_current_comps(model)
           ConditionalComps ->
             api.fetch_conditional_comps(
               model.query.scope,
@@ -511,7 +518,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectScope(scope) -> {
       let next_query = ExplorerQuery(..model.query, scope: scope)
-      save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
@@ -521,16 +527,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           conditional_loading: True,
           error: None,
         )
+      save_explorer_query(next_model)
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_query, ExplorerLoaded),
-          api.fetch_comps(
-            scope,
-            next_query.rank_floor,
-            model.selected_patch,
-            CompsLoaded,
-          ),
+          fetch_current_explorer(next_model),
+          fetch_current_comps(next_model),
           api.fetch_conditional_comps(scope, ConditionalCompsLoaded),
         ]),
       )
@@ -538,7 +540,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectRankFloor(rank) -> {
       let next_query = ExplorerQuery(..model.query, rank_floor: rank)
-      save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
@@ -547,16 +548,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           comps_loading: True,
           error: None,
         )
+      save_explorer_query(next_model)
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_query, ExplorerLoaded),
-          api.fetch_comps(
-            next_query.scope,
-            rank,
-            model.selected_patch,
-            CompsLoaded,
-          ),
+          fetch_current_explorer(next_model),
+          fetch_current_comps(next_model),
         ]),
       )
     }
@@ -570,27 +567,34 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       // Patch selector (LIVE / ALL): keeps Explorer + Comps in lockstep so
       // stale-patch rows can never silently mix with live-patch meta.
       let next_query = ExplorerQuery(..model.query, patch: patch)
-      save_explorer_query(next_query)
-      #(
-        Model(..model, query: next_query, selected_patch: patch, loading: True),
-        effect.batch([
-          api.fetch_explorer(next_query, ExplorerLoaded),
-          api.fetch_comps(
-            next_query.scope,
-            next_query.rank_floor,
-            patch,
-            CompsLoaded,
-          ),
-        ]),
+      run_patch_query(
+        Model(
+          ..model,
+          query: next_query,
+          selected_patch: patch,
+          patch_follows_live: patch == Some(model.active_patch),
+        ),
       )
     }
 
-    StatusLoaded(Ok(status)) -> #(
-      Model(..model, active_patch: status.active_patch),
-      effect.none(),
-    )
-
-    StatusLoaded(Error(_)) -> #(model, effect.none())
+    StatusLoaded(result) -> {
+      let active_patch = case result {
+        Ok(status) -> status.active_patch
+        Error(_) -> model.active_patch
+      }
+      let next_model = Model(..model, active_patch:, live_status_pending: False)
+      case model.patch_follows_live {
+        True ->
+          run_patch_query(
+            Model(
+              ..next_model,
+              query: ExplorerQuery(..model.query, patch: Some(active_patch)),
+              selected_patch: Some(active_patch),
+            ),
+          )
+        False -> #(next_model, effect.none())
+      }
+    }
 
     SelectSort(col) -> {
       let next_query = ExplorerQuery(..model.query, sort_by: col)
@@ -918,11 +922,17 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     LoadBookmark(bm) -> {
       let effective_query = case bm.follow_live_patch {
-        True -> ExplorerQuery(..bm.query, patch: None)
+        True -> ExplorerQuery(..bm.query, patch: Some(model.active_patch))
         False -> bm.query
       }
-      run_explorer_query(
-        Model(..model, mode: ExplorerWorkspace, query: effective_query),
+      run_patch_query(
+        Model(
+          ..model,
+          mode: ExplorerWorkspace,
+          query: effective_query,
+          selected_patch: effective_query.patch,
+          patch_follows_live: bm.follow_live_patch,
+        ),
       )
     }
 
@@ -1210,6 +1220,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
+    ExplorerQueryReturned(query, result) ->
+      case query == model.query {
+        True -> update(model, ExplorerLoaded(result))
+        False -> #(model, effect.none())
+      }
+
     ExplorerLoaded(Ok(resp)) -> #(
       Model(
         ..model,
@@ -1228,6 +1244,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, loading: False, error: Some("API OFFLINE")),
       effect.none(),
     )
+
+    CompsPatchReturned(patch, result) ->
+      case patch == model.selected_patch {
+        True -> update(model, CompsLoaded(result))
+        False -> #(model, effect.none())
+      }
 
     CompsLoaded(Ok(resp)) -> #(
       Model(..model, comps_response: resp, comps_loading: False, error: None),
@@ -1351,11 +1373,35 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
   save_route(model.mode)
-  save_explorer_query(model.query)
-  #(
-    Model(..model, loading: True, error: None),
-    api.fetch_explorer(model.query, ExplorerLoaded),
-  )
+  save_explorer_query(model)
+  #(Model(..model, loading: True, error: None), fetch_current_explorer(model))
+}
+
+fn run_patch_query(model: Model) -> #(Model, Effect(Msg)) {
+  let #(model, explorer) =
+    run_explorer_query(Model(..model, comps_loading: True))
+  #(model, effect.batch([explorer, fetch_current_comps(model)]))
+}
+
+fn fetch_current_explorer(model: Model) -> Effect(Msg) {
+  case model.patch_follows_live && model.live_status_pending {
+    True -> effect.none()
+    False ->
+      api.fetch_explorer(model.query, ExplorerQueryReturned(model.query, _))
+  }
+}
+
+fn fetch_current_comps(model: Model) -> Effect(Msg) {
+  case model.patch_follows_live && model.live_status_pending {
+    True -> effect.none()
+    False ->
+      api.fetch_comps(
+        model.query.scope,
+        model.query.rank_floor,
+        model.selected_patch,
+        CompsPatchReturned(model.selected_patch, _),
+      )
+  }
 }
 
 fn filter_for_drill_down(
@@ -1745,21 +1791,22 @@ fn save_route(mode: ViewMode) -> Nil {
   }
 }
 
-fn load_saved_explorer_query() -> ExplorerQuery {
-  let scope = case
-    string.lowercase(load_pref("hexglass_explorer_scope", "local_personal"))
-  {
-    "public_riot" -> domain.PublicRiotApi
+fn load_saved_explorer_query(
+  saved_scope: String,
+  patch: Option(String),
+) -> ExplorerQuery {
+  let scope = case string.lowercase(saved_scope) {
+    "local_personal" -> LocalPersonal
     "group_synced" -> domain.GroupSynced
-    _ -> LocalPersonal
+    _ -> domain.PublicRiotApi
   }
   let pivot = case
-    string.lowercase(load_pref("hexglass_explorer_pivot", "augment"))
+    string.lowercase(load_pref("hexglass_explorer_pivot", "unit"))
   {
-    "unit" -> ByUnit
+    "augment" -> ByAugment
     "item" -> ByItem
     "trait" -> ByTrait
-    _ -> ByAugment
+    _ -> ByUnit
   }
   let rank_floor = case
     string.lowercase(load_pref("hexglass_explorer_rank", "all"))
@@ -1771,13 +1818,9 @@ fn load_saved_explorer_query() -> ExplorerQuery {
     "challenger" -> domain.Challenger
     _ -> AllRanks
   }
-  let min_sample = case int.parse(load_pref("hexglass_explorer_min", "1")) {
-    Ok(n) if n == 5 || n == 20 || n == 50 -> n
-    _ -> 1
-  }
-  let patch = case string.trim(load_pref("hexglass_explorer_patch", "")) {
-    "" -> None
-    p -> Some(p)
+  let min_sample = case int.parse(load_pref("hexglass_explorer_min", "20")) {
+    Ok(n) if n == 1 || n == 5 || n == 20 || n == 50 -> n
+    _ -> 20
   }
   let filters = case string.trim(load_pref("hexglass_explorer_filters", "")) {
     "" -> []
@@ -1794,7 +1837,8 @@ fn load_saved_explorer_query() -> ExplorerQuery {
   )
 }
 
-fn save_explorer_query(q: ExplorerQuery) -> Nil {
+fn save_explorer_query(model: Model) -> Nil {
+  let q = model.query
   save_pref("hexglass_explorer_scope", domain.scope_to_string(q.scope))
   let pivot_str = case q.pivot {
     ByUnit -> "unit"
@@ -1814,7 +1858,11 @@ fn save_explorer_query(q: ExplorerQuery) -> Nil {
   }
   save_pref("hexglass_explorer_rank", rank_str)
   save_pref("hexglass_explorer_min", int.to_string(q.min_sample))
-  save_pref("hexglass_explorer_patch", option.unwrap(q.patch, ""))
+  let patch = case model.patch_follows_live {
+    True -> "live"
+    False -> option.unwrap(q.patch, "all")
+  }
+  save_pref("hexglass_explorer_patch", patch)
   let filters_dsl =
     q.filters
     |> list.map(query_parser.format_filter)

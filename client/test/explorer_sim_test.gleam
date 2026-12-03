@@ -11,6 +11,7 @@ import hexglass/domain.{
 import hexglass_client.{CatalogLoaded, ExplorerLoaded, LoadBookmark}
 import lustre/dev/query
 import lustre/dev/simulate
+import rsvp
 
 pub fn dsl_submit_renders_pills_and_backspace_pops_last_test() {
   let dsl_input = query.element(matching: query.test_id("dsl-input"))
@@ -172,6 +173,7 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
     |> simulate.click(
       on: query.element(matching: query.test_id("scope-public")),
     )
+    |> simulate.message(hexglass_client.SelectPivot(domain.ByAugment))
     |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
 
   simulate.model(sim).query.scope |> should.equal(PublicRiotApi)
@@ -221,7 +223,7 @@ pub fn bookmark_save_and_follow_live_patch_test() {
   list.length(simulate.model(sim).bookmarks)
   |> should.equal(1)
 
-  // Loading a follow_live_patch bookmark strips its saved patch to None
+  // A follow-live bookmark uses status, not the patch that was saved with it.
   let pinned_query =
     ExplorerQuery(
       patch: Some("18.6"),
@@ -237,10 +239,66 @@ pub fn bookmark_save_and_follow_live_patch_test() {
   let loaded =
     sim
     |> simulate.message(LoadBookmark(live_bm))
+    |> simulate.message(
+      hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False))),
+    )
 
-  simulate.model(loaded).query.patch |> should.equal(None)
+  simulate.model(loaded).query.patch |> should.equal(Some("19.2"))
+  simulate.model(loaded).selected_patch |> should.equal(Some("19.2"))
+  query.has(
+    in: simulate.view(loaded),
+    matching: query.test_id("patch-live")
+      |> query.and(query.class("hg-tab--active")),
+  )
+  |> should.be_true
   simulate.model(loaded).query.pivot |> should.equal(ByUnit)
   simulate.model(loaded).query.sort_by |> should.equal(SortByDelta)
+
+  let pinned =
+    loaded
+    |> simulate.message(
+      LoadBookmark(SavedBookmark("bm_pinned", "Pinned", False, pinned_query)),
+    )
+    |> simulate.message(
+      hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.3", False, False))),
+    )
+  simulate.model(pinned).query.patch |> should.equal(Some("18.6"))
+  simulate.model(pinned).selected_patch |> should.equal(Some("18.6"))
+}
+
+pub fn fresh_explorer_follows_status_without_overriding_patch_choice_test() {
+  let sim = simulate.start(hexglass_client.app(), Nil)
+  let model = simulate.model(sim)
+  model.query.scope |> should.equal(PublicRiotApi)
+  model.query.pivot |> should.equal(ByUnit)
+  model.query.min_sample |> should.equal(20)
+  model.query.patch |> should.equal(Some(domain.set19_active_patch))
+
+  let status =
+    hexglass_client.StatusLoaded(Ok(api.StatusInfo("19.2", False, False)))
+  let live = simulate.message(sim, status)
+  simulate.model(live).query.patch |> should.equal(Some("19.2"))
+  simulate.model(live).selected_patch |> should.equal(Some("19.2"))
+  let stale =
+    live
+    |> simulate.message(hexglass_client.ExplorerQueryReturned(
+      model.query,
+      Ok(ExplorerResponse(99, 4.1, 50.0, 12.5, [])),
+    ))
+  simulate.model(stale).response.baseline_games |> should.equal(0)
+
+  let all =
+    sim
+    |> simulate.message(hexglass_client.SelectPatch(None))
+    |> simulate.message(status)
+  simulate.model(all).query.patch |> should.equal(None)
+  simulate.model(all).selected_patch |> should.equal(None)
+
+  let offline =
+    simulate.message(sim, hexglass_client.StatusLoaded(Error(rsvp.BadBody)))
+  simulate.model(offline).live_status_pending |> should.be_false
+  simulate.model(offline).query.patch
+  |> should.equal(Some(domain.set19_active_patch))
 }
 
 pub fn sort_column_reorders_rows_test() {
