@@ -4,8 +4,8 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByAugment, ByCarryTrio, ByUnit, ExcludeUnit, ExplorerQuery, HasUnit,
-  IntBounds, LocalPersonal, MasterPlus, SortByAvgPlace, SortByDelta,
+  AllRanks, ByAugment, ByCarryTrio, ByItem, ByUnit, ExcludeUnit, ExplorerQuery,
+  HasUnit, IntBounds, LocalPersonal, MasterPlus, SortByAvgPlace, SortByDelta,
 }
 import sqlight
 
@@ -107,6 +107,50 @@ pub fn explorer_by_carry_trio_with_unit_bounds_and_exclusions_test() {
   trio.entity_id |> should.equal("nashors+rabadons+shojin")
   trio.sample_size |> should.equal(2)
   trio.avg_place |> should.equal(1.5)
+}
+
+pub fn explorer_item_pivot_is_holder_bound_only_for_one_positive_unit_test() {
+  let conn = seed_memory_db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO match_unit_items VALUES
+        ('M3', 'p1', 'lux', 'lux_only', 0),
+        ('M3', 'p1', 'ahri', 'shojin', 2)",
+      conn,
+    )
+  let query =
+    ExplorerQuery(
+      Some("18.7"),
+      AllRanks,
+      LocalPersonal,
+      [],
+      ByItem,
+      1,
+      SortByDelta,
+    )
+  let bounds = IntBounds(None, None)
+  let ahri = HasUnit("ahri", bounds, bounds, [], [])
+  let lux = HasUnit("lux", bounds, bounds, [], [])
+  let assert Ok(bound) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, filters: [ahri]))
+  bound.baseline_games |> should.equal(3)
+  let assert Ok(shojin) =
+    list.find(bound.rows, fn(row) { row.entity_id == "shojin" })
+  shojin.sample_size |> should.equal(3)
+  shojin.pick_rate |> should.equal(100.0)
+  list.any(bound.rows, fn(row) { row.entity_id == "lux_only" })
+  |> should.be_false
+
+  let assert Ok(unbound) = explorer_sql.execute(conn, query)
+  unbound.baseline_games |> should.equal(3)
+  list.any(unbound.rows, fn(row) { row.entity_id == "lux_only" })
+  |> should.be_true
+  let assert Ok(multi) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, filters: [ahri, lux]))
+  multi.baseline_games |> should.equal(1)
+  list.any(multi.rows, fn(row) { row.entity_id == "lux_only" })
+  |> should.be_true
+  list.any(multi.rows, fn(row) { row.entity_id == "bt" }) |> should.be_true
 }
 
 /// Regression: ordering must use the Bayesian-shrunk estimate, not the raw

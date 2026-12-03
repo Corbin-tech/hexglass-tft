@@ -259,6 +259,57 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
   |> should.equal([HasAugment("pandoras", None)])
 }
 
+pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
+  let open =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(hexglass_client.SelectPivot(domain.ByItem))
+  query.has(
+    in: simulate.view(open),
+    matching: query.test_id("items-pivot-caption")
+      |> query.and(query.text("Items anywhere on board")),
+  )
+  |> should.be_true
+
+  let bounds = IntBounds(None, None)
+  let bound =
+    open
+    |> simulate.message(
+      hexglass_client.AddGuidedFilter(
+        HasUnit("TFT19_Ezreal", bounds, bounds, [], []),
+      ),
+    )
+  query.has(
+    in: simulate.view(bound),
+    matching: query.test_id("items-pivot-caption")
+      |> query.and(query.text("Items on Ezreal")),
+  )
+  |> should.be_true
+  let drilled =
+    simulate.message(
+      bound,
+      hexglass_client.DrillDownRow("TFT_Item_SpearOfShojin"),
+    )
+  list.last(simulate.model(drilled).query.filters)
+  |> should.equal(Ok(HasItem("TFT_Item_SpearOfShojin", Some("TFT19_Ezreal"))))
+
+  let multi =
+    bound
+    |> simulate.message(
+      hexglass_client.AddGuidedFilter(
+        HasUnit("TFT19_Ahri", bounds, bounds, [], []),
+      ),
+    )
+  query.has(
+    in: simulate.view(multi),
+    matching: query.test_id("items-pivot-caption")
+      |> query.and(query.text("Items anywhere on board")),
+  )
+  |> should.be_true
+}
+
 pub fn bookmark_save_and_follow_live_patch_test() {
   let label_input =
     query.element(matching: query.test_id("bookmark-label-input"))

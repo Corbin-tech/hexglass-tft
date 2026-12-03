@@ -12,6 +12,7 @@ import hexglass/domain.{
   PublicRiotApi, SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate,
   SortByWinRate,
 }
+import hexglass/explorer_query
 import hexglass/query_parser
 import hexglass/unit_intel
 import lustre/attribute
@@ -74,10 +75,40 @@ pub fn view(cfg: ViewConfig(msg)) -> Element(msg) {
       view_filter_bar(cfg),
       html.div([attribute.class("hg-explorer-scroll")], [
         view_unit_intel_card(cfg),
+        view_items_caption(cfg),
         view_explorer_table(cfg),
       ]),
     ]),
   ])
+}
+
+fn view_items_caption(cfg: ViewConfig(msg)) -> Element(msg) {
+  case cfg.query.pivot {
+    ByItem -> {
+      let label = case explorer_query.single_unit_filter_id(cfg.query.filters) {
+        Some(unit_id) -> {
+          let name = case
+            list.find(cfg.catalog.units, fn(unit) {
+              string.lowercase(unit.api_name) == string.lowercase(unit_id)
+            })
+          {
+            Ok(unit) -> unit.name
+            Error(_) -> clean_entity_name(unit_id)
+          }
+          "Items on " <> name
+        }
+        None -> "Items anywhere on board"
+      }
+      html.p(
+        [
+          attribute.class("num hg-muted"),
+          attribute.attribute("data-test-id", "items-pivot-caption"),
+        ],
+        [html.text(label)],
+      )
+    }
+    _ -> element.none()
+  }
 }
 
 fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {

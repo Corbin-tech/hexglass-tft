@@ -3,6 +3,9 @@
 Updated: 2026-12-03
 Active Milestone: Phase 13 Complete (`T-059`..`T-060` DONE — Full Audit, HOME Landing, Grouped Nav + Footer w/ Riot Boilerplate, Patch Selector, Shrunk-Order Integrity Fix, Loopback Origin Guard)
 
+## 2026-12-03 Explorer Step 2 — Holder and Builds
+- Explorer Items binds to the holder when there is exactly one positive unit filter; the caption and item drill-down reflect that scope. Holder-bound pick rate counts each board once per distinct item.
+
 ## 2026-12-03 Explorer P0 — Server Startup
 - Restored `MetaComp` construction in `server/src/db/comps_sql.gleam`: tank and utility BiS use observed gear on the selected holder, with empty fields for cohorts without qualifying observations. `server/test/comps_sql_test.gleam` covers both populated and empty cohorts.
 - Explorer DSL resolves typed filters against the picker catalog, preserves canonical ID spelling in saved queries, and reports unresolved tokens in both views. Coverage lives in `client/test/explorer_sim_test.gleam` and `shared/test/hexglass_shared_test.gleam`.

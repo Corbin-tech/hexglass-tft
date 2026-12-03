@@ -10,6 +10,7 @@ import hexglass/domain.{
   HasAugment, HasItem, HasTrait, HasUnit, SortByAvgPlace, SortByDelta,
   SortBySampleSize, SortByTop4Rate, SortByWinRate, StatBucket,
 }
+import hexglass/explorer_query
 import hexglass/stats
 import sqlight.{type Connection, type Error, type Value}
 
@@ -67,11 +68,21 @@ pub fn compile(query: ExplorerQuery) -> CompiledQuery {
       "p.unit_id",
       [],
     )
-    ByItem -> #(
-      "JOIN match_unit_items p ON p.match_id = f.match_id AND p.puuid = f.puuid",
-      "p.item_id",
-      [],
-    )
+    ByItem ->
+      case explorer_query.single_unit_filter_id(query.filters) {
+        Some(unit_id) -> #(
+          "JOIN (
+             SELECT DISTINCT match_id, puuid, unit_id, item_id FROM match_unit_items
+           ) p ON p.match_id = f.match_id AND p.puuid = f.puuid AND p.unit_id = ?",
+          "p.item_id",
+          [sqlight.text(unit_id)],
+        )
+        None -> #(
+          "JOIN match_unit_items p ON p.match_id = f.match_id AND p.puuid = f.puuid",
+          "p.item_id",
+          [],
+        )
+      }
     ByTrait -> #(
       "JOIN match_traits p ON p.match_id = f.match_id AND p.puuid = f.puuid",
       "p.trait_id || ':' || p.tier_level",

@@ -21,6 +21,7 @@ import hexglass/domain.{
   SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate,
   SpatDependent, Stage21, StagedAugmentPick, TraitAugmentDependent,
 }
+import hexglass/explorer_query
 import hexglass/query_parser
 import hexglass/study_group.{type StudyGroupState}
 import lustre
@@ -604,7 +605,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     DrillDownRow(entity_id) -> {
-      let new_filter = filter_for_drill_down(model.query.pivot, entity_id)
+      let new_filter = filter_for_drill_down(model.query, entity_id)
       let next_filters = list.append(model.query.filters, [new_filter])
       let next_query = ExplorerQuery(..model.query, filters: next_filters)
       run_explorer_query(Model(..model, query: next_query))
@@ -1405,13 +1406,14 @@ fn fetch_current_comps(model: Model) -> Effect(Msg) {
 }
 
 fn filter_for_drill_down(
-  pivot: PivotDimension,
+  query: ExplorerQuery,
   entity_id: String,
 ) -> ExplorerFilter {
-  case pivot {
+  case query.pivot {
     ByUnit ->
       HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], [])
-    ByItem -> HasItem(entity_id, None)
+    ByItem ->
+      HasItem(entity_id, explorer_query.single_unit_filter_id(query.filters))
     ByTrait ->
       case string.split(entity_id, ":") {
         [trait_id, tier_str] ->
