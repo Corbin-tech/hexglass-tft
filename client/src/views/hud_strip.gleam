@@ -4,12 +4,13 @@ import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import hexglass/domain.{
   type AugmentStage, type ExplorerQuery, type ExplorerResponse, type MetaComp,
   type PivotDimension, type SavedBookmark, type StagedAugmentPick,
-  type StatBucket, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, Stage21,
-  Stage32, Stage42,
+  type StatBucket, ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait, ByUnit,
+  Stage21, Stage32, Stage42, StatBucket,
 }
 import hexglass/explorer_query
 import lustre/attribute
@@ -575,9 +576,10 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                 cfg.query.pivot == ByTrait,
                 cfg.on_select_pivot(ByTrait),
               ),
+              primitives.holders_tab(cfg.query, cfg.on_select_pivot),
             ]),
             html.div([attribute.class("hg-scope-group hg-muted")], [
-              primitives.kbd_hint("1–4"),
+              primitives.kbd_hint("1–5"),
               html.text("views"),
               primitives.kbd_hint("↑↓"),
               html.text("rows"),
@@ -630,6 +632,9 @@ fn drawer_shortcuts(cfg: HudConfig(msg)) -> attribute.Attribute(msg) {
         |> option.map(ByCarryTrio)
       "3" -> Some(ByUnit)
       "4" -> Some(ByTrait)
+      "5" ->
+        explorer_query.single_board_item_filter_id(cfg.query.filters)
+        |> option.map(ByHolder)
       _ -> None
     }
     |> option.map(cfg.on_select_pivot)
@@ -819,6 +824,7 @@ fn view_drawer_results(cfg: HudConfig(msg)) -> Element(msg) {
   let pivot = case cfg.query.pivot {
     ByItem -> "items"
     ByCarryTrio(_) -> "builds"
+    ByHolder(_) -> "holders"
     ByUnit -> "units"
     ByTrait -> "traits"
     ByAugment -> "results"
@@ -919,7 +925,19 @@ fn view_mini_table(
         |> option.map(fn(row) { row.entity_id })
         |> cfg.on_focus_result
       }
-      view_mini_row(row, actionable, [
+      let row = case cfg.query.pivot {
+        ByHolder(_) -> {
+          let name =
+            list.find(cfg.catalog.units, fn(unit) {
+              string.lowercase(unit.api_name) == string.lowercase(row.entity_id)
+            })
+            |> result.map(fn(unit) { unit.name })
+            |> result.unwrap(row.display_name)
+          StatBucket(..row, display_name: name)
+        }
+        _ -> row
+      }
+      view_mini_row(row, actionable, cfg.query.pivot, [
         attribute.tabindex(case index {
           0 -> 0
           _ -> -1
@@ -942,6 +960,7 @@ fn view_mini_table(
 fn view_mini_row(
   row: StatBucket,
   actionable: Bool,
+  pivot: PivotDimension,
   actions: List(attribute.Attribute(msg)),
 ) -> Element(msg) {
   let row_cls = case primitives.low_sample_row_class(row.sample_size) {
@@ -983,6 +1002,10 @@ fn view_mini_row(
         html.span([attribute.class("num hg-muted")], [
           html.text("n=" <> int.to_string(row.sample_size)),
         ]),
+        case pivot {
+          ByHolder(_) -> primitives.delta_badge(row.delta)
+          _ -> element.none()
+        },
         primitives.low_n_badge(row.sample_size),
       ]),
     ],
