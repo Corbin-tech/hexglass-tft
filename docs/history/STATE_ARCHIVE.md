@@ -2,6 +2,16 @@
 
 > Full dated task log moved from `STATE.md` on 2026-12-02 to cut agent token cost. Newest first. Read only for history.
 
+## 2026-12-04 · Rolled out of STATE.md Recent
+- **T-145** (DONE 2026-12-04): comps and comp guide errors use the shared strip with RETRY; stale rows dimmed.
+- **T-143** (DONE 2026-12-04): footer wraps, short delta label, taller collab picker, comps meta snapshot, phone topbar shows all tabs.
+- **T-142** (DONE 2026-12-04): comp and off-meta cards stack at ≤700px; toolbars wrap.
+- **T-141** (DONE 2026-12-04): explorer one column at ≤980px; bookmarks sidebar is a collapsible drawer.
+- **Docs hygiene** (2026-12-04): Phase 16 + T-114 archived (all DONE); T-140 DONE (landed through PRs #1..#7); 8 superseded audit docs moved to `docs/history/audits/`; STATE trimmed.
+- **T-125** (DONE 2026-12-03): comp roles from item builds (`CompUnit.role`: AD/AP carry, tank, util), carries listed first, role color bar + tag.
+- **Explorer** (DONE 2026-12-03, PRs #2/#3/#5/#6): canonical DSL IDs, server-authoritative sort, holder-bound items, per-copy unit identity (`unit_idx`), item-family filters, Clean sample preset.
+- **Security** (DONE 2026-12-03, PR #7): Riot root CA pinned for the LCU client.
+
 ## 2026-12-03 T-102/T-106/T-116 · Desktop LCU watcher (DONE)
 - Desktop LCU watcher (reqwest native-tls, lockfile + gameflow poll, reconcile/latest with backoff). The in-game augment popup is a logger only (COMPLIANCE.md). Types split into `client/src/app/model.gleam`, with tests migrated.
 

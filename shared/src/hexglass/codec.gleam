@@ -13,16 +13,17 @@ import hexglass/domain.{
   type PivotDimension, type PlayerProfileResponse, type PlayerSummary,
   type RankTier, type SavedBookmark, type SortColumn, type StagedAugmentPick,
   type StatBucket, AllRanks, AugmentTierStats, AugmentTiersResponse, BisItemStat,
-  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, Challenger, CompGuide,
-  CompTrait, CompUnit, CompsResponse, ConditionalComp, ConditionalCompsResponse,
-  DiamondPlus, EmeraldPlus, ExcludeAugment, ExcludeItem, ExcludeTrait,
-  ExcludeUnit, ExplorerQuery, ExplorerResponse, GrandmasterPlus, GroupSynced,
-  HasAugment, HasItem, HasTrait, HasUnit, IntBounds, ItemInsight,
-  LeaderboardEntry, LeaderboardResponse, LeaderboardUnit, LocalPersonal,
-  MasterPlus, MatchHistoryEntry, MatchHistoryTrait, MatchHistoryUnit, MetaComp,
-  NewsItem, NewsResponse, PlayerProfileResponse, PlayerSummary, PublicRiotApi,
-  SavedBookmark, SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate,
-  SortByWinRate, Stage21, Stage32, Stage42, StagedAugmentPick, StatBucket,
+  ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait, ByUnit, Challenger,
+  CompGuide, CompTrait, CompUnit, CompsResponse, ConditionalComp,
+  ConditionalCompsResponse, DiamondPlus, EmeraldPlus, ExcludeAugment,
+  ExcludeItem, ExcludeTrait, ExcludeUnit, ExplorerQuery, ExplorerResponse,
+  GrandmasterPlus, GroupSynced, HasAugment, HasItem, HasTrait, HasUnit,
+  IntBounds, ItemInsight, LeaderboardEntry, LeaderboardResponse, LeaderboardUnit,
+  LocalPersonal, MasterPlus, MatchHistoryEntry, MatchHistoryTrait,
+  MatchHistoryUnit, MetaComp, NewsItem, NewsResponse, PlayerProfileResponse,
+  PlayerSummary, PublicRiotApi, SavedBookmark, SortByAvgPlace, SortByDelta,
+  SortBySampleSize, SortByTop4Rate, SortByWinRate, Stage21, Stage32, Stage42,
+  StagedAugmentPick, StatBucket,
 }
 import hexglass/set19_catalog
 
@@ -165,6 +166,11 @@ fn encode_pivot(p: PivotDimension) -> Json {
     ByItem -> json.object([#("kind", json.string("item"))])
     ByTrait -> json.object([#("kind", json.string("trait"))])
     ByAugment -> json.object([#("kind", json.string("augment"))])
+    ByHolder(item_id) ->
+      json.object([
+        #("kind", json.string("holder")),
+        #("item_id", json.string(item_id)),
+      ])
     ByCarryTrio(unit_id) ->
       json.object([
         #("kind", json.string("carry_trio")),
@@ -377,6 +383,10 @@ fn pivot_decoder() -> Decoder(PivotDimension) {
     "item" -> decode.success(ByItem)
     "trait" -> decode.success(ByTrait)
     "augment" -> decode.success(ByAugment)
+    "holder" -> {
+      use item_id <- decode.field("item_id", decode.string)
+      decode.success(ByHolder(item_id))
+    }
     "carry_trio" -> {
       use unit_id <- decode.field("unit_id", decode.string)
       decode.success(ByCarryTrio(unit_id:))

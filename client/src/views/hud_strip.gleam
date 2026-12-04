@@ -1,13 +1,18 @@
+import api/client.{type CatalogMetadata}
+import gleam/dynamic/decode
 import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import hexglass/domain.{
   type AugmentStage, type ExplorerQuery, type ExplorerResponse, type MetaComp,
   type PivotDimension, type SavedBookmark, type StagedAugmentPick,
-  type StatBucket, ByAugment, ByItem, ByTrait, ByUnit, Stage21, Stage32, Stage42,
+  type StatBucket, ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait, ByUnit,
+  Stage21, Stage32, Stage42, StatBucket,
 }
+import hexglass/explorer_query
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -15,6 +20,8 @@ import lustre/event
 import ui/icons
 import ui/mascot.{LumenObservant, LumenSleeping}
 import ui/primitives
+import views/explorer
+import views/filter_picker
 
 pub type HudOpacity {
   Opacity100
@@ -72,8 +79,14 @@ pub type HudConfig(msg) {
     ocr_opt_in: Bool,
     command_input: String,
     command_error: Option(String),
+    catalog: CatalogMetadata,
+    carry_search: String,
+    carry_index: Int,
     query: ExplorerQuery,
     response: ExplorerResponse,
+    response_is_current: Bool,
+    loading: Bool,
+    error: Option(String),
     session_picks: List(StagedAugmentPick),
     bookmarks: List(SavedBookmark),
     recipe_query: String,
@@ -87,9 +100,16 @@ pub type HudConfig(msg) {
     on_command_input: fn(String) -> msg,
     on_submit_filters: msg,
     on_clear_filters: msg,
+    on_remove_filter: fn(Int) -> msg,
     on_toggle_clean_sample: msg,
     on_select_pivot: fn(PivotDimension) -> msg,
     on_drill_down: fn(String) -> msg,
+    on_focus_result: fn(Option(String)) -> msg,
+    on_carry_search: fn(String) -> msg,
+    on_highlight_carry: fn(Int) -> msg,
+    on_select_carry: fn(String) -> msg,
+    on_backspace: msg,
+    on_retry: msg,
     on_recipe_query: fn(String) -> msg,
     on_open_logger: msg,
     on_toggle_click_through: msg,
@@ -519,6 +539,7 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
       [
         attribute.class(toggle_cls),
         attribute.attribute("data-test-id", "hud-explorer-toggle"),
+        attribute.aria_expanded(cfg.explorer_drawer_open),
         event.on_click(cfg.on_toggle_explorer_drawer),
       ],
       [
@@ -533,111 +554,415 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
           [
             attribute.class("hg-hud-drawer"),
             attribute.attribute("data-test-id", "hud-explorer-drawer"),
+            drawer_shortcuts(cfg),
           ],
           [
-            html.form(
-              [
-                attribute.class("hg-dsl-row"),
-                event.on_submit(fn(_) { cfg.on_submit_filters }),
-              ],
-              [
-                html.input([
-                  attribute.class("hg-cmd-input hg-bookmark-input"),
-                  attribute.attribute("data-test-id", "hud-explorer-input"),
-                  attribute.placeholder("Filter: +ezreal[-radiant]#3"),
-                  attribute.value(cfg.command_input),
-                  event.on_input(cfg.on_command_input),
-                ]),
-                primitives.clean_sample_chip(
-                  cfg.query,
-                  "hud-clean-sample",
-                  cfg.on_toggle_clean_sample,
-                ),
-                case cfg.query.filters {
-                  [] -> element.none()
-                  _ ->
-                    html.button(
-                      [
-                        attribute.type_("button"),
-                        attribute.class("hg-tab hg-tab--danger"),
-                        attribute.attribute(
-                          "data-test-id",
-                          "hud-explorer-clear",
-                        ),
-                        event.on_click(cfg.on_clear_filters),
-                      ],
-                      [html.text("CLR")],
-                    )
-                },
-              ],
-            ),
-            case cfg.command_error {
-              Some(message) ->
-                html.p(
-                  [
-                    attribute.class("num hg-muted"),
-                    attribute.attribute("role", "status"),
-                    attribute.attribute("data-test-id", "hud-dsl-error"),
-                  ],
-                  [html.text(message)],
-                )
-              None -> element.none()
-            },
-            html.div([attribute.class("hg-hud-card-head")], [
-              html.div([attribute.class("hg-scope-group")], [
-                primitives.pivot_tab(
-                  "UNITS",
-                  cfg.query.pivot == ByUnit,
-                  cfg.on_select_pivot(ByUnit),
-                ),
-                primitives.pivot_tab(
-                  "ITEMS",
-                  cfg.query.pivot == ByItem,
-                  cfg.on_select_pivot(ByItem),
-                ),
-                primitives.pivot_tab(
-                  "TRAITS",
-                  cfg.query.pivot == ByTrait,
-                  cfg.on_select_pivot(ByTrait),
-                ),
-                primitives.pivot_tab(
-                  "AUGS",
-                  cfg.query.pivot == ByAugment,
-                  cfg.on_select_pivot(ByAugment),
-                ),
-                primitives.builds_tab(cfg.query, cfg.on_select_pivot),
-              ]),
-              html.span([attribute.class("num hg-muted")], [
-                html.text(
-                  int.to_string(cfg.response.baseline_games)
-                  <> "g · "
-                  <> primitives.format_2dp(cfg.response.baseline_avg_place),
-                ),
-              ]),
+            view_carry_search(cfg),
+            view_drawer_filters(cfg),
+            html.div([attribute.class("hg-scope-group")], [
+              primitives.pivot_tab(
+                "ITEMS",
+                cfg.query.pivot == ByItem,
+                cfg.on_select_pivot(ByItem),
+              ),
+              primitives.builds_tab(cfg.query, cfg.on_select_pivot),
+              primitives.pivot_tab(
+                "UNITS",
+                cfg.query.pivot == ByUnit,
+                cfg.on_select_pivot(ByUnit),
+              ),
+              primitives.pivot_tab(
+                "TRAITS",
+                cfg.query.pivot == ByTrait,
+                cfg.on_select_pivot(ByTrait),
+              ),
+              primitives.holders_tab(cfg.query, cfg.on_select_pivot),
             ]),
-            case cfg.response.rows {
-              [] ->
-                html.div([attribute.class("hg-muted")], [
-                  html.text("No matching rows for current filter."),
-                ])
-              rows ->
-                html.div(
-                  [
-                    attribute.class("hg-hud-mini-table"),
-                    attribute.attribute("data-test-id", "hud-explorer-rows"),
-                  ],
-                  list.map(list.take(rows, 8), fn(row) {
-                    view_mini_row(row, cfg.on_drill_down)
-                  }),
-                )
-            },
+            html.div([attribute.class("hg-scope-group hg-muted")], [
+              primitives.kbd_hint("1–5"),
+              html.text("views"),
+              primitives.kbd_hint("↑↓"),
+              html.text("rows"),
+              primitives.kbd_hint("Esc"),
+              html.text("close"),
+            ]),
+            view_drawer_results(cfg),
           ],
         )
     },
   ])
 }
 
-fn view_mini_row(row: StatBucket, on_drill: fn(String) -> msg) -> Element(msg) {
+fn key_action(
+  cfg: HudConfig(msg),
+  outside_text: Bool,
+  action: fn(String) -> Option(msg),
+) -> attribute.Attribute(msg) {
+  event.advanced("keydown", {
+    use key <- decode.field("key", decode.string)
+    use tag <- decode.optional_field(
+      "target",
+      "",
+      decode.optionally_at(["tagName"], "", decode.string),
+    )
+    use alt <- decode.optional_field("altKey", False, decode.bool)
+    use ctrl <- decode.optional_field("ctrlKey", False, decode.bool)
+    use meta <- decode.optional_field("metaKey", False, decode.bool)
+    use composing <- decode.optional_field("isComposing", False, decode.bool)
+    let typing =
+      outside_text
+      && list.contains(["INPUT", "TEXTAREA", "SELECT"], string.uppercase(tag))
+    case typing || alt || ctrl || meta || composing, action(key) {
+      False, Some(msg) -> decode.success(event.handler(msg, True, True))
+      _, _ ->
+        decode.failure(
+          event.handler(cfg.on_focus_result(None), False, False),
+          "unhandled drawer key",
+        )
+    }
+  })
+}
+
+fn drawer_shortcuts(cfg: HudConfig(msg)) -> attribute.Attribute(msg) {
+  key_action(cfg, True, fn(key) {
+    case key {
+      "1" -> Some(ByItem)
+      "2" ->
+        explorer_query.single_unit_filter_id(cfg.query.filters)
+        |> option.map(ByCarryTrio)
+      "3" -> Some(ByUnit)
+      "4" -> Some(ByTrait)
+      "5" ->
+        explorer_query.single_board_item_filter_id(cfg.query.filters)
+        |> option.map(ByHolder)
+      _ -> None
+    }
+    |> option.map(cfg.on_select_pivot)
+  })
+}
+
+fn view_carry_search(cfg: HudConfig(msg)) -> Element(msg) {
+  let units = case string.trim(cfg.carry_search) {
+    "" -> []
+    search ->
+      filter_picker.filter_units(cfg.catalog.units, search) |> list.take(5)
+  }
+  let count = list.length(units)
+  let index = int.clamp(cfg.carry_index, 0, int.max(0, count - 1))
+  let active = units |> list.drop(index) |> list.first
+  let actions = fn(key) {
+    case key, count, active {
+      "ArrowDown", count, _ if count > 0 ->
+        Some(cfg.on_highlight_carry(int.min(index + 1, count - 1)))
+      "ArrowUp", count, _ if count > 0 ->
+        Some(cfg.on_highlight_carry(int.max(index - 1, 0)))
+      "Enter", _, Ok(unit) -> Some(cfg.on_select_carry(unit.api_name))
+      "Backspace", _, _ if cfg.carry_search == "" && cfg.query.filters != [] ->
+        Some(cfg.on_backspace)
+      _, _, _ -> None
+    }
+  }
+  html.div([attribute.class("hg-hud-carry-picker")], [
+    html.input([
+      attribute.class("hg-cmd-input hg-bookmark-input"),
+      attribute.attribute("data-test-id", "hud-carry-search"),
+      attribute.attribute("role", "combobox"),
+      attribute.aria_label("Find a carry"),
+      attribute.attribute("aria-autocomplete", "list"),
+      attribute.aria_expanded(count > 0),
+      attribute.attribute("aria-controls", "hud-carry-options"),
+      case active {
+        Ok(_) ->
+          attribute.attribute("aria-activedescendant", carry_option_id(index))
+        Error(_) -> attribute.none()
+      },
+      attribute.attribute("autocomplete", "off"),
+      attribute.placeholder("Find a carry…"),
+      attribute.value(cfg.carry_search),
+      event.on_input(cfg.on_carry_search),
+      key_action(cfg, False, actions),
+    ]),
+    html.div(
+      [
+        attribute.id("hud-carry-options"),
+        attribute.attribute("role", "listbox"),
+        attribute.aria_label("Matching carries"),
+        attribute.hidden(count == 0),
+      ],
+      list.index_map(units, fn(unit, i) {
+        html.div(
+          [
+            attribute.id(carry_option_id(i)),
+            attribute.class("hg-hud-carry-option"),
+            attribute.attribute("data-test-id", "hud-carry-" <> unit.api_name),
+            attribute.attribute("role", "option"),
+            attribute.attribute("aria-selected", case i == index {
+              True -> "true"
+              False -> "false"
+            }),
+            event.on_click(cfg.on_select_carry(unit.api_name)),
+          ],
+          [
+            html.span([attribute.attribute("aria-hidden", "true")], [
+              icons.unit_portrait(unit.name, unit.icon, unit.cost, 1),
+            ]),
+            html.text(unit.name),
+          ],
+        )
+      }),
+    ),
+    case count == 0 && string.trim(cfg.carry_search) != "" {
+      True ->
+        html.span(
+          [attribute.class("hg-muted"), attribute.attribute("role", "status")],
+          [html.text("No matching carries.")],
+        )
+      False -> element.none()
+    },
+  ])
+}
+
+fn carry_option_id(index: Int) -> String {
+  "hud-carry-option-" <> int.to_string(index)
+}
+
+fn view_drawer_filters(cfg: HudConfig(msg)) -> Element(msg) {
+  html.div([attribute.class("hg-hud-drawer-filters")], [
+    html.form(
+      [
+        attribute.class("hg-dsl-row"),
+        event.on_submit(fn(_) { cfg.on_submit_filters }),
+      ],
+      [
+        html.input([
+          attribute.class("hg-cmd-input hg-bookmark-input"),
+          attribute.attribute("data-test-id", "hud-explorer-input"),
+          attribute.aria_label("Advanced Explorer filters"),
+          attribute.placeholder("Advanced filters: +ezreal[-radiant]#3"),
+          attribute.value(cfg.command_input),
+          event.on_input(cfg.on_command_input),
+          key_action(cfg, False, fn(key) {
+            case
+              key == "Backspace"
+              && cfg.command_input == ""
+              && cfg.query.filters != []
+            {
+              True -> Some(cfg.on_backspace)
+              False -> None
+            }
+          }),
+        ]),
+        case explorer.autocomplete_suggestion(cfg.command_input, cfg.catalog) {
+          Some(completed) ->
+            html.button(
+              [
+                attribute.type_("button"),
+                attribute.class("hg-tab"),
+                event.on_click(cfg.on_command_input(completed)),
+              ],
+              [html.text("COMPLETE")],
+            )
+          None -> element.none()
+        },
+        primitives.clean_sample_chip(
+          cfg.query,
+          "hud-clean-sample",
+          cfg.on_toggle_clean_sample,
+        ),
+      ],
+    ),
+    case cfg.command_error {
+      Some(message) -> drawer_status("hud-dsl-error", message)
+      None -> element.none()
+    },
+    case cfg.query.filters {
+      [] -> element.none()
+      filters ->
+        html.div(
+          [attribute.class("hg-scope-group")],
+          list.append(
+            list.index_map(filters, fn(filter, index) {
+              explorer.view_filter_pill(filter, index, cfg.on_remove_filter)
+            }),
+            [
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab hg-tab--danger"),
+                  attribute.attribute("data-test-id", "hud-explorer-clear"),
+                  event.on_click(cfg.on_clear_filters),
+                ],
+                [html.text("CLEAR")],
+              ),
+            ],
+          ),
+        )
+    },
+  ])
+}
+
+fn drawer_status(id: String, message: String) -> Element(msg) {
+  html.p(
+    [
+      attribute.class("num hg-muted"),
+      attribute.attribute("role", "status"),
+      attribute.attribute("data-test-id", id),
+    ],
+    [html.text(message)],
+  )
+}
+
+fn view_drawer_results(cfg: HudConfig(msg)) -> Element(msg) {
+  let rows = list.take(cfg.response.rows, 8)
+  let unsupported_pivot = cfg.query.pivot == ByAugment
+  let can_drill =
+    !unsupported_pivot
+    && cfg.response_is_current
+    && !cfg.loading
+    && cfg.error == None
+  let choose_carry = cfg.query.pivot == ByItem && cfg.query.filters == []
+  let pivot = case cfg.query.pivot {
+    ByItem -> "items"
+    ByCarryTrio(_) -> "builds"
+    ByHolder(_) -> "holders"
+    ByUnit -> "units"
+    ByTrait -> "traits"
+    ByAugment -> "results"
+  }
+  let content = case
+    unsupported_pivot,
+    cfg.error,
+    choose_carry,
+    cfg.loading,
+    cfg.response_is_current
+  {
+    True, _, _, _, _ -> [
+      drawer_status(
+        "hud-explorer-unsupported-pivot",
+        "Augments are available in Explorer. Choose a carry or switch views here.",
+      ),
+    ]
+    _, Some(error), _, _, _ -> [primitives.error_strip(error, cfg.on_retry)]
+    _, _, True, _, _ -> [
+      drawer_status(
+        "hud-explorer-choose-carry",
+        "Choose a carry to compare its items and builds.",
+      ),
+    ]
+    _, _, _, True, current -> [
+      drawer_status("hud-explorer-loading", "Loading " <> pivot <> "…"),
+      case current && rows != [] {
+        True -> view_mini_table(rows, False, cfg)
+        False -> element.none()
+      },
+    ]
+    _, _, _, False, True if cfg.response.baseline_games == 0 -> [
+      drawer_status(
+        "hud-explorer-no-games",
+        "No matching games. Try removing a filter.",
+      ),
+    ]
+    _, _, _, False, True -> [
+      drawer_status(
+        "hud-explorer-cohort",
+        int.to_string(cfg.response.baseline_games) <> " cohort games",
+      ),
+      case rows {
+        [] ->
+          drawer_status(
+            "hud-explorer-no-rows",
+            "Games found, but no matching "
+              <> pivot
+              <> ". Try another view or remove a filter.",
+          )
+        _ -> view_mini_table(rows, True, cfg)
+      },
+    ]
+    _, _, _, False, False -> []
+  }
+  html.div(
+    [
+      attribute.class("hg-hud-results"),
+      attribute.attribute("data-test-id", "hud-explorer-results"),
+      attribute.attribute("role", "region"),
+      attribute.aria_label("Explorer " <> pivot),
+      attribute.attribute(
+        "aria-busy",
+        case cfg.loading && !choose_carry && !unsupported_pivot {
+          True -> "true"
+          False -> "false"
+        },
+      ),
+      attribute.tabindex(-1),
+      key_action(cfg, True, fn(key) {
+        case key, can_drill && !choose_carry, list.first(rows) {
+          "ArrowDown", True, Ok(first) ->
+            Some(cfg.on_focus_result(Some(first.entity_id)))
+          _, _, _ -> None
+        }
+      }),
+    ],
+    content,
+  )
+}
+
+fn view_mini_table(
+  rows: List(StatBucket),
+  actionable: Bool,
+  cfg: HudConfig(msg),
+) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-hud-mini-table"),
+      attribute.attribute("data-test-id", "hud-explorer-rows"),
+    ],
+    list.index_map(rows, fn(row, index) {
+      let focus = fn(index) {
+        rows
+        |> list.drop(index)
+        |> list.first
+        |> option.from_result
+        |> option.map(fn(row) { row.entity_id })
+        |> cfg.on_focus_result
+      }
+      let row = case cfg.query.pivot {
+        ByHolder(_) -> {
+          let name =
+            list.find(cfg.catalog.units, fn(unit) {
+              string.lowercase(unit.api_name) == string.lowercase(row.entity_id)
+            })
+            |> result.map(fn(unit) { unit.name })
+            |> result.unwrap(row.display_name)
+          StatBucket(..row, display_name: name)
+        }
+        _ -> row
+      }
+      view_mini_row(row, actionable, cfg.query.pivot, [
+        attribute.tabindex(case index {
+          0 -> 0
+          _ -> -1
+        }),
+        event.on_click(cfg.on_drill_down(row.entity_id)),
+        key_action(cfg, True, fn(key) {
+          case key, actionable {
+            "ArrowDown", True ->
+              Some(focus(int.min(index + 1, list.length(rows) - 1)))
+            "ArrowUp", True -> Some(focus(int.max(0, index - 1)))
+            "Enter", True -> Some(cfg.on_drill_down(row.entity_id))
+            _, _ -> None
+          }
+        }),
+      ])
+    }),
+  )
+}
+
+fn view_mini_row(
+  row: StatBucket,
+  actionable: Bool,
+  pivot: PivotDimension,
+  actions: List(attribute.Attribute(msg)),
+) -> Element(msg) {
   let row_cls = case primitives.low_sample_row_class(row.sample_size) {
     "" -> "hg-hud-mini-row"
     low -> "hg-hud-mini-row " <> low
@@ -647,7 +972,11 @@ fn view_mini_row(row: StatBucket, on_drill: fn(String) -> msg) -> Element(msg) {
       attribute.type_("button"),
       attribute.class(row_cls),
       attribute.attribute("data-test-id", "hud-row-" <> row.entity_id),
-      event.on_click(on_drill(row.entity_id)),
+      attribute.disabled(!actionable),
+      ..case actionable {
+        True -> actions
+        False -> []
+      }
     ],
     [
       html.span([attribute.class("hg-hud-recipe-name")], [
@@ -655,10 +984,28 @@ fn view_mini_row(row: StatBucket, on_drill: fn(String) -> msg) -> Element(msg) {
       ]),
       html.span([attribute.class("num hg-hud-mini-stats")], [
         html.text(primitives.format_2dp(row.avg_place) <> " "),
-        primitives.delta_badge(row.delta),
+        html.span(
+          [
+            attribute.class("num"),
+            attribute.attribute("data-test-id", "hud-shrunk-" <> row.entity_id),
+          ],
+          [html.text(primitives.format_2dp(row.shrunk_place) <> " shrunk")],
+        ),
+        html.span(
+          [
+            attribute.class("num"),
+            attribute.title("Share of cohort games containing this result"),
+            attribute.attribute("data-test-id", "hud-pick-" <> row.entity_id),
+          ],
+          [html.text(primitives.format_2dp(row.pick_rate) <> "% pick")],
+        ),
         html.span([attribute.class("num hg-muted")], [
           html.text("n=" <> int.to_string(row.sample_size)),
         ]),
+        case pivot {
+          ByHolder(_) -> primitives.delta_badge(row.delta)
+          _ -> element.none()
+        },
         primitives.low_n_badge(row.sample_size),
       ]),
     ],

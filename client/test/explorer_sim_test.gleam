@@ -479,6 +479,84 @@ pub fn clean_sample_and_guided_item_families_persist_test() {
   })
 }
 
+pub fn holders_tab_tracks_one_board_item_and_roundtrips_test() {
+  with_storage(fn() {
+    let start =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.message(app_model.SelectViewMode(app_model.ExplorerWorkspace))
+    let tab = query.test_id("pivot-holders")
+    let disabled = tab |> query.and(query.attribute("disabled", ""))
+    let holder_only =
+      simulate.message(
+        start,
+        app_model.AddGuidedFilter(HasItem("shojin", Some("ezreal"))),
+      )
+    query.has(in: simulate.view(holder_only), matching: disabled)
+    |> should.be_true
+    let eligible =
+      simulate.message(
+        start,
+        app_model.AddGuidedFilter(HasItem("shojin", None)),
+      )
+    let multiple =
+      simulate.message(eligible, app_model.AddGuidedFilter(HasItem("ie", None)))
+    query.has(in: simulate.view(multiple), matching: disabled) |> should.be_true
+    let selected = simulate.click(eligible, on: query.element(matching: tab))
+    let selected_query = simulate.model(selected).query
+    selected_query.pivot |> should.equal(domain.ByHolder("shojin"))
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    reloaded.query.pivot |> should.equal(selected_query.pivot)
+    let assert Ok(shared) =
+      explorer.ShareView(
+        query: selected_query,
+        region: "ALL",
+        mode: domain.AllModes,
+        sub_filter: "all",
+      )
+      |> explorer.encode_share_view
+      |> explorer.decode_share_view
+    shared.query.pivot |> should.equal(selected_query.pivot)
+    let loaded =
+      simulate.message(
+        selected,
+        ExplorerLoaded(
+          Ok(
+            ExplorerResponse(5, 4.5, 50.0, 20.0, [
+              StatBucket(
+                "ezreal",
+                "Ezreal",
+                3,
+                3.0,
+                -1.5,
+                4.2,
+                70.0,
+                30.0,
+                60.0,
+                0.8,
+                4.8,
+              ),
+            ]),
+          ),
+        ),
+      )
+    let clicked =
+      simulate.click(
+        loaded,
+        on: query.element(matching: query.test_id("row-ezreal")),
+      )
+    simulate.model(clicked).query.pivot |> should.equal(domain.ByItem)
+    let loading = simulate.message(loaded, app_model.SelectPivot(ByUnit))
+    let stale =
+      simulate.click(
+        loading,
+        on: query.element(matching: query.test_id("row-ezreal")),
+      )
+    simulate.model(stale).query |> should.equal(simulate.model(loading).query)
+    let removed = simulate.message(selected, app_model.RemoveFilter(0))
+    simulate.model(removed).query.pivot |> should.equal(domain.ByUnit)
+  })
+}
+
 pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
   with_storage(fn() {
     let sim =

@@ -44,6 +44,128 @@ fn ingest_ezreal_copies(
   Nil
 }
 
+pub fn explorer_holders_count_each_unit_once_per_item_holding_board_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let insert = fn(id, placement, units) {
+    let assert Ok(0) =
+      riot_match.ingest_and_reconcile(
+        conn,
+        RiotMatchPayload(id, "19.1", 100, 1100, [
+          RiotParticipant("p1", placement, units, []),
+        ]),
+        "p1",
+        AllRanks,
+        LocalPersonal,
+      )
+    Nil
+  }
+  let unit = fn(id, items) { RiotUnit(id, 1, items, None) }
+  insert("win", 1, [
+    unit("ezreal", ["shojin", "shojin"]),
+    unit("ezreal", ["shojin"]),
+    unit("ahri", ["shojin"]),
+    unit("jinx", ["ie"]),
+  ])
+  insert("loss", 7, [unit("ezreal", ["ie"]), unit("ahri", ["shojin"])])
+  insert("outside", 4, [unit("ezreal", ["ie"])])
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      [HasItem("SHOJIN", None)],
+      domain.ByHolder("SHOJIN"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(response) = explorer_sql.execute(conn, query)
+  response.baseline_games |> should.equal(2)
+  response.baseline_avg_place |> should.equal(4.0)
+  response.rows
+  |> list.map(fn(row) {
+    #(row.entity_id, row.sample_size, row.pick_rate, row.avg_place, row.delta)
+  })
+  |> should.equal([
+    #("ezreal", 1, 50.0, 1.0, -3.0),
+    #("ahri", 2, 100.0, 4.0, 0.0),
+  ])
+  let assert Ok(empty) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, min_sample: 3))
+  empty.rows |> should.equal([])
+  empty.baseline_games |> should.equal(2)
+  empty.baseline_avg_place |> should.equal(4.0)
+  let assert Ok(mismatched) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, pivot: domain.ByHolder("ie")),
+    )
+  mismatched.rows |> should.equal([])
+  mismatched.baseline_games |> should.equal(2)
+}
+
+pub fn explorer_holders_match_the_cohort_of_a_holder_drill_down_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 7, ["ie"], ["shojin"])
+  ingest_ezreal_copies(conn, "matched", 1, ["ie", "shojin"], [])
+  let filters = query_parser.parse_tokens("item:shojin +ezreal:2[ie]")
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      filters,
+      domain.ByHolder("shojin"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(holders) = explorer_sql.execute(conn, query)
+  holders.baseline_games |> should.equal(2)
+  let assert [ezreal] = holders.rows
+  ezreal.entity_id |> should.equal("ezreal")
+  ezreal.sample_size |> should.equal(1)
+  ezreal.pick_rate |> should.equal(50.0)
+  let assert Ok(drilled) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        ..query,
+        filters: [HasItem("shojin", Some("ezreal")), ..filters],
+        pivot: ByItem,
+      ),
+    )
+  ezreal.sample_size |> should.equal(drilled.baseline_games)
+  ezreal.avg_place |> should.equal(drilled.baseline_avg_place)
+}
+
+pub fn explorer_item_count_bounds_count_only_equippable_items_on_one_copy_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let token = "TFT_Consumable_Radiant"
+  ingest_ezreal_copies(conn, "two", 7, ["ie", "bt", token], ["shojin"])
+  ingest_ezreal_copies(conn, "three", 1, ["ie", "ie", "bt", token], [])
+  ingest_ezreal_copies(conn, "four", 4, ["ie", "bt", "shojin", "guinsoo"], [])
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      [],
+      ByItem,
+      1,
+      SortByDelta,
+    )
+  let count_matches = fn(dsl) {
+    let filters = query_parser.parse_tokens(dsl)
+    let assert Ok(response) =
+      explorer_sql.execute(conn, ExplorerQuery(..query, filters:))
+    #(response.baseline_games, response.baseline_avg_place)
+  }
+  count_matches("+ezreal[]#3") |> should.equal(#(1, 1.0))
+  count_matches("+ezreal[]#2-3") |> should.equal(#(2, 4.0))
+}
+
 pub fn explorer_empty_holder_items_keep_filtered_baseline_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
@@ -312,6 +434,30 @@ pub fn explorer_constraints_require_one_unit_copy_test() {
   let assert [two_star, one_star] = board.units
   list.length(two_star.items) |> should.equal(2)
   list.length(one_star.items) |> should.equal(1)
+}
+
+pub fn explorer_builds_rank_only_equippable_items_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let token = "TFT_Consumable_Radiant"
+  ingest_ezreal_copies(conn, "two", 7, ["ie", "bt", token], ["shojin"])
+  ingest_ezreal_copies(conn, "three", 1, ["ie", "ie", "bt", token], [])
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      query_parser.parse_tokens("+ezreal"),
+      ByCarryTrio("ezreal"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(response) = explorer_sql.execute(conn, query)
+  response.baseline_games |> should.equal(2)
+  let assert [trio] = response.rows
+  trio.entity_id |> should.equal("bt+ie+ie")
+  trio.sample_size |> should.equal(1)
+  trio.avg_place |> should.equal(1.0)
 }
 
 pub fn explorer_builds_keep_same_champion_copies_separate_test() {
