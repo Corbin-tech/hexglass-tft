@@ -121,11 +121,12 @@
 ### Milestone M12 — Competitive Wedge (P2; after M8; M11 recommended first)
 
 #### T-152 · Post-Game Match Recap Report (C-02)
-- **Track**: Shared + A + C | **Depends On**: T-101, T-102 (DONE), T-140 | **Status**: READY
+- **Track**: Shared + A + C | **Depends On**: T-101, T-102 (DONE), T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/views/{game_review,player_profile}.gleam`, `shared/src/hexglass/{domain,codec}.gleam` (recap payload), `server/src/web/handlers.gleam` (reuse `/api/player` rows), `client/test/`
 - **Interface Contract**: after a reconcile, the profile surfaces a MATCH RECAP card: placement, LP delta, final board snapshot, held items/traits, and a "leaks" list computed offline from match-v1 (econ/leveling mistakes, unlevelled carries, itemless carries, missing trait breakpoints) — strictly post-game; no live scouting, no in-game prescriptions (Hard Invariant #1). Every derived claim shows its n or is labeled heuristic.
 - **Non-Goals**: no overlay changes; no live in-game analysis; no opponent data.
 - **Verification Gate**: tests for each leak rule on fixtures; compliance grep clean; `make check`.
+- **Result**: NEW pure shared module `match_recap` (post-game only; Hard Invariant #1): `latest(matches)`, `recap(entry)` and four leak rules, each tagged RULE (exact on the final board) or HEURISTIC, with the counts in the detail: unlevelled_carry (RULE: most-itemized unit 1★), items_on_cheap_units (HEURISTIC), one_short_traits (HEURISTIC: emblems not counted, K/DA skipped), small_final_board (HEURISTIC: level estimated from board size, bottom-4 only). The profile shows a LATEST MATCH RECAP card (placement, final board with items, active traits, leaks). LP delta shows "—" with a tooltip: per-match LP is not stored, so it is not invented. No server or schema change (the recap reuses /api/player rows). Tests: shared match_recap_test (each rule), client profile_shows_latest_match_recap. Shared 41+41, client 156.
 
 #### T-153 · Compliance, Methodology & Comparison Page (C-03/C-06)
 - **Track**: C (+ content docs) | **Depends On**: T-140 | **Status**: READY

@@ -4,6 +4,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/augment_tiers
 import hexglass/domain.{type MatchHistoryEntry, type PlayerProfileResponse}
+import hexglass/match_recap
 import hexglass/player_review.{
   type ClimbPoint, type PlayedTraitStat, type PlayedUnitStat, type ReviewAxis,
 }
@@ -133,6 +134,10 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             let review = player_review.analyze(resp.matches, resp.summary.lp)
             element.fragment([
               view_summary_strip(resp, review.overall_grade),
+              case match_recap.latest(resp.matches) {
+                Ok(r) -> view_match_recap(r, cfg.on_explore_unit)
+                Error(_) -> element.none()
+              },
               html.div([attribute.class("hg-review-grid")], [
                 view_review_axes_card(
                   review.axes,
@@ -615,4 +620,93 @@ fn stat_col(label: String, value: String) -> Element(msg) {
     html.span([attribute.class("num hg-muted")], [html.text(label)]),
     html.span([attribute.class("num")], [html.text(value)]),
   ])
+}
+
+/// T-152: post-game recap of the newest match (computed from the stored
+/// board after the game; never live). Leaks are tagged RULE or HEURISTIC.
+fn view_match_recap(
+  r: match_recap.MatchRecap,
+  on_explore_unit: fn(String) -> msg,
+) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-detail-card"),
+      attribute.attribute("data-test-id", "profile-match-recap"),
+    ],
+    [
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("LATEST MATCH RECAP"),
+        ]),
+        html.span([attribute.class("num")], [
+          html.text("#" <> int.to_string(r.placement)),
+        ]),
+        html.span(
+          [
+            attribute.class("num hg-muted"),
+            attribute.title("LP change per match is not tracked yet"),
+          ],
+          [html.text("LP Δ —")],
+        ),
+      ]),
+      html.div(
+        [attribute.class("hg-recap-board")],
+        list.map(r.units, fn(u) {
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-recap-unit"),
+              attribute.title(
+                u.name
+                <> " · "
+                <> int.to_string(list.length(u.items))
+                <> " items",
+              ),
+              event.on_click(on_explore_unit(u.unit_id)),
+            ],
+            [
+              icons.unit_portrait(u.name, "", u.cost, u.star_level),
+              case u.items {
+                [] -> element.none()
+                items ->
+                  icons.bis_item_strip(list.map(items, fn(i) { #(i, "") }))
+              },
+            ],
+          )
+        }),
+      ),
+      html.div(
+        [attribute.class("hg-comp-traits")],
+        list.map(r.active_traits, fn(t) { icons.trait_badge(t.0, "", t.1) }),
+      ),
+      html.div([attribute.class("hg-recap-leaks")], case r.leaks {
+        [] -> [
+          html.span([attribute.class("hg-muted")], [
+            html.text("No leaks found on the final board."),
+          ]),
+        ]
+        leaks ->
+          list.map(leaks, fn(l) {
+            html.div(
+              [
+                attribute.class("hg-recap-leak"),
+                attribute.attribute("data-test-id", "recap-leak"),
+              ],
+              [
+                html.span([attribute.class("num hg-low-n-badge")], [
+                  html.text(case l.kind {
+                    match_recap.RuleLeak -> "RULE"
+                    match_recap.HeuristicLeak -> "HEURISTIC"
+                  }),
+                ]),
+                html.span([attribute.class("hg-comp-name")], [
+                  html.text(l.title),
+                ]),
+                html.span([attribute.class("hg-muted")], [html.text(l.detail)]),
+              ],
+            )
+          })
+      }),
+    ],
+  )
 }
