@@ -77,11 +77,12 @@
 - **Result**: NEW `player_review.axis_count` (6) and `axis_label()` drive the profile loading copy (was "5-axis"), the review card header and the Field Manual CTA. NEW `domain.platform_regions` = NA1/EUW1/KR/OC1 drives the explorer, ladder (was NA/EUW/KR/OC1) and profile (was missing OC1; `validate_region` now keeps OC1) chips. The manual is "Field Manual" in the topbar title, omnibox badge and placeholder, and the profile axis links. Grep: no N-axis literals, no bare MANUAL label, no inline region lists. Test ladder_region_chips_use_platform_ids. Shared 36+36, client 141.
 
 #### T-147 · Nav Completeness (B-12)
-- **Track**: C | **Depends On**: T-140 | **Status**: READY
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/hexglass_client.gleam` (topbar), `client/src/views/footer.gleam`, `client/test/`
 - **Interface Contract**: every route is reachable from the topbar: keep the primary tabs and add the missing five (AUGMENTS, OFF-META, COLLAB, STUDY, FIELD MANUAL) — a compact secondary row or an overflow menu, matching the un-slop rules; footer gains HOME and AUGMENTS links; active states + `aria-current` (already wired) cover all routes including fundamentals.
 - **Non-Goals**: no route renames; no footer redesign.
 - **Verification Gate**: sim test that every `parse_route` slug is linked from topbar-or-footer; `make check`.
+- **Result**: NEW topbar MORE menu (`view_nav_more`, `Model.nav_more_open`, `ToggleNavMore`; aria-haspopup/aria-expanded, menuitems with aria-current) for AUGMENTS, OFF-META, COLLAB, STUDY and FIELD MANUAL. MORE is active while one of them is the current route; choosing a route closes it. Footer gains Home and Augments. Test every_route_is_linked_from_topbar_or_footer (each parse_route slug has a topbar and a footer link). Client 142.
 
 #### T-148 · Honesty & State Polish (B-09, B-10, B-13)
 - **Track**: Shared + C | **Depends On**: T-140 | **Status**: READY

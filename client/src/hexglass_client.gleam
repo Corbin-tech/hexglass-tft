@@ -38,8 +38,8 @@ import app/model.{
   ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
   ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
   ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
-  ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn,
-  ToggleViewMode,
+  ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
+  ToggleOcrOptIn, ToggleViewMode,
 }
 import explorer_dsl
 import gleam/int
@@ -67,9 +67,9 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import ui/glyphs.{
-  type Glyph, GlyphCollab, GlyphComps, GlyphExplorer, GlyphHome, GlyphHud,
-  GlyphItems, GlyphLadder, GlyphNews, GlyphOffMeta, GlyphProfile, GlyphSearch,
-  GlyphStudy, GlyphTheme,
+  type Glyph, GlyphCollab, GlyphComps, GlyphExplorer, GlyphFundamentals,
+  GlyphHome, GlyphHud, GlyphItems, GlyphLadder, GlyphNews, GlyphOffMeta,
+  GlyphProfile, GlyphSearch, GlyphStudy, GlyphTheme,
 }
 import ui/mascot
 import ui/primitives
@@ -262,6 +262,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_region: "ALL",
       explorer_show_trends: False,
       explorer_sidebar_open: load_pref("hexglass_explorer_sidebar", "0") == "1",
+      nav_more_open: False,
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -398,6 +399,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectViewMode(next_mode) -> {
       save_route(next_mode)
+      let model = Model(..model, nav_more_open: False)
       let next_fund_section = case next_mode {
         Fundamentals -> model.fundamentals_section
         _ -> None
@@ -685,6 +687,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     ToggleExplorerTrends -> #(
       Model(..model, explorer_show_trends: !model.explorer_show_trends),
+      effect.none(),
+    )
+
+    ToggleNavMore -> #(
+      Model(..model, nav_more_open: !model.nav_more_open),
       effect.none(),
     )
 
@@ -2438,6 +2445,8 @@ pub fn view(model: Model) -> Element(Msg) {
     _ ->
       footer.view(footer.FooterConfig(
         active_patch: model.active_patch,
+        on_open_home: SelectViewMode(HomeView),
+        on_open_augments: SelectViewMode(AugmentsView),
         on_open_comps: SelectViewMode(MetaComps),
         on_open_off_meta: SelectViewMode(ConditionalComps),
         on_open_collab: SelectViewMode(CollabBuilder),
@@ -2761,6 +2770,70 @@ fn nav_tab(
   html.button(attrs, [glyphs.icon(glyph), html.text(label)])
 }
 
+/// T-147: secondary routes that have no primary topbar tab. Every route is
+/// then reachable from the topbar (the footer links them too).
+fn view_nav_more(model: Model) -> Element(Msg) {
+  let items = [
+    #(GlyphItems, "AUGMENTS", "augments", AugmentsView),
+    #(GlyphOffMeta, "OFF-META", "off-meta", ConditionalComps),
+    #(GlyphCollab, "COLLAB", "collab", CollabBuilder),
+    #(GlyphStudy, "STUDY", "study", StudyGroup),
+    #(GlyphFundamentals, "FIELD MANUAL", "field-manual", Fundamentals),
+  ]
+  let here = list.any(items, fn(i) { i.3 == model.mode })
+  let cls = case here || model.nav_more_open {
+    True -> "hg-tab hg-tab--active"
+    False -> "hg-tab"
+  }
+  html.span([attribute.class("hg-nav-more")], [
+    html.button(
+      [
+        attribute.type_("button"),
+        attribute.class(cls),
+        attribute.attribute("data-test-id", "nav-more"),
+        attribute.attribute("aria-haspopup", "menu"),
+        attribute.attribute("aria-expanded", case model.nav_more_open {
+          True -> "true"
+          False -> "false"
+        }),
+        event.on_click(ToggleNavMore),
+      ],
+      [html.text("MORE ▾")],
+    ),
+    case model.nav_more_open {
+      False -> element.none()
+      True ->
+        html.div(
+          [
+            attribute.class("hg-nav-more-menu"),
+            attribute.attribute("role", "menu"),
+          ],
+          list.map(items, fn(i) {
+            let #(glyph, label, slug, mode) = i
+            let active = mode == model.mode
+            html.button(
+              [
+                attribute.type_("button"),
+                attribute.class(case active {
+                  True -> "hg-tab hg-tab--glyph hg-tab--active"
+                  False -> "hg-tab hg-tab--glyph"
+                }),
+                attribute.attribute("role", "menuitem"),
+                attribute.attribute("data-test-id", "nav-" <> slug),
+                attribute.attribute("aria-current", case active {
+                  True -> "page"
+                  False -> "false"
+                }),
+                event.on_click(SelectViewMode(mode)),
+              ],
+              [glyphs.icon(glyph), html.text(label)],
+            )
+          }),
+        )
+    },
+  ])
+}
+
 fn theme_toggle_btn(theme: Theme) -> Element(Msg) {
   html.button(
     [
@@ -2992,6 +3065,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
           ),
         ]),
         html.div([attribute.class("hg-toolbar hg-topbar-utils")], [
+          view_nav_more(model),
           html.span(
             [
               attribute.class("hg-patch-badge num"),

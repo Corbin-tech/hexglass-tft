@@ -2,6 +2,7 @@
 
 import api/client
 import app/model.{LeaderboardLoaded, NewsLoaded} as app_model
+import gleam/list
 import gleam/string
 import gleeunit/should
 import hexglass/domain
@@ -135,4 +136,42 @@ pub fn ladder_region_chips_use_platform_ids_test() {
   string.contains(html, "region-na1") |> should.be_true
   string.contains(html, "region-euw1") |> should.be_true
   string.contains(html, ">NA</button>") |> should.be_false
+}
+
+// T-147: every route slug is reachable from the topbar (incl. the MORE
+// menu) or the footer.
+pub fn every_route_is_linked_from_topbar_or_footer_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(on: query.element(matching: query.test_id("nav-more")))
+    |> simulate.view
+    |> element.to_string
+  let links = [
+    #("home", ["nav-home", "footer-link-home"]),
+    #("augments", ["nav-augments", "footer-link-augments"]),
+    #("comps", ["nav-comps", "footer-link-comps"]),
+    #("off-meta", ["nav-off-meta", "footer-link-off-meta"]),
+    #("collab", ["nav-collab", "footer-link-collab"]),
+    #("ladder", ["nav-ladder", "footer-link-ladder"]),
+    #("profile", ["nav-profile", "footer-link-profile"]),
+    #("study", ["nav-study", "footer-link-study"]),
+    #("news", ["nav-news", "footer-link-news"]),
+    #("fundamentals", ["nav-field-manual", "footer-link-fundamentals"]),
+    #("explorer", ["nav-explorer", "footer-link-explorer"]),
+  ]
+  list.each(links, fn(entry) {
+    let #(slug, ids) = entry
+    // The slug must parse to a real route (not the HOME fallback) ...
+    case slug {
+      "home" -> Nil
+      _ ->
+        { hexglass_client.parse_route(slug) != app_model.HomeView }
+        |> should.be_true
+    }
+    // ... and both the topbar and the footer must link it.
+    list.each(ids, fn(id) {
+      string.contains(html, "data-test-id=\"" <> id <> "\"")
+      |> should.be_true
+    })
+  })
 }

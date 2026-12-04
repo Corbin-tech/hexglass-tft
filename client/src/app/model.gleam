@@ -55,6 +55,8 @@ pub type Model {
     explorer_show_trends: Bool,
     /// T-141: the bookmarks sidebar drawer is open (only matters at ≤980px).
     explorer_sidebar_open: Bool,
+    /// T-147: the topbar MORE menu (secondary routes) is open.
+    nav_more_open: Bool,
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -177,6 +179,7 @@ pub type Msg {
   SelectExplorerRegion(String)
   ToggleExplorerTrends
   ToggleExplorerSidebar
+  ToggleNavMore
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer
