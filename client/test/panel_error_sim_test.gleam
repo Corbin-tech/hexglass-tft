@@ -101,3 +101,26 @@ pub fn saved_local_profile_is_shown_test() {
   string.contains(html, "profile-set-local") |> should.be_true
   string.contains(html, "MY PROFILE · Me#NA1") |> should.be_true
 }
+
+// T-145: comps and augments use the same error strip with RETRY.
+pub fn comps_fetch_failure_shows_strip_and_retry_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Error(rsvp.NetworkError)))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "Comps failed to load: API OFFLINE") |> should.be_true
+  string.contains(html, "panel-retry") |> should.be_true
+}
+
+pub fn augments_fetch_failure_shows_strip_and_retry_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.AugmentsView))
+    |> simulate.message(app_model.AugmentTiersLoaded(Error(rsvp.NetworkError)))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "API OFFLINE") |> should.be_true
+  string.contains(html, "panel-retry") |> should.be_true
+}

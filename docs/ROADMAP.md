@@ -62,10 +62,11 @@
 - **Verification Gate**: a client test asserting the advertised-key list matches the bound-key list; `make check`.
 
 #### T-145 · Error/Retry Parity on Comps + Augments (B-08)
-- **Track**: C | **Depends On**: T-140 | **Status**: READY
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/views/{comps,augment_tiers}.gleam`, `client/src/hexglass_client.gleam` (`view_panel_error` coverage), `client/test/`
 - **Interface Contract**: comps and augments render `primitives.error_strip(msg, retry)` on fetch failure (same pattern as explorer/off-meta); `view_panel_error` covers every route with a fetch; stale rows are visually disabled while an error strip shows.
 - **Verification Gate**: sim tests: comps error → strip + RETRY visible; augments error → strip + RETRY; `make check`.
+- **Result**: Comps: the status pill is replaced by `primitives.error_strip` ("Comps failed to load: …" + RETRY that re-fetches the scope). Rows from the last good fetch get `.hg-stale` (opacity 0.5). Augments already used the strip (in-flight batch). `view_panel_error` now also covers the comp guide (RETRY re-opens the guide). Every route with a fetch now shows a strip: explorer, comps, guide, off-meta, augments, home, ladder, news, profile. Tests comps_fetch_failure_shows_strip_and_retry, augments_fetch_failure_shows_strip_and_retry. Client 140.
 
 #### T-146 · Terminology & Region Vocabulary Unification (B-11)
 - **Track**: Shared + C | **Depends On**: T-140 | **Status**: READY

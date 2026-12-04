@@ -2479,6 +2479,16 @@ fn view_panel_error(model: Model) -> Element(Msg) {
     | NewsFeed, Some(message)
     | PlayerProfile, Some(message)
     -> primitives.error_strip(message, SelectViewMode(model.mode))
+    // T-145: a failed comp guide fetch retries the guide itself.
+    MetaComps, Some(message) ->
+      case model.selected_comp {
+        Some(comp) ->
+          primitives.error_strip(
+            "Comp guide failed to load: " <> message,
+            OpenCompGuide(comp),
+          )
+        None -> element.none()
+      }
     _, _ -> element.none()
   }
 }
