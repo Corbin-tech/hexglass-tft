@@ -1914,8 +1914,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     OpenAugmentPopup(offers) -> {
-      let next_stage =
-        augment_logger.next_stage_for_count(list.length(model.session_picks))
+      let next_stage = augment_logger.next_stage(model.session_picks)
       #(
         Model(
           ..model,
@@ -1962,8 +1961,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           session_picks: next_picks,
           logger_stage: case model.logger_has_draft {
             True -> model.logger_stage
-            False ->
-              augment_logger.next_stage_for_count(list.length(next_picks))
+            False -> augment_logger.next_stage(next_picks)
           },
           augment_popup_open: False,
           click_through: model.restore_click_through,
@@ -2058,8 +2056,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     OpenAugmentLogger -> {
       let next_stage = case model.logger_has_draft {
         True -> model.logger_stage
-        False ->
-          augment_logger.next_stage_for_count(list.length(model.session_picks))
+        False -> augment_logger.next_stage(model.session_picks)
       }
       #(
         Model(
@@ -2162,8 +2159,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           captured_at_unix: 0,
         )
       let next_picks = list.append(model.session_picks, [pick])
-      let next_stage =
-        augment_logger.next_stage_for_count(list.length(next_picks))
+      let next_stage = augment_logger.next_stage(next_picks)
       #(
         Model(
           ..model,

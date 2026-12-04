@@ -4,7 +4,9 @@ import gleam/list
 import gleam/order
 import gleam/string
 import hexglass/augment_tiers
-import hexglass/domain.{type AugmentStage, Stage21, Stage32, Stage42}
+import hexglass/domain.{
+  type AugmentStage, type StagedAugmentPick, Stage21, Stage32, Stage42,
+}
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -34,12 +36,14 @@ pub fn fallback_augments() -> List(AugmentOption) {
   })
 }
 
-/// Auto-advances stage 2-1 -> 3-2 -> 4-2 based on how many picks exist in session.
-pub fn next_stage_for_count(logged_count: Int) -> AugmentStage {
-  case logged_count {
-    0 -> Stage21
-    1 -> Stage32
-    _ -> Stage42
+pub fn next_stage(picks: List(StagedAugmentPick)) -> AugmentStage {
+  case list.last(picks) {
+    Error(_) -> Stage21
+    Ok(pick) ->
+      case pick.stage {
+        Stage21 -> Stage32
+        Stage32 | Stage42 -> Stage42
+      }
   }
 }
 
