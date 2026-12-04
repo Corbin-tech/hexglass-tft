@@ -2,12 +2,12 @@
 
 > **How to use (AX)**: do not read this whole file. Take the next task ID from the `STATE.md` queue, then read only its block:
 > `grep -n "#### T-1NN" docs/ROADMAP.md` and read from that line to the next `####`.
-> Finished phases 0–16 and DONE Phase 17 tasks are in `docs/history/ROADMAP_ARCHIVE.md` (read only for history).
-> Statuses: READY · BLOCKED (reason) · DONE (date). Mark DONE here and add ≤3 lines to `STATE.md` Recent. Move DONE task blocks to `docs/history/ROADMAP_ARCHIVE.md` once their phase PR merges.
+> Finished phases 0–16 and earlier DONE tasks are in git history only.
+> Statuses: READY · BLOCKED (reason) · DONE (date). Mark DONE here and add ≤3 lines to `STATE.md` Recent. Delete DONE task blocks once their phase PR merges (git keeps them).
 
 ## Phase 17 — Screenshot Audit Remediation & Competitive Wedge (`T-140`..`T-154`, Milestones `M8`..`M12`)
 
-> Source: `docs/AUDIT_SITEWIDE_2026-12-03.md` (Pass 5, findings `B-01`..`B-14` + competitive research). Every task names the `B-xx`/`C-xx` items it closes. M8, M9, M11 and the rest of M10 are DONE (archived). Open: T-144 (on hold), T-152..T-154.
+> Source: the 2026-12-03 sitewide audit (now in git history; status in `docs/REVIEW_PRELAUNCH_2026-12-04.md` §2, findings `B-01`..`B-14` + competitive research). Every task names the `B-xx`/`C-xx` items it closes. M8, M9, M11 and the rest of M10 are DONE (archived). Open: T-144 (on hold), T-152..T-154.
 >
 > ```text
 > M8 Land In-Flight Batch ──► M9 Mobile Remediation (P0)
@@ -21,8 +21,8 @@
 
 #### T-144 · Bind or Un-Advertise Browser Hotkeys (B-05)
 - **Track**: C + D | **Depends On**: T-140 (coordinate with UX-2 desktop bridge) | **Status**: BLOCKED (on hold by user request, 2026-12-04)
-- **Owns Files**: `client/src/keyboard_ffi.mjs`, advertised-key copy in `client/src/hexglass_client.gleam` (:2726, :2823), `client/src/views/{hud_strip,augment_tiers}.gleam`, `docs/DESIGN_SYSTEM.md` (rule 7)
-- **Interface Contract**: every key the UI advertises works in the surface that advertises it. In-browser: bind `/` → focus DSL input (explorer) and ⌘K stays; Alt+T/Alt+X/Alt+A either get browser bindings (HUD toggle etc. where wired) or the copy gains `title="Desktop app only"` and DESIGN_SYSTEM marks them desktop-only. No dead advertised key remains.
+- **Owns Files**: `client/src/keyboard_ffi.mjs`, advertised-key copy in `client/src/hexglass_client.gleam` (:2726, :2823), `client/src/views/{hud_strip,augment_tiers}.gleam`
+- **Interface Contract**: every key the UI advertises works in the surface that advertises it. In-browser: bind `/` → focus DSL input (explorer) and ⌘K stays; Alt+T/Alt+X/Alt+A either get browser bindings (HUD toggle etc. where wired) or the copy gains `title="Desktop app only"`. No dead advertised key remains.
 - **Non-Goals**: no new shortcuts beyond advertised ones; no OS-global binds.
 - **Verification Gate**: a client test asserting the advertised-key list matches the bound-key list; `make check`.
 

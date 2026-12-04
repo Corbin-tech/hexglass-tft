@@ -1,6 +1,6 @@
 # Hexglass Consolidated Pre-Launch Review — 2026-12-04
 
-**What this is**: one review merging the 2026-12-03 sitewide UI/UX audit (`AUDIT_SITEWIDE_2026-12-03.md`, findings `B-01..B-14` + competitive gaps `C-01..C-06`) with the 2026-12-04 ten-category pre-launch production audit, **including everything fixed in this batch**, the items deliberately deferred, and the full remaining milestone queue ordered for the best agent experience (AX) and user results.
+**What this is**: one review merging the 2026-12-03 sitewide UI/UX audit (removed; see git history, findings `B-01..B-14` + competitive gaps `C-01..C-06`) with the 2026-12-04 ten-category pre-launch production audit, **including everything fixed in this batch**, the items deliberately deferred, and the full remaining milestone queue ordered for the best agent experience (AX) and user results.
 
 **Method (this pass)**: ten parallel read-only audit agents (SEO, Open Graph, RSS, performance, mobile, accessibility, broken links, security, code cleanup, production readiness) inspected the current tree — after the `perf/comps-page-loading` merge — then every accepted finding was fixed in one verified batch and re-checked against the real build. Audit findings that the merged tree had already fixed (e.g. Escape closing the omnibox, comps pagination/lazy portraits from the perf batch) were dropped rather than re-reported.
 
@@ -68,7 +68,7 @@
 ### Code cleanup
 - Removed with zero callers, re-verified by grep before deletion: `domain.rank_tier_from_int`, `domain.is_seven_cost`, `stats.offered_pick_rate`, `set19_catalog.trait_breakpoints_label` (+ a now-unused import), `primitives.int_cell`; privatized `delta_tone_class` and `champion_splash_url`; deleted 7 dead CSS selectors (`--3col` ×2 + its grouped media-query selector, `hg-comps-empty`, `hg-ladder-layout`, `hg-hero-sub`, `hg-xtier-unit-top`, `hg-collab-sona-bar`).
 - **Confirmed healthy, no action**: `client/assets/*.css` are symlinks (not duplicates) — both locations are load-bearing; all 19 views routed; all declared deps used; 444/450 CSS selectors live before this cleanup.
-- **Docs**: `docs/API_SETUP.md` now states the deploy-mode serving story (API-only binary + static host for `client/dist/`, proxying `/api/*` and `/rss.xml`).
+- **Docs**: `docs/API_SETUP.md` (removed 2026-12-04; `git show 41f17d1^:docs/API_SETUP.md`) stated the deploy-mode serving story (API-only binary + static host for `client/dist/`, proxying `/api/*` and `/rss.xml`).
 
 ## 2. Carried forward from AUDIT_SITEWIDE_2026-12-03 (status of B/C)
 
@@ -107,7 +107,7 @@ Ordering principle: land risk first, then build upward. T-134 changes what every
 | 4 | **T-137 Board Strength, Cap Score & Difficulty Index** | Consumes the rating layer; unlocks the positioning/coaching surfaces. |
 | 5 | **T-138 research track** (conditional-logit board ratings, offer-conditional augment analysis) | Our staged-offer telemetry is the compliant differentiator nobody else can replicate — pure research value, no user-facing regression risk. |
 | 6 | **T-144 browser hotkeys** — BLOCKED (user hold, 2026-12-04) | Small, self-contained; unblocks whenever the user lifts the hold. |
-| 7 | **Deploy-mode track** (only if/when going public): static-host integration per `API_SETUP.md`, `og:image`/`og:url` + sitemap, meta CSP, WebP art, CSS minify, lazy boot fetch, production Riot key (per the 2026-12-04 data-source research: ~60× quota + snowball sampling) | Every deferred item above lives here; none are needed while the app is local-first. |
+| 7 | **Deploy-mode track** (only if/when going public): static-host integration per the old `API_SETUP.md` (in git history), `og:image`/`og:url` + sitemap, meta CSP, WebP art, CSS minify, lazy boot fetch, production Riot key (per the 2026-12-04 data-source research: ~60× quota + snowball sampling) | Every deferred item above lives here; none are needed while the app is local-first. |
 | 8 | **Unspecced Phase-17 backlog candidates**: prior-set archive, curation credit layer, portals/odds calculators, "Wrapped" recap + set countdown, phone packaging, pro/vod surfaces | Competitive wedge extras; spec each before scheduling (ROADMAP note: do not schedule unspecced). |
 
 ## 5. Verification record (2026-12-04)

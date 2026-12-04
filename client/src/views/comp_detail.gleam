@@ -266,7 +266,7 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
                         html.span([attribute.class("num hg-muted")], [
                           html.text("n=" <> int.to_string(item.sample_size)),
                         ]),
-                        // DESIGN_SYSTEM §6: crisp LOW badge at full contrast
+                        // crisp LOW badge at full contrast
                         // beside n on every sub-50-sample telemetry row.
                         primitives.low_n_badge(item.sample_size),
                       ]),
@@ -310,7 +310,7 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
                           html.span([attribute.class("num hg-muted")], [
                             html.text("n=" <> int.to_string(item.sample_size)),
                           ]),
-                          // DESIGN_SYSTEM §6: crisp LOW badge at full contrast
+                          // crisp LOW badge at full contrast
                           // beside n on every sub-50-sample telemetry row.
                           primitives.low_n_badge(item.sample_size),
                         ]),
@@ -372,7 +372,7 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
                           html.span([attribute.class("num hg-muted")], [
                             html.text("n=" <> int.to_string(item.sample_size)),
                           ]),
-                          // DESIGN_SYSTEM §6: crisp LOW badge at full contrast
+                          // crisp LOW badge at full contrast
                           // beside n on every sub-50-sample telemetry row.
                           primitives.low_n_badge(item.sample_size),
                         ]),
@@ -806,7 +806,7 @@ fn view_thiefs_gloves(insight: Option(ItemInsight)) -> Element(msg) {
 
 /// The local fallback guide is a stand-in, never measured telemetry: cards
 /// it feeds carry this badge so generic defaults are never mistaken for
-/// data (DESIGN_SYSTEM §6 honest-sample discipline, applied to prose).
+/// data (honest-sample discipline, applied to prose).
 fn provisional_badge(test_id: String) -> Element(msg) {
   html.span(
     [
