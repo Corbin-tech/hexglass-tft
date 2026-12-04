@@ -104,6 +104,33 @@ pub fn explorer_holders_count_each_unit_once_per_item_holding_board_test() {
   mismatched.baseline_games |> should.equal(2)
 }
 
+pub fn explorer_item_count_bounds_count_only_equippable_items_on_one_copy_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let token = "TFT_Consumable_Radiant"
+  ingest_ezreal_copies(conn, "two", 7, ["ie", "bt", token], ["shojin"])
+  ingest_ezreal_copies(conn, "three", 1, ["ie", "ie", "bt", token], [])
+  ingest_ezreal_copies(conn, "four", 4, ["ie", "bt", "shojin", "guinsoo"], [])
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      [],
+      ByItem,
+      1,
+      SortByDelta,
+    )
+  let count_matches = fn(dsl) {
+    let filters = query_parser.parse_tokens(dsl)
+    let assert Ok(response) =
+      explorer_sql.execute(conn, ExplorerQuery(..query, filters:))
+    #(response.baseline_games, response.baseline_avg_place)
+  }
+  count_matches("+ezreal[]#3") |> should.equal(#(1, 1.0))
+  count_matches("+ezreal[]#2-3") |> should.equal(#(2, 4.0))
+}
+
 pub fn explorer_empty_holder_items_keep_filtered_baseline_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)

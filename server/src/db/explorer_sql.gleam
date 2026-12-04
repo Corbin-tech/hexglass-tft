@@ -614,10 +614,9 @@ fn unit_constraints(
     add_bound(unit_conds, unit_params, "u.star_level >=", stars.min)
   let #(unit_conds, unit_params) =
     add_bound(unit_conds, unit_params, "u.star_level <=", stars.max)
-  let #(unit_conds, unit_params) =
-    add_bound(unit_conds, unit_params, "u.item_count >=", item_count.min)
-  let #(unit_conds, unit_params) =
-    add_bound(unit_conds, unit_params, "u.item_count <=", item_count.max)
+  let #(item_conds, item_params) = equippable_item_bounds(item_count)
+  let unit_conds = list.append(unit_conds, item_conds)
+  let unit_params = list.append(unit_params, item_params)
 
   let required_items = list.map(required_items, string.lowercase)
   let #(req_clauses, req_params) =
@@ -861,16 +860,46 @@ fn clean_exclusions(correlation: String) -> #(List(String), List(Value)) {
   |> fn(result) { #(result.0, list.flatten(result.1)) }
 }
 
-fn clean_unit_items() -> #(List(String), List(Value)) {
+fn equippable_unit_item_count() -> #(String, List(Value)) {
   let #(equippable, equippable_params) = equippable_item_condition()
-  let count =
+  #(
     "(SELECT COUNT(*) FROM match_unit_items i WHERE "
-    <> same_unit_instance
-    <> " AND "
-    <> equippable
-    <> ") = 3"
+      <> same_unit_instance
+      <> " AND "
+      <> equippable
+      <> ")",
+    equippable_params,
+  )
+}
+
+fn equippable_item_bounds(
+  bounds: domain.IntBounds,
+) -> #(List(String), List(Value)) {
+  let #(comparison, bounds_params) = case bounds {
+    domain.IntBounds(None, None) -> #("", [])
+    domain.IntBounds(Some(low), Some(high)) if low == high -> #(" = ?", [
+      sqlight.int(low),
+    ])
+    domain.IntBounds(Some(low), Some(high)) -> #(" BETWEEN ? AND ?", [
+      sqlight.int(low),
+      sqlight.int(high),
+    ])
+    domain.IntBounds(Some(low), None) -> #(" >= ?", [sqlight.int(low)])
+    domain.IntBounds(None, Some(high)) -> #(" <= ?", [sqlight.int(high)])
+  }
+  case bounds_params {
+    [] -> #([], [])
+    _ -> {
+      let #(count, params) = equippable_unit_item_count()
+      #([count <> comparison], list.append(params, bounds_params))
+    }
+  }
+}
+
+fn clean_unit_items() -> #(List(String), List(Value)) {
+  let #(count, equippable_params) = equippable_unit_item_count()
   let #(exclusions, params) = clean_exclusions(same_unit_instance)
-  #([count, ..exclusions], list.append(equippable_params, params))
+  #([count <> " = 3", ..exclusions], list.append(equippable_params, params))
 }
 
 fn clean_holder_constraints(
