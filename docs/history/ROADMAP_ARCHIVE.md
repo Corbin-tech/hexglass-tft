@@ -1,4 +1,4 @@
-# Hexglass Roadmap Archive (Phases 0–15, all DONE)
+# Hexglass Roadmap Archive (all DONE)
 
 > Archived 2026-12-02 from `docs/ROADMAP.md` to cut agent token cost. Every task here is DONE (verified in `docs/history/STATE_ARCHIVE.md`).
 > Read this file only to trace why a past decision was made. The active roadmap is `docs/ROADMAP.md`.
@@ -961,3 +961,92 @@ M7 Perf, Lean & Docs (parallel; T-114 commit hygiene FIRST)
 - **Live**: Bodyguard Jax = Jax AD carry, Renata AP carry, Nasus tank. Beach Pop Graves = Graves AD, Taliyah AP, Zac tank, Yuumi util.
 - **Tests**: shared roles_follow_item_builds; server roles_follow_item_builds_and_carries_lead; client comp_units_show_role_highlight (written, not run: see Open).
 - **Open**: the client package did not compile during this task because other edits in progress (`app/model.gleam`, `explorer`, `hud_strip`, `home`, `leaderboard`) were incomplete. Run `(cd client && gleam test)` after those edits are complete.
+
+## Phase 17 — DONE tasks (archived 2026-12-04 after PR #9)
+
+#### T-140 · Land the In-Flight UX Batch (B-01)
+- **Track**: C | **Depends On**: none | **Status**: DONE (2026-12-03), landed on `main` through PRs #1, #2, #3, #5, #6 and #7; gate PASS (client 132)
+- **Owns Files**: `client/test/zz_scratch_sweep_test.gleam`, `client/src/ui/primitives.gleam` (arity fix already applied at :264), the whole uncommitted batch (`git status`: 69 files)
+- **Interface Contract**: make the batch durable. (a) Fix `zz_scratch_sweep_test.gleam` — restore/rename the missing `lustre_element_to_string` helper (it was renamed in the batch) or delete the stale scratch asserts. (b) `make fmt`. (c) Full `make check` green (invariants 6/6, shared, server, client, cargo). (d) One commit on `phase-16-remediation` landing the batch with a result line here + STATE update. Do NOT start any other Phase 17 task before this lands.
+- **Non-Goals**: no new features; no refactors beyond what the batch already contains.
+- **Verification Gate**: `make check` PASS from a clean checkout of the commit; `git status` clean.
+
+#### T-141 · Explorer Layout Collapses Below 980px (B-02)
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
+- **Owns Files**: explorer workspace rules in `client/priv/static/surface.css` (`.hg-workspace` :304-308, sidebar, chip rows), `client/src/hexglass_client.gleam` (workspace shell + sidebar toggle state), `client/test/` (sim test asserting the ≤980px markup)
+- **Interface Contract**: at ≤980px `.hg-workspace` becomes a single column; the 220px sidebar renders as a collapsible top drawer (default collapsed ≤980px, expanded on toggle; state persists in prefs); filter/scope/rank chip rows wrap; the results table is reachable without horizontal scroll at 390px. No change to desktop ≥980px rendering.
+- **Non-Goals**: no touch gestures; no layout redesign.
+- **Verification Gate**: Playwright/JS check at 390px: results table element visible in viewport, zero horizontal document overflow; client sim test for the toggle; `make check`.
+- **Result**: At ≤980px `.hg-workspace` is one column and the bookmarks sidebar is a drawer above the results (`hg-sidebar--open`, SHOW/HIDE toggle with aria-expanded, default collapsed, saved in pref `hexglass_explorer_sidebar`). Scope/stat/pill rows wrap. Checked at 375px: document width 375, results table visible at y=532 (it scrolls inside its own wrapper). Desktop unchanged (toggle hidden). Test explorer_sidebar_drawer_toggles. Client 135.
+
+#### T-142 · Comps + Off-Meta Card Collapse Below 700px (B-03, B-04)
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `.hg-comp-row` (:1063-1066) and `.hg-cond-row` (:1499-1503) rules in `client/priv/static/surface.css`, toolbar wrap rules, `client/src/views/{comps,conditional_comps}.gleam` (class hooks only), `client/test/`
+- **Interface Contract**: at ≤700px comp and conditional cards collapse to stacked rows (identity + units on top; labeled stats + actions below, wrapping; no clipped headers or overlapped badges); the kind/scope toolbars wrap. Stat labels stay legible (`SHRUNK` never truncates).
+- **Non-Goals**: no card redesign above 700px.
+- **Verification Gate**: 390px capture shows no clipped stat labels or buttons; zero horizontal overflow; sim tests for the stacked classes; `make check`.
+- **Result**: New `.hg-card-stack` hook on `.hg-comp-row` and `.hg-cond-row`. At ≤700px the rows are one column: identity and units, then stats (left-aligned, wrapping, full labels such as SHRUNK) and actions that wrap. Comps and off-meta toolbars wrap. Checked at 375px: document width 375, no card child past the viewport on either page. Tests comp_rows_carry_stack_hook, conditional_rows_carry_stack_hook. Client 137.
+
+#### T-143 · Narrow-Width Polish Sweep (B-14 + residual clipping)
+- **Track**: C | **Depends On**: T-142 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `client/priv/static/surface.css` (footer legal wrap, `.hg-aug-tier` delta header, collab picker cap :3635, comps list filler), `client/src/views/footer.gleam`
+- **Interface Contract**: footer Riot disclaimer wraps instead of clipping ≤980px; augments `Δ VS DECLINED` label shortens or hides ≤640px; collab picker grows past 220px (or the results area fills the dead space); comps page below the card list gains a trends/module block instead of dead space (reuse explorer trends strip).
+- **Non-Goals**: no new data endpoints.
+- **Verification Gate**: 390px captures: footer full text visible, no dead space > 25% of viewport on comps/collab; `make check`.
+- **Result**: Footer legal line wraps at ≤980px. Augments delta header shows "Δ DECL" at ≤640px (full label in the title attribute). Collab picker cap raised from 220px to min(60vh, 560px). Comps lists under 6 cards gain a META SNAPSHOT block (most played, best top 4 with n ≥ 50) built from the loaded comps response; the explorer trends strip was not reused because the comps page does not load explorer rows. Also fixed: at ≤640px the topbar nav tabs were squeezed into a hidden scroller (LADDER/PROFILE/NEWS/SEARCH unreachable); the topbar now wraps to two rows. Checked at 375px: all nav tabs visible, document width 375. Test short_comp_list_shows_meta_snapshot; the S-tier filter test now checks the card id. Client 138.
+
+#### T-145 · Error/Retry Parity on Comps + Augments (B-08)
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `client/src/views/{comps,augment_tiers}.gleam`, `client/src/hexglass_client.gleam` (`view_panel_error` coverage), `client/test/`
+- **Interface Contract**: comps and augments render `primitives.error_strip(msg, retry)` on fetch failure (same pattern as explorer/off-meta); `view_panel_error` covers every route with a fetch; stale rows are visually disabled while an error strip shows.
+- **Verification Gate**: sim tests: comps error → strip + RETRY visible; augments error → strip + RETRY; `make check`.
+- **Result**: Comps: the status pill is replaced by `primitives.error_strip` ("Comps failed to load: …" + RETRY that re-fetches the scope). Rows from the last good fetch get `.hg-stale` (opacity 0.5). Augments already used the strip (in-flight batch). `view_panel_error` now also covers the comp guide (RETRY re-opens the guide). Every route with a fetch now shows a strip: explorer, comps, guide, off-meta, augments, home, ladder, news, profile. Tests comps_fetch_failure_shows_strip_and_retry, augments_fetch_failure_shows_strip_and_retry. Client 140.
+
+#### T-146 · Terminology & Region Vocabulary Unification (B-11)
+- **Track**: Shared + C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `client/src/views/{player_profile,leaderboard,explorer,footer}.gleam`, `client/src/hexglass_client.gleam` (topbar "MANUAL" label), `shared/src/hexglass/player_review.gleam` (axis count single source)
+- **Interface Contract**: one term per concept: review axis count comes from one constant (loading copy, card header, fundamentals CTA all agree); the manual is "Field Manual" everywhere; region chips render the canonical enum `NA1/EUW1/KR/OC1` (ladder may display the short form with the full value); route slugs unchanged.
+- **Non-Goals**: no region *behavior* changes (aliases already normalize server-side).
+- **Verification Gate**: grep gate — no "5-axis"/"6-AXIS" mismatch, one manual name, one region vocabulary; `make check`.
+- **Result**: NEW `player_review.axis_count` (6) and `axis_label()` drive the profile loading copy (was "5-axis"), the review card header and the Field Manual CTA. NEW `domain.platform_regions` = NA1/EUW1/KR/OC1 drives the explorer, ladder (was NA/EUW/KR/OC1) and profile (was missing OC1; `validate_region` now keeps OC1) chips. The manual is "Field Manual" in the topbar title, omnibox badge and placeholder, and the profile axis links. Grep: no N-axis literals, no bare MANUAL label, no inline region lists. Test ladder_region_chips_use_platform_ids. Shared 36+36, client 141.
+
+#### T-147 · Nav Completeness (B-12)
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `client/src/hexglass_client.gleam` (topbar), `client/src/views/footer.gleam`, `client/test/`
+- **Interface Contract**: every route is reachable from the topbar: keep the primary tabs and add the missing five (AUGMENTS, OFF-META, COLLAB, STUDY, FIELD MANUAL) — a compact secondary row or an overflow menu, matching the un-slop rules; footer gains HOME and AUGMENTS links; active states + `aria-current` (already wired) cover all routes including fundamentals.
+- **Non-Goals**: no route renames; no footer redesign.
+- **Verification Gate**: sim test that every `parse_route` slug is linked from topbar-or-footer; `make check`.
+- **Result**: NEW topbar MORE menu (`view_nav_more`, `Model.nav_more_open`, `ToggleNavMore`; aria-haspopup/aria-expanded, menuitems with aria-current) for AUGMENTS, OFF-META, COLLAB, STUDY and FIELD MANUAL. MORE is active while one of them is the current route; choosing a route closes it. Footer gains Home and Augments. Test every_route_is_linked_from_topbar_or_footer (each parse_route slug has a topbar and a footer link). Client 142.
+
+#### T-148 · Honesty & State Polish (B-09, B-10, B-13)
+- **Track**: Shared + C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `shared/src/hexglass/set19_catalog.gleam` (artifact-item image path/fallback), `client/src/views/{study_group_hub,news_feed,augment_tiers}.gleam`, `client/test/`
+- **Interface Contract**: (a) `ArtifactItem` portraits render a styled glyph fallback (or the correct CDN path) — no broken image on OFF-META; (b) seeded study-group members carry the ladder-style DEMO badge; (c) news gets a Lumen loading state; augments' bare "LOADING TIER LIST…" text becomes `primitives.lumen_empty_state` consistent with other routes.
+- **Non-Goals**: no data changes; no new endpoints.
+- **Verification Gate**: a server/shared test that artifact items never emit a DDragon URL that 404s/ORBs (fixture list); sim tests for DEMO badge + loading states; `make check`.
+- **Result**: (a) The artifact image was already fixed on main: all 32 Data Dragon 16.23.1 artifact images resolve, and 0 of 3136 images on OFF-META are broken (checked live). NEW regression test artifact_items_resolve_to_real_ddragon_images (fixture: every artifact image name in tft-item.json). (b) NEW `study_group.is_seeded_roster`; the group ladder shows the ladder-style DEMO badge while the roster is the seeded example. (c) NEW `Model.news_loading`; news shows a Lumen "FETCHING TFT NEWS" state; augments' bare "LOADING TIER LIST…" text is now `primitives.lumen_empty_state`. Tests in honesty_states_sim_test. Client 146.
+
+#### T-149 · Explorer Views Are URLs (B-06)
+- **Track**: C + Shared | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `client/src/route_hash_ffi.mjs`, `client/src/hexglass_client.gleam` (hash parse/sync), `client/src/views/explorer.gleam` (share panel), `client/test/`
+- **Interface Contract**: the full Explorer view state (scope, mode, pivot, rank, min-n, patch, sort, sub-filter, region, DSL filters) encodes losslessly into the route hash (`#/explorer?code=…`); any query change syncs the hash; loading a URL restores the exact view; the share panel gains COPY (code + full URL); invalid codes show an error strip instead of a silent no-op.
+- **Non-Goals**: no server-side share storage; no bookmark schema change.
+- **Verification Gate**: round-trip sim test (state → hash → state equal, including patch/sort); invalid-code error test; `make check`.
+- **Result**: NEW versioned code `HG2|scope|mode|pivot|rank|min|patch|sort|sub|region|filters` (`explorer.ShareView`, `encode_share_view`/`decode_share_view`; HG1 codes still decode). The view is mirrored into `#/explorer?code=…` after every update (`update_synced` + `history.replaceState`, so Back is not filled with filter clicks; `sync_route_hash` now compares only the route part). A code URL restores the view on load and on hashchange; LOAD accepts a code or a full link. Share panel: COPY CODE and COPY LINK (button reads COPIED). Invalid codes show the error strip. Live check: a pasted link restored ranked/items/MASTER+/n≥50/KR/+jinx/top-4 sort. Note: a view that follows the live patch resolves to the concrete patch after load, so shared links pin the patch the sharer saw. Tests explorer_share_view_round_trips, invalid_share_code_shows_error_strip, share_panel_copy_buttons. Client 149.
+
+#### T-150 · Comps Deep Links + Card Share (B-07)
+- **Track**: C | **Depends On**: T-149 (shared hash machinery) | **Status**: DONE (2026-12-04)
+- **Owns Files**: `client/src/hexglass_client.gleam` (`parse_route` query support), `client/src/views/{comps,comp_detail,conditional_comps,augment_tiers}.gleam` (COPY buttons, handoff links), `client/test/`
+- **Interface Contract**: `#/comps?comp=<id>` opens the comp detail directly (patch/scope context preserved or defaulted honestly); comp detail gets COPY LINK; OFF-META EXPLORE and AUGMENTS OPEN IN EXPLORER handoffs carry the comp/entity filter as a code (using T-149) instead of a generic view.
+- **Non-Goals**: no server changes; no new routes.
+- **Verification Gate**: sim tests for deep-link parse → detail view + copy affordances; `make check`.
+- **Result**: `#/comps?comp=<id>&scope=<scope>` opens the comp detail (`comp_hash`, `hash_query_param`, `Model.pending_comp_id`: the link waits for the comps list; a link from another scope switches scope first). A comp that is not in the list leaves a status notice (`comps_notice`) instead of failing quietly. While a detail is open the hash is its deep link; the list is `#/comps`. Comp detail gains COPY LINK. The comp, off-meta and augment Explorer handoffs already carried specific filters; with T-149 they now land on a shareable `#/explorer?code=…` URL (test). Live: the Bodyguard Jax link opened its detail. Tests comp_deep_link_opens_detail, missing_linked_comp_shows_notice, comp_explorer_handoff_is_a_code_link, comp_link_switches_scope. Client 153.
+
+#### T-151 · Collab Board Share Codes (B-07, C-01)
+- **Track**: C | **Depends On**: T-149 | **Status**: DONE (2026-12-04)
+- **Owns Files**: `client/src/views/collab_builder.gleam`, `client/test/`
+- **Interface Contract**: the current board (picks, sona unlocks, inspirations) encodes into a short code in the route hash; `#/collab?code=…` restores it; COPY SHARE button; invalid codes fall back to the empty board with a notice.
+- **Non-Goals**: no persistence beyond the URL.
+- **Verification Gate**: round-trip sim test; `make check`.
+- **Result**: NEW `collab_builder.Board` + `encode_board`/`decode_board`: `HC1|<inspirations>|<sona trait or ->|<units without TFT19_>` (e.g. `HC1|4|Arcanist|Elise,Gnar,Katarina`). Decoding rejects unknown units, duplicates, more than 6 units, inspirations outside 0..20 and unknown Sona traits. A non-empty board is mirrored into `#/collab?code=…`; the link restores it on load and on hashchange; an unreadable link falls back to the empty board with a status notice. COPY SHARE LINK button (reads COPIED). Tests collab_board_code_round_trips, bad_collab_link_starts_empty_with_notice. Client 155.
+

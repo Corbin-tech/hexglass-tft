@@ -14,7 +14,7 @@ A full attack-surface map (Sunfire, 20 entry points: 17 HTTP, 2 Tauri IPC, 1 LCU
 ### Candidates (tracked, not blocking)
 1. **C-1** Group-sync shared secret travels in the request body and the verify endpoint is an unlimited oracle (`handlers.gleam:265`). HMAC-SHA256 + constant-time compare makes remote guessing impractical; prefer a locally-configured secret over a per-request one when group sync leaves the local machine.
 2. **C-2** `POST /api/reconcile` ingests any well-formed Match-v1 payload without a provenance check; consider validating that ingested matches reference the configured local PUUID when live ingest ships.
-3. **C-3** `docs/ARCHITECTURE.md` references `desktop/src-tauri/src/lcu_watcher.rs` which no longer exists (lockfile code lives in `lib.rs`). Documentation drift only.
+3. **C-3** (resolved) `desktop/src-tauri/src/lcu_watcher.rs` exists again, so `docs/ARCHITECTURE.md` is accurate.
 
 ## 1. Audit Summary
 | Domain | Status | Evidence & Controls |
