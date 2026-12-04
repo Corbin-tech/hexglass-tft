@@ -2109,6 +2109,18 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
+    model.LoggerRemoveUnpicked(aug_id) -> #(
+      save_logger_draft(
+        Model(
+          ..model,
+          logger_unpicked: list.filter(model.logger_unpicked, fn(id) {
+            id != aug_id
+          }),
+        ),
+      ),
+      effect.none(),
+    )
+
     LoggerKeyDown("Escape") -> update(model, CloseAugmentLogger)
 
     LoggerKeyDown("Tab") ->
@@ -3347,6 +3359,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_select_stage: LoggerSelectStage,
         on_pick_augment: LoggerCommitPick,
         on_add_unpicked: LoggerAddUnpicked,
+        on_remove_unpicked: model.LoggerRemoveUnpicked,
         on_close: CloseAugmentLogger,
       ))
     False -> element.none()

@@ -6,6 +6,8 @@ import gleeunit/should
 import hexglass/domain
 import hexglass/query_parser
 import hexglass_client
+import lustre/dev/query
+import lustre/dev/simulate
 import rsvp
 
 @external(javascript, "./storage_test_ffi.mjs", "roundtrip_filters")
@@ -83,6 +85,40 @@ pub fn drafts_survive_reload_and_logger_clears_only_on_success_test() {
       )
     let #(after_success, _) = hexglass_client.init(Nil)
     after_success.logger_has_draft |> should.be_false
+  })
+}
+
+pub fn restored_logger_stage_and_removed_offers_are_used_when_logging_a_pick_test() {
+  with_storage(fn() {
+    let start = fn() { simulate.start(hexglass_client.app(), Nil) }
+    let recovered =
+      start()
+      |> simulate.message(model.OpenAugmentLogger)
+      |> simulate.message(model.LoggerSelectStage(domain.Stage42))
+      |> simulate.message(model.LoggerAddUnpicked("mistake"))
+      |> simulate.message(model.LoggerAddUnpicked("real_offer"))
+      |> simulate.message(model.CloseAugmentLogger)
+    simulate.model(recovered).logger_stage |> should.equal(domain.Stage42)
+
+    let opened = start() |> simulate.message(model.OpenAugmentLogger)
+    simulate.model(opened).session_picks |> should.equal([])
+    simulate.model(opened).logger_stage |> should.equal(domain.Stage42)
+    let corrected =
+      opened
+      |> simulate.click(
+        on: query.element(matching: query.test_id(
+          "logger-remove-unpicked-mistake",
+        )),
+      )
+    simulate.model(corrected).logger_unpicked |> should.equal(["real_offer"])
+
+    let committed =
+      start()
+      |> simulate.message(model.OpenAugmentLogger)
+      |> simulate.message(model.LoggerCommitPick("chosen"))
+    let assert [pick] = simulate.model(committed).session_picks
+    pick.stage |> should.equal(domain.Stage42)
+    pick.offered_augment_ids |> should.equal(["chosen", "real_offer"])
   })
 }
 

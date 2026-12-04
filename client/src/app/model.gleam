@@ -350,6 +350,7 @@ pub type Msg {
   LoggerKeyDown(String)
   LoggerSelectStage(AugmentStage)
   LoggerAddUnpicked(String)
+  LoggerRemoveUnpicked(String)
   LoggerCommitPick(String)
   ExplorerLoaded(Result(ExplorerResponse, rsvp.Error))
   CompsLoaded(Result(CompsResponse, rsvp.Error))

@@ -22,6 +22,7 @@ pub type LoggerConfig(msg) {
     on_select_stage: fn(AugmentStage) -> msg,
     on_pick_augment: fn(String) -> msg,
     on_add_unpicked: fn(String) -> msg,
+    on_remove_unpicked: fn(String) -> msg,
     on_close: msg,
   )
 }
@@ -169,6 +170,22 @@ pub fn view(cfg: LoggerConfig(msg)) -> Element(msg) {
                   list.map(offers, fn(offer_id) {
                     html.span([attribute.class("hg-pill hg-pill--exclude")], [
                       html.text("unpicked:" <> offer_id),
+                      html.button(
+                        [
+                          attribute.type_("button"),
+                          attribute.class("hg-pill-close"),
+                          attribute.attribute(
+                            "aria-label",
+                            "Remove unpicked offer " <> offer_id,
+                          ),
+                          attribute.attribute(
+                            "data-test-id",
+                            "logger-remove-unpicked-" <> offer_id,
+                          ),
+                          event.on_click(cfg.on_remove_unpicked(offer_id)),
+                        ],
+                        [html.text("×")],
+                      ),
                     ])
                   }),
                 )
