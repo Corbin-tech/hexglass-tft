@@ -38,6 +38,9 @@ pub type ProfileConfig(msg) {
     on_explore_unit: fn(String) -> msg,
     on_review_match: fn(MatchHistoryEntry) -> msg,
     on_open_manual_section: fn(String) -> msg,
+    /// T-154: queue filter for the match history.
+    queue: domain.GameMode,
+    on_select_queue: fn(domain.GameMode) -> msg,
   )
 }
 
@@ -130,46 +133,75 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                   },
                 )
             }
-          Some(resp) -> {
-            let review = player_review.analyze(resp.matches, resp.summary.lp)
-            element.fragment([
-              view_summary_strip(resp, review.overall_grade),
-              case match_recap.latest(resp.matches) {
-                Ok(r) -> view_match_recap(r, cfg.on_explore_unit)
-                Error(_) -> element.none()
-              },
-              html.div([attribute.class("hg-review-grid")], [
-                view_review_axes_card(
-                  review.axes,
-                  review.overall_grade,
-                  cfg.on_open_manual_section,
-                ),
-                view_climb_graph_card(review.climb),
-              ]),
-              view_most_played_grid(
-                review.top_units,
-                review.top_traits,
-                cfg.on_explore_unit,
-              ),
-              case resp.matches {
-                [] ->
-                  primitives.lumen_empty_state(
-                    LumenSleeping,
-                    "NO SET 19 MATCHES YET",
-                    "Play a Set 19 game or connect a Riot ID to populate your ledger.",
-                  )
-                matches ->
-                  html.div(
-                    [
-                      attribute.class("hg-comps-list"),
-                      attribute.attribute("data-test-id", "profile-match-list"),
-                    ],
-                    list.map(matches, fn(m) {
-                      view_match_card(m, cfg.on_review_match)
-                    }),
-                  )
-              },
-            ])
+          Some(full) -> {
+            // T-154: scope the history by queue; a queue with no synced
+            // matches shows an honest empty state, never numbers.
+            let matches = case cfg.queue {
+              domain.AllModes -> full.matches
+              q ->
+                list.filter(full.matches, fn(m) {
+                  domain.game_mode_from_queue_id(m.queue_id) == q
+                })
+            }
+            let resp = domain.PlayerProfileResponse(..full, matches: matches)
+            let chips =
+              primitives.game_mode_chips(cfg.queue, cfg.on_select_queue)
+            case cfg.queue != domain.AllModes && matches == [] {
+              True ->
+                element.fragment([
+                  chips,
+                  primitives.queue_empty_state(cfg.queue),
+                ])
+              False ->
+                element.fragment([
+                  chips,
+                  {
+                    let review =
+                      player_review.analyze(resp.matches, resp.summary.lp)
+                    element.fragment([
+                      view_summary_strip(resp, review.overall_grade),
+                      case match_recap.latest(resp.matches) {
+                        Ok(r) -> view_match_recap(r, cfg.on_explore_unit)
+                        Error(_) -> element.none()
+                      },
+                      html.div([attribute.class("hg-review-grid")], [
+                        view_review_axes_card(
+                          review.axes,
+                          review.overall_grade,
+                          cfg.on_open_manual_section,
+                        ),
+                        view_climb_graph_card(review.climb),
+                      ]),
+                      view_most_played_grid(
+                        review.top_units,
+                        review.top_traits,
+                        cfg.on_explore_unit,
+                      ),
+                      case resp.matches {
+                        [] ->
+                          primitives.lumen_empty_state(
+                            LumenSleeping,
+                            "NO SET 19 MATCHES YET",
+                            "Play a Set 19 game or connect a Riot ID to populate your ledger.",
+                          )
+                        matches ->
+                          html.div(
+                            [
+                              attribute.class("hg-comps-list"),
+                              attribute.attribute(
+                                "data-test-id",
+                                "profile-match-list",
+                              ),
+                            ],
+                            list.map(matches, fn(m) {
+                              view_match_card(m, cfg.on_review_match)
+                            }),
+                          )
+                      },
+                    ])
+                  },
+                ])
+            }
           }
         },
       ]),

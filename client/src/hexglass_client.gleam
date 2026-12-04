@@ -31,8 +31,8 @@ import app/model.{
   SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
   SelectLeaderboardQueue, SelectLeaderboardRegion, SelectLeaderboardSort,
   SelectMinSample, SelectPatch, SelectPickerCategory, SelectPivot,
-  SelectPositioningVariant, SelectRankFloor, SelectScope, SelectSort,
-  SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
+  SelectPositioningVariant, SelectProfileQueue, SelectRankFloor, SelectScope,
+  SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
   SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
   TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
   ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
@@ -278,6 +278,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       pending_comp_id: None,
       comps_notice: None,
       collab_notice: None,
+      profile_queue: domain.AllModes,
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -782,6 +783,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     ToggleExplorerTrends -> #(
       Model(..model, explorer_show_trends: !model.explorer_show_trends),
+      effect.none(),
+    )
+
+    SelectProfileQueue(queue) -> #(
+      Model(..model, profile_queue: queue),
       effect.none(),
     )
 
@@ -2388,6 +2394,8 @@ pub fn view(model: Model) -> Element(Msg) {
             on_explore_unit: OmniboxJumpUnit,
             on_review_match: OpenMatchReview,
             on_open_manual_section: OpenFundamentalsSection,
+            queue: model.profile_queue,
+            on_select_queue: SelectProfileQueue,
           ))
       }
     StudyGroup ->

@@ -1,7 +1,10 @@
 //// T-152: each post-game leak rule on small fixtures.
 
+import gleam/json
 import gleam/list
+import gleam/string
 import gleeunit/should
+import hexglass/codec
 import hexglass/domain.{MatchHistoryEntry, MatchHistoryTrait, MatchHistoryUnit}
 import hexglass/match_recap.{HeuristicLeak, RuleLeak}
 
@@ -20,6 +23,7 @@ fn entry(placement: Int, units) {
       MatchHistoryTrait("TFT19_Bodyguard", 2),
       MatchHistoryTrait("Jazz", 0),
     ],
+    queue_id: 1100,
     augments: [],
   )
 }
@@ -79,4 +83,33 @@ pub fn recap_lists_active_traits_and_latest_match_test() {
   // Inactive traits (tier 0) are left out; IDs become display names.
   r.active_traits |> should.equal([#("Bodyguard", 2)])
   match_recap.latest([]) |> should.equal(Error(Nil))
+}
+
+// T-154: MatchHistoryEntry.queue_id survives the JSON codec, and rows from
+// older servers (no queue_id) decode as ranked (1100).
+pub fn match_entry_queue_id_round_trips_test() {
+  let profile =
+    domain.PlayerProfileResponse(
+      summary: domain.PlayerSummary(
+        game_name: "P",
+        tag_line: "NA1",
+        region: "NA1",
+        rank_label: "GOLD",
+        lp: 10,
+        games: 1,
+        avg_place: 4.0,
+        top4_rate: 100.0,
+        win_rate: 0.0,
+      ),
+      matches: [MatchHistoryEntry(..entry(4, []), queue_id: 1160)],
+    )
+  let raw = codec.encode_player_profile_response(profile) |> json.to_string
+  json.parse(raw, codec.player_profile_response_decoder())
+  |> should.equal(Ok(profile))
+  let old_raw = string.replace(raw, ",\"queue_id\":1160", "")
+  let assert Ok(old) =
+    json.parse(old_raw, codec.player_profile_response_decoder())
+  let assert [m] = old.matches
+  m.queue_id |> should.equal(1100)
+  domain.game_mode_from_queue_id(1130) |> should.equal(domain.HyperRollMode)
 }

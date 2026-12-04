@@ -51,6 +51,7 @@ fn sample_profile() -> PlayerProfileResponse {
           ),
         ],
         traits: [MatchHistoryTrait(name: "Arcade", tier_level: 3)],
+        queue_id: 1100,
         augments: ["Pandora's Items"],
       ),
     ],
@@ -174,6 +175,7 @@ pub fn profile_shows_latest_match_recap_test() {
         ),
       ],
       traits: [MatchHistoryTrait(name: "TFT19_Bodyguard", tier_level: 1)],
+      queue_id: 1100,
       augments: [],
     )
   let html =
@@ -192,4 +194,22 @@ pub fn profile_shows_latest_match_recap_test() {
   string.contains(html, ">RULE<") |> should.be_true
   string.contains(html, ">HEURISTIC<") |> should.be_true
   string.contains(html, "LP Δ —") |> should.be_true
+}
+
+// T-154: the profile history scopes by queue; an empty queue says so and
+// shows no numbers from other queues.
+pub fn profile_queue_filter_shows_empty_state_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(PlayerProfile))
+    |> simulate.message(PlayerProfileLoaded(Ok(sample_profile())))
+  string.contains(element.to_string(simulate.view(sim)), "mode-double-up")
+  |> should.be_true
+  let html =
+    sim
+    |> simulate.message(app_model.SelectProfileQueue(domain.DoubleUpMode))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "NO DOUBLE UP MATCHES SYNCED YET") |> should.be_true
+  string.contains(html, "profile-match-recap") |> should.be_false
 }

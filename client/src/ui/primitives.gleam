@@ -3,6 +3,7 @@ import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
+import gleam/string
 import hexglass/domain.{type ExplorerQuery, type PivotDimension, ByCarryTrio}
 import hexglass/explorer_query
 import hexglass/stats
@@ -356,4 +357,51 @@ fn role_title(role: String) -> String {
     "tank" -> "Main tank"
     _ -> "Utility"
   }
+}
+
+/// T-154: one chip per game mode (domain.game_modes), shared by Explorer,
+/// Comps and the profile. Test IDs: `mode-all`, `mode-double-up`, ...
+pub fn game_mode_chips(
+  active: domain.GameMode,
+  on_select: fn(domain.GameMode) -> msg,
+) -> Element(msg) {
+  html.div(
+    [attribute.class("hg-scope-group")],
+    list.map(domain.game_modes, fn(mode) {
+      let is_active = mode == active
+      html.button(
+        [
+          attribute.class(case is_active {
+            True -> "hg-tab hg-tab--active"
+            False -> "hg-tab"
+          }),
+          attribute.attribute("aria-pressed", case is_active {
+            True -> "true"
+            False -> "false"
+          }),
+          attribute.attribute(
+            "data-test-id",
+            "mode-"
+              <> string.replace(domain.game_mode_to_string(mode), "_", "-"),
+          ),
+          event.on_click(on_select(mode)),
+        ],
+        [html.text(domain.game_mode_label(mode))],
+      )
+    }),
+  )
+}
+
+/// T-154: honest empty state for a queue with no synced matches. Never
+/// shows numbers (no synthesized rows).
+pub fn queue_empty_state(mode: domain.GameMode) -> Element(msg) {
+  html.div([attribute.attribute("data-test-id", "queue-empty-state")], [
+    lumen_empty_state(
+      mascot.LumenSleeping,
+      "NO " <> domain.game_mode_label(mode) <> " MATCHES SYNCED YET",
+      "Hexglass shows real matches only. None in this scope come from the "
+        <> domain.game_mode_label(mode)
+        <> " queue yet.",
+    ),
+  ])
 }

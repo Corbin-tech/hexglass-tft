@@ -959,6 +959,7 @@ fn encode_match_history_entry(m: MatchHistoryEntry) -> Json {
     #("units", json.array(m.units, encode_match_history_unit)),
     #("traits", json.array(m.traits, encode_match_history_trait)),
     #("augments", json.array(m.augments, json.string)),
+    #("queue_id", json.int(m.queue_id)),
   ])
 }
 
@@ -1022,6 +1023,7 @@ fn match_history_entry_decoder() -> Decoder(MatchHistoryEntry) {
     decode.list(match_history_trait_decoder()),
   )
   use augments <- decode.field("augments", decode.list(decode.string))
+  use queue_id <- decode.optional_field("queue_id", 1100, decode.int)
   decode.success(MatchHistoryEntry(
     match_id:,
     patch:,
@@ -1030,6 +1032,7 @@ fn match_history_entry_decoder() -> Decoder(MatchHistoryEntry) {
     units:,
     traits:,
     augments:,
+    queue_id:,
   ))
 }
 

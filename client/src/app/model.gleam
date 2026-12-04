@@ -66,6 +66,8 @@ pub type Model {
     comps_notice: Option(String),
     /// T-151: a collab board link that could not be read.
     collab_notice: Option(String),
+    /// T-154: the profile match-history queue filter.
+    profile_queue: domain.GameMode,
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -192,6 +194,7 @@ pub type Msg {
   ToggleExplorerSidebar
   ToggleNavMore
   CopyText(String)
+  SelectProfileQueue(domain.GameMode)
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer
