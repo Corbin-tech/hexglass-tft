@@ -146,6 +146,7 @@ pub fn compile_for_mode(
     ByCarryTrio(unit_id) -> {
       let #(item_source, holder_params) =
         holder_item_source(unit_id, query.filters)
+      let #(equippable, equippable_params) = equippable_item_condition()
       #("JOIN (
          SELECT DISTINCT match_id, puuid, trio
          FROM (
@@ -162,11 +163,15 @@ pub fn compile_for_mode(
                  ORDER BY item_id, slot_idx
                ) AS rn
              " <> item_source <> "
+               AND " <> equippable <> "
            ) ranked
            GROUP BY match_id, puuid, unit_id, unit_idx
            HAVING COUNT(*) = 3
          ) builds
-       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.trio", holder_params)
+       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.trio", list.append(
+        holder_params,
+        equippable_params,
+      ))
     }
   }
 

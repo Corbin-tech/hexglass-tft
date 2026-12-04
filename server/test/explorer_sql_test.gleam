@@ -436,6 +436,30 @@ pub fn explorer_constraints_require_one_unit_copy_test() {
   list.length(one_star.items) |> should.equal(1)
 }
 
+pub fn explorer_builds_rank_only_equippable_items_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let token = "TFT_Consumable_Radiant"
+  ingest_ezreal_copies(conn, "two", 7, ["ie", "bt", token], ["shojin"])
+  ingest_ezreal_copies(conn, "three", 1, ["ie", "ie", "bt", token], [])
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      query_parser.parse_tokens("+ezreal"),
+      ByCarryTrio("ezreal"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(response) = explorer_sql.execute(conn, query)
+  response.baseline_games |> should.equal(2)
+  let assert [trio] = response.rows
+  trio.entity_id |> should.equal("bt+ie+ie")
+  trio.sample_size |> should.equal(1)
+  trio.avg_place |> should.equal(1.0)
+}
+
 pub fn explorer_builds_keep_same_champion_copies_separate_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
