@@ -37,14 +37,12 @@ pub fn fallback_augments() -> List(AugmentOption) {
 }
 
 pub fn next_stage(picks: List(StagedAugmentPick)) -> AugmentStage {
-  case list.last(picks) {
-    Error(_) -> Stage21
-    Ok(pick) ->
-      case pick.stage {
-        Stage21 -> Stage32
-        Stage32 | Stage42 -> Stage42
-      }
-  }
+  list.fold(picks, Stage21, fn(next, pick) {
+    case next, pick.stage {
+      Stage42, _ | _, Stage32 | _, Stage42 -> Stage42
+      _, Stage21 -> Stage32
+    }
+  })
 }
 
 /// Ranked fuzzy matcher for 1.5s keyboard augment entry ("pan" -> Pandora's Items).
