@@ -1114,6 +1114,8 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-xs);
     overflow: hidden;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 96px;
   }
 
   .hg-comp-card:hover {

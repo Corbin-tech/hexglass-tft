@@ -2,7 +2,6 @@ import gleam/int
 import gleam/list
 import gleam/string
 import hexglass/domain.{type CompTier, TierA, TierB, TierC, TierS}
-import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -75,8 +74,106 @@ pub fn unit_image_url(name: String) -> String {
 }
 
 /// True when the slug matches one of the 94 authored Set 19 champions.
+/// Flat pattern match avoids rebuilding the 94-unit list and re-slugifying
+/// every name on each portrait render.
 fn is_set19_unit(slug: String) -> Bool {
-  list.any(unit_intel.all_set19_units(), fn(u) { unit_slug(u.name) == slug })
+  case slug {
+    "ahri"
+    | "akalikda"
+    | "akalitd"
+    | "alistar"
+    | "alune"
+    | "amumu"
+    | "annie"
+    | "aphelios"
+    | "ashe"
+    | "aurora"
+    | "bard"
+    | "baronnashor"
+    | "braum"
+    | "briar"
+    | "camille"
+    | "draven"
+    | "drmundo"
+    | "ekko"
+    | "elise"
+    | "evelynn"
+    | "ezreal"
+    | "galio"
+    | "garen"
+    | "gnar"
+    | "gragas"
+    | "graves"
+    | "gwen"
+    | "illaoi"
+    | "janna"
+    | "jax"
+    | "jhin"
+    | "jinx"
+    | "kaisa"
+    | "karthus"
+    | "katarina"
+    | "kayle"
+    | "kayn"
+    | "kennen"
+    | "kobuko"
+    | "ksante"
+    | "leesin"
+    | "leona"
+    | "lillia"
+    | "locke"
+    | "lucian"
+    | "lulu"
+    | "lux"
+    | "malzahar"
+    | "mel"
+    | "missfortune"
+    | "mordekaiser"
+    | "nasus"
+    | "neeko"
+    | "nidalee"
+    | "nunuwillump"
+    | "olaf"
+    | "pyke"
+    | "qiyana"
+    | "rakan"
+    | "rell"
+    | "renataglasc"
+    | "renekton"
+    | "samira"
+    | "senna"
+    | "seraphine"
+    | "sett"
+    | "shyvana"
+    | "smeech"
+    | "sona"
+    | "swain"
+    | "syndra"
+    | "taliyah"
+    | "taric"
+    | "teemo"
+    | "thresh"
+    | "tibbers"
+    | "tristana"
+    | "twistedfate"
+    | "varus"
+    | "vayne"
+    | "vi"
+    | "viego"
+    | "vladimir"
+    | "wukong"
+    | "xayah"
+    | "yasuo"
+    | "yone"
+    | "yorick"
+    | "yunara"
+    | "yuumi"
+    | "zac"
+    | "zeri"
+    | "ziggs"
+    | "zoe" -> True
+    _ -> False
+  }
 }
 
 /// Maps a Set 19 champion display name to Riot's always-live Data Dragon
@@ -178,6 +275,8 @@ pub fn unit_portrait(
         attribute.class(img_class),
         attribute.src(url),
         attribute.alt(name),
+        attribute.attribute("loading", "lazy"),
+        attribute.attribute("decoding", "async"),
       ])
     }
   }

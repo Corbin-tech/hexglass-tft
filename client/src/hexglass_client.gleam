@@ -15,7 +15,7 @@ import app/model.{
   HomeExploreTrend, HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown,
   HudFocusResult, HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry,
   HudSelectPivot, Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
-  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode,
+  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode, LoadMoreComps,
   LoadMoreLeaderboard, LocalProfileSaved, LoggerAddUnpicked, LoggerCommitPick,
   LoggerKeyDown, LoggerQueryChanged, LoggerSelectStage, MetaComps, Model,
   NewsFeed, NewsLoaded, OmniboxJumpUnit, OmniboxQueryChanged,
@@ -294,6 +294,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       comps_tier_filter: None,
       comps_x_tier: False,
       comps_force_list: False,
+      comps_visible_count: 25,
       expanded_comp_id: None,
       selected_comp: None,
       selected_comp_guide: None,
@@ -847,6 +848,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           query: next_query,
           explorer_request_seq: next_seq,
+          comps_visible_count: 25,
           loading: True,
           comps_loading: True,
           conditional_loading: True,
@@ -871,6 +873,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           query: next_query,
           explorer_request_seq: next_seq,
+          comps_visible_count: 25,
           loading: True,
           comps_loading: True,
           error: None,
@@ -971,7 +974,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     SelectCompsTierFilter(tier) -> #(
-      Model(..model, comps_tier_filter: tier, comps_x_tier: False),
+      Model(
+        ..model,
+        comps_tier_filter: tier,
+        comps_x_tier: False,
+        comps_visible_count: 25,
+      ),
       effect.none(),
     )
 
@@ -990,7 +998,13 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ..model,
         comps_force_list: !model.comps_force_list,
         comps_x_tier: False,
+        comps_visible_count: 25,
       ),
+      effect.none(),
+    )
+
+    LoadMoreComps -> #(
+      Model(..model, comps_visible_count: model.comps_visible_count + 25),
       effect.none(),
     )
 
@@ -2163,6 +2177,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           game_mode: mode,
           explorer_request_seq: next_seq,
+          comps_visible_count: 25,
           loading: True,
           comps_loading: True,
           error: None,
@@ -2286,7 +2301,9 @@ fn run_drill_down_query(model: Model) -> #(Model, Effect(Msg)) {
 
 fn run_patch_query(model: Model) -> #(Model, Effect(Msg)) {
   let #(model, explorer) =
-    run_explorer_query(Model(..model, comps_loading: True))
+    run_explorer_query(
+      Model(..model, comps_loading: True, comps_visible_count: 25),
+    )
   #(model, effect.batch([explorer, fetch_current_comps(model)]))
 }
 
@@ -2485,6 +2502,7 @@ pub fn view(model: Model) -> Element(Msg) {
             tier_filter: model.comps_tier_filter,
             x_tier_only: model.comps_x_tier,
             force_list_only: model.comps_force_list,
+            visible_count: model.comps_visible_count,
             expanded_comp_id: model.expanded_comp_id,
             loading: model.comps_loading,
             error: model.error,
@@ -2498,6 +2516,7 @@ pub fn view(model: Model) -> Element(Msg) {
             on_select_tier: SelectCompsTierFilter,
             on_select_x_tier: SelectCompsXTier,
             on_toggle_force_list: ToggleCompsForceList,
+            on_load_more: LoadMoreComps,
             on_toggle_expand: ToggleCompExpanded,
             on_open_guide: OpenCompGuide,
             on_open_in_explorer: OpenCompInExplorer,
