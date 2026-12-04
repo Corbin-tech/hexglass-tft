@@ -140,8 +140,9 @@ CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puui
 /// The newest schema version this build knows (`PRAGMA user_version`).
 /// v1 = the pre-versioning schema (idempotent, so version-0 databases
 /// upgrade); v2 = profiles, accounts and owner scoping (T-130); v3 = icon
-/// challenges (T-131); v4 = migration checksums and the cache split (T-132).
-pub const schema_version = 4
+/// challenges (T-131); v4 = migration checksums and the cache split (T-132);
+/// v5 = study groups, members, retired members and bundle chain (T-133).
+pub const schema_version = 5
 
 /// One migration. `sql` is what its checksum covers (T-132): migrations are
 /// immutable once released, and a recorded checksum that no longer matches
@@ -166,6 +167,7 @@ pub fn migrations() -> List(Migration) {
     ),
     Migration(3, "icon_challenges", v3_sql, fn(c) { sqlight.exec(v3_sql, c) }),
     Migration(4, "checksums_and_cache_split", v4_sql, v4_steps),
+    Migration(5, "study_groups", v5_sql, fn(c) { sqlight.exec(v5_sql, c) }),
   ]
 }
 
@@ -475,6 +477,9 @@ pub fn take_backup(
 ) -> Result(String, String) {
   use _ <- result.try(ensure_dir(dir))
   let path = dir <> "/hexglass-" <> int.to_string(now) <> ".db"
+  // VACUUM INTO refuses an existing file (a second backup in the same
+  // second replaces the first).
+  use _ <- result.try(delete_file(path))
   use _ <- result.try(
     backup_into(conn, path) |> result.map_error(fn(e) { e.message }),
   )
@@ -511,6 +516,42 @@ pub fn weekly_backup_due(names: List(String), now: Int) -> Bool {
     Ok(t) -> now - t >= 7 * 24 * 3600
   }
 }
+
+const v5_sql =
+  "
+-- T-133: study groups. Members are keyed by member_id (a per-group HMAC of
+-- the PUUID); no PUUID or Riot ID is stored for other members.
+CREATE TABLE IF NOT EXISTS groups (
+  id             TEXT PRIMARY KEY,
+  name           TEXT NOT NULL,
+  secret_version INTEGER NOT NULL,
+  created_at     INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  group_id      TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  member_id     TEXT NOT NULL,
+  display_label TEXT NOT NULL,
+  PRIMARY KEY (group_id, member_id)
+);
+-- Members whose data was deleted locally; their rows are never re-imported.
+CREATE TABLE IF NOT EXISTS retired_member_ids (
+  group_id   TEXT NOT NULL,
+  member_id  TEXT NOT NULL,
+  retired_at INTEGER NOT NULL,
+  PRIMARY KEY (group_id, member_id)
+);
+-- Bundle chain per member (replay and order protection).
+CREATE TABLE IF NOT EXISTS group_bundles (
+  bundle_hash TEXT PRIMARY KEY,
+  group_id    TEXT NOT NULL,
+  member_id   TEXT NOT NULL,
+  direction   TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_group_bundles_member
+  ON group_bundles(group_id, member_id, direction, created_at);
+CREATE INDEX IF NOT EXISTS idx_matches_group ON matches(group_id, puuid);
+"
 
 const v4_sql =
   "

@@ -42,6 +42,7 @@ fn trusted_ctx() -> Context {
       ],
       api_token: None,
       group_sync_secret: None,
+      group_secret_version: 1,
     ),
   )
 }
@@ -54,6 +55,7 @@ fn trusted_authed_ctx(token: String, group_secret: String) -> Context {
       ..base.config,
       api_token: Some(token),
       group_sync_secret: Some(group_secret),
+      group_secret_version: 1,
     ),
   )
 }
@@ -373,6 +375,7 @@ pub fn verify_group_sync_uses_server_secret_not_caller_secret_test() {
       config: config.Config(
         ..unset_ctx.config,
         group_sync_secret: Some("server-secret"),
+        group_secret_version: 1,
       ),
     )
   router.handle_request(

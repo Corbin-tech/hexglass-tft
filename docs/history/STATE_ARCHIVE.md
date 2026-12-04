@@ -235,3 +235,6 @@
 - **Explorer** (DONE 2026-12-03, PRs #2/#3/#5/#6): canonical DSL IDs, server-authoritative sort, holder-bound items, per-copy unit identity (`unit_idx`), item-family filters, Clean sample preset.
 - **Security** (DONE 2026-12-03, PR #7): Riot root CA pinned for the LCU client.
 - **T-148** (DONE 2026-12-04): DEMO badge on the seeded study roster; Lumen loading on news and augments; artifact image regression test.
+- **T-151** (DONE 2026-12-04): collab boards share as #/collab?code=HC1|… links with COPY SHARE LINK.
+- **T-150** (DONE 2026-12-04): comp deep links (#/comps?comp=…&scope=…) and COPY LINK on the comp detail.
+- **T-149** (DONE 2026-12-04): Explorer views are URLs (HG2 code in #/explorer?code=…), with COPY CODE/LINK.

@@ -8,6 +8,7 @@ import db/comps_sql
 import db/conditional_comps_sql
 import db/demo
 import db/explorer_sql
+import db/group_store
 import db/identity_store
 import db/leaderboard_sql
 import db/local_profile
@@ -567,6 +568,67 @@ pub fn handle_verify_group_sync(req: Request, ctx: Context) -> Response {
           ])
           |> json.to_string_tree
           |> wisp.json_response(status)
+        }
+      }
+    }
+  }
+}
+
+/// T-133: `POST /api/group/import` with a signed bundle envelope. The group
+/// secret and its version come from local config, never from the request
+/// body (security candidate C-1).
+pub fn handle_import_group_bundle(req: Request, ctx: Context) -> Response {
+  case ctx.config.group_sync_secret {
+    None -> error_json("HEXGLASS_GROUP_SYNC_SECRET not configured", 503)
+    Some(secret) -> {
+      use body <- wisp.require_string_body(req)
+      let dec = {
+        use group_id <- decode.field("group_id", decode.string)
+        use algorithm <- decode.field("algorithm", decode.string)
+        use signature_hex <- decode.field("signature_hex", decode.string)
+        use ndjson_payload <- decode.field("ndjson_payload", decode.string)
+        decode.success(signed_sync.SignedEnvelope(
+          group_id:,
+          algorithm:,
+          signature_hex:,
+          ndjson_payload:,
+        ))
+      }
+      case json.parse(body, dec) {
+        Error(_) -> error_json("Invalid signed bundle envelope JSON", 400)
+        Ok(env) -> {
+          let version = ctx.config.group_secret_version
+          let secret_of = fn(v) {
+            case v == version {
+              True -> Ok(secret)
+              False -> Error(Nil)
+            }
+          }
+          case
+            group_store.import_bundle(
+              ctx.conn,
+              env,
+              secret_of,
+              version,
+              now_unix(),
+            )
+          {
+            Ok(report) ->
+              json.object([
+                #("group_id", json.string(report.group_id)),
+                #("inserted", json.int(report.inserted)),
+                #("duplicate", json.bool(report.duplicate)),
+                #("retired", json.bool(report.retired)),
+              ])
+              |> json.to_string_tree
+              |> wisp.json_response(200)
+            Error(e) ->
+              error_json(group_store.bundle_error_message(e), case e {
+                group_store.StoreFailed -> 500
+                group_store.InvalidBundle(_) -> 400
+                _ -> 403
+              })
+          }
         }
       }
     }

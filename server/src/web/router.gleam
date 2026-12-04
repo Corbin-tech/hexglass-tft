@@ -94,6 +94,8 @@ fn route(req: Request, ctx: Context) -> Response {
       handlers.handle_reconcile_latest(ctx)
     Post, ["api", "group", "verify-sync"] ->
       handlers.handle_verify_group_sync(req, ctx)
+    Post, ["api", "group", "import"] ->
+      handlers.handle_import_group_bundle(req, ctx)
     _, _ -> wisp.not_found()
   }
 }
@@ -110,6 +112,7 @@ fn is_write_route(req: Request) -> Bool {
     Post, ["api", "profile", "local"] -> True
     Post, ["api", "identity", "connect"] -> True
     Post, ["api", "identity", "verify-icon"] -> True
+    Post, ["api", "group", "import"] -> True
     Post, ["api", "augments", "stage"] -> True
     Post, ["api", "sync", "live"] -> True
     Post, ["api", "sync", "cdragon"] -> True

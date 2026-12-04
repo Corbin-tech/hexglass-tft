@@ -16,9 +16,16 @@ fn delete_file(path: String) -> Result(Nil, String)
 @external(erlang, "erlang", "unique_integer")
 fn unique_integer() -> Int
 
+@external(erlang, "os", "system_time")
+fn system_time() -> Int
+
+/// A fresh folder per call and per run (the unique counter restarts with
+/// each VM, so the time keeps runs apart).
 fn tmp_dir() -> String {
   let dir =
     "build/test-tmp/t132-"
+    <> int.to_string(system_time())
+    <> "-"
     <> int.to_string(int.absolute_value(unique_integer()))
   let assert Ok(Nil) = ensure_dir(dir)
   dir
