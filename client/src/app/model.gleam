@@ -32,6 +32,7 @@ pub type ViewMode {
   NewsFeed
   Fundamentals
   ExplorerWorkspace
+  TrustView
   CompactOverlayHud
 }
 

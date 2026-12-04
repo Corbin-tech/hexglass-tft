@@ -158,6 +158,7 @@ pub fn every_route_is_linked_from_topbar_or_footer_test() {
     #("news", ["nav-news", "footer-link-news"]),
     #("fundamentals", ["nav-field-manual", "footer-link-fundamentals"]),
     #("explorer", ["nav-explorer", "footer-link-explorer"]),
+    #("trust", ["nav-trust", "footer-link-trust"]),
   ]
   list.each(links, fn(entry) {
     let #(slug, ids) = entry
@@ -174,4 +175,18 @@ pub fn every_route_is_linked_from_topbar_or_footer_test() {
       |> should.be_true
     })
   })
+}
+
+// T-153: the trust page renders its three sections from #/trust.
+pub fn trust_page_renders_test() {
+  hexglass_client.parse_route("trust") |> should.equal(app_model.TrustView)
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.RouteHashChanged("#/trust"))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "trust-compliance") |> should.be_true
+  string.contains(html, "trust-method") |> should.be_true
+  string.contains(html, "trust-comparison") |> should.be_true
+  string.contains(html, "As of 2026-12-02") |> should.be_true
 }

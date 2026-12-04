@@ -39,7 +39,7 @@ import app/model.{
   ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
   ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
   ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
-  ToggleOcrOptIn, ToggleViewMode,
+  ToggleOcrOptIn, ToggleViewMode, TrustView,
 }
 import explorer_dsl
 import gleam/int
@@ -96,6 +96,7 @@ import views/news_feed
 import views/omnibox
 import views/player_profile
 import views/study_group_hub
+import views/trust
 
 @external(javascript, "./keyboard_ffi.mjs", "register_global_keys")
 fn register_global_keys(
@@ -2219,6 +2220,7 @@ pub fn view(model: Model) -> Element(Msg) {
   }
 
   let body = case model.mode {
+    TrustView -> trust.view()
     HomeView ->
       home.view(home.HomeConfig(
         active_patch: model.active_patch,
@@ -2567,6 +2569,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_open_news: SelectViewMode(NewsFeed),
         on_open_fundamentals: SelectViewMode(Fundamentals),
         on_open_explorer: SelectViewMode(ExplorerWorkspace),
+        on_open_trust: SelectViewMode(TrustView),
       ))
   }
 
@@ -2679,6 +2682,7 @@ pub fn route_to_slug(mode: ViewMode) -> String {
     NewsFeed -> "news"
     Fundamentals -> "fundamentals"
     ExplorerWorkspace -> "explorer"
+    TrustView -> "trust"
     CompactOverlayHud -> "hud"
   }
 }
@@ -2695,6 +2699,7 @@ pub fn parse_route(raw: String) -> ViewMode {
     "news" -> NewsFeed
     "fundamentals" -> Fundamentals
     "explorer" -> ExplorerWorkspace
+    "trust" -> TrustView
     "hud" -> CompactOverlayHud
     _ -> HomeView
   }
@@ -2894,6 +2899,7 @@ fn view_nav_more(model: Model) -> Element(Msg) {
     #(GlyphCollab, "COLLAB", "collab", CollabBuilder),
     #(GlyphStudy, "STUDY", "study", StudyGroup),
     #(GlyphFundamentals, "FIELD MANUAL", "field-manual", Fundamentals),
+    #(GlyphHud, "TRUST", "trust", TrustView),
   ]
   let here = list.any(items, fn(i) { i.3 == model.mode })
   let cls = case here || model.nav_more_open {
@@ -3109,6 +3115,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
         StudyGroup -> "HEXGLASS // STUDY"
         NewsFeed -> "HEXGLASS // NEWS"
         Fundamentals -> "HEXGLASS // FIELD MANUAL"
+        TrustView -> "HEXGLASS // TRUST"
         ExplorerWorkspace -> "HEXGLASS // EXPLORER"
         CompactOverlayHud -> "HEXGLASS // HUD"
       }
