@@ -320,6 +320,7 @@ pub type Msg {
   GlobalEscapePressed
   OmniboxQueryChanged(String)
   OmniboxMove(Int)
+  OmniboxTab(Bool)
   OmniboxJumpUnit(String)
   BookmarkLabelChanged(String)
   ToggleBookmarkFollowLive(Bool)

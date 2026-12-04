@@ -22,6 +22,7 @@ pub type OmniboxConfig(msg) {
     players: List(LeaderboardEntry),
     active_index: Int,
     on_move: fn(Int) -> msg,
+    on_tab: fn(Bool) -> msg,
     on_query_input: fn(String) -> msg,
     on_close: msg,
     on_jump_comp: fn(MetaComp) -> msg,
@@ -208,6 +209,22 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
                   attribute.class("hg-tab"),
                   attribute.attribute("data-test-id", "omnibox-close-btn"),
                   event.on_click(cfg.on_close),
+                  event.advanced("keydown", {
+                    use key <- decode.field("key", decode.string)
+                    case key {
+                      "Tab" ->
+                        decode.success(event.handler(
+                          cfg.on_tab(False),
+                          True,
+                          True,
+                        ))
+                      _ ->
+                        decode.failure(
+                          event.handler(cfg.on_close, False, False),
+                          "Tab",
+                        )
+                    }
+                  }),
                 ],
                 [html.text("ESC")],
               ),
@@ -239,7 +256,7 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
                   ),
                   attribute.value(cfg.query),
                   event.on_input(cfg.on_query_input),
-                  move_on_arrow(cfg, active_index, count),
+                  search_keys(cfg, active_index, count),
                   ..active_attrs
                 ]),
               ],
@@ -350,7 +367,7 @@ fn view_option(
   )
 }
 
-fn move_on_arrow(
+fn search_keys(
   cfg: OmniboxConfig(msg),
   active: Int,
   count: Int,
@@ -358,6 +375,7 @@ fn move_on_arrow(
   event.advanced("keydown", {
     use key <- decode.field("key", decode.string)
     case key, count {
+      "Tab", _ -> decode.success(event.handler(cfg.on_tab(True), True, True))
       "ArrowDown", n if n > 0 ->
         decode.success(event.handler(
           cfg.on_move(int.min(active + 1, n - 1)),
@@ -371,10 +389,7 @@ fn move_on_arrow(
           True,
         ))
       _, _ ->
-        decode.failure(
-          event.handler(cfg.on_close, False, False),
-          "result arrow",
-        )
+        decode.failure(event.handler(cfg.on_close, False, False), "search key")
     }
   })
 }

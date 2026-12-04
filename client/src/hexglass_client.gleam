@@ -1696,6 +1696,14 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.before_paint(fn(_, _) { scroll_omnibox_option() }),
     )
 
+    model.OmniboxTab(focus_close) -> #(
+      model,
+      focus_effect(case focus_close {
+        True -> "omnibox-close-btn"
+        False -> "omnibox-input"
+      }),
+    )
+
     OmniboxJumpUnit(unit_id) -> {
       let next_query =
         ExplorerQuery(
@@ -3425,6 +3433,7 @@ pub fn view(model: Model) -> Element(Msg) {
         players: model.leaderboard_response.entries,
         active_index: model.omnibox_active_index,
         on_move: model.OmniboxMove,
+        on_tab: model.OmniboxTab,
         on_query_input: OmniboxQueryChanged,
         on_close: CloseOmnibox,
         on_jump_comp: OpenCompGuide,

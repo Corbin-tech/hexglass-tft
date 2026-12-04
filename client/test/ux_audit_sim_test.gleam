@@ -12,8 +12,10 @@ import hexglass/domain.{
   type LeaderboardEntry, ExplorerResponse, LeaderboardEntry, LeaderboardResponse,
 }
 import hexglass_client
+import lustre
 import lustre/dev/query
 import lustre/dev/simulate
+import lustre/effect
 import lustre/element
 import rsvp
 import views/leaderboard
@@ -73,6 +75,39 @@ pub fn omnibox_clicking_two_players_lands_on_different_profiles_test() {
     )
   simulate.model(second).mode |> should.equal(model.PlayerProfile)
   simulate.model(second).player_riot_id |> should.equal("Dishsoap#NA2")
+}
+
+pub fn omnibox_tabbing_cycles_between_search_and_close_test() {
+  let app =
+    lustre.application(
+      init: fn(flags) {
+        let #(state, _) = hexglass_client.init(flags)
+        #(#(state, []), effect.none())
+      },
+      update: fn(state, msg) {
+        let #(next, _) = hexglass_client.update(state.0, msg)
+        let targets = case msg {
+          model.OmniboxTab(focus_close) -> [focus_close, ..state.1]
+          _ -> state.1
+        }
+        #(#(next, targets), effect.none())
+      },
+      view: fn(state) { hexglass_client.view(state.0) },
+    )
+  let sim =
+    simulate.start(app, Nil)
+    |> simulate.message(OpenOmnibox)
+    |> simulate.event(
+      on: query.element(matching: query.test_id("omnibox-input")),
+      name: "keydown",
+      data: [#("key", json.string("Tab"))],
+    )
+    |> simulate.event(
+      on: query.element(matching: query.test_id("omnibox-close-btn")),
+      name: "keydown",
+      data: [#("key", json.string("Tab")), #("shiftKey", json.bool(True))],
+    )
+  simulate.model(sim).1 |> should.equal([False, True])
 }
 
 pub fn omnibox_arrows_follow_visible_result_order_and_submit_the_selected_player_test() {
