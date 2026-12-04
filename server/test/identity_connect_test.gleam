@@ -2,9 +2,7 @@
 
 import db/identity_store
 import db/migrate
-import gleam/dynamic/decode
 import gleam/json
-import gleam/option.{type Option, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain
@@ -19,7 +17,7 @@ fn db() -> sqlight.Connection {
   conn
 }
 
-fn resolver(_platform, name, tag, _key: Option(String)) {
+fn resolver(_platform, name, tag) {
   Ok(ResolvedAccount(puuid: "puuid-" <> name, game_name: name, tag_line: tag))
 }
 
@@ -28,12 +26,12 @@ fn the_account(conn) -> identity_store.ConnectedAccount {
   a
 }
 
-pub fn connect_with_key_stores_a_verified_dev_key_account_test() {
+pub fn connect_stores_a_verified_riot_account_test() {
   let conn = db()
-  let #(status, body) =
+  let #(status, _) =
     handlers.identity_connect(
       conn,
-      "{\"riot_id\":\"Hex#NA1\",\"region\":\"na1\",\"dev_key\":\"RGAPI-secret-123\"}",
+      "{\"riot_id\":\"Hex#NA1\",\"region\":\"na1\"}",
       resolver,
       100,
     )
@@ -43,17 +41,6 @@ pub fn connect_with_key_stores_a_verified_dev_key_account_test() {
   a.platform |> should.equal("NA1")
   a.verification_method |> should.equal(domain.VerifiedByDevKey)
   identity_store.unlocks_private(a) |> should.be_true
-  // The dev key is used once and never stored or echoed.
-  string.contains(json.to_string(body), "RGAPI") |> should.be_false
-  let assert Ok([n]) =
-    sqlight.query(
-      "SELECT COUNT(*) FROM connected_accounts
-       WHERE coalesce(game_name, '') || coalesce(tag_line, '') || route || platform LIKE '%RGAPI%'",
-      on: conn,
-      with: [],
-      expecting: decode.at([0], decode.int),
-    )
-  n |> should.equal(0)
 }
 
 pub fn manual_connect_never_unlocks_private_data_test() {
@@ -73,7 +60,7 @@ pub fn manual_connect_never_unlocks_private_data_test() {
 
 pub fn lcu_connect_uses_the_client_puuid_without_riot_calls_test() {
   let conn = db()
-  let no_riot = fn(_, _, _, _) { panic as "LCU connect must not call Riot" }
+  let no_riot = fn(_, _, _) { panic as "LCU connect must not call Riot" }
   let #(status, _) =
     handlers.identity_connect(
       conn,
@@ -96,105 +83,12 @@ pub fn lcu_connect_uses_the_client_puuid_without_riot_calls_test() {
   bad |> should.equal(400)
 }
 
-pub fn expired_dev_key_reports_key_state_test() {
+pub fn rejected_server_key_stores_nothing_test() {
   let conn = db()
-  let expired = fn(_, _, _, _) { Error(riot_http.Unauthorized) }
+  let rejected = fn(_, _, _) { Error(riot_http.Unauthorized) }
   let #(status, body) =
-    handlers.identity_connect(
-      conn,
-      "{\"riot_id\":\"Hex#NA1\",\"dev_key\":\"RGAPI-old\"}",
-      expired,
-      100,
-    )
+    handlers.identity_connect(conn, "{\"riot_id\":\"Hex#NA1\"}", rejected, 100)
   status |> should.equal(401)
-  string.contains(json.to_string(body), "\"key_state\":\"expired\"")
-  |> should.be_true
+  string.contains(json.to_string(body), "HEXGLASS_RIOT_KEY") |> should.be_true
   identity_store.accounts(conn, "local") |> should.equal(Ok([]))
-}
-
-pub fn icon_challenge_upgrades_an_account_once_test() {
-  let conn = db()
-  let #(_, _) =
-    handlers.identity_connect(
-      conn,
-      "{\"riot_id\":\"Hex#NA1\",\"source\":\"manual\"}",
-      resolver,
-      100,
-    )
-  let start_icon = 5
-  let icon_is = fn(icon) { fn(_, _, _: Option(String)) { Ok(icon) } }
-  let #(started, start_body) =
-    handlers.identity_verify_icon(
-      conn,
-      "{\"riot_id\":\"hex#na1\",\"step\":\"start\"}",
-      icon_is(start_icon),
-      1000,
-    )
-  started |> should.equal(200)
-  let assert Ok(target) =
-    json.parse(json.to_string(start_body), decode.at(["icon_id"], decode.int))
-  { target != start_icon } |> should.be_true
-
-  // Still the old icon: rejected, account unchanged.
-  let #(wrong, _) =
-    handlers.identity_verify_icon(
-      conn,
-      "{\"riot_id\":\"Hex#NA1\",\"step\":\"check\"}",
-      icon_is(start_icon),
-      1010,
-    )
-  wrong |> should.equal(409)
-  identity_store.unlocks_private(the_account(conn)) |> should.be_false
-
-  // The requested icon: verified.
-  let #(ok, _) =
-    handlers.identity_verify_icon(
-      conn,
-      "{\"riot_id\":\"Hex#NA1\",\"step\":\"check\"}",
-      icon_is(target),
-      1020,
-    )
-  ok |> should.equal(200)
-  let a = the_account(conn)
-  a.verification_method |> should.equal(domain.VerifiedByIconChallenge)
-  a.verified_at |> should.equal(Some(1020))
-  // The challenge is closed.
-  let #(again, _) =
-    handlers.identity_verify_icon(
-      conn,
-      "{\"riot_id\":\"Hex#NA1\",\"step\":\"check\"}",
-      icon_is(target),
-      1030,
-    )
-  again |> should.equal(404)
-}
-
-pub fn icon_challenge_expires_test() {
-  let conn = db()
-  let #(_, _) =
-    handlers.identity_connect(
-      conn,
-      "{\"riot_id\":\"Hex#NA1\",\"source\":\"manual\"}",
-      resolver,
-      100,
-    )
-  let assert Ok(target) =
-    identity_store.start_icon_challenge(conn, "local", "puuid-Hex", 5, 1000)
-  identity_store.complete_icon_challenge(
-    conn,
-    "local",
-    "puuid-Hex",
-    target,
-    1000 + identity_store.challenge_ttl + 1,
-  )
-  |> should.equal(Ok(identity_store.ChallengeExpired))
-  // Unknown accounts cannot start a challenge.
-  let #(status, _) =
-    handlers.identity_verify_icon(
-      conn,
-      "{\"riot_id\":\"Nobody#NA1\"}",
-      fn(_, _, _) { Ok(1) },
-      1000,
-    )
-  status |> should.equal(404)
 }

@@ -1,5 +1,5 @@
-//// T-131: connected-accounts card, League-client offer, icon challenge and
-//// key messages on the profile page.
+//// T-131: connected-accounts card, League-client offer and error messages
+//// on the profile page.
 
 import api/client as api
 import app/model as app_model
@@ -50,7 +50,8 @@ pub fn accounts_card_shows_method_and_private_badge_test() {
   string.contains(page, "CONNECTED ACCOUNTS") |> should.be_true
   string.contains(page, "PRIVATE DATA ON") |> should.be_true
   string.contains(page, "LOOKUPS ONLY") |> should.be_true
-  string.contains(page, "identity-verify-icon") |> should.be_true
+  string.contains(page, "RIOT API") |> should.be_true
+  string.contains(page, "identity-dev-key") |> should.be_false
   string.contains(page, "MY PROFILE · Hex#NA1") |> should.be_true
   // The lookup button no longer says CONNECT.
   string.contains(page, ">LOOK UP<") |> should.be_true
@@ -76,57 +77,12 @@ pub fn league_client_account_is_offered_until_connected_test() {
   |> should.be_false
 }
 
-pub fn icon_challenge_shows_the_icon_to_set_test() {
-  profile_sim()
-  |> simulate.message(app_model.IdentityLoaded(Ok(identity([manual("Hex")]))))
-  |> simulate.message(app_model.IconStepDone("Hex#NA1", Ok(api.IconStarted(12))))
-  |> html
-  |> string.contains("Set your League profile icon to #12")
-  |> should.be_true
-}
-
-pub fn rejected_dev_key_explains_the_24h_expiry_test() {
+pub fn identity_error_shows_the_server_message_test() {
   api.identity_error_from_body(
-    "{\"error\":\"Riot key rejected\",\"key_state\":\"expired\"}",
+    "{\"error\":\"No Riot key: set HEXGLASS_RIOT_KEY\"}",
     "fallback",
   )
-  |> string.contains("Dev keys expire every 24 hours")
-  |> should.be_true
-  api.identity_error_from_body("{\"expected_icon\":7}", "fallback")
-  |> string.contains("Set icon #7")
-  |> should.be_true
+  |> should.equal("No Riot key: set HEXGLASS_RIOT_KEY")
   api.identity_error_from_body("not json", "fallback")
   |> should.equal("fallback")
-}
-
-// A dev key loaded from the OS keychain (desktop) shows as saved with
-// FORGET; an expired one says so; forgetting clears it.
-pub fn saved_dev_key_states_test() {
-  let saved =
-    profile_sim()
-    |> simulate.message(app_model.DevKeyLoaded(
-      "RGAPI-12345678-abcd-ef01-2345-6789abcdef01",
-      False,
-    ))
-  let page = html(saved)
-  string.contains(page, "Saved in your OS keychain") |> should.be_true
-  string.contains(page, "dev-key-forget") |> should.be_true
-  simulate.model(saved).identity_dev_key
-  |> should.equal("RGAPI-12345678-abcd-ef01-2345-6789abcdef01")
-
-  profile_sim()
-  |> simulate.message(app_model.DevKeyLoaded("RGAPI-x", True))
-  |> html
-  |> string.contains("dev-key-expired")
-  |> should.be_true
-
-  let forgotten = saved |> simulate.message(app_model.DevKeyForgotten)
-  simulate.model(forgotten).identity_dev_key |> should.equal("")
-  html(forgotten) |> string.contains("dev-key-forget") |> should.be_false
-  // The browser build has no keychain, so it never offers REMEMBER.
-  profile_sim()
-  |> simulate.message(app_model.IdentityDevKeyChanged("RGAPI-typed"))
-  |> html
-  |> string.contains("dev-key-remember")
-  |> should.be_false
 }

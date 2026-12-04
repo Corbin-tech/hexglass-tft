@@ -1,6 +1,7 @@
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 
 pub type Platform {
@@ -252,23 +253,11 @@ pub fn parse_retry_after(headers: List(#(String, String))) -> Int {
 
 /// Executes an authenticated GET against the official Riot Games API.
 pub fn riot_get(url: String) -> Result(String, RiotHttpError) {
-  case get_env(env_var_name) {
-    Error(_) -> Error(MissingApiKey)
-    Ok(token) -> riot_get_with_key(url, token)
-  }
-}
-
-/// T-131: a GET with a caller-supplied key (a user's pasted dev key). The
-/// key is used for this one request and is never stored or logged.
-pub fn riot_get_with_key(
-  url: String,
-  token: String,
-) -> Result(String, RiotHttpError) {
-  case string.trim(token) {
-    "" -> Error(MissingApiKey)
-    key -> {
+  case get_env(env_var_name) |> result.map(string.trim) {
+    Error(_) | Ok("") -> Error(MissingApiKey)
+    Ok(token) -> {
       let headers = [
-        #("X-Riot-Token", key),
+        #("X-Riot-Token", token),
         #("Accept", "application/json"),
         #("User-Agent", "Hexglass/0.2"),
       ]
@@ -279,14 +268,6 @@ pub fn riot_get_with_key(
       }
     }
   }
-}
-
-/// T-131: tft-summoner-v1 by PUUID (carries `profileIconId`).
-pub fn summoner_by_puuid_url(platform: Platform, puuid: String) -> String {
-  "https://"
-  <> platform_to_host(platform)
-  <> "/tft/summoner/v1/summoners/by-puuid/"
-  <> percent_encode_segment(puuid)
 }
 
 pub fn fetch_account_by_riot_id(

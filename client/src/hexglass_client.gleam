@@ -4,46 +4,45 @@ import app/model.{
   AddGuidedFilter, AddGuidedHolderFamily, AddMatchStageNote,
   AdjustCollabInspirations, AugmentStaged, AugmentTiersLoaded, AugmentsView,
   BookmarkDeleted, BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded,
-  CatalogLoaded, CheckIconChallenge, ClearAllFilters, ClearCollabUnits,
-  CloseAugmentLogger, CloseAugmentPopup, CloseCompGuide, CloseMatchReview,
-  CloseOmnibox, CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
+  CatalogLoaded, ClearAllFilters, ClearCollabUnits, CloseAugmentLogger,
+  CloseAugmentPopup, CloseCompGuide, CloseMatchReview, CloseOmnibox,
+  CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
   CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
   CompactOverlayHud, CompsLoaded, CompsPatchReturned, ConditionalComps,
   ConditionalCompsLoaded, ConnectPlayer, CopyText, CycleTheme, DeleteBookmark,
-  DevKeyForgotten, DevKeyLoaded, DevKeyRemembered, DismissLcuOffer, DrillDownRow,
-  ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
-  ExplorerWorkspace, ForgetDevKey, Fundamentals, FundamentalsQueryChanged,
-  GlobalEscapePressed, HomeExploreTrend, HomeView, HudBackspace,
-  HudCarrySearchChanged, HudDrillDown, HudFocusResult, HudHighlightCarry,
-  HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot, IconStepDone,
-  IdentityConnected, IdentityDevKeyChanged, IdentityLoaded, LcuSummonerFound,
-  Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
-  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode, LoadMoreComps,
-  LoadMoreLeaderboard, LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown,
-  LoggerQueryChanged, LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded,
-  OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
+  DismissLcuOffer, DrillDownRow, ExplorerLoaded, ExplorerLoadedWithSeq,
+  ExplorerShareInputChanged, ExplorerWorkspace, Fundamentals,
+  FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend, HomeView,
+  HudBackspace, HudCarrySearchChanged, HudDrillDown, HudFocusResult,
+  HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot,
+  IdentityConnected, IdentityLoaded, LcuSummonerFound, Leaderboard,
+  LeaderboardLoaded, LeaderboardLoadedForRegion, LeaderboardSearchChanged,
+  LoadBookmark, LoadExplorerShareCode, LoadMoreComps, LoadMoreLeaderboard,
+  LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
+  LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
+  OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
   OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
   OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
   OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
   PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
   PlayerRegionSelected, PlayerRiotIdChanged, PopupPickAugment, PublishPlaybook,
-  RememberDevKey, RemoveFilter, RetryExplorer, ReviewCommentChanged,
-  ReviewStageChanged, RouteHashChanged, SaveCurrentBookmark,
-  SelectAugmentsRarity, SelectAugmentsScope, SelectAugmentsStage,
-  SelectCollabSonaTrait, SelectCompsTierFilter, SelectCompsXTier,
-  SelectConditionalKind, SelectExplorerRegion, SelectExplorerSubFilter,
-  SelectFundamentalsMode, SelectFundamentalsSection, SelectGameMode,
-  SelectHudOpacity, SelectLeaderboardQueue, SelectLeaderboardRegion,
-  SelectLeaderboardSort, SelectMinSample, SelectPatch, SelectPickerCategory,
-  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
-  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StartIconChallenge,
-  StatusLoaded, StudyGroup, SubmitCommandFilters, TauriClickThroughSynced,
-  TauriCollabPrefill, TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig,
-  ThemeGraphite, ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive,
-  ToggleCleanSample, ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded,
-  ToggleCompsForceList, ToggleExplorerSidebar, ToggleExplorerTrends,
-  ToggleFilterPicker, ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule,
-  ToggleNavMore, ToggleOcrOptIn, ToggleViewMode, TrustView,
+  RemoveFilter, RetryExplorer, ReviewCommentChanged, ReviewStageChanged,
+  RouteHashChanged, SaveCurrentBookmark, SelectAugmentsRarity,
+  SelectAugmentsScope, SelectAugmentsStage, SelectCollabSonaTrait,
+  SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
+  SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
+  SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
+  SelectLeaderboardQueue, SelectLeaderboardRegion, SelectLeaderboardSort,
+  SelectMinSample, SelectPatch, SelectPickerCategory, SelectPivot,
+  SelectPositioningVariant, SelectProfileQueue, SelectRankFloor, SelectScope,
+  SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
+  SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
+  TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
+  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
+  ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
+  ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
+  ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
+  ToggleOcrOptIn, ToggleViewMode, TrustView,
 }
 import explorer_dsl
 import gleam/int
@@ -146,15 +145,6 @@ fn register_tauri_overlay_events(
   on_overlay_config: fn(Int, Bool, Bool) -> Nil,
 ) -> Nil
 
-@external(javascript, "./tauri_event_ffi.mjs", "invoke_load_dev_key")
-fn invoke_load_dev_key(on_loaded: fn(String, Bool) -> Nil) -> Nil
-
-@external(javascript, "./tauri_event_ffi.mjs", "invoke_save_dev_key")
-fn invoke_save_dev_key(key: String, on_done: fn(Bool, String) -> Nil) -> Nil
-
-@external(javascript, "./tauri_event_ffi.mjs", "invoke_clear_dev_key")
-fn invoke_clear_dev_key(on_done: fn() -> Nil) -> Nil
-
 @external(javascript, "./tauri_event_ffi.mjs", "register_lcu_summoner")
 fn register_lcu_summoner(on_summoner: fn(String, String, String) -> Nil) -> Nil
 
@@ -216,9 +206,6 @@ fn tauri_events_effect() -> Effect(Msg) {
       dispatch(LcuSummonerFound(game, tag, puuid))
     })
     register_external_link_opener()
-    invoke_load_dev_key(fn(key, expired) {
-      dispatch(DevKeyLoaded(key, expired))
-    })
   })
 }
 
@@ -317,12 +304,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       action_notice: initial_notice,
       profile_queue: domain.AllModes,
       identity: None,
-      identity_dev_key: "",
       identity_notice: None,
-      icon_challenge: None,
       lcu_offer: None,
-      dev_key_saved: False,
-      dev_key_expired: False,
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -1340,7 +1323,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       api.connect_identity(
         model.player_riot_id,
         model.player_region,
-        model.identity_dev_key,
         "riot",
         "",
         IdentityConnected,
@@ -1358,11 +1340,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     IdentityLoaded(Error(_)) -> #(model, effect.none())
 
-    IdentityDevKeyChanged(key) -> #(
-      Model(..model, identity_dev_key: key),
-      effect.none(),
-    )
-
     IdentityConnected(Ok(identity)) -> #(
       Model(
         ..model,
@@ -1375,52 +1352,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     IdentityConnected(Error(err)) -> #(
-      Model(
-        ..model,
-        identity_notice: Some(api.identity_error_message(err)),
-        dev_key_expired: model.dev_key_expired || api.is_key_expired(err),
-      ),
-      effect.none(),
-    )
-
-    StartIconChallenge(riot_id) -> #(
-      Model(..model, identity_notice: None),
-      api.verify_icon(riot_id, "start", model.identity_dev_key, fn(r) {
-        IconStepDone(riot_id, r)
-      }),
-    )
-
-    CheckIconChallenge(riot_id) -> #(
-      model,
-      api.verify_icon(riot_id, "check", model.identity_dev_key, fn(r) {
-        IconStepDone(riot_id, r)
-      }),
-    )
-
-    IconStepDone(riot_id, Ok(api.IconStarted(icon))) -> #(
-      Model(..model, icon_challenge: Some(#(riot_id, icon))),
-      effect.none(),
-    )
-
-    IconStepDone(_, Ok(api.IconVerified(identity))) -> #(
-      Model(
-        ..model,
-        identity: Some(identity),
-        local_profile_name: verified_name(identity),
-        icon_challenge: None,
-        identity_notice: Some(
-          "Verified with your profile icon. You can change it back.",
-        ),
-      ),
-      effect.none(),
-    )
-
-    IconStepDone(_, Error(err)) -> #(
-      Model(
-        ..model,
-        identity_notice: Some(api.identity_error_message(err)),
-        dev_key_expired: model.dev_key_expired || api.is_key_expired(err),
-      ),
+      Model(..model, identity_notice: Some(api.identity_error_message(err))),
       effect.none(),
     )
 
@@ -1450,7 +1382,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           api.connect_identity(
             game <> "#" <> tag,
             model.player_region,
-            "",
             "lcu",
             puuid,
             IdentityConnected,
@@ -1460,58 +1391,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
 
     DismissLcuOffer -> #(Model(..model, lcu_offer: None), effect.none())
-
-    DevKeyLoaded(key, expired) -> #(
-      Model(
-        ..model,
-        identity_dev_key: key,
-        dev_key_saved: True,
-        dev_key_expired: expired,
-      ),
-      effect.none(),
-    )
-
-    RememberDevKey -> #(
-      model,
-      effect.from(fn(dispatch) {
-        invoke_save_dev_key(model.identity_dev_key, fn(ok, message) {
-          dispatch(DevKeyRemembered(ok, message))
-        })
-      }),
-    )
-
-    DevKeyRemembered(True, _) -> #(
-      Model(
-        ..model,
-        dev_key_saved: True,
-        dev_key_expired: False,
-        identity_notice: Some("Key saved in your OS keychain."),
-      ),
-      effect.none(),
-    )
-
-    DevKeyRemembered(False, message) -> #(
-      Model(..model, identity_notice: Some(message)),
-      effect.none(),
-    )
-
-    ForgetDevKey -> #(
-      model,
-      effect.from(fn(dispatch) {
-        invoke_clear_dev_key(fn() { dispatch(DevKeyForgotten) })
-      }),
-    )
-
-    DevKeyForgotten -> #(
-      Model(
-        ..model,
-        identity_dev_key: "",
-        dev_key_saved: False,
-        dev_key_expired: False,
-        identity_notice: Some("Key removed from this computer."),
-      ),
-      effect.none(),
-    )
 
     ConnectPlayer -> {
       save_pref("hexglass_profile_id", model.player_riot_id)
@@ -2860,20 +2739,10 @@ pub fn view(model: Model) -> Element(Msg) {
             queue: model.profile_queue,
             on_select_queue: SelectProfileQueue,
             identity: model.identity,
-            dev_key: model.identity_dev_key,
             identity_notice: model.identity_notice,
-            icon_challenge: model.icon_challenge,
             lcu_offer: model.lcu_offer,
-            on_dev_key_input: IdentityDevKeyChanged,
-            on_start_icon: StartIconChallenge,
-            on_check_icon: CheckIconChallenge,
             on_accept_lcu: AcceptLcuOffer,
             on_dismiss_lcu: DismissLcuOffer,
-            dev_key_saved: model.dev_key_saved,
-            dev_key_expired: model.dev_key_expired,
-            can_remember_key: is_tauri_shell(),
-            on_remember_key: RememberDevKey,
-            on_forget_key: ForgetDevKey,
           ))
       }
     StudyGroup ->

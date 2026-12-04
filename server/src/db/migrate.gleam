@@ -142,8 +142,9 @@ CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puui
 /// upgrade); v2 = profiles, accounts and owner scoping (T-130); v3 = icon
 /// challenges (T-131); v4 = migration checksums and the cache split (T-132);
 /// v5 = study groups, members, retired members and bundle chain (T-133);
-/// v6 = which local profiles belong to which groups.
-pub const schema_version = 6
+/// v6 = which local profiles belong to which groups; v7 = drop the icon
+/// challenges.
+pub const schema_version = 7
 
 /// One migration. `sql` is what its checksum covers (T-132): migrations are
 /// immutable once released, and a recorded checksum that no longer matches
@@ -170,6 +171,9 @@ pub fn migrations() -> List(Migration) {
     Migration(4, "checksums_and_cache_split", v4_sql, v4_steps),
     Migration(5, "study_groups", v5_sql, fn(c) { sqlight.exec(v5_sql, c) }),
     Migration(6, "profile_groups", v6_sql, fn(c) { sqlight.exec(v6_sql, c) }),
+    Migration(7, "drop_icon_challenges", v7_sql, fn(c) {
+      sqlight.exec(v7_sql, c)
+    }),
   ]
 }
 
@@ -518,6 +522,15 @@ pub fn weekly_backup_due(names: List(String), now: Int) -> Bool {
     Ok(t) -> now - t >= 7 * 24 * 3600
   }
 }
+
+const v7_sql =
+  "
+-- The profile-icon challenge is gone. Icon-verified accounts stay verified
+-- as Riot-resolved accounts.
+UPDATE connected_accounts SET verification_method = 'dev_key'
+  WHERE verification_method = 'icon_challenge';
+DROP TABLE IF EXISTS icon_challenges;
+"
 
 const v6_sql =
   "

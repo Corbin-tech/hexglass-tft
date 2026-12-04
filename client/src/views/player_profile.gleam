@@ -43,21 +43,10 @@ pub type ProfileConfig(msg) {
     on_select_queue: fn(domain.GameMode) -> msg,
     /// T-131: connected accounts and the connect flows.
     identity: Option(domain.LocalIdentity),
-    dev_key: String,
     identity_notice: Option(String),
-    icon_challenge: Option(#(String, Int)),
     lcu_offer: Option(#(String, String, String)),
-    on_dev_key_input: fn(String) -> msg,
-    on_start_icon: fn(String) -> msg,
-    on_check_icon: fn(String) -> msg,
     on_accept_lcu: msg,
     on_dismiss_lcu: msg,
-    dev_key_saved: Bool,
-    dev_key_expired: Bool,
-    /// Only the desktop app has an OS keychain to save the key in.
-    can_remember_key: Bool,
-    on_remember_key: msg,
-    on_forget_key: msg,
   )
 }
 
@@ -762,9 +751,9 @@ fn view_match_recap(
   )
 }
 
-/// T-131: the active profile's connected accounts, the optional dev key, the
-/// icon challenge and the League-client offer. Connecting is always an
-/// explicit button; viewing a profile never connects it.
+/// T-131: the active profile's connected accounts and the League-client
+/// offer. Connecting is always an explicit button; viewing a profile never
+/// connects it.
 fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
   let accounts = case cfg.identity {
     Some(i) -> i.accounts
@@ -831,52 +820,9 @@ fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
         _ ->
           html.div(
             [attribute.class("hg-axis-list")],
-            list.map(accounts, fn(a) { view_account_row(a, cfg) }),
+            list.map(accounts, view_account_row),
           )
       },
-      case cfg.icon_challenge {
-        Some(#(riot_id, icon)) ->
-          html.div(
-            [
-              attribute.class("hg-cond-note"),
-              attribute.attribute("data-test-id", "icon-challenge"),
-            ],
-            [
-              html.text(
-                "Set your League profile icon to #"
-                <> int.to_string(icon)
-                <> " (a free starter icon), then check. You can change it back after.",
-              ),
-              html.button(
-                [
-                  attribute.type_("button"),
-                  attribute.class("hg-tab hg-tab--active"),
-                  attribute.attribute("data-test-id", "icon-challenge-check"),
-                  event.on_click(cfg.on_check_icon(riot_id)),
-                ],
-                [html.text("CHECK")],
-              ),
-            ],
-          )
-        None -> element.none()
-      },
-      html.label([attribute.class("hg-check-label")], [
-        html.span([attribute.class("num hg-muted")], [
-          html.text(
-            "RIOT DEV KEY (OPTIONAL; SENT ONLY TO RIOT THROUGH YOUR LOCAL SERVER)",
-          ),
-        ]),
-        html.input([
-          attribute.type_("password"),
-          attribute.class("hg-cmd-input"),
-          attribute.attribute("data-test-id", "identity-dev-key"),
-          attribute.attribute("autocomplete", "off"),
-          attribute.placeholder("RGAPI-…"),
-          attribute.value(cfg.dev_key),
-          event.on_input(cfg.on_dev_key_input),
-        ]),
-      ]),
-      view_key_storage(cfg),
       case cfg.identity_notice {
         Some(text) ->
           html.p(
@@ -893,15 +839,11 @@ fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
   )
 }
 
-fn view_account_row(
-  a: domain.IdentityAccount,
-  cfg: ProfileConfig(msg),
-) -> Element(msg) {
+fn view_account_row(a: domain.IdentityAccount) -> Element(msg) {
   let riot_id = a.game_name <> "#" <> a.tag_line
   let method = case a.verification_method {
     domain.VerifiedByLcu -> "LEAGUE CLIENT"
-    domain.VerifiedByDevKey -> "DEV KEY"
-    domain.VerifiedByIconChallenge -> "ICON CHECK"
+    domain.VerifiedByDevKey -> "RIOT API"
     domain.ManualClaim -> "MANUAL"
   }
   html.div(
@@ -920,70 +862,6 @@ fn view_account_row(
           False -> "LOOKUPS ONLY"
         }),
       ]),
-      case a.verification_method {
-        domain.VerifiedByIconChallenge | domain.VerifiedByLcu -> element.none()
-        _ ->
-          html.button(
-            [
-              attribute.type_("button"),
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "identity-verify-icon"),
-              event.on_click(cfg.on_start_icon(riot_id)),
-            ],
-            [html.text("VERIFY WITH ICON")],
-          )
-      },
     ],
   )
-}
-
-/// Keychain storage for the dev key: REMEMBER (desktop only) or FORGET, and
-/// an expired notice (Riot dev keys last 24 hours).
-fn view_key_storage(cfg: ProfileConfig(msg)) -> Element(msg) {
-  let forget =
-    html.button(
-      [
-        attribute.type_("button"),
-        attribute.class("hg-tab"),
-        attribute.attribute("data-test-id", "dev-key-forget"),
-        event.on_click(cfg.on_forget_key),
-      ],
-      [html.text("FORGET KEY")],
-    )
-  case cfg.dev_key_saved, cfg.dev_key_expired, cfg.can_remember_key {
-    True, True, _ ->
-      html.p(
-        [
-          attribute.class("hg-cond-note"),
-          attribute.attribute("data-test-id", "dev-key-expired"),
-          attribute.attribute("role", "status"),
-        ],
-        [
-          html.text(
-            "Your saved key has probably expired (dev keys last 24 hours). Paste a new one.",
-          ),
-          forget,
-        ],
-      )
-    True, False, _ ->
-      html.p([attribute.class("hg-muted")], [
-        html.text("Saved in your OS keychain. "),
-        forget,
-      ])
-    False, _, True ->
-      case string.trim(cfg.dev_key) {
-        "" -> element.none()
-        _ ->
-          html.button(
-            [
-              attribute.type_("button"),
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "dev-key-remember"),
-              event.on_click(cfg.on_remember_key),
-            ],
-            [html.text("REMEMBER ON THIS COMPUTER")],
-          )
-      }
-    False, _, False -> element.none()
-  }
 }
