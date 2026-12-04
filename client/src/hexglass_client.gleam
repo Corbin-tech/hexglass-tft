@@ -276,6 +276,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       last_copied: "",
       pending_comp_id: None,
       comps_notice: None,
+      collab_notice: None,
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -380,6 +381,11 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
           None -> model.query
         },
       )
+    _, _ -> model
+  }
+  // T-151: `#/collab?code=…` restores a shared board.
+  let model = case saved_mode, hash_share_code(initial_hash) {
+    CollabBuilder, Some(code) -> apply_board_code(model, code)
     _, _ -> model
   }
   // T-149: a `#/explorer?code=…` link restores that exact Explorer view.
@@ -550,6 +556,17 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       case next_mode, hash_share_code(raw) {
         // T-149: a pasted or navigated Explorer link restores its view.
         ExplorerWorkspace, Some(code) -> follow_explorer_link(model, code)
+        CollabBuilder, Some(code) ->
+          case code == collab_code(model) && model.mode == CollabBuilder {
+            True -> #(model, effect.none())
+            False -> {
+              let #(m, fx) = case model.mode == CollabBuilder {
+                True -> #(model, effect.none())
+                False -> update(model, SelectViewMode(CollabBuilder))
+              }
+              #(apply_board_code(m, code), fx)
+            }
+          }
         MetaComps, _ ->
           case hash_query_param(raw, "comp"), model.selected_comp {
             Some(id), Some(open) if open.comp_id == id -> #(model, effect.none())
@@ -2307,6 +2324,10 @@ pub fn view(model: Model) -> Element(Msg) {
         on_clear_units: ClearCollabUnits,
         on_adjust_inspirations: AdjustCollabInspirations,
         on_open_in_explorer: OpenCollabInExplorer,
+        share_url: page_base_url() <> collab_hash(model),
+        last_copied: model.last_copied,
+        on_copy: CopyText,
+        notice: model.collab_notice,
       ))
     Leaderboard ->
       leaderboard.view(leaderboard.LeaderboardConfig(
@@ -3311,6 +3332,12 @@ fn update_synced(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   let #(next, fx) = update(model, msg)
   case next.mode, next.selected_comp {
     ExplorerWorkspace, _ -> replace_route_hash(explorer_hash(next))
+    // T-151: a non-empty collab board lives in the link.
+    CollabBuilder, _ ->
+      case next.collab_selected_ids {
+        [] -> replace_route_hash("#/collab")
+        _ -> replace_route_hash(collab_hash(next))
+      }
     // T-150: the open comp detail is a deep link; the list is `#/comps`.
     MetaComps, Some(comp) ->
       replace_route_hash(comp_hash(comp.comp_id, next.query.scope))
@@ -3322,4 +3349,43 @@ fn update_synced(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     _, _ -> Nil
   }
   #(next, fx)
+}
+
+// ── T-151: collab board share codes ───────────────────────────────────────
+
+fn collab_code(model: Model) -> String {
+  collab_builder.encode_board(collab_builder.Board(
+    selected_ids: model.collab_selected_ids,
+    inspirations: model.collab_inspirations,
+    sona_trait: model.collab_sona_trait,
+  ))
+}
+
+pub fn collab_hash(model: Model) -> String {
+  "#/collab?code=" <> api.query_value(collab_code(model))
+}
+
+/// Restores a shared board. An unreadable code falls back to the empty
+/// board with a notice.
+fn apply_board_code(model: Model, code: String) -> Model {
+  case collab_builder.decode_board(code) {
+    Ok(b) ->
+      Model(
+        ..model,
+        collab_selected_ids: b.selected_ids,
+        collab_inspirations: b.inspirations,
+        collab_sona_trait: b.sona_trait,
+        collab_notice: None,
+      )
+    Error(_) ->
+      Model(
+        ..model,
+        collab_selected_ids: [],
+        collab_inspirations: 0,
+        collab_sona_trait: "",
+        collab_notice: Some(
+          "This board link could not be read, so the board starts empty.",
+        ),
+      )
+  }
 }

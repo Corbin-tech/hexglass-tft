@@ -111,11 +111,12 @@
 - **Result**: `#/comps?comp=<id>&scope=<scope>` opens the comp detail (`comp_hash`, `hash_query_param`, `Model.pending_comp_id`: the link waits for the comps list; a link from another scope switches scope first). A comp that is not in the list leaves a status notice (`comps_notice`) instead of failing quietly. While a detail is open the hash is its deep link; the list is `#/comps`. Comp detail gains COPY LINK. The comp, off-meta and augment Explorer handoffs already carried specific filters; with T-149 they now land on a shareable `#/explorer?code=…` URL (test). Live: the Bodyguard Jax link opened its detail. Tests comp_deep_link_opens_detail, missing_linked_comp_shows_notice, comp_explorer_handoff_is_a_code_link, comp_link_switches_scope. Client 153.
 
 #### T-151 · Collab Board Share Codes (B-07, C-01)
-- **Track**: C | **Depends On**: T-149 | **Status**: READY
+- **Track**: C | **Depends On**: T-149 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/views/collab_builder.gleam`, `client/test/`
 - **Interface Contract**: the current board (picks, sona unlocks, inspirations) encodes into a short code in the route hash; `#/collab?code=…` restores it; COPY SHARE button; invalid codes fall back to the empty board with a notice.
 - **Non-Goals**: no persistence beyond the URL.
 - **Verification Gate**: round-trip sim test; `make check`.
+- **Result**: NEW `collab_builder.Board` + `encode_board`/`decode_board`: `HC1|<inspirations>|<sona trait or ->|<units without TFT19_>` (e.g. `HC1|4|Arcanist|Elise,Gnar,Katarina`). Decoding rejects unknown units, duplicates, more than 6 units, inspirations outside 0..20 and unknown Sona traits. A non-empty board is mirrored into `#/collab?code=…`; the link restores it on load and on hashchange; an unreadable link falls back to the empty board with a status notice. COPY SHARE LINK button (reads COPIED). Tests collab_board_code_round_trips, bad_collab_link_starts_empty_with_notice. Client 155.
 
 ### Milestone M12 — Competitive Wedge (P2; after M8; M11 recommended first)
 
