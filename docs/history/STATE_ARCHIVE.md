@@ -234,3 +234,4 @@
 - **T-125** (DONE 2026-12-03): comp roles from item builds (`CompUnit.role`: AD/AP carry, tank, util), carries listed first, role color bar + tag.
 - **Explorer** (DONE 2026-12-03, PRs #2/#3/#5/#6): canonical DSL IDs, server-authoritative sort, holder-bound items, per-copy unit identity (`unit_idx`), item-family filters, Clean sample preset.
 - **Security** (DONE 2026-12-03, PR #7): Riot root CA pinned for the LCU client.
+- **T-148** (DONE 2026-12-04): DEMO badge on the seeded study roster; Lumen loading on news and augments; artifact image regression test.

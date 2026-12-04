@@ -8,9 +8,11 @@ import db/comps_sql
 import db/conditional_comps_sql
 import db/demo
 import db/explorer_sql
+import db/identity_store
 import db/leaderboard_sql
 import db/local_profile
 import db/player_profile_sql
+import db/scoped_queries
 import gleam/dynamic/decode
 import gleam/int
 import gleam/json
@@ -411,7 +413,10 @@ pub fn handle_metadata(ctx: Context) -> Response {
 }
 
 pub fn handle_list_bookmarks(ctx: Context) -> Response {
-  case bookmarks_store.list_bookmarks(ctx.conn) {
+  case
+    scoped_queries.active(ctx.conn)
+    |> result.try(bookmarks_store.list_bookmarks(ctx.conn, _))
+  {
     Ok(items) ->
       json.array(items, codec.encode_bookmark)
       |> json.to_string_tree
@@ -425,7 +430,10 @@ pub fn handle_upsert_bookmark(req: Request, ctx: Context) -> Response {
   case json.parse(body, codec.bookmark_decoder()) {
     Error(_) -> error_json("Invalid SavedBookmark JSON", 400)
     Ok(bookmark) ->
-      case bookmarks_store.upsert_bookmark(ctx.conn, bookmark, 0) {
+      case
+        scoped_queries.active(ctx.conn)
+        |> result.try(bookmarks_store.upsert_bookmark(ctx.conn, _, bookmark, 0))
+      {
         Ok(Nil) ->
           codec.encode_bookmark(bookmark)
           |> json.to_string_tree
@@ -436,7 +444,10 @@ pub fn handle_upsert_bookmark(req: Request, ctx: Context) -> Response {
 }
 
 pub fn handle_delete_bookmark(ctx: Context, id: String) -> Response {
-  case bookmarks_store.delete_bookmark(ctx.conn, id) {
+  case
+    scoped_queries.active(ctx.conn)
+    |> result.try(bookmarks_store.delete_bookmark(ctx.conn, _, id))
+  {
     Ok(Nil) ->
       json.object([#("deleted", json.string(id))])
       |> json.to_string_tree
@@ -645,6 +656,18 @@ fn reject_unknown_region(
         _, Error(Nil) -> error_json("unknown region", 400)
       }
     Error(_) -> next()
+  }
+}
+
+/// T-130: `GET /api/identity`: the active local profile and its connected
+/// accounts (no PUUIDs).
+pub fn handle_identity(ctx: Context) -> Response {
+  case identity_store.local_identity(ctx.conn) {
+    Ok(identity) ->
+      codec.encode_local_identity(identity)
+      |> json.to_string_tree
+      |> wisp.json_response(200)
+    Error(_) -> error_json("Failed to load identity", 500)
   }
 }
 

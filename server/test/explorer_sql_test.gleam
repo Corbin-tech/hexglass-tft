@@ -1,4 +1,5 @@
 import db/explorer_sql
+import db/local_profile
 import db/migrate
 import db/player_profile_sql
 import gleam/float
@@ -300,6 +301,13 @@ pub fn explorer_constraints_require_one_unit_copy_test() {
   let assert [item] = bound_by_stars.rows
   item.entity_id |> should.equal("ie")
 
+  // T-130: local rows show only for a connected (verified) account.
+  let assert Ok(Nil) =
+    local_profile.set(
+      conn,
+      local_profile.LocalProfile("p1", "Player", "NA", "NA1"),
+      1,
+    )
   let assert Ok(profile) =
     player_profile_sql.fetch_player_profile(
       conn,

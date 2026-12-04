@@ -75,6 +75,7 @@ fn route(req: Request, ctx: Context) -> Response {
     Get, ["api", "leaderboard"] -> handlers.handle_leaderboard(req, ctx)
     Get, ["api", "news"] -> handlers.handle_news()
     Get, ["api", "player"] -> handlers.handle_player_profile(req, ctx)
+    Get, ["api", "identity"] -> handlers.handle_identity(ctx)
     Get, ["api", "profile", "local"] -> handlers.handle_get_local_profile(ctx)
     Post, ["api", "profile", "local"] ->
       handlers.handle_set_local_profile(req, ctx)

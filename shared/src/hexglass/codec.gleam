@@ -1228,3 +1228,59 @@ fn positioned_unit_decoder() -> Decoder(domain.PositionedUnit) {
     consensus_pct:,
   ))
 }
+
+// --- T-130: local identity ---
+
+pub fn encode_local_identity(i: domain.LocalIdentity) -> Json {
+  json.object([
+    #("profile_id", json.string(i.profile_id)),
+    #("display_name", json.string(i.display_name)),
+    #("accounts", json.array(i.accounts, encode_identity_account)),
+  ])
+}
+
+fn encode_identity_account(a: domain.IdentityAccount) -> Json {
+  json.object([
+    #("game_name", json.string(a.game_name)),
+    #("tag_line", json.string(a.tag_line)),
+    #("platform", json.string(a.platform)),
+    #(
+      "verification_method",
+      json.string(domain.verification_method_to_string(a.verification_method)),
+    ),
+    #("unlocks_private", json.bool(a.unlocks_private)),
+  ])
+}
+
+pub fn local_identity_decoder() -> Decoder(domain.LocalIdentity) {
+  use profile_id <- decode.field("profile_id", decode.string)
+  use display_name <- decode.field("display_name", decode.string)
+  use accounts <- decode.field(
+    "accounts",
+    decode.list(identity_account_decoder()),
+  )
+  decode.success(domain.LocalIdentity(profile_id:, display_name:, accounts:))
+}
+
+fn identity_account_decoder() -> Decoder(domain.IdentityAccount) {
+  use game_name <- decode.field("game_name", decode.string)
+  use tag_line <- decode.field("tag_line", decode.string)
+  use platform <- decode.field("platform", decode.string)
+  use method_s <- decode.field("verification_method", decode.string)
+  use unlocks_private <- decode.field("unlocks_private", decode.bool)
+  case domain.verification_method_from_string(method_s) {
+    Ok(verification_method) ->
+      decode.success(domain.IdentityAccount(
+        game_name:,
+        tag_line:,
+        platform:,
+        verification_method:,
+        unlocks_private:,
+      ))
+    Error(_) ->
+      decode.failure(
+        domain.IdentityAccount("", "", "", domain.ManualClaim, False),
+        "VerificationMethod",
+      )
+  }
+}

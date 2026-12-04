@@ -1,9 +1,14 @@
-//// T-100: the local player's identity, set once through
-//// `POST /api/profile/local` and used for the personal ledger (staged
-//// augment picks, reconcile, personal augment tiers).
+//// T-100: the local player's identity, set through `POST /api/profile/local`
+//// and used for the personal ledger (staged augment picks, reconcile,
+//// personal augment tiers). T-130: backed by the active profile's connected
+//// accounts (`identity_store`).
 
-import gleam/dynamic/decode
+import db/identity_store
+import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
+import gleam/string
+import hexglass/domain
 import sqlight.{type Connection, type Error}
 
 pub type LocalProfile {
@@ -15,48 +20,46 @@ pub type LocalProfile {
   )
 }
 
+/// T-130: the active profile's most recently verified account that unlocks
+/// private data (previously the single `local_profile` row, which the v2
+/// migration copied into `connected_accounts`).
 pub fn get(conn: Connection) -> Result(Option(LocalProfile), Error) {
-  case
-    sqlight.query(
-      "SELECT puuid, game_name, tag_line, region FROM local_profile WHERE id = 1",
-      on: conn,
-      with: [],
-      expecting: {
-        use puuid <- decode.field(0, decode.string)
-        use game_name <- decode.field(1, decode.string)
-        use tag_line <- decode.field(2, decode.string)
-        use region <- decode.field(3, decode.string)
-        decode.success(LocalProfile(puuid:, game_name:, tag_line:, region:))
-      },
-    )
-  {
-    Ok([profile]) -> Ok(Some(profile))
-    Ok(_) -> Ok(None)
-    Error(e) -> Error(e)
+  use profile <- result.try(identity_store.active_profile(conn))
+  use accts <- result.try(identity_store.accounts(conn, profile.id))
+  case list.find(accts, identity_store.unlocks_private) {
+    Ok(a) ->
+      Ok(
+        Some(LocalProfile(
+          puuid: a.puuid,
+          game_name: a.game_name,
+          tag_line: a.tag_line,
+          region: a.platform,
+        )),
+      )
+    Error(_) -> Ok(None)
   }
 }
 
+/// `POST /api/profile/local` is an explicit connect gesture: the Riot ID was
+/// resolved with the user's own Riot key, so the account is stored on the
+/// active profile as dev-key verified. Viewing or searching a profile never
+/// calls this.
 pub fn set(conn: Connection, p: LocalProfile, now: Int) -> Result(Nil, Error) {
-  case
-    sqlight.query(
-      "INSERT INTO local_profile (id, puuid, game_name, tag_line, region, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET puuid = excluded.puuid, game_name = excluded.game_name,
-         tag_line = excluded.tag_line, region = excluded.region, updated_at = excluded.updated_at",
-      on: conn,
-      with: [
-        sqlight.text(p.puuid),
-        sqlight.text(p.game_name),
-        sqlight.text(p.tag_line),
-        sqlight.text(p.region),
-        sqlight.int(now),
-      ],
-      expecting: decode.dynamic,
-    )
-  {
-    Ok(_) -> Ok(Nil)
-    Error(e) -> Error(e)
-  }
+  use profile <- result.try(identity_store.active_profile(conn))
+  identity_store.connect_account(
+    conn,
+    identity_store.ConnectedAccount(
+      profile_id: profile.id,
+      puuid: p.puuid,
+      route: identity_store.route_for_platform(p.region),
+      platform: string.uppercase(p.region),
+      game_name: p.game_name,
+      tag_line: p.tag_line,
+      last_resolved_at: Some(now),
+      verification_method: domain.VerifiedByDevKey,
+      verified_at: Some(now),
+    ),
+  )
 }
 
 /// The stored local PUUID, or `fallback` (the demo seed's `local_player`).
