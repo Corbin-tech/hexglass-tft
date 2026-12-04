@@ -136,6 +136,7 @@ impl PhaseTracker {
 
 pub mod augment_ocr;
 pub mod collab_ocr;
+pub mod dev_key_store;
 pub mod lcu_watcher;
 pub mod macos_support;
 pub use lcu_watcher::{api_origin, api_port};
@@ -175,6 +176,33 @@ fn get_overlay_config() -> (u16, String, bool, bool) {
     )
 }
 
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Saves the Riot dev key in the OS keychain; returns when it was saved.
+#[tauri::command]
+fn save_dev_key(key: String) -> Result<u64, String> {
+    dev_key_store::save(&key, unix_now()).map(|s| s.saved_at)
+}
+
+/// The saved key and when it was saved, if any.
+#[tauri::command]
+fn load_dev_key() -> Option<(String, u64, bool)> {
+    dev_key_store::load().map(|s| {
+        let expired = dev_key_store::probably_expired(s.saved_at, unix_now());
+        (s.key, s.saved_at, expired)
+    })
+}
+
+#[tauri::command]
+fn clear_dev_key() -> Result<(), String> {
+    dev_key_store::clear()
+}
+
 #[tauri::command]
 fn get_platform_info() -> (String, String, String) {
     (
@@ -192,7 +220,10 @@ pub fn run() {
             set_click_through,
             set_ocr_opt_in,
             get_overlay_config,
-            get_platform_info
+            get_platform_info,
+            save_dev_key,
+            load_dev_key,
+            clear_dev_key
         ])
         .setup(|app| {
             // T-102: official lockfile + LCU gameflow polling only.

@@ -98,3 +98,35 @@ pub fn rejected_dev_key_explains_the_24h_expiry_test() {
   api.identity_error_from_body("not json", "fallback")
   |> should.equal("fallback")
 }
+
+// A dev key loaded from the OS keychain (desktop) shows as saved with
+// FORGET; an expired one says so; forgetting clears it.
+pub fn saved_dev_key_states_test() {
+  let saved =
+    profile_sim()
+    |> simulate.message(app_model.DevKeyLoaded(
+      "RGAPI-12345678-abcd-ef01-2345-6789abcdef01",
+      False,
+    ))
+  let page = html(saved)
+  string.contains(page, "Saved in your OS keychain") |> should.be_true
+  string.contains(page, "dev-key-forget") |> should.be_true
+  simulate.model(saved).identity_dev_key
+  |> should.equal("RGAPI-12345678-abcd-ef01-2345-6789abcdef01")
+
+  profile_sim()
+  |> simulate.message(app_model.DevKeyLoaded("RGAPI-x", True))
+  |> html
+  |> string.contains("dev-key-expired")
+  |> should.be_true
+
+  let forgotten = saved |> simulate.message(app_model.DevKeyForgotten)
+  simulate.model(forgotten).identity_dev_key |> should.equal("")
+  html(forgotten) |> string.contains("dev-key-forget") |> should.be_false
+  // The browser build has no keychain, so it never offers REMEMBER.
+  profile_sim()
+  |> simulate.message(app_model.IdentityDevKeyChanged("RGAPI-typed"))
+  |> html
+  |> string.contains("dev-key-remember")
+  |> should.be_false
+}

@@ -52,6 +52,12 @@ pub type ProfileConfig(msg) {
     on_check_icon: fn(String) -> msg,
     on_accept_lcu: msg,
     on_dismiss_lcu: msg,
+    dev_key_saved: Bool,
+    dev_key_expired: Bool,
+    /// Only the desktop app has an OS keychain to save the key in.
+    can_remember_key: Bool,
+    on_remember_key: msg,
+    on_forget_key: msg,
   )
 }
 
@@ -856,7 +862,9 @@ fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
       },
       html.label([attribute.class("hg-check-label")], [
         html.span([attribute.class("num hg-muted")], [
-          html.text("RIOT DEV KEY (OPTIONAL, USED ONCE, NEVER SAVED)"),
+          html.text(
+            "RIOT DEV KEY (OPTIONAL; SENT ONLY TO RIOT THROUGH YOUR LOCAL SERVER)",
+          ),
         ]),
         html.input([
           attribute.type_("password"),
@@ -868,6 +876,7 @@ fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
           event.on_input(cfg.on_dev_key_input),
         ]),
       ]),
+      view_key_storage(cfg),
       case cfg.identity_notice {
         Some(text) ->
           html.p(
@@ -926,4 +935,55 @@ fn view_account_row(
       },
     ],
   )
+}
+
+/// Keychain storage for the dev key: REMEMBER (desktop only) or FORGET, and
+/// an expired notice (Riot dev keys last 24 hours).
+fn view_key_storage(cfg: ProfileConfig(msg)) -> Element(msg) {
+  let forget =
+    html.button(
+      [
+        attribute.type_("button"),
+        attribute.class("hg-tab"),
+        attribute.attribute("data-test-id", "dev-key-forget"),
+        event.on_click(cfg.on_forget_key),
+      ],
+      [html.text("FORGET KEY")],
+    )
+  case cfg.dev_key_saved, cfg.dev_key_expired, cfg.can_remember_key {
+    True, True, _ ->
+      html.p(
+        [
+          attribute.class("hg-cond-note"),
+          attribute.attribute("data-test-id", "dev-key-expired"),
+          attribute.attribute("role", "status"),
+        ],
+        [
+          html.text(
+            "Your saved key has probably expired (dev keys last 24 hours). Paste a new one.",
+          ),
+          forget,
+        ],
+      )
+    True, False, _ ->
+      html.p([attribute.class("hg-muted")], [
+        html.text("Saved in your OS keychain. "),
+        forget,
+      ])
+    False, _, True ->
+      case string.trim(cfg.dev_key) {
+        "" -> element.none()
+        _ ->
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-tab"),
+              attribute.attribute("data-test-id", "dev-key-remember"),
+              event.on_click(cfg.on_remember_key),
+            ],
+            [html.text("REMEMBER ON THIS COMPUTER")],
+          )
+      }
+    False, _, False -> element.none()
+  }
 }

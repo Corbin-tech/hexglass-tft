@@ -80,6 +80,10 @@ pub type Model {
     /// The League client's logged-in account the desktop found:
     /// (game name, tag, puuid).
     lcu_offer: Option(#(String, String, String)),
+    /// The dev key is saved in the OS keychain (desktop app only).
+    dev_key_saved: Bool,
+    /// Riot rejected the key, or the saved key is over 24 hours old.
+    dev_key_expired: Bool,
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -219,6 +223,11 @@ pub type Msg {
   LcuSummonerFound(String, String, String)
   AcceptLcuOffer
   DismissLcuOffer
+  DevKeyLoaded(String, Bool)
+  RememberDevKey
+  DevKeyRemembered(Bool, String)
+  ForgetDevKey
+  DevKeyForgotten
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer

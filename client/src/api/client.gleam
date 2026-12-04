@@ -468,6 +468,16 @@ pub fn identity_error_message(err: rsvp.Error) -> String {
   }
 }
 
+/// True when Riot rejected the key (`key_state: "expired"`).
+pub fn is_key_expired(err: rsvp.Error) -> Bool {
+  case err {
+    rsvp.HttpError(resp) ->
+      json.parse(resp.body, decode.at(["key_state"], decode.string))
+      == Ok("expired")
+    _ -> False
+  }
+}
+
 /// The message for an identity error response body (`fallback` when the
 /// body says nothing useful).
 pub fn identity_error_from_body(body: String, fallback: String) -> String {
