@@ -331,13 +331,13 @@ fn referer_is_trusted(req: Request, cfg: config.Config) -> Bool {
 
 fn origin_forbidden() -> Response {
   json.object([#("error", json.string("origin not allowed"))])
-  |> json.to_string_tree
+  |> json.to_string
   |> wisp.json_response(403)
 }
 
 fn auth_error(status: Int, message: String) -> Response {
   json.object([#("error", json.string(message))])
-  |> json.to_string_tree
+  |> json.to_string
   |> wisp.json_response(status)
 }
 
