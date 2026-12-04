@@ -1,4 +1,5 @@
 import db/bookmarks_store
+import db/scoped_queries
 import gleam/dict
 import gleam/dynamic/decode
 import gleam/int
@@ -1436,8 +1437,9 @@ fn seed_bookmarks(conn: Connection) -> Result(Nil, Error) {
         sort_by: SortByAvgPlace,
       ),
     )
-  use _ <- result.try(bookmarks_store.upsert_bookmark(conn, bm1, 1))
-  bookmarks_store.upsert_bookmark(conn, bm2, 2)
+  use scope <- result.try(scoped_queries.active(conn))
+  use _ <- result.try(bookmarks_store.upsert_bookmark(conn, scope, bm1, 1))
+  bookmarks_store.upsert_bookmark(conn, scope, bm2, 2)
 }
 
 pub fn format_seed_notice(inserted: Int) -> String {

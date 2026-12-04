@@ -1,4 +1,5 @@
 import gleam/dynamic/decode
+import gleam/int
 import gleam/result
 import sqlight.{type Connection, type Error}
 
@@ -134,7 +135,179 @@ CREATE INDEX IF NOT EXISTS idx_augments_lookup    ON match_augments(augment_id, 
 CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puuid, matched_match_id, started_at);
 "
 
+/// T-130: the newest schema version this build knows (`PRAGMA user_version`).
+/// v1 = the pre-versioning schema (applied idempotently, so databases from
+/// before the ladder, at version 0, upgrade cleanly); v2 = local profiles,
+/// connected accounts and owner scoping.
+pub const schema_version = 2
+
+pub fn user_version(conn: Connection) -> Result(Int, Error) {
+  case
+    sqlight.query(
+      "PRAGMA user_version",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  {
+    Ok([v]) -> Ok(v)
+    Ok(_) -> Ok(0)
+    Error(e) -> Error(e)
+  }
+}
+
+/// Applies every migration above the database's version, strictly in order.
+/// A database written by a newer build is refused (no downgrade).
 pub fn up(conn: Connection) -> Result(Nil, Error) {
+  use version <- result.try(user_version(conn))
+  case version > schema_version {
+    True ->
+      Error(sqlight.SqlightError(
+        sqlight.GenericError,
+        "database schema version "
+          <> int.to_string(version)
+          <> " is newer than this build supports ("
+          <> int.to_string(schema_version)
+          <> ")",
+        -1,
+      ))
+    False -> {
+      use _ <- result.try(case version < 1 {
+        True -> {
+          use _ <- result.try(v1(conn))
+          sqlight.exec("PRAGMA user_version = 1", conn)
+        }
+        False -> Ok(Nil)
+      })
+      case version < 2 {
+        True -> v2(conn)
+        False -> Ok(Nil)
+      }
+    }
+  }
+}
+
+/// v2 (T-130): profiles, connected accounts, owner columns and backfill, in
+/// one transaction that ends by setting `user_version = 2`.
+fn v2(conn: Connection) -> Result(Nil, Error) {
+  use _ <- result.try(sqlight.exec("BEGIN IMMEDIATE", conn))
+  case v2_steps(conn) {
+    Ok(Nil) -> sqlight.exec("PRAGMA user_version = 2; COMMIT;", conn)
+    Error(e) -> {
+      let _ = sqlight.exec("ROLLBACK", conn)
+      Error(e)
+    }
+  }
+}
+
+fn v2_steps(conn: Connection) -> Result(Nil, Error) {
+  use _ <- result.try(sqlight.exec(
+    "
+CREATE TABLE IF NOT EXISTS profiles (
+  id           TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  created_at   INTEGER NOT NULL,
+  is_active    INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0, 1))
+);
+-- Exactly one active profile: at most one row may have is_active = 1.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_one_active
+  ON profiles(is_active) WHERE is_active = 1;
+
+CREATE TABLE IF NOT EXISTS connected_accounts (
+  profile_id          TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  puuid               TEXT NOT NULL,
+  route               TEXT NOT NULL,
+  platform            TEXT NOT NULL,
+  game_name           TEXT,
+  tag_line            TEXT,
+  last_resolved_at    INTEGER,
+  verification_method TEXT NOT NULL CHECK (verification_method IN
+                        ('lcu', 'dev_key', 'icon_challenge', 'manual')),
+  verified_at         INTEGER,
+  PRIMARY KEY (profile_id, puuid)
+);
+CREATE INDEX IF NOT EXISTS idx_accounts_puuid ON connected_accounts(puuid);
+
+INSERT OR IGNORE INTO profiles (id, display_name, created_at, is_active)
+  SELECT 'local', 'Local', CAST(strftime('%s', 'now') AS INTEGER), 1
+  WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE is_active = 1);
+",
+    conn,
+  ))
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "bookmarks",
+    "owner_profile_id",
+    "TEXT",
+  ))
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "local_augment_sessions",
+    "owner_profile_id",
+    "TEXT",
+  ))
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "staged_augment_picks",
+    "owner_profile_id",
+    "TEXT",
+  ))
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "matches",
+    "owner_profile_id",
+    "TEXT",
+  ))
+  use _ <- result.try(add_column_if_missing(conn, "matches", "group_id", "TEXT"))
+  sqlight.exec(
+    "
+-- The T-100 local player was resolved with the user's own Riot key, so it
+-- becomes a dev_key-verified account of the default profile.
+INSERT OR IGNORE INTO connected_accounts
+  (profile_id, puuid, route, platform, game_name, tag_line, last_resolved_at,
+   verification_method, verified_at)
+  SELECT 'local', puuid,
+    CASE upper(region)
+      WHEN 'EUW1' THEN 'europe' WHEN 'EUN1' THEN 'europe' WHEN 'TR1' THEN 'europe'
+      WHEN 'RU' THEN 'europe' WHEN 'KR' THEN 'asia' WHEN 'JP1' THEN 'asia'
+      WHEN 'OC1' THEN 'sea' WHEN 'SG2' THEN 'sea' WHEN 'TW2' THEN 'sea'
+      WHEN 'VN2' THEN 'sea' ELSE 'americas' END,
+    upper(region), game_name, tag_line, updated_at, 'dev_key', updated_at
+  FROM local_profile WHERE id = 1;
+
+UPDATE bookmarks SET owner_profile_id = 'local' WHERE owner_profile_id IS NULL;
+UPDATE local_augment_sessions SET owner_profile_id = 'local' WHERE owner_profile_id IS NULL;
+UPDATE staged_augment_picks SET owner_profile_id = 'local' WHERE owner_profile_id IS NULL;
+UPDATE matches SET owner_profile_id = 'local'
+  WHERE source_scope = 'local_personal' AND owner_profile_id IS NULL;
+UPDATE matches SET owner_profile_id = NULL WHERE source_scope <> 'local_personal';
+
+-- A new local_personal row belongs to the active profile; a public row can
+-- never carry an owner (a public lookup is never a login).
+CREATE TRIGGER IF NOT EXISTS trg_matches_local_owner
+AFTER INSERT ON matches
+WHEN NEW.source_scope = 'local_personal' AND NEW.owner_profile_id IS NULL
+BEGIN
+  UPDATE matches SET owner_profile_id = (SELECT id FROM profiles WHERE is_active = 1)
+  WHERE match_id = NEW.match_id AND puuid = NEW.puuid;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_matches_public_no_owner
+BEFORE INSERT ON matches
+WHEN NEW.source_scope <> 'local_personal' AND NEW.owner_profile_id IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'public rows cannot have an owner');
+END;
+
+CREATE INDEX IF NOT EXISTS idx_matches_owner ON matches(owner_profile_id, puuid);
+CREATE INDEX IF NOT EXISTS idx_bookmarks_owner ON bookmarks(owner_profile_id, created_at);
+",
+    conn,
+  )
+}
+
+/// v1: the schema as it was before versioning (idempotent).
+fn v1(conn: Connection) -> Result(Nil, Error) {
   // Idempotently upgrade existing local DBs created before T-071. This MUST
   // run before the schema exec: idx_matches_mode references queue_id, which
   // would otherwise not exist yet on legacy databases (audit polish item 2).

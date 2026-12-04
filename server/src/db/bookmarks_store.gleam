@@ -1,3 +1,4 @@
+import db/scoped_queries.{type ProfileScope}
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
@@ -6,7 +7,11 @@ import hexglass/codec
 import hexglass/domain.{type SavedBookmark, SavedBookmark}
 import sqlight.{type Connection, type Error}
 
-pub fn list_bookmarks(conn: Connection) -> Result(List(SavedBookmark), Error) {
+/// T-130: bookmarks are private; every call carries the profile scope.
+pub fn list_bookmarks(
+  conn: Connection,
+  scope: ProfileScope,
+) -> Result(List(SavedBookmark), Error) {
   let row_decoder = {
     use id <- decode.field(0, decode.string)
     use label <- decode.field(1, decode.string)
@@ -16,9 +21,10 @@ pub fn list_bookmarks(conn: Connection) -> Result(List(SavedBookmark), Error) {
   }
 
   use rows <- result.try(sqlight.query(
-    "SELECT id, label, follow_live_patch, query_json FROM bookmarks ORDER BY created_at DESC",
+    "SELECT id, label, follow_live_patch, query_json FROM bookmarks
+     WHERE owner_profile_id = ? ORDER BY created_at DESC",
     on: conn,
-    with: [],
+    with: [sqlight.text(scoped_queries.profile_id(scope))],
     expecting: row_decoder,
   ))
 
@@ -36,6 +42,7 @@ pub fn list_bookmarks(conn: Connection) -> Result(List(SavedBookmark), Error) {
 
 pub fn upsert_bookmark(
   conn: Connection,
+  scope: ProfileScope,
   bookmark: SavedBookmark,
   created_at_unix: Int,
 ) -> Result(Nil, Error) {
@@ -46,7 +53,14 @@ pub fn upsert_bookmark(
   let query_json = codec.encode_explorer_query(bookmark.query) |> json.to_string
 
   sqlight.query(
-    "INSERT OR REPLACE INTO bookmarks (id, label, follow_live_patch, query_json, created_at) VALUES (?, ?, ?, ?, ?)",
+    // An id owned by another profile is left untouched (no cross-profile
+    // overwrite).
+    "INSERT INTO bookmarks (id, label, follow_live_patch, query_json, created_at, owner_profile_id)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET label = excluded.label,
+       follow_live_patch = excluded.follow_live_patch,
+       query_json = excluded.query_json, created_at = excluded.created_at
+     WHERE bookmarks.owner_profile_id = excluded.owner_profile_id",
     on: conn,
     with: [
       sqlight.text(bookmark.id),
@@ -54,17 +68,22 @@ pub fn upsert_bookmark(
       sqlight.int(follow_int),
       sqlight.text(query_json),
       sqlight.int(created_at_unix),
+      sqlight.text(scoped_queries.profile_id(scope)),
     ],
     expecting: decode.dynamic,
   )
   |> result.replace(Nil)
 }
 
-pub fn delete_bookmark(conn: Connection, id: String) -> Result(Nil, Error) {
+pub fn delete_bookmark(
+  conn: Connection,
+  scope: ProfileScope,
+  id: String,
+) -> Result(Nil, Error) {
   sqlight.query(
-    "DELETE FROM bookmarks WHERE id = ?",
+    "DELETE FROM bookmarks WHERE id = ? AND owner_profile_id = ?",
     on: conn,
-    with: [sqlight.text(id)],
+    with: [sqlight.text(id), sqlight.text(scoped_queries.profile_id(scope))],
     expecting: decode.dynamic,
   )
   |> result.replace(Nil)

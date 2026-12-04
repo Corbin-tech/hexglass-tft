@@ -711,3 +711,57 @@ pub type CompPositioning {
 /// T-146: the one region vocabulary for every region chip (Riot platform
 /// IDs). The server also accepts short aliases such as "NA" and "EUW".
 pub const platform_regions = ["NA1", "EUW1", "KR", "OC1"]
+
+// --- T-130: local profiles and connected accounts ---
+
+/// How a Riot account was connected to a local profile. Only LCU, dev-key
+/// and icon-challenge connections with a verified time unlock private
+/// (`local_personal`) data; a manual claim never does.
+pub type VerificationMethod {
+  VerifiedByLcu
+  VerifiedByDevKey
+  VerifiedByIconChallenge
+  ManualClaim
+}
+
+pub fn verification_method_to_string(m: VerificationMethod) -> String {
+  case m {
+    VerifiedByLcu -> "lcu"
+    VerifiedByDevKey -> "dev_key"
+    VerifiedByIconChallenge -> "icon_challenge"
+    ManualClaim -> "manual"
+  }
+}
+
+pub fn verification_method_from_string(
+  raw: String,
+) -> Result(VerificationMethod, Nil) {
+  case raw {
+    "lcu" -> Ok(VerifiedByLcu)
+    "dev_key" -> Ok(VerifiedByDevKey)
+    "icon_challenge" -> Ok(VerifiedByIconChallenge)
+    "manual" -> Ok(ManualClaim)
+    _ -> Error(Nil)
+  }
+}
+
+/// One connected Riot account as the client sees it. The PUUID stays on the
+/// server; the Riot ID is a display cache.
+pub type IdentityAccount {
+  IdentityAccount(
+    game_name: String,
+    tag_line: String,
+    platform: String,
+    verification_method: VerificationMethod,
+    unlocks_private: Bool,
+  )
+}
+
+/// The active local profile and its connected accounts (`GET /api/identity`).
+pub type LocalIdentity {
+  LocalIdentity(
+    profile_id: String,
+    display_name: String,
+    accounts: List(IdentityAccount),
+  )
+}

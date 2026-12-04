@@ -16,7 +16,9 @@ pub fn stage_pick(
   pick: StagedAugmentPick,
 ) -> Result(String, Error) {
   use _ <- result.try(sqlight.query(
-    "INSERT OR IGNORE INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at) VALUES (?, ?, NULL, ?)",
+    // T-130: a staged pick belongs to the active profile.
+    "INSERT OR IGNORE INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at, owner_profile_id)
+     VALUES (?, ?, NULL, ?, (SELECT id FROM profiles WHERE is_active = 1))",
     on: conn,
     with: [
       sqlight.text(pick.session_id),
@@ -41,7 +43,8 @@ pub fn stage_pick(
         False -> 0
       }
       sqlight.query(
-        "INSERT OR REPLACE INTO staged_augment_picks (session_id, stage, augment_id, was_picked, captured_at_unix) VALUES (?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO staged_augment_picks (session_id, stage, augment_id, was_picked, captured_at_unix, owner_profile_id)
+         VALUES (?, ?, ?, ?, ?, (SELECT id FROM profiles WHERE is_active = 1))",
         on: conn,
         with: [
           sqlight.text(pick.session_id),
