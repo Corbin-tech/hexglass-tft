@@ -102,7 +102,12 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
 
   let list_children = case cfg.x_tier_only {
     True -> [view_x_tier_section(cfg)]
-    False -> list.flatten([force_banner, comp_cards])
+    False ->
+      list.flatten([
+        force_banner,
+        comp_cards,
+        [view_meta_snapshot(cfg, visible_comps)],
+      ])
   }
 
   html.section([attribute.class("hg-comps-wrap")], [
@@ -815,4 +820,92 @@ fn bool_str(b: Bool) -> String {
     True -> "true"
     False -> "false"
   }
+}
+
+/// T-143: a short filtered list used to leave most of the page empty. Below
+/// fewer than 6 cards, show the most played lines and the best top-4 lines
+/// (n ≥ 50 only) from the same comps response. No new data is fetched.
+fn view_meta_snapshot(
+  cfg: CompsConfig(msg),
+  visible: List(MetaComp),
+) -> Element(msg) {
+  let count = list.length(visible)
+  case cfg.loading || count == 0 || count >= 6 {
+    True -> element.none()
+    False -> {
+      let most_played =
+        cfg.response.comps
+        |> list.sort(fn(a, b) { float.compare(b.play_rate, a.play_rate) })
+        |> list.take(3)
+      let best_top4 =
+        cfg.response.comps
+        |> list.filter(fn(c) { c.sample_size >= 50 })
+        |> list.sort(fn(a, b) { float.compare(b.top4_rate, a.top4_rate) })
+        |> list.take(3)
+      html.section(
+        [
+          attribute.class("hg-unit-intel-card hg-meta-snapshot"),
+          attribute.attribute("data-test-id", "comps-meta-snapshot"),
+        ],
+        [
+          html.div([attribute.class("hg-hud-card-head")], [
+            html.span([attribute.class("num hg-section-label")], [
+              html.text("META SNAPSHOT · ALL TIERS"),
+            ]),
+          ]),
+          html.div([attribute.class("hg-meta-snapshot-cols")], [
+            snapshot_column(
+              "MOST PLAYED",
+              most_played,
+              fn(c) { primitives.format_2dp(c.play_rate) <> "%" },
+              cfg,
+            ),
+            snapshot_column(
+              "BEST TOP 4 (n ≥ 50)",
+              best_top4,
+              fn(c) { primitives.format_2dp(c.top4_rate) <> "%" },
+              cfg,
+            ),
+          ]),
+        ],
+      )
+    }
+  }
+}
+
+fn snapshot_column(
+  label: String,
+  comps: List(MetaComp),
+  value: fn(MetaComp) -> String,
+  cfg: CompsConfig(msg),
+) -> Element(msg) {
+  html.div([attribute.class("hg-meta-snapshot-col")], [
+    html.span([attribute.class("num hg-muted")], [html.text(label)]),
+    case comps {
+      [] ->
+        html.span([attribute.class("hg-muted")], [
+          html.text("No lines with enough games yet."),
+        ])
+      _ ->
+        html.div(
+          [],
+          list.map(comps, fn(c) {
+            html.button(
+              [
+                attribute.type_("button"),
+                attribute.class(
+                  "hg-meta-snapshot-row "
+                  <> primitives.low_sample_row_class(c.sample_size),
+                ),
+                event.on_click(cfg.on_open_guide(c)),
+              ],
+              [
+                html.span([], [html.text(c.name)]),
+                html.span([attribute.class("num")], [html.text(value(c))]),
+              ],
+            )
+          }),
+        )
+    },
+  ])
 }

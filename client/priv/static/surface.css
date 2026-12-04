@@ -3952,3 +3952,81 @@
     min-width: 0;
   }
 }
+
+/* ── T-143: Narrow-width polish ─────────────────────────────────────────── */
+.hg-label-short {
+  display: none;
+}
+
+.hg-meta-snapshot-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.hg-meta-snapshot-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hg-meta-snapshot-row {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  padding: 3px 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hg-meta-snapshot-row:hover {
+  color: var(--accent-brass);
+}
+
+/* The collab champion picker grows with the window instead of a 220px cap. */
+.hg-collab-picker-grid {
+  max-height: min(60vh, 560px);
+}
+
+@media (max-width: 980px) {
+  .hg-footer-legal {
+    white-space: normal;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  /* The topbar wraps: brand and utilities on row 1, nav tabs on row 2, so
+     the nav is visible instead of squeezed into a hidden scroller. */
+  .hg-shell {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .hg-topbar {
+    flex-wrap: wrap;
+    padding: 4px 10px;
+    row-gap: 4px;
+  }
+
+  .hg-topbar-nav {
+    order: 2;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 4px;
+  }
+
+  .hg-label-long {
+    display: none;
+  }
+
+  .hg-label-short {
+    display: inline;
+  }
+}

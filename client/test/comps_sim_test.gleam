@@ -109,7 +109,9 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
     |> simulate.message(app_model.SelectCompsTierFilter(Some(TierS)))
   let html_s = simulate.view(sim_s) |> element.to_string
   string.contains(html_s, "Arcanist Ahri") |> should.be_true
-  string.contains(html_s, "Bruiser Vi") |> should.be_false
+  // The card is gone; the all-tiers snapshot may still name the comp.
+  string.contains(html_s, "comp-card-TFT18_Bruiser::TFT18_Vi")
+  |> should.be_false
 
   // Expand BiS drawer for Arcanist Ahri
   let sim_open =
@@ -369,4 +371,16 @@ pub fn comp_rows_carry_stack_hook_test() {
   |> element.to_string
   |> string.contains("hg-comp-row hg-card-stack")
   |> should.be_true
+}
+
+// T-143: a short list (fewer than 6 cards) gains the meta snapshot block.
+pub fn short_comp_list_shows_meta_snapshot_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "comps-meta-snapshot") |> should.be_true
+  string.contains(html, "MOST PLAYED") |> should.be_true
 }

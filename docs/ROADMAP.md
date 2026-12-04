@@ -45,11 +45,12 @@
 - **Result**: New `.hg-card-stack` hook on `.hg-comp-row` and `.hg-cond-row`. At ≤700px the rows are one column: identity and units, then stats (left-aligned, wrapping, full labels such as SHRUNK) and actions that wrap. Comps and off-meta toolbars wrap. Checked at 375px: document width 375, no card child past the viewport on either page. Tests comp_rows_carry_stack_hook, conditional_rows_carry_stack_hook. Client 137.
 
 #### T-143 · Narrow-Width Polish Sweep (B-14 + residual clipping)
-- **Track**: C | **Depends On**: T-142 | **Status**: READY
+- **Track**: C | **Depends On**: T-142 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/priv/static/surface.css` (footer legal wrap, `.hg-aug-tier` delta header, collab picker cap :3635, comps list filler), `client/src/views/footer.gleam`
 - **Interface Contract**: footer Riot disclaimer wraps instead of clipping ≤980px; augments `Δ VS DECLINED` label shortens or hides ≤640px; collab picker grows past 220px (or the results area fills the dead space); comps page below the card list gains a trends/module block instead of dead space (reuse explorer trends strip).
 - **Non-Goals**: no new data endpoints.
 - **Verification Gate**: 390px captures: footer full text visible, no dead space > 25% of viewport on comps/collab; `make check`.
+- **Result**: Footer legal line wraps at ≤980px. Augments delta header shows "Δ DECL" at ≤640px (full label in the title attribute). Collab picker cap raised from 220px to min(60vh, 560px). Comps lists under 6 cards gain a META SNAPSHOT block (most played, best top 4 with n ≥ 50) built from the loaded comps response; the explorer trends strip was not reused because the comps page does not load explorer rows. Also fixed: at ≤640px the topbar nav tabs were squeezed into a hidden scroller (LADDER/PROFILE/NEWS/SEARCH unreachable); the topbar now wraps to two rows. Checked at 375px: all nav tabs visible, document width 375. Test short_comp_list_shows_meta_snapshot; the S-tier filter test now checks the card id. Client 138.
 
 ### Milestone M10 — Interaction, Honesty & Consistency (P1/P2, parallel after T-140)
 

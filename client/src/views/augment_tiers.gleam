@@ -312,8 +312,14 @@ fn delta_stat_cell(label: String, delta: option.Option(Float)) -> Element(msg) {
         [html.text("—")],
       )
   }
-  html.span([attribute.class("hg-aug-tier-stat")], [
-    html.span([attribute.class("num hg-muted")], [html.text(label <> " ")]),
+  // T-143: at ≤640px the short label replaces the long one (surface.css).
+  html.span([attribute.class("hg-aug-tier-stat"), attribute.title(label)], [
+    html.span([attribute.class("num hg-muted hg-label-long")], [
+      html.text(label <> " "),
+    ]),
+    html.span([attribute.class("num hg-muted hg-label-short")], [
+      html.text("Δ DECL "),
+    ]),
     value,
   ])
 }

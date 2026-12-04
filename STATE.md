@@ -26,6 +26,7 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
+- **T-143** (DONE 2026-12-04): footer wraps, short delta label, taller collab picker, comps meta snapshot, phone topbar shows all tabs.
 - **T-142** (DONE 2026-12-04): comp and off-meta cards stack at ≤700px; toolbars wrap.
 - **T-141** (DONE 2026-12-04): explorer one column at ≤980px; bookmarks sidebar is a collapsible drawer.
 - **Docs hygiene** (2026-12-04): Phase 16 + T-114 archived (all DONE); T-140 DONE (landed through PRs #1..#7); 8 superseded audit docs moved to `docs/history/audits/`; STATE trimmed.
