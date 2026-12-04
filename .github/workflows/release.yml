@@ -52,7 +52,7 @@ jobs:
           projectPath: desktop
           tagName: ${{ github.ref_name }}
           releaseName: "Hexglass ${{ github.ref_name }}"
-          releaseBody: "See CHANGELOG / STATE.md for changes. Policy-safe TFT Explorer and transparent click-through overlay."
+          releaseBody: "See STATE.md for changes. Policy-safe TFT Explorer and transparent click-through overlay."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
