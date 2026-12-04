@@ -95,25 +95,28 @@
 ### Milestone M11 — Share & Deep Links (P1; competitive gap C-01/C-06)
 
 #### T-149 · Explorer Views Are URLs (B-06)
-- **Track**: C + Shared | **Depends On**: T-140 | **Status**: READY
+- **Track**: C + Shared | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/route_hash_ffi.mjs`, `client/src/hexglass_client.gleam` (hash parse/sync), `client/src/views/explorer.gleam` (share panel), `client/test/`
 - **Interface Contract**: the full Explorer view state (scope, mode, pivot, rank, min-n, patch, sort, sub-filter, region, DSL filters) encodes losslessly into the route hash (`#/explorer?code=…`); any query change syncs the hash; loading a URL restores the exact view; the share panel gains COPY (code + full URL); invalid codes show an error strip instead of a silent no-op.
 - **Non-Goals**: no server-side share storage; no bookmark schema change.
 - **Verification Gate**: round-trip sim test (state → hash → state equal, including patch/sort); invalid-code error test; `make check`.
+- **Result**: NEW versioned code `HG2|scope|mode|pivot|rank|min|patch|sort|sub|region|filters` (`explorer.ShareView`, `encode_share_view`/`decode_share_view`; HG1 codes still decode). The view is mirrored into `#/explorer?code=…` after every update (`update_synced` + `history.replaceState`, so Back is not filled with filter clicks; `sync_route_hash` now compares only the route part). A code URL restores the view on load and on hashchange; LOAD accepts a code or a full link. Share panel: COPY CODE and COPY LINK (button reads COPIED). Invalid codes show the error strip. Live check: a pasted link restored ranked/items/MASTER+/n≥50/KR/+jinx/top-4 sort. Note: a view that follows the live patch resolves to the concrete patch after load, so shared links pin the patch the sharer saw. Tests explorer_share_view_round_trips, invalid_share_code_shows_error_strip, share_panel_copy_buttons. Client 149.
 
 #### T-150 · Comps Deep Links + Card Share (B-07)
-- **Track**: C | **Depends On**: T-149 (shared hash machinery) | **Status**: READY
+- **Track**: C | **Depends On**: T-149 (shared hash machinery) | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/hexglass_client.gleam` (`parse_route` query support), `client/src/views/{comps,comp_detail,conditional_comps,augment_tiers}.gleam` (COPY buttons, handoff links), `client/test/`
 - **Interface Contract**: `#/comps?comp=<id>` opens the comp detail directly (patch/scope context preserved or defaulted honestly); comp detail gets COPY LINK; OFF-META EXPLORE and AUGMENTS OPEN IN EXPLORER handoffs carry the comp/entity filter as a code (using T-149) instead of a generic view.
 - **Non-Goals**: no server changes; no new routes.
 - **Verification Gate**: sim tests for deep-link parse → detail view + copy affordances; `make check`.
+- **Result**: `#/comps?comp=<id>&scope=<scope>` opens the comp detail (`comp_hash`, `hash_query_param`, `Model.pending_comp_id`: the link waits for the comps list; a link from another scope switches scope first). A comp that is not in the list leaves a status notice (`comps_notice`) instead of failing quietly. While a detail is open the hash is its deep link; the list is `#/comps`. Comp detail gains COPY LINK. The comp, off-meta and augment Explorer handoffs already carried specific filters; with T-149 they now land on a shareable `#/explorer?code=…` URL (test). Live: the Bodyguard Jax link opened its detail. Tests comp_deep_link_opens_detail, missing_linked_comp_shows_notice, comp_explorer_handoff_is_a_code_link, comp_link_switches_scope. Client 153.
 
 #### T-151 · Collab Board Share Codes (B-07, C-01)
-- **Track**: C | **Depends On**: T-149 | **Status**: READY
+- **Track**: C | **Depends On**: T-149 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/views/collab_builder.gleam`, `client/test/`
 - **Interface Contract**: the current board (picks, sona unlocks, inspirations) encodes into a short code in the route hash; `#/collab?code=…` restores it; COPY SHARE button; invalid codes fall back to the empty board with a notice.
 - **Non-Goals**: no persistence beyond the URL.
 - **Verification Gate**: round-trip sim test; `make check`.
+- **Result**: NEW `collab_builder.Board` + `encode_board`/`decode_board`: `HC1|<inspirations>|<sona trait or ->|<units without TFT19_>` (e.g. `HC1|4|Arcanist|Elise,Gnar,Katarina`). Decoding rejects unknown units, duplicates, more than 6 units, inspirations outside 0..20 and unknown Sona traits. A non-empty board is mirrored into `#/collab?code=…`; the link restores it on load and on hashchange; an unreadable link falls back to the empty board with a status notice. COPY SHARE LINK button (reads COPIED). Tests collab_board_code_round_trips, bad_collab_link_starts_empty_with_notice. Client 155.
 
 ### Milestone M12 — Competitive Wedge (P2; after M8; M11 recommended first)
 

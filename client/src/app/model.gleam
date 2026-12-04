@@ -57,6 +57,14 @@ pub type Model {
     explorer_sidebar_open: Bool,
     /// T-147: the topbar MORE menu (secondary routes) is open.
     nav_more_open: Bool,
+    /// T-149: the text most recently copied to the clipboard.
+    last_copied: String,
+    /// T-150: a `#/comps?comp=<id>` link waiting for the comps list.
+    pending_comp_id: Option(String),
+    /// T-150: shown on the comps page when a linked comp is not in the list.
+    comps_notice: Option(String),
+    /// T-151: a collab board link that could not be read.
+    collab_notice: Option(String),
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -182,6 +190,7 @@ pub type Msg {
   ToggleExplorerTrends
   ToggleExplorerSidebar
   ToggleNavMore
+  CopyText(String)
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer

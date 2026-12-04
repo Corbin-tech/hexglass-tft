@@ -74,6 +74,11 @@ pub type ViewConfig(msg) {
     sidebar_open: Bool,
     on_toggle_sidebar: msg,
     share_code_input: String,
+    /// T-149: the full page URL that restores this view, and the text most
+    /// recently copied (the matching COPY button reads COPIED).
+    share_url: String,
+    last_copied: String,
+    on_copy: fn(String) -> msg,
     on_share_code_input: fn(String) -> msg,
     on_load_share_code: msg,
     on_select_rank_floor: fn(RankTier) -> msg,
@@ -1734,7 +1739,29 @@ fn view_trend_row(
 }
 
 fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
-  let code = encode_share_code(cfg.query, cfg.region)
+  let code =
+    encode_share_view(ShareView(
+      query: cfg.query,
+      region: cfg.region,
+      mode: cfg.game_mode,
+      sub_filter: cfg.sub_filter,
+    ))
+  let copy_btn = fn(label: String, text: String, test_id: String) {
+    html.button(
+      [
+        attribute.type_("button"),
+        attribute.class("hg-tab"),
+        attribute.attribute("data-test-id", test_id),
+        event.on_click(cfg.on_copy(text)),
+      ],
+      [
+        html.text(case cfg.last_copied == text && text != "" {
+          True -> "COPIED"
+          False -> label
+        }),
+      ],
+    )
+  }
   html.div(
     [
       attribute.class("hg-bookmark-form"),
@@ -1750,6 +1777,10 @@ fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
         attribute.readonly(True),
         attribute.value(code),
       ]),
+      html.div([attribute.class("hg-bookmark-controls")], [
+        copy_btn("COPY CODE", code, "share-copy-code"),
+        copy_btn("COPY LINK", cfg.share_url, "share-copy-link"),
+      ]),
       html.form(
         [
           attribute.class("hg-bookmark-controls"),
@@ -1760,7 +1791,7 @@ fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
           html.input([
             attribute.class("hg-cmd-input hg-bookmark-input"),
             attribute.attribute("data-test-id", "share-code-input"),
-            attribute.placeholder("Paste HG1|... code"),
+            attribute.placeholder("Paste HG2|... code or link"),
             attribute.value(cfg.share_code_input),
             event.on_input(cfg.on_share_code_input),
           ]),
@@ -1774,23 +1805,33 @@ fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
           ),
         ],
       ),
+      // T-149: an invalid code shows the shared error strip, not a quiet pill.
       case cfg.share_error {
         Some(err) ->
-          html.span(
-            [
-              attribute.class("num hg-status-pill hg-status-pill--err"),
-              attribute.attribute("data-test-id", "share-code-error"),
-            ],
-            [html.text(err)],
-          )
+          html.div([attribute.attribute("data-test-id", "share-code-error")], [
+            primitives.error_strip(err, cfg.on_load_share_code),
+          ])
         None -> element.none()
       },
     ],
   )
 }
 
-pub fn encode_share_code(q: ExplorerQuery, region: String) -> String {
-  let scope_s = domain.scope_to_string(q.scope)
+/// T-149: everything needed to restore an Explorer view from a URL.
+pub type ShareView {
+  ShareView(
+    query: ExplorerQuery,
+    region: String,
+    mode: GameMode,
+    sub_filter: String,
+  )
+}
+
+/// Encodes the full Explorer view as
+/// `HG2|scope|mode|pivot|rank|min|patch|sort|sub|region|filters`
+/// (`patch` is `live` when the view follows the live patch).
+pub fn encode_share_view(v: ShareView) -> String {
+  let q = v.query
   let pivot_s = case q.pivot {
     ByUnit -> "unit"
     ByItem -> "item"
@@ -1806,76 +1847,140 @@ pub fn encode_share_code(q: ExplorerQuery, region: String) -> String {
     domain.GrandmasterPlus -> "grandmaster"
     domain.Challenger -> "challenger"
   }
+  let sort_s = case q.sort_by {
+    SortByAvgPlace -> "avg"
+    domain.SortByDelta -> "delta"
+    domain.SortByTop4Rate -> "top4"
+    domain.SortByWinRate -> "win"
+    domain.SortBySampleSize -> "n"
+  }
   let dsl =
     q.filters
     |> list.map(query_parser.format_filter)
     |> string.join(" ")
-  "HG1|"
-  <> scope_s
-  <> "|"
-  <> pivot_s
-  <> "|"
-  <> rank_s
-  <> "|"
-  <> int.to_string(q.min_sample)
-  <> "|"
-  <> region
-  <> "|"
-  <> dsl
+  string.join(
+    [
+      "HG2",
+      domain.scope_to_string(q.scope),
+      domain.game_mode_to_string(v.mode),
+      pivot_s,
+      rank_s,
+      int.to_string(q.min_sample),
+      option.unwrap(q.patch, "live"),
+      sort_s,
+      v.sub_filter,
+      v.region,
+      dsl,
+    ],
+    "|",
+  )
 }
 
-pub fn decode_share_code(raw: String) -> Result(#(ExplorerQuery, String), Nil) {
+/// Decodes an `HG2` code, or an older `HG1|scope|pivot|rank|min|region|filters`
+/// code (mode ALL, live patch, default sort and sub-filter).
+pub fn decode_share_view(raw: String) -> Result(ShareView, Nil) {
   case string.split(string.trim(raw), "|") {
-    ["HG1", scope_s, pivot_s, rank_s, min_s, region_s, ..dsl_parts] -> {
-      let scope = case string.lowercase(scope_s) {
-        "public_riot" -> PublicRiotApi
-        "group_synced" -> GroupSynced
-        _ -> LocalPersonal
+    [
+      "HG2",
+      scope_s,
+      mode_s,
+      pivot_s,
+      rank_s,
+      min_s,
+      patch_s,
+      sort_s,
+      sub_s,
+      region_s,
+      ..dsl_parts
+    ] -> {
+      let #(query, region) =
+        decode_core(scope_s, pivot_s, rank_s, min_s, region_s, dsl_parts)
+      let patch = case string.trim(patch_s) {
+        "" | "live" -> None
+        p -> Some(p)
       }
-      let rank_floor = case string.lowercase(rank_s) {
-        "emerald" -> EmeraldPlus
-        "diamond" -> DiamondPlus
-        "master" -> MasterPlus
-        "grandmaster" -> domain.GrandmasterPlus
-        "challenger" -> domain.Challenger
-        _ -> AllRanks
+      let sort_by = case string.lowercase(sort_s) {
+        "delta" -> domain.SortByDelta
+        "top4" -> domain.SortByTop4Rate
+        "win" -> domain.SortByWinRate
+        "n" -> domain.SortBySampleSize
+        _ -> SortByAvgPlace
       }
-      let min_sample = case int.parse(min_s) {
-        Ok(n) if n == 1 || n == 5 || n == 20 || n == 50 -> n
-        _ -> 1
+      let sub_filter = case string.trim(sub_s) {
+        "" -> "all"
+        sub -> sub
       }
-      let region = case string.uppercase(string.trim(region_s)) {
-        "NA1" | "EUW1" | "KR" | "OC1" -> string.uppercase(string.trim(region_s))
-        _ -> "ALL"
-      }
-      let filters = case string.trim(string.join(dsl_parts, "|")) {
-        "" -> []
-        dsl -> query_parser.parse_tokens(dsl)
-      }
-      let pivot = case string.lowercase(pivot_s) {
-        "unit" -> ByUnit
-        "item" -> ByItem
-        "trait" -> ByTrait
-        "builds" ->
-          case explorer_query.single_unit_filter_id(filters) {
-            Some(unit_id) -> ByCarryTrio(unit_id)
-            None -> ByItem
-          }
-        _ -> ByAugment
-      }
-      Ok(#(
-        domain.ExplorerQuery(
-          patch: None,
-          rank_floor: rank_floor,
-          scope: scope,
-          filters: filters,
-          pivot: pivot,
-          min_sample: min_sample,
-          sort_by: SortByAvgPlace,
-        ),
-        region,
+      Ok(ShareView(
+        query: domain.ExplorerQuery(..query, patch:, sort_by:),
+        region:,
+        mode: domain.game_mode_from_string(string.lowercase(mode_s)),
+        sub_filter:,
       ))
+    }
+    ["HG1", scope_s, pivot_s, rank_s, min_s, region_s, ..dsl_parts] -> {
+      let #(query, region) =
+        decode_core(scope_s, pivot_s, rank_s, min_s, region_s, dsl_parts)
+      Ok(ShareView(query:, region:, mode: domain.AllModes, sub_filter: "all"))
     }
     _ -> Error(Nil)
   }
+}
+
+fn decode_core(
+  scope_s: String,
+  pivot_s: String,
+  rank_s: String,
+  min_s: String,
+  region_s: String,
+  dsl_parts: List(String),
+) -> #(ExplorerQuery, String) {
+  let scope = case string.lowercase(scope_s) {
+    "public_riot" -> PublicRiotApi
+    "group_synced" -> GroupSynced
+    _ -> LocalPersonal
+  }
+  let rank_floor = case string.lowercase(rank_s) {
+    "emerald" -> EmeraldPlus
+    "diamond" -> DiamondPlus
+    "master" -> MasterPlus
+    "grandmaster" -> domain.GrandmasterPlus
+    "challenger" -> domain.Challenger
+    _ -> AllRanks
+  }
+  let min_sample = case int.parse(min_s) {
+    Ok(n) if n == 1 || n == 5 || n == 20 || n == 50 -> n
+    _ -> 1
+  }
+  let clean_region = string.uppercase(string.trim(region_s))
+  let region = case list.contains(domain.platform_regions, clean_region) {
+    True -> clean_region
+    False -> "ALL"
+  }
+  let filters = case string.trim(string.join(dsl_parts, "|")) {
+    "" -> []
+    dsl -> query_parser.parse_tokens(dsl)
+  }
+  let pivot = case string.lowercase(pivot_s) {
+    "unit" -> ByUnit
+    "item" -> ByItem
+    "trait" -> ByTrait
+    "builds" ->
+      case explorer_query.single_unit_filter_id(filters) {
+        Some(unit_id) -> ByCarryTrio(unit_id)
+        None -> ByItem
+      }
+    _ -> ByAugment
+  }
+  #(
+    domain.ExplorerQuery(
+      patch: None,
+      rank_floor:,
+      scope:,
+      filters:,
+      pivot:,
+      min_sample:,
+      sort_by: SortByAvgPlace,
+    ),
+    region,
+  )
 }

@@ -13,6 +13,7 @@ import hexglass/domain.{
   PublicRiotApi, RankedMode, SavedBookmark, SortByAvgPlace, SortByDelta, Stage21,
   StatBucket,
 }
+import hexglass/query_parser
 import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
@@ -542,12 +543,12 @@ pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
     let #(reloaded, _) = hexglass_client.init(Nil)
     reloaded.query.pivot |> should.equal(selected_query.pivot)
     reloaded.query.filters |> should.equal(selected_query.filters)
-    let assert Ok(#(shared, _)) =
-      selected_query
-      |> explorer.encode_share_code("NA1")
-      |> explorer.decode_share_code
-    shared.pivot |> should.equal(selected_query.pivot)
-    shared.filters |> should.equal(selected_query.filters)
+    let assert Ok(shared) =
+      explorer.ShareView(selected_query, "NA1", domain.AllModes, "all")
+      |> explorer.encode_share_view
+      |> explorer.decode_share_view
+    shared.query.pivot |> should.equal(selected_query.pivot)
+    shared.query.filters |> should.equal(selected_query.filters)
 
     let saved =
       selected
@@ -1378,4 +1379,65 @@ pub fn explorer_sidebar_drawer_toggles_test() {
     |> element.to_string
   string.contains(opened, "hg-sidebar hg-sidebar--open") |> should.be_true
   string.contains(opened, "aria-expanded=\"true\"") |> should.be_true
+}
+
+// T-149: the full Explorer view (including patch, sort, mode, sub-filter and
+// region) survives code → hash → code, and old HG1 codes still load.
+pub fn explorer_share_view_round_trips_test() {
+  let assert Ok(base) =
+    explorer.decode_share_view("HG1|public_riot|unit|all|20|ALL|")
+  let view =
+    explorer.ShareView(
+      query: domain.ExplorerQuery(
+        ..base.query,
+        patch: Some("19.1"),
+        sort_by: domain.SortByTop4Rate,
+        rank_floor: domain.DiamondPlus,
+        min_sample: 50,
+        filters: query_parser.parse_tokens(
+          "+ezreal[shojin,-radiant]#3 !item:thiefsgloves",
+        ),
+      ),
+      region: "EUW1",
+      mode: domain.RankedMode,
+      sub_filter: "3g",
+    )
+  let code = explorer.encode_share_view(view)
+  explorer.decode_share_view(code) |> should.equal(Ok(view))
+  // Through the URL hash (percent-encoded) and back.
+  let hash = "#/explorer?code=" <> api.query_value(code)
+  hexglass_client.parse_hash(hash) |> should.equal(app_model.ExplorerWorkspace)
+  hexglass_client.hash_share_code(hash) |> should.equal(Some(code))
+  // A full pasted link works too.
+  hexglass_client.hash_share_code("http://localhost:1234/" <> hash)
+  |> should.equal(Some(code))
+}
+
+pub fn invalid_share_code_shows_error_strip_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.message(app_model.ExplorerShareInputChanged("HG9|nope"))
+    |> simulate.message(app_model.LoadExplorerShareCode)
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "share-code-error") |> should.be_true
+  string.contains(html, "hg-error-strip") |> should.be_true
+  string.contains(html, "Invalid share code") |> should.be_true
+}
+
+pub fn share_panel_copy_buttons_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("share-copy-code")),
+    )
+  let html = simulate.view(sim) |> element.to_string
+  string.contains(html, "COPIED") |> should.be_true
+  string.contains(html, "share-copy-link") |> should.be_true
 }

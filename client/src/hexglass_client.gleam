@@ -9,12 +9,12 @@ import app/model.{
   CollabCostFilterSelected, CollabSearchChanged, CommandInputChanged,
   CommandKeyDown, CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud,
   CompsLoaded, CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
-  ConnectPlayer, CycleTheme, DeleteBookmark, DrillDownRow, ExplorerLoaded,
-  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
-  Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
-  HomeView, HudRecipeQueryChanged, Leaderboard, LeaderboardLoaded,
-  LeaderboardLoadedForRegion, LeaderboardSearchChanged, LoadBookmark,
-  LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
+  ConnectPlayer, CopyText, CycleTheme, DeleteBookmark, DrillDownRow,
+  ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
+  ExplorerWorkspace, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
+  HomeExploreTrend, HomeView, HudRecipeQueryChanged, Leaderboard,
+  LeaderboardLoaded, LeaderboardLoadedForRegion, LeaderboardSearchChanged,
+  LoadBookmark, LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
   LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
   LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
   OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
@@ -47,6 +47,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import gleam/uri
 import hexglass/domain.{
   type ExplorerFilter, type ExplorerQuery, type MetaComp, type PivotDimension,
   AllRanks, ArtifactDependent, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit,
@@ -118,6 +119,15 @@ fn current_route_hash() -> String
 @external(javascript, "./route_hash_ffi.mjs", "sync_route_hash")
 fn sync_route_hash(slug: String) -> Nil
 
+@external(javascript, "./route_hash_ffi.mjs", "replace_route_hash")
+fn replace_route_hash(hash: String) -> Nil
+
+@external(javascript, "./route_hash_ffi.mjs", "page_base_url")
+fn page_base_url() -> String
+
+@external(javascript, "./route_hash_ffi.mjs", "copy_text")
+fn copy_text(text: String) -> Nil
+
 @external(javascript, "./route_hash_ffi.mjs", "register_hash_change")
 fn register_hash_change(on_hash_change: fn(String) -> Nil) -> Nil
 
@@ -147,7 +157,7 @@ fn is_tauri_shell() -> Bool
 fn set_configured_api_port(port: Int) -> Nil
 
 pub fn app() -> lustre.App(Nil, Model, Msg) {
-  lustre.application(init, update, view)
+  lustre.application(init, update_synced, view)
 }
 
 pub fn main() {
@@ -263,6 +273,10 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_show_trends: False,
       explorer_sidebar_open: load_pref("hexglass_explorer_sidebar", "0") == "1",
       nav_more_open: False,
+      last_copied: "",
+      pending_comp_id: None,
+      comps_notice: None,
+      collab_notice: None,
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -355,6 +369,35 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       loading: True,
       error: None,
     )
+  // T-150: `#/comps?comp=<id>` opens that comp once the list arrives.
+  // The link's scope wins, so a public comp opens for a local-scope viewer.
+  let model = case saved_mode, hash_query_param(initial_hash, "comp") {
+    MetaComps, Some(id) ->
+      Model(
+        ..model,
+        pending_comp_id: Some(id),
+        query: case hash_scope(initial_hash) {
+          Some(scope) -> ExplorerQuery(..model.query, scope: scope)
+          None -> model.query
+        },
+      )
+    _, _ -> model
+  }
+  // T-151: `#/collab?code=…` restores a shared board.
+  let model = case saved_mode, hash_share_code(initial_hash) {
+    CollabBuilder, Some(code) -> apply_board_code(model, code)
+    _, _ -> model
+  }
+  // T-149: a `#/explorer?code=…` link restores that exact Explorer view.
+  let model = case saved_mode, hash_share_code(initial_hash) {
+    ExplorerWorkspace, Some(code) ->
+      case explorer.decode_share_view(code) {
+        Ok(v) -> apply_share_view(model, v)
+        Error(_) ->
+          Model(..model, explorer_share_error: Some(invalid_share_code_message))
+      }
+    _, _ -> model
+  }
   let fx =
     effect.batch([
       global_keys_effect(),
@@ -401,10 +444,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     SelectViewMode(next_mode) -> {
       save_route(next_mode)
       let model =
-        Model(..model, nav_more_open: False, news_loading: case next_mode {
-          NewsFeed -> True
-          _ -> model.news_loading
-        })
+        Model(
+          ..model,
+          nav_more_open: False,
+          comps_notice: None,
+          news_loading: case next_mode {
+            NewsFeed -> True
+            _ -> model.news_loading
+          },
+        )
       let next_fund_section = case next_mode {
         Fundamentals -> model.fundamentals_section
         _ -> None
@@ -505,17 +553,58 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       // Browser Back/Forward: follow the hash unless we are already there.
       let next_mode = parse_hash(raw)
       let next_sec = parse_hash_section(raw)
-      case next_mode == model.mode, next_mode {
-        True, Fundamentals -> #(
-          Model(..model, fundamentals_section: next_sec),
-          effect.none(),
-        )
-        True, _ -> #(model, effect.none())
-        False, Fundamentals -> {
-          let #(m, fx) = update(model, SelectViewMode(Fundamentals))
-          #(Model(..m, fundamentals_section: next_sec), fx)
-        }
-        False, _ -> update(model, SelectViewMode(next_mode))
+      case next_mode, hash_share_code(raw) {
+        // T-149: a pasted or navigated Explorer link restores its view.
+        ExplorerWorkspace, Some(code) -> follow_explorer_link(model, code)
+        CollabBuilder, Some(code) ->
+          case code == collab_code(model) && model.mode == CollabBuilder {
+            True -> #(model, effect.none())
+            False -> {
+              let #(m, fx) = case model.mode == CollabBuilder {
+                True -> #(model, effect.none())
+                False -> update(model, SelectViewMode(CollabBuilder))
+              }
+              #(apply_board_code(m, code), fx)
+            }
+          }
+        MetaComps, _ ->
+          case hash_query_param(raw, "comp"), model.selected_comp {
+            Some(id), Some(open) if open.comp_id == id -> #(model, effect.none())
+            Some(id), _ -> {
+              let #(m, fx) = case model.mode == MetaComps {
+                True -> #(model, effect.none())
+                False -> update(model, SelectViewMode(MetaComps))
+              }
+              let m = Model(..m, pending_comp_id: Some(id))
+              // A link from another scope switches scope (which refetches the
+              // comps); the comp opens when that list arrives.
+              let #(m2, fx2) = case hash_scope(raw) {
+                Some(scope) if scope != m.query.scope ->
+                  update(m, SelectScope(scope))
+                _ -> open_pending_comp(m)
+              }
+              #(m2, effect.batch([fx, fx2]))
+            }
+            None, Some(_) -> update(model, CloseCompGuide)
+            None, None ->
+              case model.mode == MetaComps {
+                True -> #(model, effect.none())
+                False -> update(model, SelectViewMode(MetaComps))
+              }
+          }
+        _, _ ->
+          case next_mode == model.mode, next_mode {
+            True, Fundamentals -> #(
+              Model(..model, fundamentals_section: next_sec),
+              effect.none(),
+            )
+            True, _ -> #(model, effect.none())
+            False, Fundamentals -> {
+              let #(m, fx) = update(model, SelectViewMode(Fundamentals))
+              #(Model(..m, fundamentals_section: next_sec), fx)
+            }
+            False, _ -> update(model, SelectViewMode(next_mode))
+          }
       }
     }
 
@@ -695,6 +784,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
+    CopyText(text) -> {
+      copy_text(text)
+      #(Model(..model, last_copied: text), effect.none())
+    }
+
     ToggleNavMore -> #(
       Model(..model, nav_more_open: !model.nav_more_open),
       effect.none(),
@@ -714,28 +808,28 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    LoadExplorerShareCode ->
-      case explorer.decode_share_code(model.explorer_share_input) {
-        Ok(#(decoded_query, decoded_region)) ->
+    LoadExplorerShareCode -> {
+      // T-149: accepts a bare code or a full `…#/explorer?code=…` link.
+      let raw = model.explorer_share_input
+      let code = case hash_share_code(raw) {
+        Some(c) -> c
+        None -> raw
+      }
+      case explorer.decode_share_view(code) {
+        Ok(v) ->
           run_explorer_query(
             Model(
-              ..model,
-              query: decoded_query,
-              explorer_region: decoded_region,
+              ..apply_share_view(model, v),
               explorer_share_input: "",
               explorer_share_error: None,
             ),
           )
         Error(_) -> #(
-          Model(
-            ..model,
-            explorer_share_error: Some(
-              "Invalid share code — expected HG1|scope|pivot|rank|min|region|filters",
-            ),
-          ),
+          Model(..model, explorer_share_error: Some(invalid_share_code_message)),
           effect.none(),
         )
       }
+    }
 
     RetryExplorer -> run_explorer_query(model)
 
@@ -1701,10 +1795,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     TauriCollabPrefill -> update(model, SelectViewMode(CollabBuilder))
 
-    CompsLoaded(Ok(resp)) -> #(
-      Model(..model, comps_response: resp, comps_loading: False, error: None),
-      effect.none(),
-    )
+    CompsLoaded(Ok(resp)) ->
+      open_pending_comp(
+        Model(..model, comps_response: resp, comps_loading: False, error: None),
+      )
 
     CompsLoaded(Error(err)) -> #(
       Model(..model, comps_loading: False, error: Some(api.error_label(err))),
@@ -2174,6 +2268,10 @@ pub fn view(model: Model) -> Element(Msg) {
             on_select_positioning_variant: SelectPositioningVariant,
             on_back: CloseCompGuide,
             on_open_in_explorer: OpenCompInExplorer,
+            share_url: page_base_url()
+              <> comp_hash(comp.comp_id, model.query.scope),
+            last_copied: model.last_copied,
+            on_copy: CopyText,
           ))
         None ->
           comps.view(comps.CompsConfig(
@@ -2185,6 +2283,7 @@ pub fn view(model: Model) -> Element(Msg) {
             expanded_comp_id: model.expanded_comp_id,
             loading: model.comps_loading,
             error: model.error,
+            notice: model.comps_notice,
             selected_patch: model.selected_patch,
             active_patch: model.active_patch,
             game_mode: model.game_mode,
@@ -2225,6 +2324,10 @@ pub fn view(model: Model) -> Element(Msg) {
         on_clear_units: ClearCollabUnits,
         on_adjust_inspirations: AdjustCollabInspirations,
         on_open_in_explorer: OpenCollabInExplorer,
+        share_url: page_base_url() <> collab_hash(model),
+        last_copied: model.last_copied,
+        on_copy: CopyText,
+        notice: model.collab_notice,
       ))
     Leaderboard ->
       leaderboard.view(leaderboard.LeaderboardConfig(
@@ -2343,6 +2446,9 @@ pub fn view(model: Model) -> Element(Msg) {
         sidebar_open: model.explorer_sidebar_open,
         on_toggle_sidebar: ToggleExplorerSidebar,
         share_code_input: model.explorer_share_input,
+        share_url: page_base_url() <> explorer_hash(model),
+        last_copied: model.last_copied,
+        on_copy: CopyText,
         on_share_code_input: ExplorerShareInputChanged,
         on_load_share_code: LoadExplorerShareCode,
         on_select_rank_floor: SelectRankFloor,
@@ -2607,7 +2713,11 @@ fn sync_fundamentals_hash(sec: Option(String)) -> Nil {
 }
 
 fn hash_segments(raw: String) -> List(String) {
-  raw
+  let path = case string.split_once(raw, "?") {
+    Ok(#(p, _)) -> p
+    Error(_) -> raw
+  }
+  path
   |> string.trim
   |> string.replace(each: "#", with: "")
   |> string.split("/")
@@ -3085,5 +3195,197 @@ fn view_topbar(model: Model) -> Element(Msg) {
         ]),
       ])
     }
+  }
+}
+
+// ── T-149: Explorer views as URLs ─────────────────────────────────────────
+
+const invalid_share_code_message =
+  "Invalid share code: expected an HG2|… code or an Explorer link"
+
+/// The `code` query value of a `#/explorer?code=…` hash (or of a full link
+/// that contains one), percent-decoded.
+pub fn hash_share_code(raw: String) -> Option(String) {
+  hash_query_param(raw, "code")
+}
+
+/// One percent-decoded query value from a route hash such as
+/// `#/comps?comp=<id>` (also works on a full link that contains the hash).
+pub fn hash_query_param(raw: String, key: String) -> Option(String) {
+  case string.split_once(raw, "?") {
+    Error(_) -> None
+    Ok(#(_, query)) ->
+      query
+      |> string.split("&")
+      |> list.find_map(fn(pair) {
+        case string.split_once(pair, "=") {
+          Ok(#(k, value)) if k == key -> uri.percent_decode(value)
+          _ -> Error(Nil)
+        }
+      })
+      |> option.from_result
+  }
+}
+
+/// T-150: the deep link hash for one comp.
+pub fn comp_hash(comp_id: String, scope: domain.DataScope) -> String {
+  "#/comps?comp="
+  <> api.query_value(comp_id)
+  <> "&scope="
+  <> domain.scope_to_string(scope)
+}
+
+/// The `scope` of a deep link, when it names a known data scope.
+fn hash_scope(raw: String) -> Option(domain.DataScope) {
+  case hash_query_param(raw, "scope") {
+    Some("public_riot") -> Some(domain.PublicRiotApi)
+    Some("local_personal") -> Some(domain.LocalPersonal)
+    Some("group_synced") -> Some(domain.GroupSynced)
+    _ -> None
+  }
+}
+
+/// Opens the comp a deep link asked for, once the comps list has it. A
+/// missing comp leaves the list open with a notice instead of failing quietly.
+fn open_pending_comp(model: Model) -> #(Model, Effect(Msg)) {
+  case model.pending_comp_id {
+    None -> #(model, effect.none())
+    Some(id) ->
+      case
+        model.comps_loading,
+        list.find(model.comps_response.comps, fn(c) { c.comp_id == id })
+      {
+        _, Ok(comp) ->
+          update(
+            Model(..model, pending_comp_id: None, comps_notice: None),
+            OpenCompGuide(comp),
+          )
+        True, Error(_) -> #(model, effect.none())
+        False, Error(_) -> #(
+          Model(
+            ..model,
+            pending_comp_id: None,
+            comps_notice: Some(
+              "The linked comp is not in the current scope and patch. It may have dropped out of the meta, or the link came from another scope.",
+            ),
+          ),
+          effect.none(),
+        )
+      }
+  }
+}
+
+/// The route hash that restores the current Explorer view.
+pub fn explorer_hash(model: Model) -> String {
+  "#/explorer?code="
+  <> api.query_value(explorer.encode_share_view(share_view_of(model)))
+}
+
+fn share_view_of(model: Model) -> explorer.ShareView {
+  explorer.ShareView(
+    query: model.query,
+    region: model.explorer_region,
+    mode: model.game_mode,
+    sub_filter: model.explorer_sub_filter,
+  )
+}
+
+fn apply_share_view(model: Model, v: explorer.ShareView) -> Model {
+  Model(
+    ..model,
+    query: v.query,
+    explorer_region: v.region,
+    game_mode: v.mode,
+    explorer_sub_filter: v.sub_filter,
+    explorer_share_error: None,
+  )
+}
+
+fn follow_explorer_link(model: Model, code: String) -> #(Model, Effect(Msg)) {
+  case explorer.decode_share_view(code) {
+    Error(_) -> {
+      let #(m, fx) = case model.mode == ExplorerWorkspace {
+        True -> #(model, effect.none())
+        False -> update(model, SelectViewMode(ExplorerWorkspace))
+      }
+      #(Model(..m, explorer_share_error: Some(invalid_share_code_message)), fx)
+    }
+    Ok(v) ->
+      case model.mode == ExplorerWorkspace && v == share_view_of(model) {
+        // Our own hash sync: nothing to do.
+        True -> #(model, effect.none())
+        False -> {
+          let #(m, fx) = case model.mode == ExplorerWorkspace {
+            True -> #(model, effect.none())
+            False -> update(model, SelectViewMode(ExplorerWorkspace))
+          }
+          let #(m2, fx2) = run_explorer_query(apply_share_view(m, v))
+          #(m2, effect.batch([fx, fx2]))
+        }
+      }
+  }
+}
+
+/// Runs `update`, then mirrors the Explorer view into the route hash with
+/// `history.replaceState` so the address bar always restores what is shown.
+fn update_synced(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
+  let #(next, fx) = update(model, msg)
+  case next.mode, next.selected_comp {
+    ExplorerWorkspace, _ -> replace_route_hash(explorer_hash(next))
+    // T-151: a non-empty collab board lives in the link.
+    CollabBuilder, _ ->
+      case next.collab_selected_ids {
+        [] -> replace_route_hash("#/collab")
+        _ -> replace_route_hash(collab_hash(next))
+      }
+    // T-150: the open comp detail is a deep link; the list is `#/comps`.
+    MetaComps, Some(comp) ->
+      replace_route_hash(comp_hash(comp.comp_id, next.query.scope))
+    MetaComps, None ->
+      case next.pending_comp_id {
+        Some(_) -> Nil
+        None -> replace_route_hash("#/comps")
+      }
+    _, _ -> Nil
+  }
+  #(next, fx)
+}
+
+// ── T-151: collab board share codes ───────────────────────────────────────
+
+fn collab_code(model: Model) -> String {
+  collab_builder.encode_board(collab_builder.Board(
+    selected_ids: model.collab_selected_ids,
+    inspirations: model.collab_inspirations,
+    sona_trait: model.collab_sona_trait,
+  ))
+}
+
+pub fn collab_hash(model: Model) -> String {
+  "#/collab?code=" <> api.query_value(collab_code(model))
+}
+
+/// Restores a shared board. An unreadable code falls back to the empty
+/// board with a notice.
+fn apply_board_code(model: Model, code: String) -> Model {
+  case collab_builder.decode_board(code) {
+    Ok(b) ->
+      Model(
+        ..model,
+        collab_selected_ids: b.selected_ids,
+        collab_inspirations: b.inspirations,
+        collab_sona_trait: b.sona_trait,
+        collab_notice: None,
+      )
+    Error(_) ->
+      Model(
+        ..model,
+        collab_selected_ids: [],
+        collab_inspirations: 0,
+        collab_sona_trait: "",
+        collab_notice: Some(
+          "This board link could not be read, so the board starts empty.",
+        ),
+      )
   }
 }
