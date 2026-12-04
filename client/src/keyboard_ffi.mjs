@@ -65,3 +65,22 @@ export function focus_test_id(testId) {
     // Ignore in headless test environments.
   }
 }
+
+export function explorer_row_focus() {
+  let priorRow;
+  return [
+    () => {
+      const active = globalThis.document?.activeElement;
+      priorRow = active?.matches(".hg-table tr.hg-row--clickable") ? active : null;
+    },
+    () => {
+      if (!priorRow || priorRow.isConnected || document.activeElement !== document.body) {
+        return;
+      }
+      const replacement = document.querySelector(
+        `.hg-table tr.hg-row--clickable[data-test-id="${CSS.escape(priorRow.dataset.testId)}"]`,
+      );
+      replacement?.focus({ preventScroll: true });
+    },
+  ];
+}

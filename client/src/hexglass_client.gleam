@@ -113,6 +113,9 @@ fn register_global_keys(
 @external(javascript, "./keyboard_ffi.mjs", "focus_test_id")
 fn focus_test_id(test_id: String) -> Nil
 
+@external(javascript, "./keyboard_ffi.mjs", "explorer_row_focus")
+fn explorer_row_focus() -> #(fn() -> Nil, fn() -> Nil)
+
 @external(javascript, "./storage_ffi.mjs", "load_pref")
 fn load_pref(key: String, fallback: String) -> String
 
@@ -2078,7 +2081,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         loading: False,
         error: None,
       ),
-      effect.none(),
+      preserve_explorer_row_focus(),
     )
 
     ExplorerLoaded(Error(err)) -> #(
@@ -2430,6 +2433,14 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
   }
+}
+
+fn preserve_explorer_row_focus() -> Effect(Msg) {
+  let #(capture, restore) = explorer_row_focus()
+  effect.batch([
+    effect.from(fn(_) { capture() }),
+    effect.before_paint(fn(_, _) { restore() }),
+  ])
 }
 
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
