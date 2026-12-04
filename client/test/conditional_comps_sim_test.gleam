@@ -166,3 +166,16 @@ pub fn fetch_failure_shows_error_strip_not_empty_claim_test() {
   string.contains(html, "API OFFLINE") |> should.be_true
   string.contains(html, "NO CONDITIONAL LINES") |> should.be_false
 }
+
+// T-142: off-meta card rows carry the stacking hook used at ≤700px.
+pub fn conditional_rows_carry_stack_hook_test() {
+  simulate.start(hexglass_client.app(), Nil)
+  |> simulate.message(app_model.SelectViewMode(app_model.ConditionalComps))
+  |> simulate.message(
+    app_model.ConditionalCompsLoaded(Ok(sample_conditionals())),
+  )
+  |> simulate.view
+  |> element.to_string
+  |> string.contains("hg-cond-row hg-card-stack")
+  |> should.be_true
+}

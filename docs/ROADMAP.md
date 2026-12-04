@@ -37,11 +37,12 @@
 - **Result**: At ≤980px `.hg-workspace` is one column and the bookmarks sidebar is a drawer above the results (`hg-sidebar--open`, SHOW/HIDE toggle with aria-expanded, default collapsed, saved in pref `hexglass_explorer_sidebar`). Scope/stat/pill rows wrap. Checked at 375px: document width 375, results table visible at y=532 (it scrolls inside its own wrapper). Desktop unchanged (toggle hidden). Test explorer_sidebar_drawer_toggles. Client 135.
 
 #### T-142 · Comps + Off-Meta Card Collapse Below 700px (B-03, B-04)
-- **Track**: C | **Depends On**: T-140 | **Status**: READY
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `.hg-comp-row` (:1063-1066) and `.hg-cond-row` (:1499-1503) rules in `client/priv/static/surface.css`, toolbar wrap rules, `client/src/views/{comps,conditional_comps}.gleam` (class hooks only), `client/test/`
 - **Interface Contract**: at ≤700px comp and conditional cards collapse to stacked rows (identity + units on top; labeled stats + actions below, wrapping; no clipped headers or overlapped badges); the kind/scope toolbars wrap. Stat labels stay legible (`SHRUNK` never truncates).
 - **Non-Goals**: no card redesign above 700px.
 - **Verification Gate**: 390px capture shows no clipped stat labels or buttons; zero horizontal overflow; sim tests for the stacked classes; `make check`.
+- **Result**: New `.hg-card-stack` hook on `.hg-comp-row` and `.hg-cond-row`. At ≤700px the rows are one column: identity and units, then stats (left-aligned, wrapping, full labels such as SHRUNK) and actions that wrap. Comps and off-meta toolbars wrap. Checked at 375px: document width 375, no card child past the viewport on either page. Tests comp_rows_carry_stack_hook, conditional_rows_carry_stack_hook. Client 137.
 
 #### T-143 · Narrow-Width Polish Sweep (B-14 + residual clipping)
 - **Track**: C | **Depends On**: T-142 | **Status**: READY

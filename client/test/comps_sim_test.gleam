@@ -359,3 +359,14 @@ pub fn comp_units_show_role_highlight_test() {
   string.contains(html, ">AP</span>") |> should.be_true
   string.contains(html, "hg-role--tank") |> should.be_false
 }
+
+// T-142: comp card rows carry the stacking hook used at ≤700px.
+pub fn comp_rows_carry_stack_hook_test() {
+  simulate.start(hexglass_client.app(), Nil)
+  |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+  |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+  |> simulate.view
+  |> element.to_string
+  |> string.contains("hg-comp-row hg-card-stack")
+  |> should.be_true
+}

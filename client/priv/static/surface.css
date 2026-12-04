@@ -3914,3 +3914,41 @@
     flex-wrap: wrap;
   }
 }
+
+/* ── T-142: Comp and off-meta cards below 700px ──────────────────────────
+   `.hg-card-stack` rows stack: identity and units on top, then labeled
+   stats and actions that wrap. Toolbars wrap instead of overflowing. */
+@media (max-width: 700px) {
+  .hg-card-stack {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .hg-card-stack .hg-comp-stats {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px 14px;
+  }
+
+  .hg-card-stack .hg-comp-stat {
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .hg-card-stack .hg-comp-actions {
+    flex-wrap: wrap;
+  }
+
+  .hg-comps-toolbar,
+  .hg-comps-toolbar--3col {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hg-comps-toolbar .hg-scope-group,
+  .hg-comps-toolbar .hg-baseline-stats {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}

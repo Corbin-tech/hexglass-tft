@@ -329,7 +329,7 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
       attribute.attribute("data-test-id", "comp-card-" <> comp.comp_id),
     ],
     [
-      html.div([attribute.class("hg-comp-row")], [
+      html.div([attribute.class("hg-comp-row hg-card-stack")], [
         html.div([attribute.class("hg-comp-identity")], [
           icons.tier_badge(comp.tier),
           html.div([attribute.class("hg-comp-title-block")], [
