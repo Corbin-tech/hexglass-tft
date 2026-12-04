@@ -1345,36 +1345,21 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         _ -> True
       }
       case next_open {
-        True -> {
-          let opened =
-            Model(
-              ..model,
-              mode: CompactOverlayHud,
-              hud_explorer_open: True,
-              hud_restore_drawer_click_through: model.click_through,
-              click_through: False,
-              hud_carry_search: "",
-              hud_carry_index: 0,
-            )
-          let #(opened, fetch) = case opened.query.pivot {
-            ByAugment ->
-              run_explorer_query(
-                Model(
-                  ..opened,
-                  query: ExplorerQuery(..opened.query, pivot: ByItem),
-                ),
-              )
-            _ -> #(opened, effect.none())
-          }
-          #(
-            opened,
-            effect.batch([
-              set_click_through_effect(False),
-              focus_effect("hud-carry-search"),
-              fetch,
-            ]),
-          )
-        }
+        True -> #(
+          Model(
+            ..model,
+            mode: CompactOverlayHud,
+            hud_explorer_open: True,
+            hud_restore_drawer_click_through: model.click_through,
+            click_through: False,
+            hud_carry_search: "",
+            hud_carry_index: 0,
+          ),
+          effect.batch([
+            set_click_through_effect(False),
+            focus_effect("hud-carry-search"),
+          ]),
+        )
         False -> close_hud_drawer(model)
       }
     }
@@ -1421,6 +1406,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     HudDrillDown(entity_id) -> {
       let can_drill =
         model.hud_explorer_open
+        && model.query.pivot != ByAugment
         && hud_response_is_current(model)
         && !model.loading
         && model.error == None

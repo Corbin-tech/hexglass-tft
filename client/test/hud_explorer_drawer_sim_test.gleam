@@ -6,8 +6,8 @@ import gleam/json
 import gleam/option.{None, Some}
 import gleeunit/should
 import hexglass/domain.{
-  ByCarryTrio, ByItem, ByTrait, ByUnit, CleanSample, ExplorerResponse, HasItem,
-  HasTrait, HasUnit, StatBucket,
+  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, CleanSample, ExplorerResponse,
+  HasItem, HasTrait, HasUnit, StatBucket,
 }
 import hexglass_client
 import lustre/dev/query
@@ -17,6 +17,9 @@ import views/hud_strip.{Opacity70, Opacity85}
 
 @external(javascript, "./tauri_shortcut_test_ffi.mjs", "simulate_native_shortcut")
 fn simulate_native_shortcut(initial: a, toggle: fn(a) -> a) -> #(a, a, a)
+
+@external(javascript, "./storage_test_ffi.mjs", "with_storage")
+fn with_storage(run: fn() -> a) -> a
 
 fn key(sim, test_id: String, name: String) {
   simulate.event(
@@ -29,6 +32,52 @@ fn key(sim, test_id: String, name: String) {
 
 fn hud_bucket(id: String) {
   StatBucket(id, "Test row", 8, 3.4, -0.45, 3.62, 75.0, 25.0, 66.7, 0.6, 3.92)
+}
+
+pub fn hud_keeps_saved_augments_until_an_explicit_pivot_selection_test() {
+  with_storage(fn() {
+    let explorer =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.message(app_model.SelectPivot(ByAugment))
+      |> simulate.message(
+        ExplorerLoaded(
+          Ok(
+            ExplorerResponse(12, 3.85, 66.7, 25.0, [
+              hud_bucket("TFT_Augment_Test"),
+            ]),
+          ),
+        ),
+      )
+    let open = simulate.message(explorer, ToggleHudExplorerDrawer)
+    simulate.model(open).query |> should.equal(simulate.model(explorer).query)
+    simulate.model(open).explorer_request_seq
+    |> should.equal(simulate.model(explorer).explorer_request_seq)
+    query.has(
+      in: simulate.view(open),
+      matching: query.test_id("hud-explorer-unsupported-pivot"),
+    )
+    |> should.be_true
+    query.has(
+      in: simulate.view(open),
+      matching: query.test_id("hud-row-TFT_Augment_Test"),
+    )
+    |> should.be_false
+    let drilled =
+      simulate.message(open, app_model.HudDrillDown("TFT_Augment_Test"))
+    simulate.model(drilled).query |> should.equal(simulate.model(open).query)
+    let closed = simulate.message(open, GlobalEscapePressed)
+    simulate.model(closed).query.pivot |> should.equal(ByAugment)
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    reloaded.query.pivot |> should.equal(ByAugment)
+
+    let changed =
+      closed
+      |> simulate.message(ToggleHudExplorerDrawer)
+      |> key("hud-explorer-drawer", "1")
+    simulate.model(changed).query.pivot |> should.equal(ByItem)
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    reloaded.query.pivot |> should.equal(ByItem)
+  })
 }
 
 pub fn hud_carry_and_pivot_shortcuts_reset_the_previous_view_sub_filter_test() {

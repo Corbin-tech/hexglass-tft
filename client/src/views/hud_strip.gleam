@@ -809,7 +809,12 @@ fn drawer_status(id: String, message: String) -> Element(msg) {
 
 fn view_drawer_results(cfg: HudConfig(msg)) -> Element(msg) {
   let rows = list.take(cfg.response.rows, 8)
-  let can_drill = cfg.response_is_current && !cfg.loading && cfg.error == None
+  let unsupported_pivot = cfg.query.pivot == ByAugment
+  let can_drill =
+    !unsupported_pivot
+    && cfg.response_is_current
+    && !cfg.loading
+    && cfg.error == None
   let choose_carry = cfg.query.pivot == ByItem && cfg.query.filters == []
   let pivot = case cfg.query.pivot {
     ByItem -> "items"
@@ -819,32 +824,39 @@ fn view_drawer_results(cfg: HudConfig(msg)) -> Element(msg) {
     ByAugment -> "results"
   }
   let content = case
+    unsupported_pivot,
     cfg.error,
     choose_carry,
     cfg.loading,
     cfg.response_is_current
   {
-    Some(error), _, _, _ -> [primitives.error_strip(error, cfg.on_retry)]
-    _, True, _, _ -> [
+    True, _, _, _, _ -> [
+      drawer_status(
+        "hud-explorer-unsupported-pivot",
+        "Augments are available in Explorer. Choose a carry or switch views here.",
+      ),
+    ]
+    _, Some(error), _, _, _ -> [primitives.error_strip(error, cfg.on_retry)]
+    _, _, True, _, _ -> [
       drawer_status(
         "hud-explorer-choose-carry",
         "Choose a carry to compare its items and builds.",
       ),
     ]
-    _, _, True, current -> [
+    _, _, _, True, current -> [
       drawer_status("hud-explorer-loading", "Loading " <> pivot <> "…"),
       case current && rows != [] {
         True -> view_mini_table(rows, False, cfg)
         False -> element.none()
       },
     ]
-    _, _, False, True if cfg.response.baseline_games == 0 -> [
+    _, _, _, False, True if cfg.response.baseline_games == 0 -> [
       drawer_status(
         "hud-explorer-no-games",
         "No matching games. Try removing a filter.",
       ),
     ]
-    _, _, False, True -> [
+    _, _, _, False, True -> [
       drawer_status(
         "hud-explorer-cohort",
         int.to_string(cfg.response.baseline_games) <> " cohort games",
@@ -860,7 +872,7 @@ fn view_drawer_results(cfg: HudConfig(msg)) -> Element(msg) {
         _ -> view_mini_table(rows, True, cfg)
       },
     ]
-    _, _, False, False -> []
+    _, _, _, False, False -> []
   }
   html.div(
     [
@@ -868,10 +880,13 @@ fn view_drawer_results(cfg: HudConfig(msg)) -> Element(msg) {
       attribute.attribute("data-test-id", "hud-explorer-results"),
       attribute.attribute("role", "region"),
       attribute.aria_label("Explorer " <> pivot),
-      attribute.attribute("aria-busy", case cfg.loading && !choose_carry {
-        True -> "true"
-        False -> "false"
-      }),
+      attribute.attribute(
+        "aria-busy",
+        case cfg.loading && !choose_carry && !unsupported_pivot {
+          True -> "true"
+          False -> "false"
+        },
+      ),
       attribute.tabindex(-1),
       key_action(cfg, True, fn(key) {
         case key, can_drill && !choose_carry, list.first(rows) {
