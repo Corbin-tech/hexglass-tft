@@ -103,6 +103,42 @@ export function invoke_set_ocr_opt_in(enabled, onConfirmed) {
   }
 }
 
+// Pre-launch audit: the Tauri webview swallows clicks on
+// <a target="_blank"> (external navigation is denied), which made every
+// NEWS link dead inside the packaged overlay. Route https links through
+// the opener plugin command so they open in the system browser; browsers
+// never register this listener and keep native anchor behaviour.
+let externalLinkOpenerRegistered = false;
+
+export function register_external_link_opener() {
+  const tauri = tauriInternals();
+  if (!tauri || externalLinkOpenerRegistered) {
+    return;
+  }
+  const invoke = tauri.core && tauri.core.invoke;
+  if (typeof document === "undefined" || typeof invoke !== "function") {
+    return;
+  }
+  externalLinkOpenerRegistered = true;
+  document.addEventListener("click", (ev) => {
+    const target = ev.target;
+    const anchor =
+      target && target.closest && target.closest("a[target='_blank']");
+    if (!anchor) {
+      return;
+    }
+    const href = anchor.href || "";
+    if (href.startsWith("https://")) {
+      ev.preventDefault();
+      invoke("plugin:opener|open_url", { url: href }).catch(() => {
+        if (typeof window !== "undefined" && typeof window.open === "function") {
+          window.open(href, "_blank", "noopener");
+        }
+      });
+    }
+  });
+}
+
 // T-131: the desktop LCU watcher found the account logged in to the League
 // client ({game_name, tag_line, puuid}). The app only offers to connect it.
 let lcuListenerRegistered = false;

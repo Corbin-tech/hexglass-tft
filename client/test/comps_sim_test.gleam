@@ -1,4 +1,5 @@
 import app/model as app_model
+import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
@@ -453,4 +454,37 @@ pub fn comp_link_switches_scope_test() {
     |> simulate.model
   let assert Some(comp) = opened.selected_comp
   comp.comp_id |> should.equal("TFT18_Arcanist::TFT18_Ahri")
+}
+
+pub fn comps_list_paginates_large_responses_and_lazy_loads_portraits_test() {
+  let assert [template, ..] = sample_comps().comps
+  let many =
+    list.repeat(Nil, 30)
+    |> list.index_map(fn(_, idx) {
+      let i = idx + 1
+      let id = "TFT19_KDA::Comp" <> int.to_string(i)
+      MetaComp(..template, comp_id: id, name: "Comp " <> int.to_string(i))
+    })
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(
+      app_model.CompsLoaded(Ok(CompsResponse(total_games: 300, comps: many))),
+    )
+
+  let initial_html = simulate.view(sim) |> element.to_string
+  string.contains(initial_html, "comp-card-TFT19_KDA::Comp25")
+  |> should.be_true
+  string.contains(initial_html, "comp-card-TFT19_KDA::Comp26")
+  |> should.be_false
+  string.contains(initial_html, "comps-load-more-btn") |> should.be_true
+  string.contains(initial_html, "LOAD MORE (25 / 30)") |> should.be_true
+  string.contains(initial_html, "loading=\"lazy\"") |> should.be_true
+  string.contains(initial_html, "decoding=\"async\"") |> should.be_true
+
+  let expanded = simulate.message(sim, app_model.LoadMoreComps)
+  let expanded_html = simulate.view(expanded) |> element.to_string
+  string.contains(expanded_html, "comp-card-TFT19_KDA::Comp30")
+  |> should.be_true
+  string.contains(expanded_html, "comps-load-more-btn") |> should.be_false
 }

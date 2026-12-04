@@ -1,3 +1,4 @@
+import db/comps_cache
 import gleam/dynamic/decode
 import gleam/result
 import gleam/uri
@@ -43,7 +44,10 @@ fn transact(
   let written =
     run(conn)
     |> result.try(fn(value) {
-      sqlight.exec("COMMIT", conn) |> result.replace(value)
+      use _ <- result.try(sqlight.exec("COMMIT", conn))
+      // Data changed: invalidate every cached aggregate payload.
+      comps_cache.bump()
+      Ok(value)
     })
 
   case written {

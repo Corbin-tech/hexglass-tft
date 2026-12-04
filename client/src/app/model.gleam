@@ -67,6 +67,9 @@ pub type Model {
     comps_notice: Option(String),
     /// T-151: a collab board link that could not be read.
     collab_notice: Option(String),
+    /// Pre-launch audit: one-shot action feedback (bookmark saves, augment
+    /// logging, catalog/bookmark load failures) surfaced on every route.
+    action_notice: Option(String),
     /// T-154: the profile match-history queue filter.
     profile_queue: domain.GameMode,
     /// T-131: the active local profile and its connected accounts.
@@ -102,6 +105,7 @@ pub type Model {
     comps_tier_filter: Option(CompTier),
     comps_x_tier: Bool,
     comps_force_list: Bool,
+    comps_visible_count: Int,
     expanded_comp_id: Option(String),
     selected_comp: Option(MetaComp),
     selected_comp_guide: Option(CompGuide),
@@ -250,6 +254,7 @@ pub type Msg {
   SelectCompsTierFilter(Option(CompTier))
   SelectCompsXTier
   ToggleCompsForceList
+  LoadMoreComps
   ToggleCompExpanded(String)
   OpenCompGuide(MetaComp)
   CloseCompGuide

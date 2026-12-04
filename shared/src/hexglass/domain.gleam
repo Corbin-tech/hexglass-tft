@@ -217,17 +217,6 @@ pub fn rank_tier_to_int(tier: RankTier) -> Int {
   }
 }
 
-pub fn rank_tier_from_int(n: Int) -> RankTier {
-  case n {
-    1 -> EmeraldPlus
-    2 -> DiamondPlus
-    3 -> MasterPlus
-    4 -> GrandmasterPlus
-    5 -> Challenger
-    _ -> AllRanks
-  }
-}
-
 pub fn scope_to_string(scope: DataScope) -> String {
   case scope {
     PublicRiotApi -> "public_riot"
@@ -363,11 +352,6 @@ pub fn comp_tier_rank(tier: CompTier) -> Int {
 
 /// Active Set 19 (Prismatic Tour) launch patch identifier.
 pub const set19_active_patch = "19.1"
-
-/// Returns True for Set 19 7-cost headline units (Baron Nashor, Rakan, Smeech, Sona).
-pub fn is_seven_cost(cost: Int) -> Bool {
-  cost >= 7
-}
 
 pub type CompArchetype {
   SlowRoll5

@@ -377,6 +377,7 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
             html.input([
               attribute.class("hg-cmd-input hg-bookmark-input"),
               attribute.attribute("data-test-id", "hud-recipe-input"),
+              attribute.attribute("aria-label", "Item lookup"),
               attribute.placeholder("Lookup item or component..."),
               attribute.value(cfg.recipe_query),
               event.on_input(cfg.on_recipe_query),

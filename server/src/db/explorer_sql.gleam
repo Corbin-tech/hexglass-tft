@@ -179,6 +179,30 @@ pub fn compile_for_mode(
 
   let order_by_sql = sort_column_to_sql(query.sort_by)
 
+  // ByItem pivots must drop non-stat items (consumables, reforgers, quest
+  // items) BEFORE the LIMIT 150 cap: filtering after it under-fills the
+  // page. The substring semantics of `set19_catalog.is_excluded_item` are
+  // reproduced with bound NOT LIKE patterns.
+  let #(item_exclusion_sql, item_exclusion_params) = case query.pivot {
+    ByItem -> {
+      let clauses =
+        list.map(set19_catalog.excluded_item_id_parts(), fn(_) {
+          "LOWER(entity_id) NOT LIKE ?"
+        })
+      case clauses {
+        [] -> #("", [])
+        _ -> {
+          let params =
+            list.map(set19_catalog.excluded_item_id_parts(), fn(part) {
+              sqlight.text("%" <> part <> "%")
+            })
+          #(" AND (" <> string.join(clauses, " AND ") <> ")", params)
+        }
+      }
+    }
+    _ -> #("", [])
+  }
+
   let sql = "
     WITH filtered AS (
       SELECT m.match_id, m.puuid, m.placement
@@ -208,7 +232,7 @@ pub fn compile_for_mode(
     " <> pivot_join <> "
     CROSS JOIN baseline b
     GROUP BY entity_id
-    HAVING COUNT(*) >= ?
+    HAVING COUNT(*) >= ?" <> item_exclusion_sql <> "
     ORDER BY row_order
     LIMIT 150
     )
@@ -226,6 +250,7 @@ pub fn compile_for_mode(
       filter_params,
       pivot_params,
       [sqlight.int(query.min_sample)],
+      item_exclusion_params,
     ]),
   )
 }
@@ -260,12 +285,10 @@ pub fn execute_for_mode(
             None -> Error(Nil)
           }
         })
+      // Excluded non-stat items are filtered inside the pivot CTE (before
+      // the LIMIT cap), so the Gleam side no longer drops rows post-query.
       let normalized_rows = case query.pivot {
         ByTrait -> snap_and_merge_trait_rows(rows, query.sort_by)
-        ByItem ->
-          list.filter(rows, fn(r) {
-            !set19_catalog.is_excluded_item(r.entity_id)
-          })
         _ -> rows
       }
       let buckets =

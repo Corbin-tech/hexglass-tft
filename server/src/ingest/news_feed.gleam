@@ -55,7 +55,7 @@ pub fn latest_news() -> NewsResponse {
         category: "PATCH",
         date_label: "Dec 1",
         summary: "Full Set 19 launch balance, K/DA star-level breakpoints, True Damage A/B-Side Bling, and Heartsteel Bias mechanics.",
-        url: "https://teamfighttactics.leagueoflegends.com/en-us/news/",
+        url: "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/",
       ),
       NewsItem(
         id: "news_riot_memory_policy",

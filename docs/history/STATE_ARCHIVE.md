@@ -3,6 +3,9 @@
 > Full dated task log moved from `STATE.md` on 2026-12-02 to cut agent token cost. Newest first. Read only for history.
 
 ## 2026-12-04 · Rolled out of STATE.md Recent
+- **Explorer Holders** (DONE 2026-12-04, PR #14): `holders` pivot (HUD key 5) counts each champion holding a single board-wide item filter once per board; drill-down binds the item to the unit.
+- **HUD Explorer drawer** (DONE 2026-12-04, PR #8): Alt/Option+E focuses carry search, 1–5 switch pivots outside text fields; Backspace undoes HUD refinements.
+
 - **T-145** (DONE 2026-12-04): comps and comp guide errors use the shared strip with RETRY; stale rows dimmed.
 - **T-143** (DONE 2026-12-04): footer wraps, short delta label, taller collab picker, comps meta snapshot, phone topbar shows all tabs.
 - **T-142** (DONE 2026-12-04): comp and off-meta cards stack at ≤700px; toolbars wrap.

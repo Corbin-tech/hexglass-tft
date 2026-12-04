@@ -40,9 +40,11 @@ sync_start(Run) ->
         receive go -> ok end,
         Result = try Run()
                  catch Class:Reason ->
+                     Escaped = escape_json(
+                         list_to_binary(io_lib:format("~p:~p", [Class, Reason]))),
                      iolist_to_binary(io_lib:format(
-                         "{\"status\":\"failed\",\"error\":\"~p:~p\"}",
-                         [Class, Reason]))
+                         "{\"status\":\"failed\",\"error\":\"~s\"}",
+                         [Escaped]))
                  end,
         persistent_term:put(hexglass_sync_last, Result)
     end),
@@ -64,3 +66,17 @@ sync_last() ->
         undefined -> none;
         Bin -> {some, Bin}
     end.
+
+%% A crashed sync job's `~p` reason can contain quotes, backslashes or
+%% newlines; embedding it raw would corrupt the JSON status document that
+%% `handle_sync_status` serves verbatim. Backslash is escaped first so the
+%% introduced escapes are not double-escaped.
+escape_json(Bin) ->
+    Replacements = [{<<"\\">>, <<"\\\\">>},
+                    {<<"\"">>, <<"\\\"">>},
+                    {<<"\n">>, <<"\\n">>},
+                    {<<"\r">>, <<"\\r">>},
+                    {<<"\t">>, <<"\\t">>}],
+    lists:foldl(fun({From, To}, Acc) ->
+                        binary:replace(Acc, From, To, [global])
+                end, Bin, Replacements).

@@ -18,7 +18,7 @@ import app/model.{
   HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot, IconStepDone,
   IdentityConnected, IdentityDevKeyChanged, IdentityLoaded, LcuSummonerFound,
   Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
-  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode,
+  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode, LoadMoreComps,
   LoadMoreLeaderboard, LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown,
   LoggerQueryChanged, LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded,
   OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
@@ -158,6 +158,12 @@ fn invoke_clear_dev_key(on_done: fn() -> Nil) -> Nil
 @external(javascript, "./tauri_event_ffi.mjs", "register_lcu_summoner")
 fn register_lcu_summoner(on_summoner: fn(String, String, String) -> Nil) -> Nil
 
+/// Pre-launch audit: inside the packaged overlay, external
+/// <a target="_blank"> links are routed through the Tauri opener plugin
+/// (the webview denies external navigation); a no-op in the browser.
+@external(javascript, "./tauri_event_ffi.mjs", "register_external_link_opener")
+fn register_external_link_opener() -> Nil
+
 @external(javascript, "./tauri_event_ffi.mjs", "invoke_set_click_through")
 fn invoke_set_click_through(enabled: Bool, on_confirmed: fn(Bool) -> Nil) -> Nil
 
@@ -209,6 +215,7 @@ fn tauri_events_effect() -> Effect(Msg) {
     register_lcu_summoner(fn(game, tag, puuid) {
       dispatch(LcuSummonerFound(game, tag, puuid))
     })
+    register_external_link_opener()
     invoke_load_dev_key(fn(key, expired) {
       dispatch(DevKeyLoaded(key, expired))
     })
@@ -301,6 +308,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       pending_comp_id: None,
       comps_notice: None,
       collab_notice: None,
+      action_notice: None,
       profile_queue: domain.AllModes,
       identity: None,
       identity_dev_key: "",
@@ -323,6 +331,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       comps_tier_filter: None,
       comps_x_tier: False,
       comps_force_list: False,
+      comps_visible_count: 25,
       expanded_comp_id: None,
       selected_comp: None,
       selected_comp_guide: None,
@@ -484,6 +493,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           nav_more_open: False,
           comps_notice: None,
+          action_notice: None,
           news_loading: case next_mode {
             NewsFeed -> True
             _ -> model.news_loading
@@ -882,6 +892,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           query: next_query,
           explorer_request_seq: next_seq,
+          comps_visible_count: 25,
           loading: True,
           comps_loading: True,
           conditional_loading: True,
@@ -906,6 +917,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           query: next_query,
           explorer_request_seq: next_seq,
+          comps_visible_count: 25,
           loading: True,
           comps_loading: True,
           error: None,
@@ -1006,7 +1018,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     SelectCompsTierFilter(tier) -> #(
-      Model(..model, comps_tier_filter: tier, comps_x_tier: False),
+      Model(
+        ..model,
+        comps_tier_filter: tier,
+        comps_x_tier: False,
+        comps_visible_count: 25,
+      ),
       effect.none(),
     )
 
@@ -1025,7 +1042,13 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ..model,
         comps_force_list: !model.comps_force_list,
         comps_x_tier: False,
+        comps_visible_count: 25,
       ),
+      effect.none(),
+    )
+
+    LoadMoreComps -> #(
+      Model(..model, comps_visible_count: model.comps_visible_count + 25),
       effect.none(),
     )
 
@@ -2125,7 +2148,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     CompPositioningLoaded(Error(_)) -> #(
-      Model(..model, comp_positioning: None),
+      Model(
+        ..model,
+        comp_positioning: None,
+        action_notice: Some("Positioning data could not be loaded."),
+      ),
       effect.none(),
     )
 
@@ -2293,7 +2320,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    BookmarksLoaded(Error(_)) -> #(model, effect.none())
+    BookmarksLoaded(Error(_)) -> #(
+      Model(..model, action_notice: Some("Bookmarks could not be loaded.")),
+      effect.none(),
+    )
 
     CatalogLoaded(Ok(cat)) -> {
       let merged_units =
@@ -2339,16 +2369,40 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
-    CatalogLoaded(Error(_)) -> #(model, effect.none())
+    CatalogLoaded(Error(_)) -> #(
+      Model(
+        ..model,
+        action_notice: Some("Catalog metadata could not be loaded."),
+      ),
+      effect.none(),
+    )
 
-    AugmentStaged(Ok(_)) -> #(model, effect.none())
-    AugmentStaged(Error(_)) -> #(model, effect.none())
+    AugmentStaged(Ok(_)) -> #(
+      Model(..model, action_notice: None),
+      effect.none(),
+    )
+    AugmentStaged(Error(_)) -> #(
+      Model(..model, action_notice: Some("Could not log the augment pick.")),
+      effect.none(),
+    )
 
-    BookmarkSaved(Ok(_)) -> #(model, effect.none())
-    BookmarkSaved(Error(_)) -> #(model, effect.none())
+    BookmarkSaved(Ok(_)) -> #(
+      Model(..model, action_notice: None),
+      effect.none(),
+    )
+    BookmarkSaved(Error(_)) -> #(
+      Model(..model, action_notice: Some("Could not save the bookmark.")),
+      effect.none(),
+    )
 
-    BookmarkDeleted(Ok(_)) -> #(model, effect.none())
-    BookmarkDeleted(Error(_)) -> #(model, effect.none())
+    BookmarkDeleted(Ok(_)) -> #(
+      Model(..model, action_notice: None),
+      effect.none(),
+    )
+    BookmarkDeleted(Error(_)) -> #(
+      Model(..model, action_notice: Some("Could not delete the bookmark.")),
+      effect.none(),
+    )
 
     SelectGameMode(mode) -> {
       save_pref("hexglass_explorer_mode", domain.game_mode_to_string(mode))
@@ -2358,6 +2412,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           game_mode: mode,
           explorer_request_seq: next_seq,
+          comps_visible_count: 25,
           loading: True,
           comps_loading: True,
           error: None,
@@ -2481,7 +2536,9 @@ fn run_drill_down_query(model: Model) -> #(Model, Effect(Msg)) {
 
 fn run_patch_query(model: Model) -> #(Model, Effect(Msg)) {
   let #(model, explorer) =
-    run_explorer_query(Model(..model, comps_loading: True))
+    run_explorer_query(
+      Model(..model, comps_loading: True, comps_visible_count: 25),
+    )
   #(model, effect.batch([explorer, fetch_current_comps(model)]))
 }
 
@@ -2681,6 +2738,7 @@ pub fn view(model: Model) -> Element(Msg) {
             tier_filter: model.comps_tier_filter,
             x_tier_only: model.comps_x_tier,
             force_list_only: model.comps_force_list,
+            visible_count: model.comps_visible_count,
             expanded_comp_id: model.expanded_comp_id,
             loading: model.comps_loading,
             error: model.error,
@@ -2694,6 +2752,7 @@ pub fn view(model: Model) -> Element(Msg) {
             on_select_tier: SelectCompsTierFilter,
             on_select_x_tier: SelectCompsXTier,
             on_toggle_force_list: ToggleCompsForceList,
+            on_load_more: LoadMoreComps,
             on_toggle_expand: ToggleCompExpanded,
             on_open_guide: OpenCompGuide,
             on_open_in_explorer: OpenCompInExplorer,
@@ -3009,9 +3068,15 @@ pub fn view(model: Model) -> Element(Msg) {
     ],
     [
       view_topbar(model),
-      html.div([attribute.class("hg-shell-body")], [
+      html.main([attribute.class("hg-shell-body")], [
+        // One h1 names the active route for screen readers and the document
+        // outline; visually hidden so the design stays untouched.
+        html.h1([attribute.class("hg-sr-only")], [
+          html.text(route_heading(model.mode)),
+        ]),
         view_hub_subnav(model),
         view_panel_error(model),
+        view_action_notice(model),
         body,
       ]),
       footer_el,
@@ -3020,6 +3085,45 @@ pub fn view(model: Model) -> Element(Msg) {
       aug_popup_modal,
     ],
   )
+}
+
+/// Screen-reader page heading: names the active route for the document
+/// outline (WCAG 2.4.1) without adding visible chrome.
+fn route_heading(mode: ViewMode) -> String {
+  case mode {
+    HomeView -> "Home"
+    AugmentsView -> "Augment tier list"
+    MetaComps -> "Meta comps"
+    ConditionalComps -> "Off-meta comps"
+    CollabBuilder -> "Collab board builder"
+    Leaderboard -> "Ladder"
+    PlayerProfile -> "Player profile"
+    StudyGroup -> "Study group hub"
+    NewsFeed -> "TFT news"
+    Fundamentals -> "Fundamentals"
+    ExplorerWorkspace -> "Explorer"
+    TrustView -> "Trust and methodology"
+    CompactOverlayHud -> "HUD"
+  }
+}
+
+/// Pre-launch audit: one-shot, route-wide feedback for actions that have no
+/// view-local error surface (bookmark saves/deletes, augment logging,
+/// catalog/bookmark loads). Announced politely, cleared on navigation.
+fn view_action_notice(model: Model) -> Element(Msg) {
+  case model.action_notice {
+    Some(notice) ->
+      html.div(
+        [
+          attribute.class("hg-cond-note"),
+          attribute.attribute("role", "status"),
+          attribute.attribute("aria-live", "polite"),
+          attribute.attribute("data-test-id", "action-notice"),
+        ],
+        [html.text(notice)],
+      )
+    None -> element.none()
+  }
 }
 
 /// T-108: views that do not render `model.error` themselves get one error

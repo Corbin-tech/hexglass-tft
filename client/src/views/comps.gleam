@@ -1,7 +1,9 @@
+import gleam/dict.{type Dict}
 import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import hexglass/collab_solver.{type CollabCandidate}
 import hexglass/comp_roles
@@ -27,6 +29,7 @@ pub type CompsConfig(msg) {
     tier_filter: Option(CompTier),
     x_tier_only: Bool,
     force_list_only: Bool,
+    visible_count: Int,
     expanded_comp_id: Option(String),
     loading: Bool,
     error: Option(String),
@@ -41,11 +44,30 @@ pub type CompsConfig(msg) {
     on_select_tier: fn(Option(CompTier)) -> msg,
     on_select_x_tier: msg,
     on_toggle_force_list: msg,
+    on_load_more: msg,
     on_toggle_expand: fn(String) -> msg,
     on_open_guide: fn(MetaComp) -> msg,
     on_open_in_explorer: fn(MetaComp) -> msg,
     on_explore_unit: fn(String) -> msg,
   )
+}
+
+fn build_set19_cost_index() -> Dict(String, Int) {
+  let base =
+    list.fold(collab_solver.set19_collab_pool(), dict.new(), fn(acc, u) {
+      acc
+      |> dict.insert(string.lowercase(u.unit_id), u.cost)
+      |> dict.insert(string.lowercase(u.name), u.cost)
+    })
+  base
+  |> dict.insert("tft19_sona", 7)
+  |> dict.insert("sona", 7)
+  |> dict.insert("tft19_smeech", 7)
+  |> dict.insert("smeech", 7)
+  |> dict.insert("tft19_baronnashor", 7)
+  |> dict.insert("baron nashor", 7)
+  |> dict.insert("tft19_rakan", 7)
+  |> dict.insert("rakan", 7)
 }
 
 pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
@@ -59,6 +81,13 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
       tier_filtered
       |> list.filter(fn(c) { c.tier == TierS || c.tier == TierA })
       |> list.sort(fn(a, b) { float.compare(a.shrunk_place, b.shrunk_place) })
+  }
+  let total_matching = list.length(visible_comps)
+  let shown_comps = list.take(visible_comps, cfg.visible_count)
+  let shown_count = list.length(shown_comps)
+  let cost_index = case cfg.x_tier_only || shown_comps == [] {
+    True -> dict.new()
+    False -> build_set19_cost_index()
   }
 
   let force_banner = case cfg.force_list_only {
@@ -83,7 +112,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
     False -> []
   }
 
-  let comp_cards = case cfg.loading, visible_comps {
+  let comp_cards = case cfg.loading, shown_comps {
     True, [] -> [
       primitives.lumen_empty_state(
         LumenFocused,
@@ -101,7 +130,41 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
         "No comps match the active scope or tier filter. Try switching to Public Riot or ALL tiers.",
       ),
     ]
-    _, comps -> list.map(comps, fn(comp) { view_comp_card(comp, cfg) })
+    _, comps ->
+      list.map(comps, fn(comp) { view_comp_card(comp, cost_index, cfg) })
+  }
+
+  let load_more = case total_matching > shown_count {
+    True -> [
+      html.div([attribute.class("hg-empty-action-wrap")], [
+        html.button(
+          [
+            attribute.type_("button"),
+            attribute.class("hg-action-btn"),
+            attribute.attribute("data-test-id", "comps-load-more-btn"),
+            attribute.attribute(
+              "aria-label",
+              "Load more comps ("
+                <> int.to_string(shown_count)
+                <> " of "
+                <> int.to_string(total_matching)
+                <> " shown)",
+            ),
+            event.on_click(cfg.on_load_more),
+          ],
+          [
+            html.text(
+              "LOAD MORE ("
+              <> int.to_string(shown_count)
+              <> " / "
+              <> int.to_string(total_matching)
+              <> ")",
+            ),
+          ],
+        ),
+      ]),
+    ]
+    False -> []
   }
 
   let list_children = case cfg.x_tier_only {
@@ -110,6 +173,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
       list.flatten([
         force_banner,
         comp_cards,
+        load_more,
         [view_meta_snapshot(cfg, visible_comps)],
       ])
   }
@@ -299,7 +363,11 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
   ])
 }
 
-fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
+fn view_comp_card(
+  comp: MetaComp,
+  cost_index: Dict(String, Int),
+  cfg: CompsConfig(msg),
+) -> Element(msg) {
   let is_expanded = cfg.expanded_comp_id == Some(comp.comp_id)
 
   html.article(
@@ -352,7 +420,9 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
         ]),
         html.div(
           [attribute.class("hg-comp-units")],
-          list.map(comp.units, view_comp_unit),
+          comp.units
+            |> comp_roles.display_order
+            |> list.map(fn(u) { view_comp_unit(u, cost_index) }),
         ),
         html.div([attribute.class("hg-comp-stats")], [
           stat_pair("AVG", primitives.format_2dp(comp.avg_place)),
@@ -409,38 +479,33 @@ fn view_comp_card(comp: MetaComp, cfg: CompsConfig(msg)) -> Element(msg) {
   )
 }
 
-fn resolve_set19_cost(unit: CompUnit) -> Int {
-  let lower_id = string.lowercase(unit.unit_id)
-  let lower_name = string.lowercase(unit.display_name)
-  case lower_id, lower_name {
-    "tft19_sona", _ | _, "sona" -> 7
-    "tft19_smeech", _ | _, "smeech" -> 7
-    "tft19_baronnashor", _ | _, "baron nashor" -> 7
-    "tft19_rakan", _ | _, "rakan" -> 7
-    _, _ ->
-      case
-        list.find(collab_solver.set19_collab_pool(), fn(u) {
-          string.lowercase(u.unit_id) == lower_id
-          || string.lowercase(u.name) == lower_name
-        })
-      {
-        Ok(found) -> found.cost
-        Error(_) -> unit.cost
-      }
-  }
+fn resolve_set19_cost(unit: CompUnit, cost_index: Dict(String, Int)) -> Int {
+  dict.get(cost_index, string.lowercase(unit.unit_id))
+  |> result.lazy_or(fn() {
+    dict.get(cost_index, string.lowercase(unit.display_name))
+  })
+  |> result.unwrap(unit.cost)
 }
 
 fn comp_archetype_label(comp: MetaComp) -> String {
-  comp_roles.game_plan(comp.units, comp.primary_trait_id).level_label
+  comp_roles.level_label(comp.units)
 }
 
-fn view_comp_unit(unit: CompUnit) -> Element(msg) {
-  let cost = resolve_set19_cost(unit)
+fn view_comp_unit(
+  unit: CompUnit,
+  cost_index: Dict(String, Int),
+) -> Element(msg) {
+  let cost = resolve_set19_cost(unit, cost_index)
   // Only units the comp must upgrade get a star badge (comp_roles).
   let star_int = unit.star_target
-  let regular_bis = filter_regular_meta_items(unit.bis_items)
-  let bis_pairs =
-    list.map(regular_bis, fn(item) { #(item.display_name, item.icon_path) })
+  let show_bis = unit.is_carry || unit.is_tank
+  let bis_pairs = case show_bis {
+    False -> []
+    True ->
+      unit.bis_items
+      |> filter_regular_meta_items
+      |> list.map(fn(item) { #(item.display_name, item.icon_path) })
+  }
 
   let role_class = case unit.role {
     "" -> ""
@@ -450,7 +515,7 @@ fn view_comp_unit(unit: CompUnit) -> Element(msg) {
     icons.unit_portrait(unit.display_name, unit.icon_path, cost, star_int),
     // Carries and the main tank show their BiS strip; the role tag sits below
     // the items so the colored top bar lines up with the item row edges.
-    case { unit.is_carry || unit.is_tank } && bis_pairs != [] {
+    case bis_pairs != [] {
       True -> icons.bis_item_strip(bis_pairs)
       False -> element.none()
     },
@@ -695,10 +760,22 @@ fn tier_filter_btn(
 
 fn view_x_tier_section(cfg: CompsConfig(msg)) -> Element(msg) {
   let costs = [1, 2, 3, 4, 5, 7]
-  let observed_units =
+  let observed_index =
     cfg.response.comps
     |> list.flat_map(fn(c) { c.units })
     |> list.filter(fn(u) { u.bis_items != [] })
+    |> list.fold(dict.new(), fn(acc, u) {
+      let id_key = string.lowercase(u.unit_id)
+      let name_key = string.lowercase(u.display_name)
+      let acc = case dict.has_key(acc, id_key) {
+        True -> acc
+        False -> dict.insert(acc, id_key, u)
+      }
+      case dict.has_key(acc, name_key) {
+        True -> acc
+        False -> dict.insert(acc, name_key, u)
+      }
+    })
 
   html.section(
     [
@@ -715,7 +792,7 @@ fn view_x_tier_section(cfg: CompsConfig(msg)) -> Element(msg) {
         ]),
       ]),
       ..list.map(costs, fn(cost) {
-        view_x_tier_cost_card(cost, observed_units, cfg.on_explore_unit)
+        view_x_tier_cost_card(cost, observed_index, cfg.on_explore_unit)
       })
     ],
   )
@@ -723,7 +800,7 @@ fn view_x_tier_section(cfg: CompsConfig(msg)) -> Element(msg) {
 
 fn view_x_tier_cost_card(
   cost: Int,
-  observed_units: List(CompUnit),
+  observed_index: Dict(String, CompUnit),
   on_explore_unit: fn(String) -> msg,
 ) -> Element(msg) {
   let units = unit_intel.units_by_cost(cost)
@@ -747,7 +824,7 @@ fn view_x_tier_cost_card(
       html.div(
         [attribute.class("hg-xtier-grid")],
         list.map(units, fn(u) {
-          view_x_tier_unit_tile(u, observed_units, on_explore_unit)
+          view_x_tier_unit_tile(u, observed_index, on_explore_unit)
         }),
       ),
     ],
@@ -756,15 +833,13 @@ fn view_x_tier_cost_card(
 
 fn view_x_tier_unit_tile(
   unit: CollabCandidate,
-  observed_units: List(CompUnit),
+  observed_index: Dict(String, CompUnit),
   on_explore_unit: fn(String) -> msg,
 ) -> Element(msg) {
-  let lower_id = string.lowercase(unit.unit_id)
-  let lower_name = string.lowercase(unit.name)
   let matched =
-    list.find(observed_units, fn(obs) {
-      string.lowercase(obs.unit_id) == lower_id
-      || string.lowercase(obs.display_name) == lower_name
+    dict.get(observed_index, string.lowercase(unit.unit_id))
+    |> result.lazy_or(fn() {
+      dict.get(observed_index, string.lowercase(unit.name))
     })
 
   let bis_pairs = case matched {

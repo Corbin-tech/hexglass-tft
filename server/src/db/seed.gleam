@@ -1,4 +1,5 @@
 import db/bookmarks_store
+import db/comps_cache
 import db/scoped_queries
 import gleam/dict
 import gleam/dynamic/decode
@@ -78,6 +79,9 @@ pub fn seed_demo_if_empty(conn: Connection) -> Result(Int, Error) {
   use _ <- result.try(tag_demo_queue_ids(conn))
   use _ <- result.try(seed_extended_items_if_missing(conn))
   use _ <- result.try(mark_demo_rows(conn))
+  // Seeding can write outside `transaction.write`, so the comps cache
+  // generation is bumped here to keep test and boot-time payloads honest.
+  comps_cache.bump()
   Ok(inserted)
 }
 

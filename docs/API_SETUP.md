@@ -31,6 +31,16 @@ HEXGLASS_HOST=0.0.0.0 HEXGLASS_TRUSTED_ORIGINS="http://192.168.1.50:1234" make d
 guard move from local-only to public with zero code changes. Non-browser
 callers (curl, the desktop overlay) never send `Origin` and are unaffected.
 
+**Serving the SPA in deployment mode** (pre-launch audit note): the Wisp
+server is API-only by design — `GET /api/*` plus `GET /rss.xml`. The client
+shell is built separately (`cd client && gleam run -m lustre/dev build`,
+output in `client/dist/`). A public deployment therefore fronts the API
+with a static host or reverse proxy that serves `client/dist/` (including
+`robots.txt` and `/img/icon.png`, which the build copies from
+`client/assets/`) and proxies `/api/*` plus `/rss.xml` to this server. The
+feed and news links are the only deploy-mode surfaces; hash routes
+(`#/…`) need no server-side routing.
+
 ## 1. Riot Games API Configuration
 Hexglass uses official Riot Games endpoints only:
 - **Account-v1** (`americas` / `europe` / `asia` / `sea`): resolves `GameName#TAG` to `puuid`.

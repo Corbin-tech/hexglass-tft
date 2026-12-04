@@ -22,11 +22,10 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
+- **Pre-launch production audit** (DONE 2026-12-04, branch `perf/comps-page-loading`): 10-category audit (SEO/OG/RSS/perf/mobile/a11y/links/security/cleanup/prod) fixed in one batch — `/api/comps` ETS memoization, `/rss.xml` feed, API-404 JSON, pre-LIMIT item exclusion, keyboard/a11y + mobile CSS pass, Tauri opener for news links, dead code + shell cleanup. Consolidated review: `docs/REVIEW_PRELAUNCH_2026-12-04.md`.
 - **T-131/T-133 follow-ups** (DONE 2026-12-04): dev key saved in the OS keychain (desktop, `keyring`); group rows and local aggregates scoped to the active profile (`profile_groups`, migration v6).
 - **T-133** (DONE 2026-12-04): study-group privacy: keyed per-group member ids, v2 bundles without identities, secret versions, chain + replay checks, retirement.
 - **T-132** (DONE 2026-12-04): SQLite hardening: checksummed migration ladder, per-connection pragmas, cache.db split, integrity gate, pre-migration + weekly backups.
 - **T-131** (DONE 2026-12-04): connect flows: /api/identity/connect (lcu/dev_key/manual), icon-challenge verify, LCU current-summoner offer, CONNECTED ACCOUNTS UI.
 - **T-130** (DONE 2026-12-04): local profiles + connected accounts, user_version migrations (v2), owner scoping; /api/player lookup ≠ login.
-- **Explorer Holders** (DONE 2026-12-04, PR #14): `holders` pivot (HUD key 5) counts each champion holding a single board-wide item filter once per board; drill-down binds the item to the unit.
-- **HUD Explorer drawer** (DONE 2026-12-04, PR #8): Alt/Option+E focuses carry search, 1–5 switch pivots outside text fields; Backspace undoes HUD refinements.
-- **Gate at last update** (2026-12-04, `backlog-t131-133`): `make check` PASS — invariants 6/6, shared 45+45, server 183, client 175, cargo check; cargo test 24.
+- **Gate at last update** (2026-12-04, pre-launch audit batch): `make check` PASS — invariants 6/6, shared 45+45, server 187, client 176, cargo check.

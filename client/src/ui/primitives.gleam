@@ -68,7 +68,7 @@ pub fn classify_delta(delta: Float) -> DeltaTone {
   }
 }
 
-pub fn delta_tone_class(tone: DeltaTone) -> String {
+fn delta_tone_class(tone: DeltaTone) -> String {
   case tone {
     StrongGain -> "num hg-delta hg-delta--strong-gain"
     Gain -> "num hg-delta hg-delta--gain"
@@ -95,10 +95,6 @@ pub fn stat_cell(value: Float) -> Element(msg) {
 
 pub fn pct_cell(value: Float) -> Element(msg) {
   html.td([attribute.class("num")], [html.text(format_2dp(value) <> "%")])
-}
-
-pub fn int_cell(value: Int) -> Element(msg) {
-  html.td([attribute.class("num")], [html.text(int.to_string(value))])
 }
 
 pub fn low_sample_row_class(sample_size: Int) -> String {
@@ -322,6 +318,9 @@ pub fn lumen_empty_state(
     [
       attribute.class("hg-empty-state"),
       attribute.attribute("data-test-id", "lumen-empty-state"),
+      // Loading and empty states must be announced to assistive tech.
+      attribute.attribute("role", "status"),
+      attribute.attribute("aria-live", "polite"),
     ],
     [
       mascot.lumen_companion(pose),

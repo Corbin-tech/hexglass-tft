@@ -4,6 +4,7 @@ import db/augment_tiers_sql
 import db/bookmarks_store
 import db/comp_guides
 import db/comp_positioning_sql
+import db/comps_cache
 import db/comps_sql
 import db/conditional_comps_sql
 import db/demo
@@ -15,6 +16,7 @@ import db/local_profile
 import db/player_profile_sql
 import db/scoped_queries
 import gleam/dynamic/decode
+import gleam/http/request
 import gleam/int
 import gleam/json
 import gleam/list
@@ -37,6 +39,7 @@ import ingest/riot_match
 import sqlight.{type Connection}
 import sync/live_sync_job
 import sync/signed_sync
+import web/rss
 import wisp.{type Request, type Response}
 
 pub type Context {
@@ -179,11 +182,24 @@ pub fn handle_comps(req: Request, ctx: Context) -> Response {
     Error(_) -> domain.AllModes
   }
 
-  case comps_sql.list_comps_for_mode(ctx.conn, patch, rank_floor, scope, mode) {
-    Ok(resp) ->
-      codec.encode_comps_response(resp)
-      |> json.to_string_tree
-      |> wisp.json_response(200)
+  // The aggregation scans the full ledger per request; memoize the encoded
+  // payload per parameter shape and invalidate it on every write.
+  let raw = fn(name) {
+    case list.key_find(query_params, name) {
+      Ok(value) -> string.lowercase(string.trim(value))
+      Error(_) -> ""
+    }
+  }
+  let cache_key = comps_cache.key(patch, raw("rank"), raw("scope"), raw("mode"))
+  case
+    comps_cache.memoize_ok(cache_key, fn() {
+      comps_sql.list_comps_for_mode(ctx.conn, patch, rank_floor, scope, mode)
+      |> result.map(fn(resp) {
+        codec.encode_comps_response(resp) |> json.to_string_tree
+      })
+    })
+  {
+    Ok(payload) -> payload |> wisp.json_response(200)
     Error(_) -> error_json("Comps aggregation failed", 500)
   }
 }
@@ -345,6 +361,18 @@ pub fn handle_news() -> Response {
   |> codec.encode_news_response
   |> json.to_string_tree
   |> wisp.json_response(200)
+}
+
+/// RSS 2.0 feed for the curated news list. The channel link is derived from
+/// the request Host so a deployed instance advertises its own origin.
+pub fn handle_rss(req: Request) -> Response {
+  let base_url = case request.get_header(req, "host") {
+    Ok(host) -> "http://" <> host
+    Error(_) -> "http://127.0.0.1:4180"
+  }
+  wisp.response(200)
+  |> wisp.set_header("content-type", "application/rss+xml; charset=utf-8")
+  |> wisp.set_body(wisp.Text(rss.build(base_url)))
 }
 
 pub fn handle_player_profile(req: Request, ctx: Context) -> Response {
