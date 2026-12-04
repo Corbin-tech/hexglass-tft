@@ -9,11 +9,8 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - Do not record running dev servers here: they do not outlive a session.
 
 ## Queue (execution order)
-1. M9 mobile P0s: T-141 (explorer ≤980px collapse) → T-142 (comps + off-meta cards ≤700px) → T-143 (narrow-width polish).
-2. M10: T-145 (error/retry parity), T-146 (terminology/regions), T-147 (nav completeness), T-148 (honesty polish).
-3. M11 share/deep links: T-149 (explorer URL sync) → T-150 (comps deep links) → T-151 (collab codes).
-4. M12: T-152 (match recap), T-153 (trust page), T-154 (DU/Hyper Roll real data).
-5. Backlog T-130..T-138 (identity flows, SQLite hardening, statistics engine). Not started.
+1. M12: T-152 (match recap), T-153 (trust page), T-154 (DU/Hyper Roll real data).
+2. Backlog T-130..T-138 (identity flows, SQLite hardening, statistics engine). Not started.
 
 ## Blocked (needs the user)
 - **T-144** (hotkeys): on hold by the user's request (2026-12-04). Do not start it.
