@@ -916,6 +916,7 @@ fn encode_news_item(i: NewsItem) -> Json {
     #("title", json.string(i.title)),
     #("category", json.string(i.category)),
     #("date_label", json.string(i.date_label)),
+    #("pub_date", json.string(i.pub_date)),
     #("summary", json.string(i.summary)),
     #("url", json.string(i.url)),
   ])
@@ -932,9 +933,20 @@ fn news_item_decoder() -> Decoder(NewsItem) {
   use title <- decode.field("title", decode.string)
   use category <- decode.field("category", decode.string)
   use date_label <- decode.field("date_label", decode.string)
+  // Pre-pub_date payloads (older servers) decode with "" so the feed still
+  // renders; the display label remains authoritative for humans.
+  use pub_date <- decode.optional_field("pub_date", "", decode.string)
   use summary <- decode.field("summary", decode.string)
   use url <- decode.field("url", decode.string)
-  decode.success(NewsItem(id:, title:, category:, date_label:, summary:, url:))
+  decode.success(NewsItem(
+    id:,
+    title:,
+    category:,
+    date_label:,
+    pub_date:,
+    summary:,
+    url:,
+  ))
 }
 
 // --- Player Profile & Match History Codecs (T-027) ---

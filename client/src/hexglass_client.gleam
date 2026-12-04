@@ -271,6 +271,12 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
     "" -> parse_route(load_pref("hexglass_route", "home"))
     hash -> parse_hash(hash)
   }
+  // A deep link to a route we do not ship still opens Home — say so instead
+  // of silently swapping the URL's view. Cleared on the next navigation.
+  let initial_notice = case known_hash_route(initial_hash) {
+    True -> None
+    False -> Some(unknown_route_notice_text)
+  }
   let initial_fund_section = case saved_mode {
     Fundamentals -> parse_hash_section(initial_hash)
     _ -> None
@@ -308,7 +314,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       pending_comp_id: None,
       comps_notice: None,
       collab_notice: None,
-      action_notice: None,
+      action_notice: initial_notice,
       profile_queue: domain.AllModes,
       identity: None,
       identity_dev_key: "",
@@ -644,12 +650,17 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               Model(..model, fundamentals_section: next_sec),
               effect.none(),
             )
-            True, _ -> #(model, effect.none())
+            // Already there: an unknown hash still deserves feedback.
+            True, _ -> #(unknown_route_notice(model, raw), effect.none())
             False, Fundamentals -> {
               let #(m, fx) = update(model, SelectViewMode(Fundamentals))
               #(Model(..m, fundamentals_section: next_sec), fx)
             }
-            False, _ -> update(model, SelectViewMode(next_mode))
+            // SelectViewMode clears any prior notice, so re-apply it after.
+            False, _ -> {
+              let #(m, fx) = update(model, SelectViewMode(next_mode))
+              #(unknown_route_notice(m, raw), fx)
+            }
           }
       }
     }
@@ -3277,6 +3288,33 @@ pub fn parse_hash_section(raw: String) -> Option(String) {
   case hash_segments(raw) {
     ["fundamentals", sec, ..] -> Some(string.trim(sec))
     _ -> None
+  }
+}
+
+/// One-shot status copy shown when a hash route matches no known view and
+/// the app falls back to Home.
+pub const unknown_route_notice_text = "Unknown route — opened Home"
+
+/// True when `raw` names a view Hexglass ships: an empty hash, or a first
+/// segment that round-trips through the slug table. Unknown slugs (`#/nope`)
+/// fall back to Home in `parse_hash`/`parse_route` without being "known".
+pub fn known_hash_route(raw: String) -> Bool {
+  case hash_segments(raw) {
+    [] -> True
+    [first, ..] -> {
+      let slug = string.lowercase(string.trim(first))
+      route_to_slug(parse_route(slug)) == slug
+    }
+  }
+}
+
+/// Unknown hash routes otherwise open Home silently; surface the standard
+/// one-shot action notice so the fallback is visible. The next navigation
+/// (`SelectViewMode`) clears it.
+fn unknown_route_notice(model: Model, raw: String) -> Model {
+  case known_hash_route(raw) {
+    True -> model
+    False -> Model(..model, action_notice: Some(unknown_route_notice_text))
   }
 }
 

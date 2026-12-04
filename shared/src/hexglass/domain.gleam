@@ -504,6 +504,9 @@ pub type NewsItem {
     title: String,
     category: String,
     date_label: String,
+    /// Machine-readable publication date, ISO-8601 `YYYY-MM-DD` (the
+    /// display-only `date_label` above may be a range or set name).
+    pub_date: String,
     summary: String,
     url: String,
   )

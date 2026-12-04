@@ -41,6 +41,32 @@ pub fn rss_document_escapes_entities_and_dated_build_test() {
   let item_tags = list.length(string.split(doc, "<item>")) - 1
   should.equal(item_tags, list.length(news_feed.latest_news().items))
   should.be_true(string.contains(doc, "<guid isPermaLink=\"true\">"))
+
+  // Each item carries a machine-readable RFC 822 <pubDate> rendered from its
+  // ISO publication date (2026-12-11 and 2026-11-13 are Fridays, 2026-12-02 a
+  // Wednesday, 2026-12-01 a Tuesday, 2026-11-30 a Monday).
+  should.be_true(string.contains(
+    doc,
+    "<pubDate>Fri, 11 Dec 2026 00:00:00 GMT</pubDate>",
+  ))
+  should.be_true(string.contains(
+    doc,
+    "<pubDate>Fri, 13 Nov 2026 00:00:00 GMT</pubDate>",
+  ))
+  should.be_true(string.contains(
+    doc,
+    "<pubDate>Wed, 02 Dec 2026 00:00:00 GMT</pubDate>",
+  ))
+  should.be_true(string.contains(
+    doc,
+    "<pubDate>Tue, 01 Dec 2026 00:00:00 GMT</pubDate>",
+  ))
+  should.be_true(string.contains(
+    doc,
+    "<pubDate>Mon, 30 Nov 2026 00:00:00 GMT</pubDate>",
+  ))
+  let pub_date_tags = list.length(string.split(doc, "<pubDate>")) - 1
+  should.equal(pub_date_tags, list.length(news_feed.latest_news().items))
 }
 
 pub fn rss_route_serves_feed_with_public_cache_policy_test() {
@@ -58,6 +84,7 @@ pub fn rss_route_serves_feed_with_public_cache_policy_test() {
   let body = testing.string_body(resp)
   should.be_true(string.contains(body, "<rss version=\"2.0\">"))
   should.be_true(string.contains(body, "<title>Hexglass TFT News</title>"))
+  should.be_true(string.contains(body, "<pubDate>"))
 }
 
 pub fn unknown_api_path_keeps_json_error_contract_test() {

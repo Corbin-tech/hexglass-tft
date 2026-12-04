@@ -55,6 +55,7 @@ pub fn leaderboard_news_and_omnibox_jump_test() {
           title: "Set 19: Prismatic Tour launches live",
           category: "SET 19",
           date_label: "Dec 2",
+          pub_date: "2026-12-02",
           summary: "94 champions and 32 unlockables.",
           url: "https://teamfighttactics.leagueoflegends.com/",
         ),
