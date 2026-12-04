@@ -42,7 +42,7 @@ Net effect: the secondary hero CTA no longer renders the duplicated token `class
 - **[P3] Micro-label text fails AA contrast (≈3.1:1)** — `surface.css:2394 (.hg-trust-line), 2422 (.hg-kpi-label), 2544+ (footer)`. The compliance trust line is the least legible text on the page. Use `--ink-secondary` for ≤10px mono labels or bump to 11px+.
 - **[P3] Trend-row thumbnails hardcode cost 3** — `home.gleam:339` (`icons.unit_portrait(row.display_name, "", 3, 1)`), painting every hairline `--cost-3` blue. Thread the real cost or render cost-neutral frames.
 - **[P3] Dead/duplicated home CSS** — `.hg-home-fund-*` (`surface.css:2871-2907`) and `.hg-home-below-card` (`3304-3311`) have zero usages; `.hg-home` defined twice (2277 shadowed by 3408), `.hg-hero` re-tuned at 3419. Consolidate to one source of truth.
-- **[P3] Stale docs advertise removed HOME content** — `docs/FINAL_ROADMAP_AUDIT.md:49,65` reference a below-fold "Architecture Comparison Matrix" + "Riot Policy card" that no longer exist. Restore the policy card or amend the doc.
+- **[P3] Stale docs advertise removed HOME content** — `docs/history/audits/FINAL_ROADMAP_AUDIT.md:49,65` reference a below-fold "Architecture Comparison Matrix" + "Riot Policy card" that no longer exist. Restore the policy card or amend the doc.
 - **[P3] No skip link; static `<title>`** — `index.html`. 9 topbar tab stops before main content; `document.title` never reflects the active view.
 
 **Strengths:** exemplary numeric discipline (LOW badge at full contrast, "AVG —" for `avg_place == 0.0`), sim-tested zero-flash hydration, zero token violations, honest copy (mono-caps labels, DEMO kicker, no hype), sensible responsive scaffolding.
@@ -129,7 +129,7 @@ The desktop shell was built as **three half-connected planes**: Rust state, Lust
 ```text
 ROLE: Implementation agent for Hexglass (TFT Set 19 companion) at /Users/corbinjohnson/Projects/gleam-tft.
 
-READ FIRST (progressive disclosure): root AGENTS.md -> docs/COMPONENT_AUDITS_2026-12-02.md
+READ FIRST (progressive disclosure): root AGENTS.md -> docs/history/audits/COMPONENT_AUDITS_2026-12-02.md
 (full findings with file:line evidence) -> docs/DESIGN_SYSTEM.md if touching UI -> only the files you own.
 
 HARD RULES (AGENTS.md, enforced by scripts/check_invariants.sh):
@@ -205,7 +205,7 @@ UX-6 Overlay reliability (P2/P3, Rust-only, parallel-safe) — owns desktop/src-
   focus:false; lib.rs unwrap replaced with expect+message. (e) notarytool uses --keychain-profile.
 
 UX-7 HOME polish (P1/P2/P3) — owns client/src/views/home.gleam, home rules in
-  client/priv/static/surface.css, docs/FINAL_ROADMAP_AUDIT.md reconciliation.
+  client/priv/static/surface.css, docs/history/audits/FINAL_ROADMAP_AUDIT.md reconciliation.
   AC: (a) ladder snapshot card branches loading / loaded-empty / error (no perpetual "Loading…"
   on empty or failed fetches). (b) KPI tiles show em-dash for AVG PLACE / TOP 4 when
   baseline_games == 0 (GAMES TRACKED keeps true 0). (c) aria-current="page" on active topbar +
@@ -251,7 +251,7 @@ Same dual methodology as the HOME pass, extended to every remaining view: (1) re
 
 ## What was changed (un-slop rounds — all gates green)
 
-**UX-7 HOME polish** — AC(a) ladder snapshot card now branches loading / loaded-empty / error (`error_strip` + RETRY; `home.gleam:450-478`, new `HomeConfig` fields); AC(b) KPI em-dash when `baseline_games == 0` (true counts keep 0); AC(c) `aria-current="page"` on active topbar + subnav tabs, 4 card titles → `h2` + margin guard, sections/`aria-label`s; AC(d) `.hg-trust-line` → 11px `--ink-secondary` (6.8:1), `.hg-footer-legal` → `--ink-secondary`; AC(e) trend thumbnails resolve real catalog cost (unknown → neutral `data-cost="0"` frame); AC(f) dead `.hg-home-below-card` removed, `.hg-home`/`.hg-hero` duplicates consolidated, max-width absorbed into base rules; AC(g) `docs/FINAL_ROADMAP_AUDIT.md` amended (stale Matrix/Policy-card references gone). Tests 9→13 in `home_sim_test`.
+**UX-7 HOME polish** — AC(a) ladder snapshot card now branches loading / loaded-empty / error (`error_strip` + RETRY; `home.gleam:450-478`, new `HomeConfig` fields); AC(b) KPI em-dash when `baseline_games == 0` (true counts keep 0); AC(c) `aria-current="page"` on active topbar + subnav tabs, 4 card titles → `h2` + margin guard, sections/`aria-label`s; AC(d) `.hg-trust-line` → 11px `--ink-secondary` (6.8:1), `.hg-footer-legal` → `--ink-secondary`; AC(e) trend thumbnails resolve real catalog cost (unknown → neutral `data-cost="0"` frame); AC(f) dead `.hg-home-below-card` removed, `.hg-home`/`.hg-hero` duplicates consolidated, max-width absorbed into base rules; AC(g) `docs/history/audits/FINAL_ROADMAP_AUDIT.md` amended (stale Matrix/Policy-card references gone). Tests 9→13 in `home_sim_test`.
 
 **Round 1 · COMPS** — error_strip on conditional fetch failures (false claim suppressed); `PROVISIONAL` badge on all guide-derived cards when `guide` is None; real BiS count replaces hardcoded "(3)"; `aria-pressed` ×10 chip sites; legend chips to `--bg-canvas` text (≈7–10:1); heading structure (h2 comp names / h3 card heads + margin guard); per-item `n=` low-sample parity (`low_sample_row_class` + `low_n_badge`); empty positioning note replaces the silent 28-hex board; extra invariant-#4 catch: conditional cards carry `hg-row--low-sample` (old test pinned the absence — flipped).
 
