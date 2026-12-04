@@ -29,11 +29,12 @@
 ### Milestone M9 — Mobile Remediation (P0)
 
 #### T-141 · Explorer Layout Collapses Below 980px (B-02)
-- **Track**: C | **Depends On**: T-140 | **Status**: READY
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: explorer workspace rules in `client/priv/static/surface.css` (`.hg-workspace` :304-308, sidebar, chip rows), `client/src/hexglass_client.gleam` (workspace shell + sidebar toggle state), `client/test/` (sim test asserting the ≤980px markup)
 - **Interface Contract**: at ≤980px `.hg-workspace` becomes a single column; the 220px sidebar renders as a collapsible top drawer (default collapsed ≤980px, expanded on toggle; state persists in prefs); filter/scope/rank chip rows wrap; the results table is reachable without horizontal scroll at 390px. No change to desktop ≥980px rendering.
 - **Non-Goals**: no touch gestures; no layout redesign.
 - **Verification Gate**: Playwright/JS check at 390px: results table element visible in viewport, zero horizontal document overflow; client sim test for the toggle; `make check`.
+- **Result**: At ≤980px `.hg-workspace` is one column and the bookmarks sidebar is a drawer above the results (`hg-sidebar--open`, SHOW/HIDE toggle with aria-expanded, default collapsed, saved in pref `hexglass_explorer_sidebar`). Scope/stat/pill rows wrap. Checked at 375px: document width 375, results table visible at y=532 (it scrolls inside its own wrapper). Desktop unchanged (toggle hidden). Test explorer_sidebar_drawer_toggles. Client 135.
 
 #### T-142 · Comps + Off-Meta Card Collapse Below 700px (B-03, B-04)
 - **Track**: C | **Depends On**: T-140 | **Status**: READY

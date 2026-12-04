@@ -53,6 +53,8 @@ pub type Model {
     explorer_sub_filter: String,
     explorer_region: String,
     explorer_show_trends: Bool,
+    /// T-141: the bookmarks sidebar drawer is open (only matters at ≤980px).
+    explorer_sidebar_open: Bool,
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -174,6 +176,7 @@ pub type Msg {
   SelectExplorerSubFilter(String)
   SelectExplorerRegion(String)
   ToggleExplorerTrends
+  ToggleExplorerSidebar
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer

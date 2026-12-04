@@ -70,6 +70,9 @@ pub type ViewConfig(msg) {
     on_select_region: fn(String) -> msg,
     show_trends: Bool,
     on_toggle_trends: msg,
+    /// T-141: at ≤980px the bookmarks sidebar is a drawer above the results.
+    sidebar_open: Bool,
+    on_toggle_sidebar: msg,
     share_code_input: String,
     on_share_code_input: fn(String) -> msg,
     on_load_share_code: msg,
@@ -134,7 +137,11 @@ fn view_items_caption(cfg: ViewConfig(msg)) -> Element(msg) {
 }
 
 fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
-  html.aside([attribute.class("hg-sidebar")], [
+  let open_class = case cfg.sidebar_open {
+    True -> "hg-sidebar hg-sidebar--open"
+    False -> "hg-sidebar"
+  }
+  html.aside([attribute.class(open_class)], [
     html.div([attribute.class("hg-sidebar-header")], [
       html.span([attribute.class("num hg-section-label")], [
         html.text("BOOKMARKS"),
@@ -142,6 +149,25 @@ fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
       html.span([attribute.class("num hg-muted")], [
         html.text(int.to_string(list.length(cfg.bookmarks))),
       ]),
+      // Shown only at ≤980px (surface.css), where the sidebar is a drawer.
+      html.button(
+        [
+          attribute.type_("button"),
+          attribute.class("hg-tab hg-sidebar-toggle"),
+          attribute.attribute("data-test-id", "explorer-sidebar-toggle"),
+          attribute.attribute("aria-expanded", case cfg.sidebar_open {
+            True -> "true"
+            False -> "false"
+          }),
+          event.on_click(cfg.on_toggle_sidebar),
+        ],
+        [
+          html.text(case cfg.sidebar_open {
+            True -> "HIDE"
+            False -> "SHOW"
+          }),
+        ],
+      ),
     ]),
     html.form(
       [

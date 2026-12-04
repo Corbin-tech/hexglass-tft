@@ -37,8 +37,9 @@ import app/model.{
   TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
   ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
   ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
-  ToggleExplorerTrends, ToggleFilterPicker, ToggleHudChrome,
-  ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn, ToggleViewMode,
+  ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
+  ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn,
+  ToggleViewMode,
 }
 import explorer_dsl
 import gleam/int
@@ -260,6 +261,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_sub_filter: "all",
       explorer_region: "ALL",
       explorer_show_trends: False,
+      explorer_sidebar_open: load_pref("hexglass_explorer_sidebar", "0") == "1",
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -685,6 +687,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, explorer_show_trends: !model.explorer_show_trends),
       effect.none(),
     )
+
+    ToggleExplorerSidebar -> {
+      let open = !model.explorer_sidebar_open
+      save_pref("hexglass_explorer_sidebar", case open {
+        True -> "1"
+        False -> "0"
+      })
+      #(Model(..model, explorer_sidebar_open: open), effect.none())
+    }
 
     ExplorerShareInputChanged(val) -> #(
       Model(..model, explorer_share_input: val, explorer_share_error: None),
@@ -2317,6 +2328,8 @@ pub fn view(model: Model) -> Element(Msg) {
         on_select_region: SelectExplorerRegion,
         show_trends: model.explorer_show_trends,
         on_toggle_trends: ToggleExplorerTrends,
+        sidebar_open: model.explorer_sidebar_open,
+        on_toggle_sidebar: ToggleExplorerSidebar,
         share_code_input: model.explorer_share_input,
         on_share_code_input: ExplorerShareInputChanged,
         on_load_share_code: LoadExplorerShareCode,

@@ -3879,3 +3879,38 @@
 .hg-baseline-bar .hg-scope-group {
   flex-wrap: wrap;
 }
+
+/* ── T-141: Explorer below 980px ─────────────────────────────────────────
+   One column. The bookmarks sidebar becomes a drawer above the results,
+   collapsed by default (state in `hexglass_explorer_sidebar`). Chip rows
+   wrap so the results table stays reachable at 390px. */
+.hg-sidebar-toggle {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .hg-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .hg-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    max-height: 40vh;
+  }
+
+  .hg-sidebar:not(.hg-sidebar--open) > :not(.hg-sidebar-header) {
+    display: none;
+  }
+
+  .hg-sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .hg-scope-group,
+  .hg-baseline-stats,
+  .hg-pill-row {
+    flex-wrap: wrap;
+  }
+}

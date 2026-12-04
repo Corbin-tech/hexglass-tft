@@ -1356,3 +1356,26 @@ pub fn filter_picker_aria_and_honest_trait_rows_test() {
     support_dom.segment_between(html, "hg-picker-row", "hg-picker-actions")
   string.contains(badge, "class=\"num\"") |> should.be_false
 }
+
+// T-141: below 980px the bookmarks sidebar is a drawer. It starts collapsed,
+// and the toggle opens it (CSS hides the drawer body unless --open).
+pub fn explorer_sidebar_drawer_toggles_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(
+      on: query.element(matching: query.test_id("nav-explorer")),
+    )
+  let closed = simulate.view(sim) |> element.to_string
+  string.contains(closed, "class=\"hg-sidebar\"") |> should.be_true
+  string.contains(closed, "aria-expanded=\"false\"") |> should.be_true
+
+  let opened =
+    sim
+    |> simulate.click(
+      on: query.element(matching: query.test_id("explorer-sidebar-toggle")),
+    )
+    |> simulate.view
+    |> element.to_string
+  string.contains(opened, "hg-sidebar hg-sidebar--open") |> should.be_true
+  string.contains(opened, "aria-expanded=\"true\"") |> should.be_true
+}
