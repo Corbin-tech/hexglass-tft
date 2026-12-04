@@ -123,7 +123,7 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
           ]),
           html.h1([attribute.class("hg-hero-tagline")], [
             html.text(
-              "Precision TFT telemetry, zero bloat — Bayesian-shrunk comps, items, and post-game review.",
+              "Compare TFT comps and items. See what worked in your matches.",
             ),
           ]),
         ]),
