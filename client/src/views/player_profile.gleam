@@ -95,23 +95,16 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             },
           ],
         ),
-        html.div([attribute.class("hg-scope-group")], [
-          primitives.pivot_tab(
-            "NA1",
-            cfg.region == "NA1",
-            cfg.on_select_region("NA1"),
-          ),
-          primitives.pivot_tab(
-            "EUW1",
-            cfg.region == "EUW1",
-            cfg.on_select_region("EUW1"),
-          ),
-          primitives.pivot_tab(
-            "KR",
-            cfg.region == "KR",
-            cfg.on_select_region("KR"),
-          ),
-        ]),
+        html.div(
+          [attribute.class("hg-scope-group")],
+          list.map(domain.platform_regions, fn(reg) {
+            primitives.pivot_tab(
+              reg,
+              cfg.region == reg,
+              cfg.on_select_region(reg),
+            )
+          }),
+        ),
       ]),
       html.div([attribute.class("hg-profile-body")], [
         case cfg.profile {
@@ -121,7 +114,9 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                 primitives.lumen_empty_state(
                   LumenFocused,
                   "SYNCING RIOT LEDGER",
-                  "Loading Set 19 match history and 5-axis performance review...",
+                  "Loading Set 19 match history and "
+                    <> string.lowercase(player_review.axis_label())
+                    <> " performance review...",
                 )
               False ->
                 primitives.lumen_empty_state(
@@ -241,7 +236,7 @@ fn view_review_axes_card(
     [
       html.div([attribute.class("hg-hud-card-head")], [
         html.span([attribute.class("num hg-section-label")], [
-          html.text("HEXGLASS REVIEW // 6-AXIS"),
+          html.text("HEXGLASS REVIEW // " <> player_review.axis_label()),
         ]),
         html.span([attribute.class("num hg-muted")], [
           html.text("OVERALL " <> overall_grade),
@@ -316,7 +311,7 @@ fn view_axis_row(
           ),
           event.on_click(on_open_manual_section(section_idx)),
         ],
-        [html.text("MANUAL")],
+        [html.text("FIELD MANUAL")],
       ),
     ]),
   ])

@@ -10,6 +10,8 @@ import lustre/event
 pub type FooterConfig(msg) {
   FooterConfig(
     active_patch: String,
+    on_open_home: msg,
+    on_open_augments: msg,
     on_open_comps: msg,
     on_open_off_meta: msg,
     on_open_collab: msg,
@@ -26,7 +28,9 @@ pub fn view(cfg: FooterConfig(msg)) -> Element(msg) {
   let legal =
     "Hexglass isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing League of Legends. League of Legends™ and Teamfight Tactics™ are trademarks or registered trademarks of Riot Games, Inc."
   let nav_links = [
+    #("home", "Home", cfg.on_open_home),
     #("comps", "Comps", cfg.on_open_comps),
+    #("augments", "Augments", cfg.on_open_augments),
     #("off-meta", "Off-Meta", cfg.on_open_off_meta),
     #("collab", "Collab", cfg.on_open_collab),
     #("ladder", "Ladder", cfg.on_open_ladder),

@@ -62,31 +62,35 @@
 - **Verification Gate**: a client test asserting the advertised-key list matches the bound-key list; `make check`.
 
 #### T-145 · Error/Retry Parity on Comps + Augments (B-08)
-- **Track**: C | **Depends On**: T-140 | **Status**: READY
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/views/{comps,augment_tiers}.gleam`, `client/src/hexglass_client.gleam` (`view_panel_error` coverage), `client/test/`
 - **Interface Contract**: comps and augments render `primitives.error_strip(msg, retry)` on fetch failure (same pattern as explorer/off-meta); `view_panel_error` covers every route with a fetch; stale rows are visually disabled while an error strip shows.
 - **Verification Gate**: sim tests: comps error → strip + RETRY visible; augments error → strip + RETRY; `make check`.
+- **Result**: Comps: the status pill is replaced by `primitives.error_strip` ("Comps failed to load: …" + RETRY that re-fetches the scope). Rows from the last good fetch get `.hg-stale` (opacity 0.5). Augments already used the strip (in-flight batch). `view_panel_error` now also covers the comp guide (RETRY re-opens the guide). Every route with a fetch now shows a strip: explorer, comps, guide, off-meta, augments, home, ladder, news, profile. Tests comps_fetch_failure_shows_strip_and_retry, augments_fetch_failure_shows_strip_and_retry. Client 140.
 
 #### T-146 · Terminology & Region Vocabulary Unification (B-11)
-- **Track**: Shared + C | **Depends On**: T-140 | **Status**: READY
+- **Track**: Shared + C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/views/{player_profile,leaderboard,explorer,footer}.gleam`, `client/src/hexglass_client.gleam` (topbar "MANUAL" label), `shared/src/hexglass/player_review.gleam` (axis count single source)
 - **Interface Contract**: one term per concept: review axis count comes from one constant (loading copy, card header, fundamentals CTA all agree); the manual is "Field Manual" everywhere; region chips render the canonical enum `NA1/EUW1/KR/OC1` (ladder may display the short form with the full value); route slugs unchanged.
 - **Non-Goals**: no region *behavior* changes (aliases already normalize server-side).
 - **Verification Gate**: grep gate — no "5-axis"/"6-AXIS" mismatch, one manual name, one region vocabulary; `make check`.
+- **Result**: NEW `player_review.axis_count` (6) and `axis_label()` drive the profile loading copy (was "5-axis"), the review card header and the Field Manual CTA. NEW `domain.platform_regions` = NA1/EUW1/KR/OC1 drives the explorer, ladder (was NA/EUW/KR/OC1) and profile (was missing OC1; `validate_region` now keeps OC1) chips. The manual is "Field Manual" in the topbar title, omnibox badge and placeholder, and the profile axis links. Grep: no N-axis literals, no bare MANUAL label, no inline region lists. Test ladder_region_chips_use_platform_ids. Shared 36+36, client 141.
 
 #### T-147 · Nav Completeness (B-12)
-- **Track**: C | **Depends On**: T-140 | **Status**: READY
+- **Track**: C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/hexglass_client.gleam` (topbar), `client/src/views/footer.gleam`, `client/test/`
 - **Interface Contract**: every route is reachable from the topbar: keep the primary tabs and add the missing five (AUGMENTS, OFF-META, COLLAB, STUDY, FIELD MANUAL) — a compact secondary row or an overflow menu, matching the un-slop rules; footer gains HOME and AUGMENTS links; active states + `aria-current` (already wired) cover all routes including fundamentals.
 - **Non-Goals**: no route renames; no footer redesign.
 - **Verification Gate**: sim test that every `parse_route` slug is linked from topbar-or-footer; `make check`.
+- **Result**: NEW topbar MORE menu (`view_nav_more`, `Model.nav_more_open`, `ToggleNavMore`; aria-haspopup/aria-expanded, menuitems with aria-current) for AUGMENTS, OFF-META, COLLAB, STUDY and FIELD MANUAL. MORE is active while one of them is the current route; choosing a route closes it. Footer gains Home and Augments. Test every_route_is_linked_from_topbar_or_footer (each parse_route slug has a topbar and a footer link). Client 142.
 
 #### T-148 · Honesty & State Polish (B-09, B-10, B-13)
-- **Track**: Shared + C | **Depends On**: T-140 | **Status**: READY
+- **Track**: Shared + C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `shared/src/hexglass/set19_catalog.gleam` (artifact-item image path/fallback), `client/src/views/{study_group_hub,news_feed,augment_tiers}.gleam`, `client/test/`
 - **Interface Contract**: (a) `ArtifactItem` portraits render a styled glyph fallback (or the correct CDN path) — no broken image on OFF-META; (b) seeded study-group members carry the ladder-style DEMO badge; (c) news gets a Lumen loading state; augments' bare "LOADING TIER LIST…" text becomes `primitives.lumen_empty_state` consistent with other routes.
 - **Non-Goals**: no data changes; no new endpoints.
 - **Verification Gate**: a server/shared test that artifact items never emit a DDragon URL that 404s/ORBs (fixture list); sim tests for DEMO badge + loading states; `make check`.
+- **Result**: (a) The artifact image was already fixed on main: all 32 Data Dragon 16.23.1 artifact images resolve, and 0 of 3136 images on OFF-META are broken (checked live). NEW regression test artifact_items_resolve_to_real_ddragon_images (fixture: every artifact image name in tft-item.json). (b) NEW `study_group.is_seeded_roster`; the group ladder shows the ladder-style DEMO badge while the roster is the seeded example. (c) NEW `Model.news_loading`; news shows a Lumen "FETCHING TFT NEWS" state; augments' bare "LOADING TIER LIST…" text is now `primitives.lumen_empty_state`. Tests in honesty_states_sim_test. Client 146.
 
 ### Milestone M11 — Share & Deep Links (P1; competitive gap C-01/C-06)
 

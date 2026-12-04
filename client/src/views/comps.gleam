@@ -110,9 +110,22 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
       ])
   }
 
+  // T-145: a failed fetch shows the shared error strip with RETRY (same
+  // pattern as explorer and off-meta), and rows from the last good fetch
+  // are dimmed so they do not read as fresh.
+  let #(error_strip, list_class) = case cfg.error {
+    Some(err) -> #(
+      primitives.error_strip(
+        "Comps failed to load: " <> err,
+        cfg.on_select_scope(cfg.scope),
+      ),
+      "hg-comps-list hg-stale",
+    )
+    None -> #(element.none(), "hg-comps-list")
+  }
   html.section([attribute.class("hg-comps-wrap")], [
-    view_toolbar(cfg),
-    html.div([attribute.class("hg-comps-list")], list_children),
+    html.div([], [view_toolbar(cfg), error_strip]),
+    html.div([attribute.class(list_class)], list_children),
   ])
 }
 
@@ -311,14 +324,6 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
           }),
         ]),
       ]),
-      case cfg.error {
-        Some(err) ->
-          html.span(
-            [attribute.class("num hg-status-pill hg-status-pill--err")],
-            [html.text(err)],
-          )
-        None -> element.none()
-      },
     ]),
   ])
 }

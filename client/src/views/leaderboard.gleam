@@ -227,10 +227,14 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
     ]),
     html.div([attribute.class("hg-scope-group")], [
       region_btn("ALL", cfg.region, "region-all", cfg.on_select_region),
-      region_btn("NA", cfg.region, "region-na", cfg.on_select_region),
-      region_btn("EUW", cfg.region, "region-euw", cfg.on_select_region),
-      region_btn("KR", cfg.region, "region-kr", cfg.on_select_region),
-      region_btn("OC1", cfg.region, "region-oc1", cfg.on_select_region),
+      ..list.map(domain.platform_regions, fn(reg) {
+        region_btn(
+          reg,
+          cfg.region,
+          "region-" <> string.lowercase(reg),
+          cfg.on_select_region,
+        )
+      })
     ]),
     html.div([attribute.class("hg-scope-group")], [
       html.button(

@@ -45,6 +45,14 @@ pub type PlayerReview {
   )
 }
 
+/// T-146: the number of review axes. UI copy uses `axis_label` so the
+/// loading text, card header and Field Manual CTA always agree.
+pub const axis_count = 6
+
+pub fn axis_label() -> String {
+  int.to_string(axis_count) <> "-AXIS"
+}
+
 /// Computes Hexglass 6-axis grades (Economy w/ interest breakpoints, Items w/
 /// Sunder/Shred + Anti-Heal + BiS carry fit, Flex, Execution, Consistency,
 /// Tempo w/ 3-2/4-2/5-2 level breakpoints), LP climb curve, and top units/traits.

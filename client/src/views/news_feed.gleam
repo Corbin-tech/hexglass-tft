@@ -4,9 +4,11 @@ import hexglass/domain.{type NewsItem, type NewsResponse}
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
+import ui/mascot
+import ui/primitives
 
 /// Compact DPM.LOL-inspired TFT News & Patch Notes strip.
-pub fn view(news: NewsResponse) -> Element(msg) {
+pub fn view(news: NewsResponse, loading: Bool) -> Element(msg) {
   html.aside(
     [
       attribute.class("hg-news-panel"),
@@ -31,6 +33,14 @@ pub fn view(news: NewsResponse) -> Element(msg) {
         ),
       ]),
       html.div([attribute.class("hg-news-list")], case news.items {
+        // T-148: Lumen loading state, like every other route.
+        [] if loading -> [
+          primitives.lumen_empty_state(
+            mascot.LumenFocused,
+            "FETCHING TFT NEWS",
+            "Loading the curated news and patch feed...",
+          ),
+        ]
         [] -> [
           html.div([attribute.class("hg-cond-note")], [
             html.text(

@@ -55,6 +55,8 @@ pub type Model {
     explorer_show_trends: Bool,
     /// T-141: the bookmarks sidebar drawer is open (only matters at ≤980px).
     explorer_sidebar_open: Bool,
+    /// T-147: the topbar MORE menu (secondary routes) is open.
+    nav_more_open: Bool,
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -96,6 +98,8 @@ pub type Model {
     leaderboard_error: Option(String),
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
+    /// T-148: a news fetch is in flight (drives the Lumen loading state).
+    news_loading: Bool,
     augment_tiers: AugmentTiersResponse,
     augment_tiers_loading: Bool,
     augment_tiers_error: Option(String),
@@ -177,6 +181,7 @@ pub type Msg {
   SelectExplorerRegion(String)
   ToggleExplorerTrends
   ToggleExplorerSidebar
+  ToggleNavMore
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer
