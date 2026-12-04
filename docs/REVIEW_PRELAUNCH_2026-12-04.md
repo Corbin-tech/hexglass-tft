@@ -86,12 +86,12 @@ All `B-01..B-14` are **DONE** and archived (M8 landing the batch, M9 mobile coll
 ## 3. Deliberately deferred (each with the exact next step)
 
 1. **WebP unit portraits** (94 PNGs, ~8 MB → ~2.5 MB): deploy-mode-only gain; needs a `cwebp` step in `scripts/fetch_set19_unit_art.py`, the suffix change in `icons.gleam:71`, and matching test updates. Do it in the deploy track.
-2. **Per-item RSS `pubDate`**: needs `NewsItem.pub_date` in `shared/domain.gleam` + codec + round-trip tests (shared AGENTS rules); the feed is valid without it.
+2. **Per-item RSS `pubDate`** — ✅ DONE (2026-12-04, `d43eda3` on `perf/comps-page-loading`): `NewsItem.pub_date` + codec round-trip tests landed; all 7 curated items carry real 2026 dates; per-item `<pubDate>` in `/rss.xml`.
 3. **Meta CSP in the generated shell**: exact policy drafted (`default-src 'self'; script-src 'self'; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'`) — needs one live browser pass over every image surface before shipping; local apps gain little today.
 4. **wisp ≥ 2.2.2** (CVE-2026-32145, unreachable today) at the next major bump.
 5. **CSS minify** in `scripts/build_macos_dmg.sh` (~90 KB pre-gzip, deploy-only).
 6. **Lazy comps/leaderboard boot fetch**: local-first wants the boot prefetch; revisit only for a public deploy.
-7. **Unknown-hash-route notice** ("opened Home"): hash self-corrects today; tiny polish task.
+7. **Unknown-hash-route notice** ("opened Home") — ✅ DONE (2026-12-04, `d43eda3`): unknown hash routes (deep link and back/forward) now surface the status notice, cleared on the next navigation.
 8. **`og:image`/`og:url` + optional sitemap**: only when a public origin exists (pair with `HEXGLASS_TRUSTED_ORIGINS`).
 
 ## 4. Remaining milestone queue — ordered for best AX and best results

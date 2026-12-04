@@ -9,7 +9,7 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - Do not record running dev servers here: they do not outlive a session.
 
 ## Queue (execution order)
-1. Phase 17 is DONE except T-144 (on hold). Backlog: T-130..T-133 DONE; next T-134 (honesty engine), then T-135..T-138. Read only the task's block.
+1. Phase 17 is DONE except T-144 (on hold). Backlog: T-130..T-133 DONE. T-134 PARTIAL: Wilson intervals landed (Phase 16 `a8112ca` + trust page `08e2028`); remaining BH chips + MDE-aware labels, then T-135..T-138. Read only the task's block.
 
 ## Blocked (needs the user)
 - **T-144** (hotkeys): on hold by the user's request (2026-12-04). Do not start it.
