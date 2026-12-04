@@ -1,5 +1,6 @@
 // Global keyboard shortcuts for Hexglass:
 // - Cmd+K / Ctrl+K: Open Omnibox
+// - /: Open Omnibox; 1–6: Navigate primary routes (outside input fields)
 // - Alt+E (Option+E on macOS): Toggle In-Overlay Explorer Drawer
 // - Escape: Close active modal, filter picker, or HUD drawer
 // - Tab inside [data-test-id="dsl-input"]: prevent focus from leaving input (UX-4)
@@ -10,6 +11,8 @@ export function register_global_keys(
   onOpenOmnibox,
   onToggleHudExplorer,
   onEscape,
+  onSlash,
+  onDigit,
 ) {
   if (registered || typeof window === "undefined") {
     return;
@@ -42,8 +45,25 @@ export function register_global_keys(
       }
     } else if (key === "escape") {
       onEscape();
+    } else if (
+      !event.defaultPrevented && !event.repeat && !event.isComposing &&
+      !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+      !is_editing(event.target) && !is_editing(window.document?.activeElement)
+    ) {
+      if (key === "/") {
+        event.preventDefault();
+        onSlash();
+      } else if (/^[1-6]$/.test(key)) {
+        event.preventDefault();
+        onDigit(Number(key));
+      }
     }
   });
+}
+
+function is_editing(target) {
+  return target?.isContentEditable ||
+    !!target?.closest?.("input, textarea, select, [role='textbox']");
 }
 
 export function focus_test_id(testId) {
@@ -83,4 +103,11 @@ export function explorer_row_focus() {
       replacement?.focus({ preventScroll: true });
     },
   ];
+}
+
+export function scroll_omnibox_option() {
+  const input = globalThis.document?.activeElement;
+  if (input?.getAttribute("data-test-id") !== "omnibox-input") return;
+  document.getElementById(input.getAttribute("aria-activedescendant"))
+    ?.scrollIntoView({ block: "nearest" });
 }

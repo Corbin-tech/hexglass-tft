@@ -818,7 +818,10 @@ pub fn bookmark_save_and_follow_live_patch_test() {
   simulate.model(loaded).query.patch |> should.equal(Some("19.2"))
   simulate.model(loaded).selected_patch |> should.equal(Some("19.2"))
   query.has(
-    in: simulate.view(loaded),
+    in: simulate.view(simulate.message(
+      loaded,
+      app_model.ToggleExplorerMoreFilters,
+    )),
     matching: query.test_id("patch-live")
       |> query.and(query.class("hg-tab--active")),
   )
@@ -1282,6 +1285,20 @@ pub fn explorer_region_trends_and_share_code_test() {
       on: query.element(matching: query.test_id("nav-explorer")),
     )
     |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
+  let trigger = query.test_id("explorer-more-filters")
+  query.has(
+    in: simulate.view(sim),
+    matching: trigger
+      |> query.and(query.attribute("aria-expanded", "false")),
+  )
+  |> should.be_true
+  query.has(in: simulate.view(sim), matching: query.test_id("exp-region-oc1"))
+  |> should.be_false
+  query.has(in: simulate.view(sim), matching: query.test_id("min-sample-20"))
+  |> should.be_true
+  let sim =
+    sim
+    |> simulate.click(on: query.element(matching: trigger))
     |> simulate.click(
       on: query.element(matching: query.test_id("exp-region-oc1")),
     )
@@ -1296,6 +1313,20 @@ pub fn explorer_region_trends_and_share_code_test() {
     matching: query.test_id("explorer-trends-strip"),
   )
   |> should.be_true
+  query.has(
+    in: simulate.view(sim),
+    matching: trigger
+      |> query.and(query.attribute("aria-expanded", "true")),
+  )
+  |> should.be_true
+  let closed = simulate.message(sim, app_model.GlobalEscapePressed)
+  query.has(
+    in: simulate.view(closed),
+    matching: query.test_id("exp-region-oc1"),
+  )
+  |> should.be_false
+  simulate.model(closed).explorer_region |> should.equal("OC1")
+  simulate.model(closed).explorer_show_trends |> should.be_true
 
   // Load a share code and verify query + region restore cleanly
   let loaded =

@@ -115,10 +115,15 @@ fn register_global_keys(
   on_open_omnibox: fn() -> Nil,
   on_toggle_hud_explorer: fn() -> Nil,
   on_escape: fn() -> Nil,
+  on_slash: fn() -> Nil,
+  on_digit: fn(Int) -> Nil,
 ) -> Nil
 
 @external(javascript, "./keyboard_ffi.mjs", "focus_test_id")
 fn focus_test_id(test_id: String) -> Nil
+
+@external(javascript, "./keyboard_ffi.mjs", "scroll_omnibox_option")
+fn scroll_omnibox_option() -> Nil
 
 @external(javascript, "./keyboard_ffi.mjs", "explorer_row_focus")
 fn explorer_row_focus() -> #(fn() -> Nil, fn() -> Nil)
@@ -211,6 +216,8 @@ fn global_keys_effect() -> Effect(Msg) {
       fn() { dispatch(OpenOmnibox) },
       fn() { dispatch(ToggleHudExplorerDrawer) },
       fn() { dispatch(GlobalEscapePressed) },
+      fn() { dispatch(model.OmniboxShortcut) },
+      fn(digit) { dispatch(model.RouteShortcut(digit)) },
     )
   })
 }
@@ -338,6 +345,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_show_trends: False,
       explorer_sidebar_open: load_pref("hexglass_explorer_sidebar", "0") == "1",
       nav_more_open: False,
+      filters_more_open: False,
       last_copied: "",
       pending_comp_id: None,
       comps_notice: None,
@@ -415,6 +423,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       player_lookup_enabled: profile_pref != "",
       omnibox_open: False,
       omnibox_query: "",
+      omnibox_active_index: 0,
       bookmarks: [],
       bookmark_deletions: dict.new(),
       bookmark_delete_token: 0,
@@ -523,6 +532,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     || model.explorer_share_error != next.explorer_share_error
   {
     True -> Model(..next, dismissed_error: None)
+    False -> next
+  }
+  let next = case model.mode != next.mode {
+    True -> Model(..next, filters_more_open: False)
     False -> next
   }
   #(next, fx)
@@ -901,6 +914,28 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, nav_more_open: !model.nav_more_open),
       effect.none(),
     )
+
+    model.ToggleExplorerMoreFilters -> {
+      let open = !model.filters_more_open
+      #(Model(..model, filters_more_open: open), case open {
+        True -> focus_effect("patch-live")
+        False -> effect.none()
+      })
+    }
+
+    model.RouteShortcut(digit) -> {
+      case shortcut_available(model), list.drop(primary_routes(), digit - 1) {
+        True, [#(_, _, route), ..] if digit >= 1 && digit <= 6 ->
+          update(model, SelectViewMode(route))
+        _, _ -> #(model, effect.none())
+      }
+    }
+
+    model.OmniboxShortcut ->
+      case shortcut_available(model) {
+        True -> update(model, OpenOmnibox)
+        False -> #(model, effect.none())
+      }
 
     ToggleExplorerSidebar -> {
       let open = !model.explorer_sidebar_open
@@ -1598,7 +1633,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     OpenOmnibox -> #(
-      Model(..model, omnibox_open: True, omnibox_query: ""),
+      Model(
+        ..model,
+        omnibox_open: True,
+        omnibox_query: "",
+        omnibox_active_index: 0,
+      ),
       focus_effect("omnibox-input"),
     )
 
@@ -1625,6 +1665,10 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           effect.none(),
         )
         _, _, _, _, True -> close_hud_drawer(model)
+        False, False, False, False, False if model.filters_more_open -> #(
+          Model(..model, filters_more_open: False),
+          focus_effect("explorer-more-filters"),
+        )
         False, False, False, False, False ->
           case model.mode {
             Fundamentals -> {
@@ -1643,8 +1687,13 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
 
     OmniboxQueryChanged(val) -> #(
-      Model(..model, omnibox_query: val),
+      Model(..model, omnibox_query: val, omnibox_active_index: 0),
       effect.none(),
+    )
+
+    model.OmniboxMove(index) -> #(
+      Model(..model, omnibox_active_index: index),
+      effect.before_paint(fn(_, _) { scroll_omnibox_option() }),
     )
 
     OmniboxJumpUnit(unit_id) -> {
@@ -3263,6 +3312,8 @@ pub fn view(model: Model) -> Element(Msg) {
         region: model.explorer_region,
         on_select_region: SelectExplorerRegion,
         show_trends: model.explorer_show_trends,
+        filters_more_open: model.filters_more_open,
+        on_toggle_more_filters: model.ToggleExplorerMoreFilters,
         on_toggle_trends: ToggleExplorerTrends,
         sidebar_open: model.explorer_sidebar_open,
         on_toggle_sidebar: ToggleExplorerSidebar,
@@ -3366,6 +3417,8 @@ pub fn view(model: Model) -> Element(Msg) {
         comps: model.comps_response.comps,
         units: model.catalog.units,
         players: model.leaderboard_response.entries,
+        active_index: model.omnibox_active_index,
+        on_move: model.OmniboxMove,
         on_query_input: OmniboxQueryChanged,
         on_close: CloseOmnibox,
         on_jump_comp: OpenCompGuide,
@@ -3817,6 +3870,24 @@ fn nav_tab(
   html.button(attrs, [glyphs.icon(glyph), html.text(label)])
 }
 
+fn primary_routes() -> List(#(Glyph, String, ViewMode)) {
+  [
+    #(GlyphHome, "HOME", HomeView),
+    #(GlyphComps, "COMPS", MetaComps),
+    #(GlyphExplorer, "EXPLORER", ExplorerWorkspace),
+    #(GlyphLadder, "LADDER", Leaderboard),
+    #(GlyphProfile, "PROFILE", PlayerProfile),
+    #(GlyphNews, "NEWS", NewsFeed),
+  ]
+}
+
+fn shortcut_available(model: Model) -> Bool {
+  model.mode != CompactOverlayHud
+  && !model.omnibox_open
+  && !model.augment_popup_open
+  && !model.logger_open
+}
+
 /// T-147: secondary routes that have no primary topbar tab. Every route is
 /// then reachable from the topbar (the footer links them too).
 fn view_nav_more(model: Model) -> Element(Msg) {
@@ -4060,43 +4131,23 @@ fn view_topbar(model: Model) -> Element(Msg) {
             mascot.lumen_mark(),
             html.text(brand_text),
           ]),
-          nav_tab(
-            GlyphHome,
-            "HOME",
-            model.mode == HomeView,
-            SelectViewMode(HomeView),
-          ),
-          html.span([attribute.class("hg-nav-divider")], []),
-          nav_tab(
-            GlyphComps,
-            "COMPS",
-            comps_hub_active,
-            SelectViewMode(MetaComps),
-          ),
-          nav_tab(
-            GlyphExplorer,
-            "EXPLORER",
-            model.mode == ExplorerWorkspace,
-            SelectViewMode(ExplorerWorkspace),
-          ),
-          nav_tab(
-            GlyphLadder,
-            "LADDER",
-            model.mode == Leaderboard,
-            SelectViewMode(Leaderboard),
-          ),
-          html.span([attribute.class("hg-nav-divider")], []),
-          nav_tab(
-            GlyphProfile,
-            "PROFILE",
-            profile_hub_active,
-            SelectViewMode(PlayerProfile),
-          ),
-          nav_tab(
-            GlyphNews,
-            "NEWS",
-            model.mode == NewsFeed,
-            SelectViewMode(NewsFeed),
+          element.fragment(
+            list.flat_map(primary_routes(), fn(entry) {
+              let #(glyph, label, route) = entry
+              let active = case route {
+                MetaComps -> comps_hub_active
+                PlayerProfile -> profile_hub_active
+                _ -> model.mode == route
+              }
+              let tab = nav_tab(glyph, label, active, SelectViewMode(route))
+              case route {
+                MetaComps | PlayerProfile -> [
+                  html.span([attribute.class("hg-nav-divider")], []),
+                  tab,
+                ]
+                _ -> [tab]
+              }
+            }),
           ),
           html.button(
             [
@@ -4125,6 +4176,8 @@ fn view_topbar(model: Model) -> Element(Msg) {
           ),
           theme_toggle_btn(model.theme),
           nav_tab(GlyphHud, "HUD", False, ToggleViewMode),
+          primitives.kbd_hint("/"),
+          primitives.kbd_hint("1–6"),
           primitives.kbd_hint("Alt+T"),
         ]),
       ])

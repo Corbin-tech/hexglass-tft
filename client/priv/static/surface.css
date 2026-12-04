@@ -438,6 +438,11 @@
     background: var(--bg-inset);
   }
 
+  .hg-omnibox-option--active {
+    outline: 1px solid var(--border-strong);
+    outline-offset: -1px;
+  }
+
   .hg-logger-pick-btn {
     flex: 1;
     background: none;
@@ -4230,6 +4235,19 @@
 .hg-nav-more-menu .hg-tab {
   justify-content: flex-start;
   white-space: nowrap;
+}
+
+.hg-explorer-more {
+  margin-left: auto;
+}
+
+.hg-explorer-more-menu {
+  width: min(26rem, calc(100vw - 48px));
+  gap: 6px;
+}
+
+.hg-explorer-more-menu .hg-scope-group {
+  flex-wrap: wrap;
 }
 
 /* T-152: profile match recap. */

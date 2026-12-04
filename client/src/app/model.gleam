@@ -62,6 +62,7 @@ pub type Model {
     explorer_sidebar_open: Bool,
     /// T-147: the topbar MORE menu (secondary routes) is open.
     nav_more_open: Bool,
+    filters_more_open: Bool,
     /// T-149: the text most recently copied to the clipboard.
     last_copied: String,
     /// T-150: a `#/comps?comp=<id>` link waiting for the comps list.
@@ -155,6 +156,7 @@ pub type Model {
     player_lookup_enabled: Bool,
     omnibox_open: Bool,
     omnibox_query: String,
+    omnibox_active_index: Int,
     bookmarks: List(SavedBookmark),
     bookmark_deletions: Dict(String, Deletion),
     bookmark_delete_token: Int,
@@ -234,6 +236,9 @@ pub type Msg {
   ToggleExplorerTrends
   ToggleExplorerSidebar
   ToggleNavMore
+  ToggleExplorerMoreFilters
+  RouteShortcut(Int)
+  OmniboxShortcut
   CopyText(String)
   SelectProfileQueue(domain.GameMode)
   IdentityLoaded(Result(domain.LocalIdentity, rsvp.Error))
@@ -314,6 +319,7 @@ pub type Msg {
   CloseOmnibox
   GlobalEscapePressed
   OmniboxQueryChanged(String)
+  OmniboxMove(Int)
   OmniboxJumpUnit(String)
   BookmarkLabelChanged(String)
   ToggleBookmarkFollowLive(Bool)

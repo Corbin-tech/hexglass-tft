@@ -16,7 +16,7 @@ import rsvp
 import views/hud_strip.{Opacity70, Opacity85}
 
 @external(javascript, "./tauri_shortcut_test_ffi.mjs", "simulate_native_shortcut")
-fn simulate_native_shortcut(initial: a, toggle: fn(a) -> a) -> #(a, a, a)
+fn simulate_native_shortcut(initial: a, toggle: fn(a) -> a) -> #(a, a, a, Bool)
 
 @external(javascript, "./storage_test_ffi.mjs", "with_storage")
 fn with_storage(run: fn() -> a) -> a
@@ -391,9 +391,9 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
   simulate.model(closed).hud_explorer_open |> should.be_false
 }
 
-pub fn tauri_alt_e_toggles_drawer_without_a_duplicate_browser_toggle_test() {
+pub fn tauri_alt_e_does_not_double_toggle_and_bare_shortcuts_respect_focus_test() {
   let sim = simulate.start(hexglass_client.app(), Nil)
-  let #(opened, after_keydown, closed) =
+  let #(opened, after_keydown, closed, guard_worked) =
     simulate_native_shortcut(sim, fn(sim) {
       simulate.message(sim, ToggleHudExplorerDrawer)
     })
@@ -406,6 +406,7 @@ pub fn tauri_alt_e_toggles_drawer_without_a_duplicate_browser_toggle_test() {
   |> should.be_true
   simulate.model(after_keydown).hud_explorer_open |> should.be_true
   simulate.model(closed).hud_explorer_open |> should.be_false
+  guard_worked |> should.be_true
 }
 
 /// UX-2(c) + UX-5(a, c, d): drawer close restores prior click-through state,

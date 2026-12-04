@@ -158,7 +158,7 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
               ),
             ]),
           ]),
-          primitives.kbd_hint("⌘K"),
+          primitives.kbd_hint("/"),
         ],
       ),
       html.span([attribute.class("hg-trust-line num")], [
