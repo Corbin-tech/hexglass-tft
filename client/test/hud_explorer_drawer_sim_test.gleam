@@ -6,8 +6,8 @@ import gleam/json
 import gleam/option.{None, Some}
 import gleeunit/should
 import hexglass/domain.{
-  ByCarryTrio, ByItem, ByTrait, CleanSample, ExplorerResponse, HasItem, HasTrait,
-  HasUnit, StatBucket,
+  ByCarryTrio, ByItem, ByTrait, ByUnit, CleanSample, ExplorerResponse, HasItem,
+  HasTrait, HasUnit, StatBucket,
 }
 import hexglass_client
 import lustre/dev/query
@@ -29,6 +29,28 @@ fn key(sim, test_id: String, name: String) {
 
 fn hud_bucket(id: String) {
   StatBucket(id, "Test row", 8, 3.4, -0.45, 3.62, 75.0, 25.0, 66.7, 0.6, 3.92)
+}
+
+pub fn hud_carry_and_pivot_shortcuts_reset_the_previous_view_sub_filter_test() {
+  let selected =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectPivot(ByUnit))
+    |> simulate.message(app_model.SelectExplorerSubFilter("4"))
+    |> simulate.message(ToggleHudExplorerDrawer)
+    |> simulate.input(
+      on: query.element(matching: query.test_id("hud-carry-search")),
+      value: "ezreal",
+    )
+    |> key("hud-carry-search", "Enter")
+  simulate.model(selected).query.pivot |> should.equal(ByItem)
+  simulate.model(selected).explorer_sub_filter |> should.equal("all")
+
+  let traits =
+    selected
+    |> simulate.message(app_model.SelectExplorerSubFilter("regular"))
+    |> key("hud-explorer-drawer", "4")
+  simulate.model(traits).query.pivot |> should.equal(ByTrait)
+  simulate.model(traits).explorer_sub_filter |> should.equal("all")
 }
 
 pub fn hud_keyboard_selects_a_carry_and_replaces_old_holder_filters_test() {

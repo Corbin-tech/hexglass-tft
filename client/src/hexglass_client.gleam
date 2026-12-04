@@ -1392,14 +1392,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     HudSelectCarry(unit_id) -> {
       let filters = hud_carry_filters(model.query.filters, unit_id)
       let #(model, fetch) =
-        run_explorer_query(
+        update(
           Model(
             ..model,
-            query: ExplorerQuery(..model.query, filters:, pivot: ByItem),
+            query: ExplorerQuery(..model.query, filters:),
             hud_carry_search: "",
             hud_carry_index: 0,
             hud_build_undo: None,
           ),
+          SelectPivot(ByItem),
         )
       #(model, effect.batch([fetch, focus_effect("hud-explorer-results")]))
     }
