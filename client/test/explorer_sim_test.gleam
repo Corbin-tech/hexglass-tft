@@ -1310,6 +1310,12 @@ pub fn explorer_region_trends_and_share_code_test() {
   simulate.model(sim).explorer_show_trends |> should.be_true
   query.has(
     in: simulate.view(sim),
+    matching: query.attribute("id", "hg-explorer-more-filters")
+      |> query.and(query.attribute("role", "group")),
+  )
+  |> should.be_true
+  query.has(
+    in: simulate.view(sim),
     matching: query.test_id("explorer-trends-strip"),
   )
   |> should.be_true
