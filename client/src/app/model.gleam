@@ -32,6 +32,7 @@ pub type ViewMode {
   NewsFeed
   Fundamentals
   ExplorerWorkspace
+  TrustView
   CompactOverlayHud
 }
 
@@ -66,6 +67,23 @@ pub type Model {
     comps_notice: Option(String),
     /// T-151: a collab board link that could not be read.
     collab_notice: Option(String),
+    /// T-154: the profile match-history queue filter.
+    profile_queue: domain.GameMode,
+    /// T-131: the active local profile and its connected accounts.
+    identity: Option(domain.LocalIdentity),
+    /// A pasted Riot dev key, sent once per connect/verify call. Kept in
+    /// memory only (never saved).
+    identity_dev_key: String,
+    identity_notice: Option(String),
+    /// An open icon challenge: (Riot ID, icon to set).
+    icon_challenge: Option(#(String, Int)),
+    /// The League client's logged-in account the desktop found:
+    /// (game name, tag, puuid).
+    lcu_offer: Option(#(String, String, String)),
+    /// The dev key is saved in the OS keychain (desktop app only).
+    dev_key_saved: Bool,
+    /// Riot rejected the key, or the saved key is over 24 hours old.
+    dev_key_expired: Bool,
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -196,6 +214,21 @@ pub type Msg {
   ToggleExplorerSidebar
   ToggleNavMore
   CopyText(String)
+  SelectProfileQueue(domain.GameMode)
+  IdentityLoaded(Result(domain.LocalIdentity, rsvp.Error))
+  IdentityDevKeyChanged(String)
+  IdentityConnected(Result(domain.LocalIdentity, rsvp.Error))
+  StartIconChallenge(String)
+  CheckIconChallenge(String)
+  IconStepDone(String, Result(api.IconStep, rsvp.Error))
+  LcuSummonerFound(String, String, String)
+  AcceptLcuOffer
+  DismissLcuOffer
+  DevKeyLoaded(String, Bool)
+  RememberDevKey
+  DevKeyRemembered(Bool, String)
+  ForgetDevKey
+  DevKeyForgotten
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer
@@ -244,7 +277,6 @@ pub type Msg {
   PlayerRegionSelected(String)
   ConnectPlayer
   SetLocalProfile
-  LocalProfileSaved(Result(String, rsvp.Error))
   OpenMatchReview(domain.MatchHistoryEntry)
   CloseMatchReview
   OpenOmnibox

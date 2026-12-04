@@ -1,5 +1,6 @@
 import config
 import db/augment_tiers_sql
+import db/group_store
 import db/migrate
 import gleam/float
 import gleam/list
@@ -43,6 +44,13 @@ fn seed_tiers_db() -> sqlight.Connection {
       ",
       conn,
     )
+  // T-133: group rows count only for groups the active profile joined.
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "UPDATE matches SET group_id = 'g1' WHERE source_scope = 'group_synced'",
+      conn,
+    )
+  let assert Ok(Nil) = group_store.join_active_profile(conn, "g1", 1, 0)
   conn
 }
 

@@ -1,5 +1,8 @@
+import gleam/dynamic/decode
 import gleam/int
+import gleam/json
 import gleam/list
+import gleam/result
 import gleam/string
 
 pub type GroupPlaybook {
@@ -285,4 +288,71 @@ pub fn add_stage_note(
       StudyGroupState(..state, match_reviews: next_reviews)
     }
   }
+}
+
+// ── T-133: study-group bundle privacy ─────────────────────────────────────
+
+/// Bundle format version written by this build. Version 1 (no header,
+/// `anon_player_hash` lines) is still read during a transition window.
+pub const bundle_version = 2
+
+/// First line of a v2 bundle. `member_id` is the keyed, per-group hash of
+/// the sender's PUUID; `secret_version` names the group secret that signs
+/// it (rotating the secret is how a member is removed); `prev_bundle_hash`
+/// chains the sender's bundles for order and replay protection.
+pub type BundleHeader {
+  BundleHeader(
+    group_id: String,
+    secret_version: Int,
+    created_at: Int,
+    member_id: String,
+    prev_bundle_hash: String,
+  )
+}
+
+pub fn encode_bundle_header(h: BundleHeader) -> String {
+  json.object([
+    #("hexglass_bundle", json.int(bundle_version)),
+    #("group_id", json.string(h.group_id)),
+    #("secret_version", json.int(h.secret_version)),
+    #("created_at", json.int(h.created_at)),
+    #("member_id", json.string(h.member_id)),
+    #("prev_bundle_hash", json.string(h.prev_bundle_hash)),
+  ])
+  |> json.to_string
+}
+
+pub fn decode_bundle_header(line: String) -> Result(BundleHeader, Nil) {
+  let dec = {
+    use version <- decode.field("hexglass_bundle", decode.int)
+    use group_id <- decode.field("group_id", decode.string)
+    use secret_version <- decode.field("secret_version", decode.int)
+    use created_at <- decode.field("created_at", decode.int)
+    use member_id <- decode.field("member_id", decode.string)
+    use prev_bundle_hash <- decode.field("prev_bundle_hash", decode.string)
+    case version == bundle_version {
+      True ->
+        decode.success(BundleHeader(
+          group_id:,
+          secret_version:,
+          created_at:,
+          member_id:,
+          prev_bundle_hash:,
+        ))
+      False -> decode.failure(BundleHeader("", 0, 0, "", ""), "bundle version")
+    }
+  }
+  json.parse(line, dec) |> result.replace_error(Nil)
+}
+
+/// JSON keys that would put a real identity on the wire. A bundle that
+/// contains any of them is refused on import.
+pub const forbidden_identity_keys = [
+  "puuid", "game_name", "gameName", "tag_line", "tagLine", "riot_id", "riotId",
+  "summoner_name", "summonerName",
+]
+
+/// The label shown for a member until the user picks a local pen name.
+pub fn default_member_label(member_id: String) -> String {
+  "Member " <> string.slice(string.replace(member_id, "m_", ""), 0, 6)
 }

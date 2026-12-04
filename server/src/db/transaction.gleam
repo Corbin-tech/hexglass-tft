@@ -20,8 +20,12 @@ pub fn write(
       use writer <- result.try(sqlight.open(
         "file:" <> uri.percent_encode(file) <> "?mode=rw",
       ))
+      // T-132: the writer gets the same per-connection settings.
       let written =
-        sqlight.exec("PRAGMA foreign_keys = ON", writer)
+        sqlight.exec(
+          "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
+          writer,
+        )
         |> result.try(fn(_) { transact(writer, run) })
       let closed = sqlight.close(writer)
       use value <- result.try(written)

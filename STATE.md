@@ -1,6 +1,6 @@
 # Hexglass State Ledger
 
-Updated: 2026-12-04 · Active milestone: **Phase 17 — Screenshot Audit Remediation & Competitive Wedge** (`docs/ROADMAP.md`; audit: `docs/AUDIT_SITEWIDE_2026-12-03.md`)
+Updated: 2026-12-04 · Active milestone: **Phase 17 done (T-144 on hold); Backlog next** (`docs/ROADMAP.md`; audit: `docs/AUDIT_SITEWIDE_2026-12-03.md`)
 History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits in `audits/`). Do not read it unless you need history.
 
 ## Rules for this file
@@ -9,8 +9,7 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - Do not record running dev servers here: they do not outlive a session.
 
 ## Queue (execution order)
-1. M12: T-152 (match recap), T-153 (trust page), T-154 (DU/Hyper Roll real data).
-2. Backlog T-130..T-138 (identity flows, SQLite hardening, statistics engine). Not started.
+1. Phase 17 is DONE except T-144 (on hold). Backlog: T-130..T-133 DONE; next T-134 (honesty engine), then T-135..T-138. Read only the task's block.
 
 ## Blocked (needs the user)
 - **T-144** (hotkeys): on hold by the user's request (2026-12-04). Do not start it.
@@ -23,12 +22,11 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
+- **T-131/T-133 follow-ups** (DONE 2026-12-04): dev key saved in the OS keychain (desktop, `keyring`); group rows and local aggregates scoped to the active profile (`profile_groups`, migration v6).
+- **T-133** (DONE 2026-12-04): study-group privacy: keyed per-group member ids, v2 bundles without identities, secret versions, chain + replay checks, retirement.
+- **T-132** (DONE 2026-12-04): SQLite hardening: checksummed migration ladder, per-connection pragmas, cache.db split, integrity gate, pre-migration + weekly backups.
+- **T-131** (DONE 2026-12-04): connect flows: /api/identity/connect (lcu/dev_key/manual), icon-challenge verify, LCU current-summoner offer, CONNECTED ACCOUNTS UI.
+- **T-130** (DONE 2026-12-04): local profiles + connected accounts, user_version migrations (v2), owner scoping; /api/player lookup ≠ login.
 - **Explorer Holders** (DONE 2026-12-04, PR #14): `holders` pivot (HUD key 5) counts each champion holding a single board-wide item filter once per board; drill-down binds the item to the unit.
 - **HUD Explorer drawer** (DONE 2026-12-04, PR #8): Alt/Option+E focuses carry search, 1–5 switch pivots outside text fields; Backspace undoes HUD refinements.
-- **T-151** (DONE 2026-12-04): collab boards share as #/collab?code=HC1|… links with COPY SHARE LINK.
-- **T-150** (DONE 2026-12-04): comp deep links (#/comps?comp=…&scope=…) and COPY LINK on the comp detail.
-- **T-149** (DONE 2026-12-04): Explorer views are URLs (HG2 code in #/explorer?code=…), with COPY CODE/LINK.
-- **T-148** (DONE 2026-12-04): DEMO badge on the seeded study roster; Lumen loading on news and augments; artifact image regression test.
-- **T-147** (DONE 2026-12-04): topbar MORE menu for the 5 secondary routes; footer adds Home and Augments.
-- **T-146** (DONE 2026-12-04): one axis count, one manual name, one region list (NA1/EUW1/KR/OC1).
-- **Gate at last update**: `make check` PASS after merging main into PR #9 (shared 37+37, server 147, client 164).
+- **Gate at last update** (2026-12-04, `backlog-t131-133`): `make check` PASS — invariants 6/6, shared 45+45, server 183, client 175, cargo check; cargo test 24.

@@ -107,28 +107,6 @@ pub type StatusInfo {
 }
 
 /// T-100: store a Riot ID as the local player (server resolves the PUUID).
-pub fn set_local_profile(
-  riot_id: String,
-  region: String,
-  on_response: fn(Result(String, rsvp.Error)) -> msg,
-) -> Effect(msg) {
-  let body =
-    json.object([
-      #("riot_id", json.string(riot_id)),
-      #("region", json.string(region)),
-    ])
-  let dec = {
-    use name <- decode.field("game_name", decode.string)
-    use tag <- decode.field("tag_line", decode.string)
-    decode.success(name <> "#" <> tag)
-  }
-  rsvp.post(
-    api_base() <> "/api/profile/local",
-    body,
-    rsvp.expect_json(dec, on_response),
-  )
-}
-
 pub fn fetch_status(
   on_response: fn(Result(StatusInfo, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
@@ -398,4 +376,124 @@ pub fn stage_augment_pick(
     codec.encode_staged_augment_pick(pick),
     rsvp.expect_json(session_dec, on_response),
   )
+}
+
+// ── T-131: identity ────────────────────────────────────────────────────────
+
+/// Result of one icon-challenge step.
+pub type IconStep {
+  /// Set the League profile icon to this id, then check.
+  IconStarted(icon_id: Int)
+  /// The icon matched; the account is verified.
+  IconVerified(identity: domain.LocalIdentity)
+}
+
+pub fn fetch_identity(
+  on_response: fn(Result(domain.LocalIdentity, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  rsvp.get(
+    api_base() <> "/api/identity",
+    rsvp.expect_json(codec.local_identity_decoder(), on_response),
+  )
+}
+
+/// `POST /api/identity/connect`. `dev_key` is sent once for this request
+/// and never kept by the client.
+pub fn connect_identity(
+  riot_id: String,
+  region: String,
+  dev_key: String,
+  source: String,
+  puuid: String,
+  on_response: fn(Result(domain.LocalIdentity, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let body =
+    json.object([
+      #("riot_id", json.string(riot_id)),
+      #("region", json.string(region)),
+      #("dev_key", case string.trim(dev_key) {
+        "" -> json.null()
+        k -> json.string(k)
+      }),
+      #("source", json.string(source)),
+      #("puuid", json.string(puuid)),
+    ])
+  rsvp.post(
+    api_base() <> "/api/identity/connect",
+    body,
+    rsvp.expect_json(
+      decode.at(["identity"], codec.local_identity_decoder()),
+      on_response,
+    ),
+  )
+}
+
+pub fn verify_icon(
+  riot_id: String,
+  step: String,
+  dev_key: String,
+  on_response: fn(Result(IconStep, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let body =
+    json.object([
+      #("riot_id", json.string(riot_id)),
+      #("step", json.string(step)),
+      #("dev_key", case string.trim(dev_key) {
+        "" -> json.null()
+        k -> json.string(k)
+      }),
+    ])
+  let dec =
+    decode.one_of(
+      decode.at(["icon_id"], decode.int) |> decode.map(IconStarted),
+      [
+        decode.at(["identity"], codec.local_identity_decoder())
+        |> decode.map(IconVerified),
+      ],
+    )
+  rsvp.post(
+    api_base() <> "/api/identity/verify-icon",
+    body,
+    rsvp.expect_json(dec, on_response),
+  )
+}
+
+/// A readable message for a failed identity call. A rejected key says why
+/// (dev keys expire every 24 hours) instead of failing quietly.
+pub fn identity_error_message(err: rsvp.Error) -> String {
+  case err {
+    rsvp.HttpError(resp) ->
+      identity_error_from_body(resp.body, error_label(err))
+    _ -> error_label(err)
+  }
+}
+
+/// True when Riot rejected the key (`key_state: "expired"`).
+pub fn is_key_expired(err: rsvp.Error) -> Bool {
+  case err {
+    rsvp.HttpError(resp) ->
+      json.parse(resp.body, decode.at(["key_state"], decode.string))
+      == Ok("expired")
+    _ -> False
+  }
+}
+
+/// The message for an identity error response body (`fallback` when the
+/// body says nothing useful).
+pub fn identity_error_from_body(body: String, fallback: String) -> String {
+  let field = fn(name) { json.parse(body, decode.at([name], decode.string)) }
+  let icon = json.parse(body, decode.at(["expected_icon"], decode.int))
+  case field("key_state"), icon, field("result"), field("error") {
+    Ok("expired"), _, _, _ ->
+      "Your Riot key was rejected. Dev keys expire every 24 hours: paste a new one."
+    Ok("missing"), _, _, _ ->
+      "No Riot key is set. Paste your dev key to connect."
+    _, Ok(n), _, _ ->
+      "Riot still shows your old icon. Set icon #"
+      <> int.to_string(n)
+      <> " in the League client, then check again."
+    _, _, Ok("expired"), _ -> "The icon check expired. Start it again."
+    _, _, _, Ok(message) -> message
+    _, _, _, _ -> fallback
+  }
 }

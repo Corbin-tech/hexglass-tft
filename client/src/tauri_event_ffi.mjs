@@ -102,3 +102,73 @@ export function invoke_set_ocr_opt_in(enabled, onConfirmed) {
     onConfirmed(Boolean(enabled));
   }
 }
+
+// T-131: the desktop LCU watcher found the account logged in to the League
+// client ({game_name, tag_line, puuid}). The app only offers to connect it.
+let lcuListenerRegistered = false;
+
+export function register_lcu_summoner(onSummoner) {
+  const tauri = tauriInternals();
+  if (!tauri || lcuListenerRegistered) {
+    return;
+  }
+  const listen = tauri.event && tauri.event.listen;
+  if (typeof listen !== "function") {
+    return;
+  }
+  lcuListenerRegistered = true;
+  listen("overlay:lcu_summoner", (ev) => {
+    const p = (ev && ev.payload) || {};
+    const game = String(p.game_name || "").trim();
+    const tag = String(p.tag_line || "").trim();
+    const puuid = String(p.puuid || "").trim();
+    if (game && tag && puuid) {
+      onSummoner(game, tag, puuid);
+    }
+  });
+}
+
+// Riot dev key in the OS keychain (desktop only; the browser build keeps
+// the key in memory for one use).
+function invokeCommand() {
+  const tauri = tauriInternals();
+  return tauri && tauri.core && typeof tauri.core.invoke === "function"
+    ? tauri.core.invoke
+    : null;
+}
+
+export function invoke_load_dev_key(onLoaded) {
+  const invoke = invokeCommand();
+  if (!invoke) {
+    return;
+  }
+  invoke("load_dev_key")
+    .then((found) => {
+      if (Array.isArray(found) && found.length >= 3 && found[0]) {
+        onLoaded(String(found[0]), Boolean(found[2]));
+      }
+    })
+    .catch(() => {});
+}
+
+export function invoke_save_dev_key(key, onDone) {
+  const invoke = invokeCommand();
+  if (!invoke) {
+    onDone(false, "Only the desktop app can remember a key.");
+    return;
+  }
+  invoke("save_dev_key", { key: String(key) })
+    .then(() => onDone(true, ""))
+    .catch((err) => onDone(false, String(err || "Could not save the key")));
+}
+
+export function invoke_clear_dev_key(onDone) {
+  const invoke = invokeCommand();
+  if (!invoke) {
+    onDone();
+    return;
+  }
+  invoke("clear_dev_key")
+    .then(() => onDone())
+    .catch(() => onDone());
+}

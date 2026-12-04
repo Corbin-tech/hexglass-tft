@@ -59,6 +59,85 @@ pub fn gameflow_url(lockfile: &Lockfile) -> String {
     )
 }
 
+/// T-131: the logged-in player's summoner on the local League client.
+pub fn current_summoner_url(lockfile: &Lockfile) -> String {
+    format!(
+        "https://127.0.0.1:{}/lol-summoner/v1/current-summoner",
+        lockfile.port
+    )
+}
+
+/// The account the League client is logged in to (from the client itself,
+/// so it proves the person at this machine controls it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentSummoner {
+    pub game_name: String,
+    pub tag_line: String,
+    pub puuid: String,
+}
+
+/// `/lol-summoner/v1/current-summoner` JSON, or `None` when it is not a
+/// logged-in summoner (missing PUUID or Riot ID).
+pub fn parse_current_summoner(body: &str) -> Option<CurrentSummoner> {
+    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let field = |k: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+    Some(CurrentSummoner {
+        game_name: field("gameName")?,
+        tag_line: field("tagLine")?,
+        puuid: field("puuid")?,
+    })
+}
+
+/// Offers each newly logged-in account once ("Hexglass found X — connect?").
+/// Logging out (no lockfile) resets it, so the next login is offered again.
+#[derive(Debug, Default)]
+pub struct SummonerTracker {
+    last_puuid: Option<String>,
+}
+
+impl SummonerTracker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the summoner to offer, if it is new.
+    pub fn observe(&mut self, seen: Option<CurrentSummoner>) -> Option<CurrentSummoner> {
+        match seen {
+            None => {
+                self.last_puuid = None;
+                None
+            }
+            Some(s) if self.last_puuid.as_deref() == Some(s.puuid.as_str()) => None,
+            Some(s) => {
+                self.last_puuid = Some(s.puuid.clone());
+                Some(s)
+            }
+        }
+    }
+
+    pub fn known(&self) -> bool {
+        self.last_puuid.is_some()
+    }
+}
+
+fn fetch_current_summoner(
+    client: &reqwest::blocking::Client,
+    lockfile: &Lockfile,
+) -> Option<CurrentSummoner> {
+    client
+        .get(current_summoner_url(lockfile))
+        .basic_auth("riot", Some(&lockfile.auth_token))
+        .send()
+        .and_then(|resp| resp.text())
+        .ok()
+        .and_then(|body| parse_current_summoner(&body))
+}
+
 /// Waits before each reconcile attempt. The first wait covers Riot's publish
 /// delay; the total stays under 8 minutes.
 pub fn reconcile_retry_delays() -> [Duration; 4] {
@@ -144,8 +223,13 @@ fn build_lcu_client() -> Result<reqwest::blocking::Client, reqwest::Error> {
 
 /// Starts the watcher on its own thread. Without a lockfile (client not
 /// running) it only re-checks the file every `POLL_INTERVAL`.
-pub fn spawn() {
-    std::thread::spawn(|| {
+/// `on_summoner` is called once per newly logged-in client account (T-131);
+/// the app shows a connect offer and connects only if the user agrees.
+pub fn spawn<F>(on_summoner: F)
+where
+    F: Fn(CurrentSummoner) + Send + 'static,
+{
+    std::thread::spawn(move || {
         let lcu = match build_lcu_client() {
             Ok(client) => client,
             Err(err) => {
@@ -172,11 +256,24 @@ pub fn spawn() {
             .filter(|t| !t.is_empty());
         let url = reconcile_url();
         let mut tracker = PhaseTracker::new();
+        let mut summoners = SummonerTracker::new();
         loop {
-            let poll = match read_lockfile(&candidates) {
-                Some(lockfile) => fetch_phase(&lcu, &lockfile),
+            let lockfile = read_lockfile(&candidates);
+            let poll = match &lockfile {
+                Some(lf) => fetch_phase(&lcu, lf),
                 None => None,
             };
+            match &lockfile {
+                None => {
+                    let _ = summoners.observe(None);
+                }
+                Some(lf) if !summoners.known() => {
+                    if let Some(found) = summoners.observe(fetch_current_summoner(&lcu, lf)) {
+                        on_summoner(found);
+                    }
+                }
+                Some(_) => {}
+            }
             if tracker.observe_poll(poll) {
                 let api = api.clone();
                 let url = url.clone();
@@ -197,6 +294,43 @@ mod tests {
         let pem = std::str::from_utf8(RIOT_LCU_ROOT_PEM).unwrap();
         assert!(pem.contains("BEGIN CERTIFICATE"));
         assert!(build_lcu_client().is_ok());
+    }
+
+    #[test]
+    fn current_summoner_url_targets_loopback() {
+        let lf = parse_lockfile("LeagueClient:1234:52731:secretToken:https").unwrap();
+        assert_eq!(
+            current_summoner_url(&lf),
+            "https://127.0.0.1:52731/lol-summoner/v1/current-summoner"
+        );
+    }
+
+    #[test]
+    fn parses_logged_in_summoner_and_rejects_partial_bodies() {
+        let s = parse_current_summoner(
+            r#"{"gameName":"Hex","tagLine":"NA1","puuid":"abc","summonerLevel":30}"#,
+        )
+        .unwrap();
+        assert_eq!(s.game_name, "Hex");
+        assert_eq!(s.tag_line, "NA1");
+        assert_eq!(s.puuid, "abc");
+        assert!(parse_current_summoner(r#"{"gameName":"Hex","tagLine":"NA1"}"#).is_none());
+        assert!(parse_current_summoner(r#"{"puuid":"abc","gameName":"","tagLine":"NA1"}"#).is_none());
+        assert!(parse_current_summoner("not json").is_none());
+    }
+
+    #[test]
+    fn each_login_is_offered_once() {
+        let hex = CurrentSummoner {
+            game_name: "Hex".into(),
+            tag_line: "NA1".into(),
+            puuid: "abc".into(),
+        };
+        let mut t = SummonerTracker::new();
+        assert_eq!(t.observe(Some(hex.clone())), Some(hex.clone()));
+        assert_eq!(t.observe(Some(hex.clone())), None);
+        assert_eq!(t.observe(None), None);
+        assert_eq!(t.observe(Some(hex.clone())), Some(hex));
     }
 
     #[test]

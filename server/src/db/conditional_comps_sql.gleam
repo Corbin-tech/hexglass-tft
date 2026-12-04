@@ -1,4 +1,5 @@
 import db/demo
+import db/scoped_queries
 import gleam/dynamic/decode
 import gleam/float
 import gleam/int
@@ -34,6 +35,8 @@ pub fn list_conditional_comps(
 
   use base_rows <- result.try(sqlight.query(
     "SELECT COUNT(*), AVG(CAST(m.placement AS REAL)) FROM matches m WHERE m.source_scope = ? AND "
+      <> scoped_queries.visible_rows_sql("m")
+      <> " AND "
       <> demo.live_rows_only("m"),
     on: conn,
     with: [sqlight.text(scope_str)],
@@ -63,6 +66,8 @@ pub fn list_conditional_comps(
       <> "FROM match_unit_items i "
       <> "JOIN matches m ON m.match_id = i.match_id AND m.puuid = i.puuid "
       <> "WHERE m.source_scope = ? AND "
+      <> scoped_queries.visible_rows_sql("m")
+      <> " AND "
       <> demo.live_rows_only("m")
       <> " AND (LOWER(i.item_id) LIKE '%artifact%' OR LOWER(i.item_id) LIKE '%ornn%' OR LOWER(i.item_id) LIKE '%emblem%' OR LOWER(i.item_id) LIKE '%spat%') "
       <> "GROUP BY i.item_id, i.unit_id HAVING COUNT(*) >= 1",

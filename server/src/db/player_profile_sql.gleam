@@ -1,4 +1,5 @@
 import db/demo
+import db/scoped_queries
 import gleam/dynamic/decode
 import gleam/int
 import gleam/list
@@ -60,7 +61,11 @@ pub fn fetch_player_profile(
         Ok(standing) -> standing
         Error(Nil) -> #("—", 0)
       }
-      use matches <- result.try(load_matches(conn, puuid))
+      // T-130: a lookup sees the active profile's local rows only when this
+      // PUUID is one of its verified connected accounts.
+      use scope <- result.try(scoped_queries.active(conn))
+      use scopes <- result.try(scoped_queries.player_scopes(conn, scope, puuid))
+      use matches <- result.try(load_matches(conn, puuid, scopes))
       let games = list.length(matches)
       case games {
         0 -> Ok(empty(rank_label, lp))
@@ -89,29 +94,39 @@ pub fn fetch_player_profile(
   }
 }
 
-/// The 20 newest ledger matches of a PUUID (`?1`), in any scope, with the
-/// T-093 demo guard.
-fn recent_match_ids() -> String {
+/// The 20 newest ledger matches of a PUUID (`?1`) in the scopes the lookup
+/// may read (owner at `?2` when local rows are allowed), with the T-093 demo
+/// guard.
+fn recent_match_ids(scopes: scoped_queries.PlayerScopes) -> String {
   "SELECT match_id FROM matches WHERE puuid = ?1 AND "
   <> demo.live_rows_only("matches")
+  <> " AND "
+  <> scoped_queries.match_scope_sql("matches", scopes, 2)
   <> " ORDER BY played_at DESC, match_id DESC LIMIT 20"
 }
 
 fn load_matches(
   conn: Connection,
   puuid: String,
+  scopes: scoped_queries.PlayerScopes,
 ) -> Result(List(domain.MatchHistoryEntry), sqlight.Error) {
-  let p = [sqlight.text(puuid)]
+  let p = [sqlight.text(puuid), ..scoped_queries.match_scope_params(scopes)]
   use rows <- result.try(
-    sqlight.query("SELECT match_id, patch, placement, played_at FROM matches
-     WHERE puuid = ?1 AND match_id IN (" <> recent_match_ids() <> ")
-     ORDER BY played_at DESC, match_id DESC", on: conn, with: p, expecting: {
-      use match_id <- decode.field(0, decode.string)
-      use patch <- decode.field(1, decode.string)
-      use placement <- decode.field(2, decode.int)
-      use played_at <- decode.field(3, decode.int)
-      decode.success(#(match_id, patch, placement, played_at))
-    }),
+    sqlight.query(
+      "SELECT match_id, patch, placement, played_at, queue_id FROM matches
+     WHERE puuid = ?1 AND match_id IN (" <> recent_match_ids(scopes) <> ")
+     ORDER BY played_at DESC, match_id DESC",
+      on: conn,
+      with: p,
+      expecting: {
+        use match_id <- decode.field(0, decode.string)
+        use patch <- decode.field(1, decode.string)
+        use placement <- decode.field(2, decode.int)
+        use played_at <- decode.field(3, decode.int)
+        use queue_id <- decode.field(4, decode.int)
+        decode.success(#(match_id, patch, placement, played_at, queue_id))
+      },
+    ),
   )
   use unit_rows <- result.try(
     sqlight.query(
@@ -120,7 +135,7 @@ fn load_matches(
      LEFT JOIN match_unit_items i
        ON i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id
        AND i.unit_idx = u.unit_idx
-     WHERE u.puuid = ?1 AND u.match_id IN (" <> recent_match_ids() <> ")
+     WHERE u.puuid = ?1 AND u.match_id IN (" <> recent_match_ids(scopes) <> ")
      ORDER BY u.match_id, u.star_level DESC, u.item_count DESC, u.unit_id ASC, u.unit_idx, i.slot_idx ASC",
       on: conn,
       with: p,
@@ -136,7 +151,7 @@ fn load_matches(
   )
   use trait_rows <- result.try(
     sqlight.query("SELECT match_id, trait_id, tier_level FROM match_traits
-     WHERE puuid = ?1 AND match_id IN (" <> recent_match_ids() <> ")
+     WHERE puuid = ?1 AND match_id IN (" <> recent_match_ids(scopes) <> ")
      ORDER BY match_id, tier_level DESC, trait_id ASC", on: conn, with: p, expecting: {
       use match_id <- decode.field(0, decode.string)
       use trait_id <- decode.field(1, decode.string)
@@ -146,7 +161,9 @@ fn load_matches(
   )
   use augment_rows <- result.try(
     sqlight.query("SELECT match_id, augment_id FROM match_augments
-     WHERE puuid = ?1 AND was_picked = 1 AND match_id IN (" <> recent_match_ids() <> ")
+     WHERE puuid = ?1 AND was_picked = 1 AND match_id IN (" <> recent_match_ids(
+      scopes,
+    ) <> ")
      ORDER BY match_id, stage ASC", on: conn, with: p, expecting: {
       use match_id <- decode.field(0, decode.string)
       use augment_id <- decode.field(1, decode.string)
@@ -155,7 +172,7 @@ fn load_matches(
   )
   Ok(
     list.map(rows, fn(row) {
-      let #(match_id, patch, placement, played_at) = row
+      let #(match_id, patch, placement, played_at, queue_id) = row
       MatchHistoryEntry(
         match_id:,
         patch:,
@@ -170,6 +187,7 @@ fn load_matches(
         augments: augment_rows
           |> list.filter(fn(a) { a.0 == match_id })
           |> list.map(fn(a) { prettify_entity_id(a.1) }),
+        queue_id:,
       )
     }),
   )
