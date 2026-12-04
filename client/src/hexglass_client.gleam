@@ -2483,18 +2483,23 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    PlayerProfileLoaded(Error(err)) -> #(
-      Model(
-        ..model,
-        player_loading: False,
-        error: case model.player_lookup_enabled {
-          False -> model.error
-          True ->
-            Some(api.friendly_error(api.PlayerLookup(model.player_region), err))
-        },
-      ),
-      effect.none(),
-    )
+    PlayerProfileLoaded(Error(err)) ->
+      case model.player_lookup_enabled {
+        False -> #(Model(..model, player_loading: False), effect.none())
+        True -> #(
+          Model(
+            ..model,
+            player_loading: False,
+            player_profile: None,
+            selected_match_review: None,
+            error: Some(api.friendly_error(
+              api.PlayerLookup(model.player_region),
+              err,
+            )),
+          ),
+          effect.none(),
+        )
+      }
 
     BookmarksLoaded(Ok(items)) -> {
       let optimistic =

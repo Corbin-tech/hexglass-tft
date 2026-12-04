@@ -3,6 +3,7 @@ import app/model.{
   OpenOmnibox, PlayerProfile, PlayerProfileLoaded, PlayerRegionSelected,
   PlayerRiotIdChanged, SelectViewMode,
 } as app_model
+import gleam/http/response
 import gleam/option
 import gleam/string
 import gleeunit/should
@@ -14,6 +15,30 @@ import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 import lustre/element
+import rsvp
+
+pub fn failed_lookup_does_not_show_the_previously_loaded_players_matches_test() {
+  let known =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(PlayerProfile))
+    |> simulate.message(ConnectPlayer)
+    |> simulate.message(PlayerProfileLoaded(Ok(sample_profile())))
+  let old_match = query.test_id("match-row-NA1_S19_001")
+  query.has(in: simulate.view(known), matching: old_match) |> should.be_true
+  let unknown =
+    known
+    |> simulate.message(PlayerRiotIdChanged("Unknown#NA1"))
+    |> simulate.message(ConnectPlayer)
+    |> simulate.message(
+      PlayerProfileLoaded(
+        Error(rsvp.HttpError(response.new(404) |> response.set_body(""))),
+      ),
+    )
+  simulate.model(unknown).player_profile |> should.equal(option.None)
+  query.has(in: simulate.view(unknown), matching: old_match) |> should.be_false
+  query.has(in: simulate.view(unknown), matching: query.test_id("panel-error"))
+  |> should.be_true
+}
 
 fn sample_profile() -> PlayerProfileResponse {
   PlayerProfileResponse(
