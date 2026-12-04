@@ -199,7 +199,7 @@ pub fn run() {
             lcu_watcher::spawn();
             let window = app
                 .get_webview_window("overlay")
-                .expect("Hexglass overlay webview window 'overlay' missing from tauri.conf.json");
+                .ok_or("Hexglass overlay webview window 'overlay' missing from tauri.conf.json")?;
             #[cfg(target_os = "macos")]
             {
                 let _ = window.set_visible_on_all_workspaces(true);
