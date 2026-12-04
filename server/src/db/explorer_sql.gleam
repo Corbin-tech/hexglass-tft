@@ -542,15 +542,36 @@ fn holder_pivot_source(
     explorer_query.single_board_item_filter_id(filters)
     |> option.map(string.lowercase)
   {
-    Some(item) if item == requested -> #("JOIN (
+    Some(item) if item == requested -> {
+      let #(constraints, params) =
+        list.fold(filters, #("", []), fn(acc, filter) {
+          let #(conditions, params) = acc
+          case filter {
+            HasUnit(unit_id, ..) -> {
+              let #(clause, values) =
+                compile_filter(filter, [HasItem(item, Some(unit_id)), ..filters])
+              #(
+                conditions
+                  <> " AND (LOWER(u.unit_id) != LOWER(?) OR "
+                  <> clause
+                  <> ")",
+                list.append(params, [sqlight.text(unit_id), ..values]),
+              )
+            }
+            _ -> acc
+          }
+        })
+      #("JOIN (
         SELECT DISTINCT i.match_id, i.puuid, u.unit_id
-        FROM match_unit_items i
+        FROM filtered m
+        JOIN match_unit_items i ON i.match_id = m.match_id AND i.puuid = m.puuid
         JOIN match_units u ON " <> same_unit_instance <> "
-        WHERE LOWER(i.item_id) = ?
-          AND (i.match_id, i.puuid) IN (SELECT match_id, puuid FROM filtered)
+        WHERE LOWER(i.item_id) = ?" <> constraints <> "
       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.unit_id", [
-      sqlight.text(item),
-    ])
+        sqlight.text(item),
+        ..params
+      ])
+    }
     _ -> #("JOIN match_units p ON FALSE", "p.unit_id", [])
   }
 }

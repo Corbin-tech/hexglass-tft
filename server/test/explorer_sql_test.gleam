@@ -104,6 +104,41 @@ pub fn explorer_holders_count_each_unit_once_per_item_holding_board_test() {
   mismatched.baseline_games |> should.equal(2)
 }
 
+pub fn explorer_holders_match_the_cohort_of_a_holder_drill_down_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 7, ["ie"], ["shojin"])
+  ingest_ezreal_copies(conn, "matched", 1, ["ie", "shojin"], [])
+  let filters = query_parser.parse_tokens("item:shojin +ezreal:2[ie]")
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      filters,
+      domain.ByHolder("shojin"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(holders) = explorer_sql.execute(conn, query)
+  holders.baseline_games |> should.equal(2)
+  let assert [ezreal] = holders.rows
+  ezreal.entity_id |> should.equal("ezreal")
+  ezreal.sample_size |> should.equal(1)
+  ezreal.pick_rate |> should.equal(50.0)
+  let assert Ok(drilled) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        ..query,
+        filters: [HasItem("shojin", Some("ezreal")), ..filters],
+        pivot: ByItem,
+      ),
+    )
+  ezreal.sample_size |> should.equal(drilled.baseline_games)
+  ezreal.avg_place |> should.equal(drilled.baseline_avg_place)
+}
+
 pub fn explorer_item_count_bounds_count_only_equippable_items_on_one_copy_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
