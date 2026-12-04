@@ -22,6 +22,10 @@ pub type DetailConfig(msg) {
     on_back: msg,
     on_select_positioning_variant: fn(String) -> msg,
     on_open_in_explorer: fn(MetaComp) -> msg,
+    /// T-150: the deep link to this comp (`#/comps?comp=<id>`).
+    share_url: String,
+    last_copied: String,
+    on_copy: fn(String) -> msg,
   )
 }
 
@@ -83,6 +87,20 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
               event.on_click(cfg.on_back),
             ],
             [html.text("<- BACK")],
+          ),
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-tab"),
+              attribute.attribute("data-test-id", "comp-detail-copy-link"),
+              event.on_click(cfg.on_copy(cfg.share_url)),
+            ],
+            [
+              html.text(case cfg.last_copied == cfg.share_url {
+                True -> "COPIED"
+                False -> "COPY LINK"
+              }),
+            ],
           ),
           icons.tier_badge(comp.tier),
           // h2: the comp name is the page heading of the detail view.

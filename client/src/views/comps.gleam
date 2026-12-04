@@ -31,6 +31,8 @@ pub type CompsConfig(msg) {
     expanded_comp_id: Option(String),
     loading: Bool,
     error: Option(String),
+    /// T-150: a deep-linked comp that is not in the list.
+    notice: Option(String),
     selected_patch: Option(String),
     active_patch: String,
     game_mode: GameMode,
@@ -123,8 +125,20 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
     )
     None -> #(element.none(), "hg-comps-list")
   }
+  let notice = case cfg.notice {
+    Some(text) ->
+      html.div(
+        [
+          attribute.class("hg-cond-note"),
+          attribute.attribute("data-test-id", "comps-link-notice"),
+          attribute.attribute("role", "status"),
+        ],
+        [html.text(text)],
+      )
+    None -> element.none()
+  }
   html.section([attribute.class("hg-comps-wrap")], [
-    html.div([], [view_toolbar(cfg), error_strip]),
+    html.div([], [view_toolbar(cfg), error_strip, notice]),
     html.div([attribute.class(list_class)], list_children),
   ])
 }

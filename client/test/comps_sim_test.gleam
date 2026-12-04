@@ -384,3 +384,73 @@ pub fn short_comp_list_shows_meta_snapshot_test() {
   string.contains(html, "comps-meta-snapshot") |> should.be_true
   string.contains(html, "MOST PLAYED") |> should.be_true
 }
+
+// T-150: `#/comps?comp=<id>` opens the comp detail, whether the link comes
+// before or after the comps list, and the detail offers COPY LINK.
+pub fn comp_deep_link_opens_detail_test() {
+  let link = "#/comps?comp=TFT18_Arcanist%3A%3ATFT18_Ahri"
+  let after =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+    |> simulate.message(app_model.RouteHashChanged(link))
+  let before =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.RouteHashChanged(link))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+  list.each([after, before], fn(sim) {
+    let model = simulate.model(sim)
+    model.mode |> should.equal(app_model.MetaComps)
+    let assert Some(comp) = model.selected_comp
+    comp.comp_id |> should.equal("TFT18_Arcanist::TFT18_Ahri")
+    simulate.view(sim)
+    |> element.to_string
+    |> string.contains("comp-detail-copy-link")
+    |> should.be_true
+  })
+  hexglass_client.comp_hash("TFT18_Arcanist::TFT18_Ahri", domain.PublicRiotApi)
+  |> hexglass_client.hash_query_param("comp")
+  |> should.equal(Some("TFT18_Arcanist::TFT18_Ahri"))
+}
+
+pub fn missing_linked_comp_shows_notice_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.RouteHashChanged("#/comps?comp=nope"))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+  simulate.model(sim).selected_comp |> should.equal(None)
+  simulate.view(sim)
+  |> element.to_string
+  |> string.contains("comps-link-notice")
+  |> should.be_true
+}
+
+// T-150: the comp → Explorer handoff lands on a shareable Explorer URL that
+// carries the comp's filters.
+pub fn comp_explorer_handoff_is_a_code_link_test() {
+  let assert [comp, ..] = sample_comps().comps
+  let model =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.OpenCompInExplorer(comp))
+    |> simulate.model
+  model.mode |> should.equal(app_model.ExplorerWorkspace)
+  let hash = hexglass_client.explorer_hash(model)
+  let assert Some(code) = hexglass_client.hash_share_code(hash)
+  string.contains(string.lowercase(code), "ahri") |> should.be_true
+  string.contains(string.lowercase(code), "arcanist") |> should.be_true
+}
+
+// T-150: a link from another scope switches to that scope, then opens.
+pub fn comp_link_switches_scope_test() {
+  let link =
+    hexglass_client.comp_hash("TFT18_Arcanist::TFT18_Ahri", domain.GroupSynced)
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.RouteHashChanged(link))
+  simulate.model(sim).query.scope |> should.equal(domain.GroupSynced)
+  let opened =
+    sim
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+    |> simulate.model
+  let assert Some(comp) = opened.selected_comp
+  comp.comp_id |> should.equal("TFT18_Arcanist::TFT18_Ahri")
+}

@@ -274,6 +274,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_sidebar_open: load_pref("hexglass_explorer_sidebar", "0") == "1",
       nav_more_open: False,
       last_copied: "",
+      pending_comp_id: None,
+      comps_notice: None,
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -366,6 +368,20 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       loading: True,
       error: None,
     )
+  // T-150: `#/comps?comp=<id>` opens that comp once the list arrives.
+  // The link's scope wins, so a public comp opens for a local-scope viewer.
+  let model = case saved_mode, hash_query_param(initial_hash, "comp") {
+    MetaComps, Some(id) ->
+      Model(
+        ..model,
+        pending_comp_id: Some(id),
+        query: case hash_scope(initial_hash) {
+          Some(scope) -> ExplorerQuery(..model.query, scope: scope)
+          None -> model.query
+        },
+      )
+    _, _ -> model
+  }
   // T-149: a `#/explorer?code=…` link restores that exact Explorer view.
   let model = case saved_mode, hash_share_code(initial_hash) {
     ExplorerWorkspace, Some(code) ->
@@ -422,10 +438,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     SelectViewMode(next_mode) -> {
       save_route(next_mode)
       let model =
-        Model(..model, nav_more_open: False, news_loading: case next_mode {
-          NewsFeed -> True
-          _ -> model.news_loading
-        })
+        Model(
+          ..model,
+          nav_more_open: False,
+          comps_notice: None,
+          news_loading: case next_mode {
+            NewsFeed -> True
+            _ -> model.news_loading
+          },
+        )
       let next_fund_section = case next_mode {
         Fundamentals -> model.fundamentals_section
         _ -> None
@@ -529,6 +550,31 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       case next_mode, hash_share_code(raw) {
         // T-149: a pasted or navigated Explorer link restores its view.
         ExplorerWorkspace, Some(code) -> follow_explorer_link(model, code)
+        MetaComps, _ ->
+          case hash_query_param(raw, "comp"), model.selected_comp {
+            Some(id), Some(open) if open.comp_id == id -> #(model, effect.none())
+            Some(id), _ -> {
+              let #(m, fx) = case model.mode == MetaComps {
+                True -> #(model, effect.none())
+                False -> update(model, SelectViewMode(MetaComps))
+              }
+              let m = Model(..m, pending_comp_id: Some(id))
+              // A link from another scope switches scope (which refetches the
+              // comps); the comp opens when that list arrives.
+              let #(m2, fx2) = case hash_scope(raw) {
+                Some(scope) if scope != m.query.scope ->
+                  update(m, SelectScope(scope))
+                _ -> open_pending_comp(m)
+              }
+              #(m2, effect.batch([fx, fx2]))
+            }
+            None, Some(_) -> update(model, CloseCompGuide)
+            None, None ->
+              case model.mode == MetaComps {
+                True -> #(model, effect.none())
+                False -> update(model, SelectViewMode(MetaComps))
+              }
+          }
         _, _ ->
           case next_mode == model.mode, next_mode {
             True, Fundamentals -> #(
@@ -1732,10 +1778,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     TauriCollabPrefill -> update(model, SelectViewMode(CollabBuilder))
 
-    CompsLoaded(Ok(resp)) -> #(
-      Model(..model, comps_response: resp, comps_loading: False, error: None),
-      effect.none(),
-    )
+    CompsLoaded(Ok(resp)) ->
+      open_pending_comp(
+        Model(..model, comps_response: resp, comps_loading: False, error: None),
+      )
 
     CompsLoaded(Error(err)) -> #(
       Model(..model, comps_loading: False, error: Some(api.error_label(err))),
@@ -2205,6 +2251,10 @@ pub fn view(model: Model) -> Element(Msg) {
             on_select_positioning_variant: SelectPositioningVariant,
             on_back: CloseCompGuide,
             on_open_in_explorer: OpenCompInExplorer,
+            share_url: page_base_url()
+              <> comp_hash(comp.comp_id, model.query.scope),
+            last_copied: model.last_copied,
+            on_copy: CopyText,
           ))
         None ->
           comps.view(comps.CompsConfig(
@@ -2216,6 +2266,7 @@ pub fn view(model: Model) -> Element(Msg) {
             expanded_comp_id: model.expanded_comp_id,
             loading: model.comps_loading,
             error: model.error,
+            notice: model.comps_notice,
             selected_patch: model.selected_patch,
             active_patch: model.active_patch,
             game_mode: model.game_mode,
@@ -3134,6 +3185,12 @@ const invalid_share_code_message =
 /// The `code` query value of a `#/explorer?code=…` hash (or of a full link
 /// that contains one), percent-decoded.
 pub fn hash_share_code(raw: String) -> Option(String) {
+  hash_query_param(raw, "code")
+}
+
+/// One percent-decoded query value from a route hash such as
+/// `#/comps?comp=<id>` (also works on a full link that contains the hash).
+pub fn hash_query_param(raw: String, key: String) -> Option(String) {
   case string.split_once(raw, "?") {
     Error(_) -> None
     Ok(#(_, query)) ->
@@ -3141,11 +3198,59 @@ pub fn hash_share_code(raw: String) -> Option(String) {
       |> string.split("&")
       |> list.find_map(fn(pair) {
         case string.split_once(pair, "=") {
-          Ok(#("code", value)) -> uri.percent_decode(value)
+          Ok(#(k, value)) if k == key -> uri.percent_decode(value)
           _ -> Error(Nil)
         }
       })
       |> option.from_result
+  }
+}
+
+/// T-150: the deep link hash for one comp.
+pub fn comp_hash(comp_id: String, scope: domain.DataScope) -> String {
+  "#/comps?comp="
+  <> api.query_value(comp_id)
+  <> "&scope="
+  <> domain.scope_to_string(scope)
+}
+
+/// The `scope` of a deep link, when it names a known data scope.
+fn hash_scope(raw: String) -> Option(domain.DataScope) {
+  case hash_query_param(raw, "scope") {
+    Some("public_riot") -> Some(domain.PublicRiotApi)
+    Some("local_personal") -> Some(domain.LocalPersonal)
+    Some("group_synced") -> Some(domain.GroupSynced)
+    _ -> None
+  }
+}
+
+/// Opens the comp a deep link asked for, once the comps list has it. A
+/// missing comp leaves the list open with a notice instead of failing quietly.
+fn open_pending_comp(model: Model) -> #(Model, Effect(Msg)) {
+  case model.pending_comp_id {
+    None -> #(model, effect.none())
+    Some(id) ->
+      case
+        model.comps_loading,
+        list.find(model.comps_response.comps, fn(c) { c.comp_id == id })
+      {
+        _, Ok(comp) ->
+          update(
+            Model(..model, pending_comp_id: None, comps_notice: None),
+            OpenCompGuide(comp),
+          )
+        True, Error(_) -> #(model, effect.none())
+        False, Error(_) -> #(
+          Model(
+            ..model,
+            pending_comp_id: None,
+            comps_notice: Some(
+              "The linked comp is not in the current scope and patch. It may have dropped out of the meta, or the link came from another scope.",
+            ),
+          ),
+          effect.none(),
+        )
+      }
   }
 }
 
@@ -3204,9 +3309,17 @@ fn follow_explorer_link(model: Model, code: String) -> #(Model, Effect(Msg)) {
 /// `history.replaceState` so the address bar always restores what is shown.
 fn update_synced(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   let #(next, fx) = update(model, msg)
-  case next.mode == ExplorerWorkspace {
-    True -> replace_route_hash(explorer_hash(next))
-    False -> Nil
+  case next.mode, next.selected_comp {
+    ExplorerWorkspace, _ -> replace_route_hash(explorer_hash(next))
+    // T-150: the open comp detail is a deep link; the list is `#/comps`.
+    MetaComps, Some(comp) ->
+      replace_route_hash(comp_hash(comp.comp_id, next.query.scope))
+    MetaComps, None ->
+      case next.pending_comp_id {
+        Some(_) -> Nil
+        None -> replace_route_hash("#/comps")
+      }
+    _, _ -> Nil
   }
   #(next, fx)
 }
