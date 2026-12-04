@@ -1,8 +1,8 @@
 import api/client as api
 import app/model.{
   CatalogLoaded, CompsLoaded, ConditionalComps, ExplorerLoaded,
-  ExplorerWorkspace, HomeView, LeaderboardLoaded, MetaComps, SelectPatch,
-  SelectPivot, ToggleViewMode,
+  ExplorerWorkspace, HomeView, LeaderboardLoaded, MetaComps, NewsFeed,
+  RouteHashChanged, SelectPatch, SelectPivot, ToggleViewMode,
 } as app_model
 import gleam/list
 import gleam/option.{None, Some}
@@ -249,6 +249,84 @@ pub fn route_hash_parse_test() {
   |> should.equal(ConditionalComps)
   hexglass_client.parse_hash("") |> should.equal(HomeView)
   hexglass_client.parse_hash("#/unknown-view") |> should.equal(HomeView)
+}
+
+/// Unknown hash routes: only slugs the app ships count as known; the empty
+/// hash and query/section suffixes are still real routes.
+pub fn known_hash_route_test() {
+  hexglass_client.known_hash_route("") |> should.be_true
+  hexglass_client.known_hash_route("#/") |> should.be_true
+  hexglass_client.known_hash_route("#/home") |> should.be_true
+  hexglass_client.known_hash_route("#/comps") |> should.be_true
+  hexglass_client.known_hash_route("#/comps?comp=some-comp") |> should.be_true
+  hexglass_client.known_hash_route("#/fundamentals/04") |> should.be_true
+  hexglass_client.known_hash_route("#/unknown-view") |> should.be_false
+  hexglass_client.known_hash_route("#/nope?code=X") |> should.be_false
+}
+
+/// Following a hash route that matches no known view lands on Home with a
+/// one-shot status notice, rendered with the app's action-notice convention.
+pub fn unknown_hash_route_opens_home_with_notice_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(MetaComps))
+    |> simulate.message(RouteHashChanged("#/no-such-view"))
+
+  let model = simulate.model(sim)
+  model.mode |> should.equal(HomeView)
+  model.action_notice
+  |> should.equal(Some("Unknown route — opened Home"))
+
+  // The notice is visible on the Home route via the standard status strip.
+  query.has(in: simulate.view(sim), matching: query.test_id("action-notice"))
+  |> should.be_true
+}
+
+/// An unknown hash while already on Home still surfaces the notice (the URL
+/// changed but the view could not follow it).
+pub fn unknown_hash_route_on_home_still_notifies_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(RouteHashChanged("#/still-not-a-view"))
+
+  let model = simulate.model(sim)
+  model.mode |> should.equal(HomeView)
+  model.action_notice
+  |> should.equal(Some("Unknown route — opened Home"))
+}
+
+/// The notice is one-shot: the next navigation clears it.
+pub fn unknown_route_notice_cleared_on_next_navigation_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(RouteHashChanged("#/no-such-view"))
+    |> simulate.message(app_model.SelectViewMode(NewsFeed))
+
+  simulate.model(sim).action_notice |> should.equal(None)
+}
+
+/// Known hash routes navigate silently — no notice for real slugs, the empty
+/// hash, or an explicit #/home.
+pub fn known_hash_routes_stay_silent_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(RouteHashChanged("#/comps"))
+
+  let model = simulate.model(sim)
+  model.mode |> should.equal(MetaComps)
+  model.action_notice |> should.equal(None)
+
+  let home_sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(RouteHashChanged("#/home"))
+  let home_model = simulate.model(home_sim)
+  home_model.mode |> should.equal(HomeView)
+  home_model.action_notice |> should.equal(None)
+
+  let empty_sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(RouteHashChanged(""))
+  simulate.model(empty_sim).action_notice |> should.equal(None)
 }
 
 /// UX-7 (a): the ladder snapshot card branches loading / loaded-empty / error

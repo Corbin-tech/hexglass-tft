@@ -836,6 +836,37 @@ pub fn news_as_of_roundtrip_test() {
   back |> should.equal(resp)
 }
 
+// Machine-readable publication dates: each news item carries an ISO
+// `YYYY-MM-DD` pub_date alongside its display label, and pre-pub_date
+// payloads decode with "" so older servers still render.
+pub fn news_item_pub_date_roundtrip_test() {
+  let item =
+    domain.NewsItem(
+      id: "n1",
+      title: "Set 19: Prismatic Tour launches live",
+      category: "SET 19",
+      date_label: "Dec 2",
+      pub_date: "2026-12-02",
+      summary: "94 champions and 32 unlockables.",
+      url: "https://example.com/",
+    )
+  let resp = domain.NewsResponse(items: [item], as_of: "2026-12-03")
+  let assert Ok(back) =
+    codec.encode_news_response(resp)
+    |> json.to_string
+    |> json.parse(codec.news_response_decoder())
+  back |> should.equal(resp)
+
+  // A payload from before pub_date shipped decodes the field as "".
+  let legacy =
+    "{\"items\":[{\"id\":\"n1\",\"title\":\"t\",\"category\":\"PATCH\","
+    <> "\"date_label\":\"Dec 1\",\"summary\":\"s\",\"url\":\"https://x/\"}],"
+    <> "\"as_of\":\"2026-12-03\"}"
+  let assert Ok(old) = json.parse(legacy, codec.news_response_decoder())
+  let assert [first] = old.items
+  first.pub_date |> should.equal("")
+}
+
 // Comps page: live breakpoints (70 ranked matches, tier_total checked).
 pub fn live_trait_breakpoints_test() {
   collab_solver.trait_breakpoints("K/DA")

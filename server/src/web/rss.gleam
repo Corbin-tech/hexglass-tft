@@ -1,8 +1,9 @@
 //// RSS 2.0 feed for the curated news list — the app's only editorial
 //// content. Deploy-mode feature: feed readers fetch `/rss.xml`, which the
 //// origin guard already admits (readers send no Origin header and the
-//// route is a read-only GET). Items carry no machine-readable pubDate yet;
-//// the feed is still valid RSS 2.0 and orders as authored.
+//// route is a read-only GET). Each item carries a machine-readable
+//// RFC 822 `<pubDate>` rendered from its ISO publication date; the feed
+//// orders as authored.
 
 import gleam/int
 import gleam/list
@@ -35,7 +36,9 @@ fn item_xml(item: NewsItem) -> String {
   <> escape(item.title)
   <> "</title>\n<link>"
   <> link
-  <> "</link>\n<guid isPermaLink=\"true\">"
+  <> "</link>\n<pubDate>"
+  <> rfc822_date(item.pub_date)
+  <> "</pubDate>\n<guid isPermaLink=\"true\">"
   <> link
   <> "</guid>\n<category>"
   <> escape(item.category)
