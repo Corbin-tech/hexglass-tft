@@ -1,11 +1,15 @@
 // Hardened client preference storage for Hexglass (T-047 / T-069).
 // Security invariants:
-// 1. Strict key allowlist — only non-sensitive UI preferences (theme, Riot ID,
-//    region, HUD toggles, active route, and Explorer query state) are ever read
-//    or written. No API keys, tokens, or secrets.
-// 2. Input sanitization & length caps (2048 chars for DSL filters, 64 chars for
-//    all other keys, control chars stripped).
+// 1. Strict key allowlist — only UI preferences and local drafts are read or
+//    written. No API keys, tokens, or secrets.
+// 2. Input sanitization & per-key length caps, control chars stripped.
 // 3. Safe try/catch + SSR/Node test environment guard.
+
+const DRAFT_LIMITS = new Map([
+  ["hexglass_logger_draft", 4096],
+  ["hexglass_playbook_draft", 32768],
+  ["hexglass_review_draft", 32768],
+]);
 
 const ALLOWED_KEYS = new Set([
   "hexglass_theme",
@@ -20,10 +24,11 @@ const ALLOWED_KEYS = new Set([
   "hexglass_explorer_patch",
   "hexglass_explorer_filters",
   "hexglass_explorer_mode",
+  ...DRAFT_LIMITS.keys(),
 ]);
 
 function maxLenFor(key) {
-  return key === "hexglass_explorer_filters" ? 2048 : 64;
+  return DRAFT_LIMITS.get(key) ?? (key === "hexglass_explorer_filters" ? 2048 : 64);
 }
 
 function hasStorage() {
@@ -60,6 +65,9 @@ export function save_pref(key, value) {
     const sanitized = String(value ?? "")
       .replace(/[\u0000-\u001F\u007F]/g, "")
       .trim();
+    if (DRAFT_LIMITS.has(key) && sanitized.length > limit) {
+      return undefined;
+    }
     const clean =
       key === "hexglass_explorer_filters" && sanitized.length > limit
         ? sanitized.slice(0, Math.max(0, sanitized.lastIndexOf(" ", limit)))

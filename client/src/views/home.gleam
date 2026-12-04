@@ -30,6 +30,7 @@ pub type HomeConfig(msg) {
     loading: Bool,
     leaderboard_loading: Bool,
     leaderboard_error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
     catalog: CatalogMetadata,
     loaded_pivot: PivotDimension,
     response: ExplorerResponse,
@@ -81,7 +82,7 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
             <> cfg.active_patch
             <> case cfg.demo_data {
               True -> " · DEMO DATA (sample rows until live data syncs)"
-              False -> " · TELEMETRY LIVE"
+              False -> " · LIVE DATA"
             },
           ),
         ]),
@@ -123,7 +124,7 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
           ]),
           html.h1([attribute.class("hg-hero-tagline")], [
             html.text(
-              "Precision TFT telemetry, zero bloat — Bayesian-shrunk comps, items, and post-game review.",
+              "Compare TFT comps and items. See what worked in your matches.",
             ),
           ]),
         ]),
@@ -192,7 +193,7 @@ fn view_kpi_strip(cfg: HomeConfig(msg)) -> Element(msg) {
   html.section(
     [
       attribute.class("hg-kpi-strip"),
-      attribute.attribute("aria-label", "Telemetry summary metrics"),
+      attribute.attribute("aria-label", "Match statistics summary"),
       attribute.attribute("data-test-id", "home-kpi-strip"),
     ],
     case hydrating {
@@ -229,7 +230,7 @@ fn view_home_grid(cfg: HomeConfig(msg)) -> Element(msg) {
   html.section(
     [
       attribute.class("hg-home-grid"),
-      attribute.attribute("aria-label", "Top comps and telemetry trends"),
+      attribute.attribute("aria-label", "Top comps and match trends"),
     ],
     [
       view_top_comps_card(cfg),
@@ -372,7 +373,7 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
       case trending {
         [] ->
           html.p([attribute.class("hg-home-empty")], [
-            html.text("No telemetry loaded yet — Lumen is listening."),
+            html.text("No match data to show yet."),
           ])
         rows ->
           html.div(
@@ -448,7 +449,8 @@ fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.leaderboard_error, cfg.leaderboard_loading, leaders {
-        Some(err), _, [] -> primitives.error_strip(err, cfg.on_retry_ladder)
+        Some(err), _, [] ->
+          primitives.error_strip(err, cfg.on_retry_ladder, cfg.error_controls)
         None, True, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("Loading regional Challenger standings..."),

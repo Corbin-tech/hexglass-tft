@@ -3,6 +3,8 @@
 //// them with no import cycle. `hexglass_client` keeps init/update/view.
 
 import api/client.{type AugmentOption, type CatalogMetadata} as api
+import app/bookmarks.{type Deletion}
+import app/drafts.{type LoggerDraft}
 import gleam/dict.{type Dict}
 import gleam/option.{type Option}
 import hexglass/collab_solver.{type CustomCollabComp}
@@ -150,9 +152,12 @@ pub type Model {
     player_profile: Option(PlayerProfileResponse),
     selected_match_review: Option(domain.MatchHistoryEntry),
     player_loading: Bool,
+    player_lookup_enabled: Bool,
     omnibox_open: Bool,
     omnibox_query: String,
     bookmarks: List(SavedBookmark),
+    bookmark_deletions: Dict(String, Deletion),
+    bookmark_delete_token: Int,
     bookmark_label_input: String,
     bookmark_follow_live: Bool,
     hud_opacity: HudOpacity,
@@ -165,6 +170,7 @@ pub type Model {
     hud_chrome_open: Bool,
     ocr_opt_in: Bool,
     augment_popup_open: Bool,
+    augment_popup_stage: AugmentStage,
     augment_popup_offers: List(String),
     study_group: StudyGroupState,
     playbook_title_input: String,
@@ -177,6 +183,8 @@ pub type Model {
     logger_stage: AugmentStage,
     logger_query: String,
     logger_unpicked: List(String),
+    logger_has_draft: Bool,
+    logger_draft_revision: Int,
     session_id: String,
     session_picks: List(StagedAugmentPick),
     fundamentals_section: Option(String),
@@ -192,7 +200,9 @@ pub type Model {
     /// polish item 1) kept in lockstep across EXPLORER + COMPS.
     game_mode: domain.GameMode,
     loading: Bool,
+    explorer_waiting_long: Bool,
     error: Option(String),
+    dismissed_error: Option(String),
   )
 }
 
@@ -243,6 +253,8 @@ pub type Msg {
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer
+  ExplorerStillWorking(Int)
+  DismissError(String)
   ExplorerLoadedWithSeq(Int, Result(ExplorerResponse, rsvp.Error))
   ConditionalCompsLoadedForScope(
     DataScope,
@@ -308,6 +320,8 @@ pub type Msg {
   SaveCurrentBookmark
   LoadBookmark(SavedBookmark)
   DeleteBookmark(String)
+  UndoBookmarkDelete(String)
+  CommitBookmarkDelete(String, Int)
   SelectHudOpacity(HudOpacity)
   ToggleHudModule(HudModuleToggle)
   ToggleHudExplorerDrawer
@@ -353,6 +367,12 @@ pub type Msg {
   BookmarksLoaded(Result(List(SavedBookmark), rsvp.Error))
   CatalogLoaded(Result(CatalogMetadata, rsvp.Error))
   AugmentStaged(Result(String, rsvp.Error))
+  LoggerPickStaged(
+    Int,
+    StagedAugmentPick,
+    LoggerDraft,
+    Result(String, rsvp.Error),
+  )
   BookmarkSaved(Result(SavedBookmark, rsvp.Error))
-  BookmarkDeleted(Result(String, rsvp.Error))
+  BookmarkDeleted(String, Result(String, rsvp.Error))
 }

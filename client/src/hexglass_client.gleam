@@ -1,4 +1,6 @@
 import api/client as api
+import app/bookmarks
+import app/drafts
 import app/model.{
   type Model, type Msg, type Theme, type ViewMode, AcceptLcuOffer,
   AddGuidedFilter, AddGuidedHolderFamily, AddMatchStageNote,
@@ -120,6 +122,12 @@ fn focus_test_id(test_id: String) -> Nil
 
 @external(javascript, "./keyboard_ffi.mjs", "explorer_row_focus")
 fn explorer_row_focus() -> #(fn() -> Nil, fn() -> Nil)
+
+@external(javascript, "./interaction_ffi.mjs", "bookmark_id")
+fn bookmark_id() -> String
+
+@external(javascript, "./interaction_ffi.mjs", "delay")
+fn delay(milliseconds: Int, callback: fn() -> Nil) -> Nil
 
 @external(javascript, "./storage_ffi.mjs", "load_pref")
 fn load_pref(key: String, fallback: String) -> String
@@ -295,7 +303,18 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   let empty_cond = ConditionalCompsResponse(4.5, [])
   let fallback = filter_picker.fallback_catalog()
   let saved_theme = parse_theme(load_pref("hexglass_theme", "obsidian"))
-  let saved_riot_id = load_pref("hexglass_profile_id", "HexPlayer#NA1")
+  let profile_pref = load_pref("hexglass_profile_id", "")
+  let saved_riot_id = case profile_pref {
+    "" -> "HexPlayer#NA1"
+    id -> id
+  }
+  let #(playbook_title, playbook_notes) =
+    load_text_draft(drafts.playbook_key, #("", ""))
+  let #(review_stage, review_comment) =
+    load_text_draft(drafts.review_key, #("4-2", ""))
+  let saved_logger =
+    json.parse(load_pref(drafts.logger_key, ""), drafts.logger_decoder())
+  let logger = result.unwrap(saved_logger, drafts.LoggerDraft(Stage21, "", []))
   let saved_region =
     validate_region(load_pref("hexglass_profile_region", "NA1"))
   // Shared game-mode filter (RANKED | NORMAL | DOUBLE UP), persisted so a
@@ -392,10 +411,13 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       player_region: saved_region,
       player_profile: None,
       selected_match_review: None,
-      player_loading: True,
+      player_loading: profile_pref != "",
+      player_lookup_enabled: profile_pref != "",
       omnibox_open: False,
       omnibox_query: "",
       bookmarks: [],
+      bookmark_deletions: dict.new(),
+      bookmark_delete_token: 0,
       bookmark_label_input: "",
       bookmark_follow_live: True,
       hud_opacity: saved_hud_opacity,
@@ -408,18 +430,21 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       hud_chrome_open: False,
       ocr_opt_in: False,
       augment_popup_open: False,
+      augment_popup_stage: Stage21,
       augment_popup_offers: [],
       study_group: study_group.initial_group_state(),
-      playbook_title_input: "",
-      playbook_notes_input: "",
-      review_stage_input: "4-2",
-      review_comment_input: "",
+      playbook_title_input: playbook_title,
+      playbook_notes_input: playbook_notes,
+      review_stage_input: review_stage,
+      review_comment_input: review_comment,
       hud_recipe_query: "",
       augment_catalog: fallback.augments,
       logger_open: False,
-      logger_stage: Stage21,
-      logger_query: "",
-      logger_unpicked: [],
+      logger_stage: logger.stage,
+      logger_query: logger.query,
+      logger_unpicked: logger.unpicked,
+      logger_has_draft: result.is_ok(saved_logger),
+      logger_draft_revision: 0,
       session_id: "session_live_1",
       session_picks: [],
       fundamentals_section: initial_fund_section,
@@ -433,7 +458,9 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       live_status_pending: True,
       game_mode: saved_game_mode,
       loading: True,
+      explorer_waiting_long: False,
       error: None,
+      dismissed_error: None,
     )
   // T-150: `#/comps?comp=<id>` opens that comp once the list arrives.
   // The link's scope wins, so a public comp opens for a local-scope viewer.
@@ -479,7 +506,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       api.fetch_news(NewsLoaded),
       api.fetch_identity(IdentityLoaded),
       fetch_current_augment_tiers(model),
-      api.fetch_player_profile(saved_riot_id, saved_region, PlayerProfileLoaded),
+      fetch_current_player(model),
       api.fetch_bookmarks(BookmarksLoaded),
       api.fetch_catalog_metadata(CatalogLoaded),
     ])
@@ -487,7 +514,26 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
 }
 
 pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
+  let #(next, fx) = update_model(model, msg)
+  let next = case
+    model.mode != next.mode
+    || model.error != next.error
+    || model.augment_tiers_error != next.augment_tiers_error
+    || model.leaderboard_error != next.leaderboard_error
+    || model.explorer_share_error != next.explorer_share_error
+  {
+    True -> Model(..next, dismissed_error: None)
+    False -> next
+  }
+  #(next, fx)
+}
+
+fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
+    model.DismissError(message) -> #(
+      Model(..model, dismissed_error: Some(message)),
+      effect.none(),
+    )
     ToggleViewMode -> {
       let next_mode = case model.mode {
         CompactOverlayHud -> ExplorerWorkspace
@@ -517,7 +563,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             || next_mode == ConditionalComps,
           augment_tiers_loading: model.augment_tiers_loading
             || next_mode == AugmentsView,
-          player_loading: model.player_loading || next_mode == PlayerProfile,
+          player_loading: model.player_loading
+            || { next_mode == PlayerProfile && model.player_lookup_enabled },
         )
       let next_fund_section = case next_mode {
         Fundamentals -> model.fundamentals_section
@@ -555,12 +602,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           }
           NewsFeed -> api.fetch_news(NewsLoaded)
           AugmentsView -> fetch_current_augment_tiers(model)
-          PlayerProfile ->
-            api.fetch_player_profile(
-              model.player_riot_id,
-              model.player_region,
-              PlayerProfileLoaded,
-            )
+          PlayerProfile -> fetch_current_player(model)
           _ -> effect.none()
         },
       )
@@ -898,6 +940,14 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     RetryExplorer -> run_explorer_query(model)
+
+    model.ExplorerStillWorking(seq) -> #(
+      case seq == model.explorer_request_seq && model.loading {
+        True -> Model(..model, explorer_waiting_long: True)
+        False -> model
+      },
+      effect.none(),
+    )
 
     SelectScope(scope) -> {
       let next_query = ExplorerQuery(..model.query, scope: scope)
@@ -1315,6 +1365,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           player_riot_id: riot_id,
           player_region: safe_reg,
           player_loading: True,
+          player_lookup_enabled: True,
         ),
         api.fetch_player_profile(riot_id, safe_reg, PlayerProfileLoaded),
       )
@@ -1328,14 +1379,14 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     PlayerRegionSelected(reg) -> {
       let safe_reg = validate_region(reg)
       save_pref("hexglass_profile_region", safe_reg)
-      #(
-        Model(..model, player_region: safe_reg, player_loading: True),
-        api.fetch_player_profile(
-          model.player_riot_id,
-          safe_reg,
-          PlayerProfileLoaded,
-        ),
-      )
+      let model =
+        Model(
+          ..model,
+          player_region: safe_reg,
+          player_loading: model.player_lookup_enabled,
+          error: None,
+        )
+      #(model, fetch_current_player(model))
     }
 
     // T-131: "CONNECT AS MINE" is the explicit connect gesture.
@@ -1525,6 +1576,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           selected_match_review: None,
           player_loading: True,
+          player_lookup_enabled: True,
           error: None,
         ),
         api.fetch_player_profile(
@@ -1637,14 +1689,9 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       case label {
         "" -> #(model, effect.none())
         _ -> {
-          let id =
-            "bm_"
-            <> int.to_string(list.length(model.bookmarks) + 1)
-            <> "_"
-            <> string.lowercase(string.replace(label, " ", "_"))
           let bookmark =
             SavedBookmark(
-              id: id,
+              id: bookmark_id(),
               label: label,
               follow_live_patch: model.bookmark_follow_live,
               query: model.query,
@@ -1675,12 +1722,48 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     DeleteBookmark(id) -> {
-      let next_bookmarks = list.filter(model.bookmarks, fn(b) { b.id != id })
-      #(
-        Model(..model, bookmarks: next_bookmarks),
-        api.delete_bookmark(id, BookmarkDeleted),
-      )
+      case
+        list.any(model.bookmarks, fn(b) { b.id == id }),
+        dict.get(model.bookmark_deletions, id)
+      {
+        True, Ok(bookmarks.DeleteFailed) -> send_bookmark_delete(model, id)
+        True, Error(_) -> {
+          let token = model.bookmark_delete_token + 1
+          #(
+            Model(
+              ..model,
+              bookmark_delete_token: token,
+              bookmark_deletions: dict.insert(
+                model.bookmark_deletions,
+                id,
+                bookmarks.UndoWindow(token),
+              ),
+            ),
+            delayed(5000, model.CommitBookmarkDelete(id, token)),
+          )
+        }
+        _, _ -> #(model, effect.none())
+      }
     }
+
+    model.UndoBookmarkDelete(id) ->
+      case dict.get(model.bookmark_deletions, id) {
+        Ok(bookmarks.UndoWindow(_)) -> #(
+          Model(
+            ..model,
+            bookmark_deletions: dict.delete(model.bookmark_deletions, id),
+          ),
+          effect.none(),
+        )
+        _ -> #(model, effect.none())
+      }
+
+    model.CommitBookmarkDelete(id, token) ->
+      case dict.get(model.bookmark_deletions, id) {
+        Ok(bookmarks.UndoWindow(current)) if token == current ->
+          send_bookmark_delete(model, id)
+        _ -> #(model, effect.none())
+      }
 
     SelectHudOpacity(op) -> {
       save_pref("hexglass_hud_opacity", encode_hud_opacity(op))
@@ -1838,7 +1921,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           augment_popup_open: True,
           augment_popup_offers: offers,
-          logger_stage: next_stage,
+          augment_popup_stage: next_stage,
           restore_click_through: model.click_through,
           click_through: False,
         ),
@@ -1867,19 +1950,21 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let pick =
         StagedAugmentPick(
           session_id: model.session_id,
-          stage: model.logger_stage,
+          stage: model.augment_popup_stage,
           picked_augment_id: picked_id,
           offered_augment_ids: offers,
           captured_at_unix: 0,
         )
       let next_picks = list.append(model.session_picks, [pick])
-      let next_stage =
-        augment_logger.next_stage_for_count(list.length(next_picks))
       #(
         Model(
           ..model,
           session_picks: next_picks,
-          logger_stage: next_stage,
+          logger_stage: case model.logger_has_draft {
+            True -> model.logger_stage
+            False ->
+              augment_logger.next_stage_for_count(list.length(next_picks))
+          },
           augment_popup_open: False,
           click_through: model.restore_click_through,
         ),
@@ -1887,15 +1972,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
-    PlaybookTitleChanged(val) -> #(
-      Model(..model, playbook_title_input: val),
-      effect.none(),
-    )
+    PlaybookTitleChanged(val) -> {
+      save_text_draft(drafts.playbook_key, val, model.playbook_notes_input)
+      #(Model(..model, playbook_title_input: val), effect.none())
+    }
 
-    PlaybookNotesChanged(val) -> #(
-      Model(..model, playbook_notes_input: val),
-      effect.none(),
-    )
+    PlaybookNotesChanged(val) -> {
+      save_text_draft(drafts.playbook_key, model.playbook_title_input, val)
+      #(Model(..model, playbook_notes_input: val), effect.none())
+    }
 
     PublishPlaybook -> {
       let updated =
@@ -1906,26 +1991,32 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           "TFT19_Ezreal",
           model.playbook_notes_input,
         )
-      #(
-        Model(
-          ..model,
-          study_group: updated,
-          playbook_title_input: "",
-          playbook_notes_input: "",
-        ),
-        effect.none(),
-      )
+      case updated == model.study_group {
+        True -> #(model, effect.none())
+        False -> {
+          save_pref(drafts.playbook_key, "")
+          #(
+            Model(
+              ..model,
+              study_group: updated,
+              playbook_title_input: "",
+              playbook_notes_input: "",
+            ),
+            effect.none(),
+          )
+        }
+      }
     }
 
-    ReviewStageChanged(val) -> #(
-      Model(..model, review_stage_input: val),
-      effect.none(),
-    )
+    ReviewStageChanged(val) -> {
+      save_text_draft(drafts.review_key, val, model.review_comment_input)
+      #(Model(..model, review_stage_input: val), effect.none())
+    }
 
-    ReviewCommentChanged(val) -> #(
-      Model(..model, review_comment_input: val),
-      effect.none(),
-    )
+    ReviewCommentChanged(val) -> {
+      save_text_draft(drafts.review_key, model.review_stage_input, val)
+      #(Model(..model, review_comment_input: val), effect.none())
+    }
 
     AddMatchStageNote(review_id) -> {
       let updated =
@@ -1936,10 +2027,16 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           model.player_riot_id,
           model.review_comment_input,
         )
-      #(
-        Model(..model, study_group: updated, review_comment_input: ""),
-        effect.none(),
-      )
+      case updated == model.study_group {
+        True -> #(model, effect.none())
+        False -> {
+          save_text_draft(drafts.review_key, model.review_stage_input, "")
+          #(
+            Model(..model, study_group: updated, review_comment_input: ""),
+            effect.none(),
+          )
+        }
+      }
     }
 
     OpenGroupScopeInExplorer -> {
@@ -1960,15 +2057,16 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     OpenAugmentLogger -> {
-      let next_stage =
-        augment_logger.next_stage_for_count(list.length(model.session_picks))
+      let next_stage = case model.logger_has_draft {
+        True -> model.logger_stage
+        False ->
+          augment_logger.next_stage_for_count(list.length(model.session_picks))
+      }
       #(
         Model(
           ..model,
           logger_open: True,
           logger_stage: next_stage,
-          logger_query: "",
-          logger_unpicked: [],
           restore_click_through: model.click_through,
           click_through: False,
         ),
@@ -1980,20 +2078,18 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(
         ..model,
         logger_open: False,
-        logger_query: "",
-        logger_unpicked: [],
         click_through: model.restore_click_through,
       ),
       effect.none(),
     )
 
     LoggerQueryChanged(val) -> #(
-      Model(..model, logger_query: val),
+      save_logger_draft(Model(..model, logger_query: val)),
       effect.none(),
     )
 
     LoggerSelectStage(stage) -> #(
-      Model(..model, logger_stage: stage),
+      save_logger_draft(Model(..model, logger_stage: stage)),
       effect.none(),
     )
 
@@ -2006,7 +2102,9 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         False -> list.append(model.logger_unpicked, [aug_id])
       }
       #(
-        Model(..model, logger_unpicked: next_unpicked, logger_query: ""),
+        save_logger_draft(
+          Model(..model, logger_unpicked: next_unpicked, logger_query: ""),
+        ),
         effect.none(),
       )
     }
@@ -2038,6 +2136,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     LoggerKeyDown(_) -> #(model, effect.none())
 
     LoggerCommitPick(picked_id) -> {
+      let model = save_logger_draft(model)
+      let draft = logger_draft(model)
       let offers = case list.contains(model.logger_unpicked, picked_id) {
         True -> model.logger_unpicked
         False -> [picked_id, ..model.logger_unpicked]
@@ -2061,10 +2161,47 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           logger_open: False,
           logger_query: "",
           logger_unpicked: [],
+          logger_has_draft: False,
           click_through: model.restore_click_through,
         ),
-        api.stage_augment_pick(pick, AugmentStaged),
+        api.stage_augment_pick(pick, model.LoggerPickStaged(
+          model.logger_draft_revision,
+          pick,
+          draft,
+          _,
+        )),
       )
+    }
+
+    model.LoggerPickStaged(revision, pick, draft, response) -> {
+      let current = revision == model.logger_draft_revision
+      case response {
+        Ok(_) -> {
+          case current {
+            True -> save_pref(drafts.logger_key, "")
+            False -> Nil
+          }
+          update(model, AugmentStaged(response))
+        }
+        Error(_) -> {
+          let #(before, after) =
+            list.split_while(model.session_picks, fn(item) { item != pick })
+          let remaining = list.append(before, list.drop(after, 1))
+          let model = Model(..model, session_picks: remaining)
+          let model = case current {
+            True ->
+              Model(
+                ..model,
+                logger_stage: draft.stage,
+                logger_query: draft.query,
+                logger_unpicked: draft.unpicked,
+                logger_has_draft: True,
+              )
+            False -> model
+          }
+          update(model, AugmentStaged(response))
+        }
+      }
     }
 
     ExplorerLoaded(Ok(resp)) -> #(
@@ -2072,13 +2209,19 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ..apply_explorer_response(model, resp),
         explorer_response_revision: model.explorer_response_revision + 1,
         loading: False,
+        explorer_waiting_long: False,
         error: None,
       ),
       preserve_explorer_row_focus(),
     )
 
     ExplorerLoaded(Error(err)) -> #(
-      Model(..model, loading: False, error: Some(api.error_label(err))),
+      Model(
+        ..model,
+        loading: False,
+        explorer_waiting_long: False,
+        error: Some(api.friendly_error(api.GeneralRequest, err)),
+      ),
       effect.none(),
     )
 
@@ -2140,7 +2283,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
 
     CompsLoaded(Error(err)) -> #(
-      Model(..model, comps_loading: False, error: Some(api.error_label(err))),
+      Model(
+        ..model,
+        comps_loading: False,
+        error: Some(api.friendly_error(api.GeneralRequest, err)),
+      ),
       effect.none(),
     )
 
@@ -2150,7 +2297,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     CompGuideLoaded(Error(err)) -> #(
-      Model(..model, error: Some(api.error_label(err))),
+      Model(..model, error: Some(api.friendly_error(api.GeneralRequest, err))),
       effect.none(),
     )
 
@@ -2197,7 +2344,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(
         ..model,
         conditional_loading: False,
-        error: Some(api.error_label(err)),
+        error: Some(api.friendly_error(api.GeneralRequest, err)),
       ),
       effect.none(),
     )
@@ -2214,7 +2361,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     LeaderboardLoaded(Error(err)) -> {
-      let msg = api.error_label(err)
+      let msg = api.friendly_error(api.GeneralRequest, err)
       #(
         Model(
           ..model,
@@ -2243,7 +2390,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     NewsLoaded(Error(err)) -> #(
-      Model(..model, news_loading: False, error: Some(api.error_label(err))),
+      Model(
+        ..model,
+        news_loading: False,
+        error: Some(api.friendly_error(api.GeneralRequest, err)),
+      ),
       effect.none(),
     )
 
@@ -2268,7 +2419,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(
         ..model,
         augment_tiers_loading: False,
-        augment_tiers_error: Some(api.error_label(err)),
+        augment_tiers_error: Some(api.friendly_error(api.GeneralRequest, err)),
       ),
       effect.none(),
     )
@@ -2322,14 +2473,28 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     PlayerProfileLoaded(Error(err)) -> #(
-      Model(..model, player_loading: False, error: Some(api.error_label(err))),
+      Model(
+        ..model,
+        player_loading: False,
+        error: case model.player_lookup_enabled {
+          False -> model.error
+          True ->
+            Some(api.friendly_error(api.PlayerLookup(model.player_region), err))
+        },
+      ),
       effect.none(),
     )
 
-    BookmarksLoaded(Ok(items)) -> #(
-      Model(..model, bookmarks: items),
-      effect.none(),
-    )
+    BookmarksLoaded(Ok(items)) -> {
+      let optimistic =
+        list.filter(model.bookmarks, fn(bookmark) {
+          !list.any(items, fn(item) { item.id == bookmark.id })
+        })
+      #(
+        Model(..model, bookmarks: list.append(optimistic, items)),
+        effect.none(),
+      )
+    }
 
     BookmarksLoaded(Error(_)) -> #(
       Model(..model, action_notice: Some("Bookmarks could not be loaded.")),
@@ -2406,14 +2571,29 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    BookmarkDeleted(Ok(_)) -> #(
-      Model(..model, action_notice: None),
-      effect.none(),
-    )
-    BookmarkDeleted(Error(_)) -> #(
-      Model(..model, action_notice: Some("Could not delete the bookmark.")),
-      effect.none(),
-    )
+    BookmarkDeleted(id, result) ->
+      case dict.get(model.bookmark_deletions, id), result {
+        Ok(bookmarks.Deleting), Ok(_) -> #(
+          Model(
+            ..model,
+            bookmarks: list.filter(model.bookmarks, fn(b) { b.id != id }),
+            bookmark_deletions: dict.delete(model.bookmark_deletions, id),
+          ),
+          effect.none(),
+        )
+        Ok(bookmarks.Deleting), Error(_) -> #(
+          Model(
+            ..model,
+            bookmark_deletions: dict.insert(
+              model.bookmark_deletions,
+              id,
+              bookmarks.DeleteFailed,
+            ),
+          ),
+          effect.none(),
+        )
+        _, _ -> #(model, effect.none())
+      }
 
     SelectGameMode(mode) -> {
       save_pref("hexglass_explorer_mode", domain.game_mode_to_string(mode))
@@ -2445,6 +2625,53 @@ fn preserve_explorer_row_focus() -> Effect(Msg) {
   ])
 }
 
+fn delayed(milliseconds: Int, msg: Msg) -> Effect(Msg) {
+  effect.from(fn(dispatch) { delay(milliseconds, fn() { dispatch(msg) }) })
+}
+
+fn load_text_draft(
+  key: String,
+  fallback: #(String, String),
+) -> #(String, String) {
+  json.parse(load_pref(key, ""), drafts.text_decoder())
+  |> result.unwrap(fallback)
+}
+
+fn save_text_draft(key: String, first: String, second: String) -> Nil {
+  save_pref(key, drafts.encode_text(first, second))
+}
+
+fn logger_draft(model: Model) -> drafts.LoggerDraft {
+  drafts.LoggerDraft(
+    model.logger_stage,
+    model.logger_query,
+    model.logger_unpicked,
+  )
+}
+
+fn save_logger_draft(model: Model) -> Model {
+  save_pref(drafts.logger_key, drafts.encode_logger(logger_draft(model)))
+  Model(
+    ..model,
+    logger_has_draft: True,
+    logger_draft_revision: model.logger_draft_revision + 1,
+  )
+}
+
+fn send_bookmark_delete(model: Model, id: String) -> #(Model, Effect(Msg)) {
+  #(
+    Model(
+      ..model,
+      bookmark_deletions: dict.insert(
+        model.bookmark_deletions,
+        id,
+        bookmarks.Deleting,
+      ),
+    ),
+    api.delete_bookmark(id, BookmarkDeleted(id, _)),
+  )
+}
+
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
   let query = model.query
   let query =
@@ -2469,6 +2696,7 @@ fn revalidate_explorer(model: Model) -> #(Model, Effect(Msg)) {
       ..model,
       explorer_request_seq: model.explorer_request_seq + 1,
       loading: True,
+      explorer_waiting_long: False,
       error: None,
     )
   #(model, fetch_current_explorer(model))
@@ -2598,10 +2826,25 @@ fn fetch_current_explorer(model: Model) -> Effect(Msg) {
   case model.patch_follows_live && model.live_status_pending {
     True -> effect.none()
     False ->
-      api.fetch_explorer(model.query, model.game_mode, ExplorerLoadedWithSeq(
-        model.explorer_request_seq,
-        _,
-      ))
+      effect.batch([
+        api.fetch_explorer(model.query, model.game_mode, ExplorerLoadedWithSeq(
+          model.explorer_request_seq,
+          _,
+        )),
+        delayed(4000, model.ExplorerStillWorking(model.explorer_request_seq)),
+      ])
+  }
+}
+
+fn fetch_current_player(model: Model) -> Effect(Msg) {
+  case model.player_lookup_enabled {
+    False -> effect.none()
+    True ->
+      api.fetch_player_profile(
+        model.player_riot_id,
+        model.player_region,
+        PlayerProfileLoaded,
+      )
   }
 }
 
@@ -2734,6 +2977,7 @@ fn merge_required_items(
 }
 
 pub fn view(model: Model) -> Element(Msg) {
+  let error_controls = panel_error_controls(model)
   let shell_class = case model.mode {
     CompactOverlayHud -> {
       let base =
@@ -2756,6 +3000,7 @@ pub fn view(model: Model) -> Element(Msg) {
         leaderboard_loading: model.leaderboard_loading
           && !model.leaderboard_fetched,
         leaderboard_error: model.leaderboard_error,
+        error_controls:,
         catalog: model.catalog,
         loaded_pivot: model.loaded_pivot,
         response: model.response,
@@ -2781,6 +3026,7 @@ pub fn view(model: Model) -> Element(Msg) {
         has_prior_response: model.augment_tiers_fetched_for
           == Some(augment_tiers_key(model)),
         error: model.augment_tiers_error,
+        error_controls:,
         rarity_segment: model.augment_tiers_rarity,
         stage_filter: model.augment_tiers_stage,
         scope: model.augment_tiers_scope,
@@ -2817,6 +3063,7 @@ pub fn view(model: Model) -> Element(Msg) {
             loading: model.comps_loading,
             response_revision: model.comps_response_revision,
             error: model.error,
+            error_controls:,
             notice: model.comps_notice,
             selected_patch: model.selected_patch,
             active_patch: model.active_patch,
@@ -2843,6 +3090,7 @@ pub fn view(model: Model) -> Element(Msg) {
         has_prior_response: model.conditional_fetched_scope
           == Some(model.query.scope),
         error: model.error,
+        error_controls:,
         on_select_scope: SelectScope,
         on_select_kind: SelectConditionalKind,
         on_open_in_explorer: OpenConditionalInExplorer,
@@ -2921,7 +3169,10 @@ pub fn view(model: Model) -> Element(Msg) {
             region: model.player_region,
             profile: model.player_profile,
             loading: model.player_loading,
-            error: model.error,
+            error: case model.error == model.dismissed_error {
+              True -> None
+              False -> model.error
+            },
             on_riot_id_input: PlayerRiotIdChanged,
             on_select_region: PlayerRegionSelected,
             on_connect: ConnectPlayer,
@@ -2983,6 +3234,8 @@ pub fn view(model: Model) -> Element(Msg) {
         has_prior_response: model.explorer_has_response,
         response_revision: model.explorer_response_revision,
         error: model.error,
+        error_controls:,
+        waiting_long: model.explorer_waiting_long,
         dsl_error: model.explorer_dsl_error,
         share_error: model.explorer_share_error,
         on_retry: RetryExplorer,
@@ -3027,6 +3280,8 @@ pub fn view(model: Model) -> Element(Msg) {
         on_save_bookmark: SaveCurrentBookmark,
         on_load_bookmark: LoadBookmark,
         on_delete_bookmark: DeleteBookmark,
+        bookmark_deletions: model.bookmark_deletions,
+        on_undo_delete_bookmark: model.UndoBookmarkDelete,
       ))
     CompactOverlayHud ->
       hud_strip.view(hud_strip.HudConfig(
@@ -3049,6 +3304,7 @@ pub fn view(model: Model) -> Element(Msg) {
         response_is_current: hud_response_is_current(model),
         loading: model.loading,
         error: model.error,
+        error_controls:,
         session_picks: model.session_picks,
         bookmarks: model.bookmarks,
         recipe_query: model.hud_recipe_query,
@@ -3116,7 +3372,7 @@ pub fn view(model: Model) -> Element(Msg) {
   let aug_popup_modal = case model.augment_popup_open {
     True ->
       augment_popup.view(augment_popup.PopupConfig(
-        stage: model.logger_stage,
+        stage: model.augment_popup_stage,
         offered_ids: model.augment_popup_offers,
         ocr_opt_in: model.ocr_opt_in,
         on_toggle_ocr: ToggleOcrOptIn,
@@ -3225,12 +3481,13 @@ fn view_action_notice(model: Model) -> Element(Msg) {
 /// T-108: views that do not render `model.error` themselves get one error
 /// strip with RETRY (which re-runs that view's fetch).
 fn view_panel_error(model: Model) -> Element(Msg) {
+  let controls = panel_error_controls(model)
   case model.mode, model.error {
     HomeView, Some(message)
     | Leaderboard, Some(message)
     | NewsFeed, Some(message)
     | PlayerProfile, Some(message)
-    -> primitives.error_strip(message, SelectViewMode(model.mode))
+    -> primitives.error_strip(message, SelectViewMode(model.mode), controls)
     // T-145: a failed comp guide fetch retries the guide itself.
     MetaComps, Some(message) ->
       case model.selected_comp {
@@ -3238,11 +3495,16 @@ fn view_panel_error(model: Model) -> Element(Msg) {
           primitives.error_strip(
             "Comp guide failed to load: " <> message,
             OpenCompGuide(comp),
+            controls,
           )
         None -> element.none()
       }
     _, _ -> element.none()
   }
+}
+
+fn panel_error_controls(model: Model) -> primitives.ErrorControls(Msg) {
+  primitives.ErrorControls(model.dismissed_error, model.DismissError)
 }
 
 fn active_hud_comp(model: Model) -> Option(MetaComp) {

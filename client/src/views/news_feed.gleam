@@ -55,11 +55,11 @@ pub fn view(news: NewsResponse, loading: Bool, fetched: Bool) -> Element(msg) {
             ),
           ]
           [] -> [
-            html.div([attribute.class("hg-cond-note")], [
-              html.text(
-                "No curated items in this feed snapshot — check back after the next sync.",
-              ),
-            ]),
+            primitives.lumen_empty_state(
+              mascot.LumenSleeping,
+              "NO NEWS YET",
+              "There are no articles in this update. Check back after the next sync.",
+            ),
           ]
           items -> list.map(items, view_item)
         },

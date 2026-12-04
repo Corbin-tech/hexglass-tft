@@ -20,6 +20,7 @@ pub type TiersConfig(msg) {
     loading: Bool,
     has_prior_response: Bool,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
     rarity_segment: String,
     stage_filter: String,
     scope: DataScope,
@@ -162,6 +163,7 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
               primitives.error_strip(
                 "Augment tiers failed to load: " <> err,
                 cfg.on_select_scope(cfg.scope),
+                cfg.error_controls,
               )
             option.None -> element.none()
           }

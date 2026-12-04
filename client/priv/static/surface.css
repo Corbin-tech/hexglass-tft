@@ -547,6 +547,26 @@
     border-color: var(--border-subtle);
   }
 
+  .hg-bookmark-item--pending > button {
+    opacity: 0.5;
+  }
+
+  .hg-undo-toast {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 6px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+  }
+
+  .hg-bookmark-item:has(.hg-undo-toast) {
+    flex-wrap: wrap;
+  }
+
   .hg-bookmark-load {
     background: none;
     border: none;
