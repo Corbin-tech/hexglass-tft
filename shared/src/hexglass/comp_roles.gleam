@@ -7,14 +7,15 @@
 //// K/DA unit costing 3 or less. 7-cost units are played at 1 star. 0 = no
 //// badge.
 
-import gleam/dict
+import gleam/dict.{type Dict}
 import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, Some}
 import gleam/order
+import gleam/result
 import gleam/string
-import hexglass/collab_solver.{Frontline}
+import hexglass/collab_solver.{type CollabCandidate, Frontline}
 import hexglass/domain.{type CompUnit}
 import hexglass/set19_catalog
 import hexglass/unit_intel
@@ -31,6 +32,12 @@ pub type UnitStats {
   )
 }
 
+fn unit_catalog_index() -> Dict(String, CollabCandidate) {
+  list.fold(unit_intel.all_set19_units(), dict.new(), fn(acc, c) {
+    dict.insert(acc, c.unit_id, c)
+  })
+}
+
 /// `#(unit_id, star_target)` for each unit, in input order.
 pub fn star_targets(
   units: List(UnitStats),
@@ -39,12 +46,20 @@ pub fn star_targets(
   let reroll =
     list.any(units, fn(u) { u.is_carry && u.cost <= 3 && u.avg_star >=. 2.5 })
   let kda_reroll = reroll && primary_trait == "K/DA"
+  let catalog = case kda_reroll {
+    True -> unit_catalog_index()
+    False -> dict.new()
+  }
   list.map(units, fn(u) {
-    let target = case
-      kda_reroll && u.cost <= 3 && has_trait(u.unit_id, "K/DA"),
-      u.is_carry,
-      u.cost
-    {
+    let is_kda = case kda_reroll && u.cost <= 3 {
+      True ->
+        case dict.get(catalog, u.unit_id) {
+          Ok(c) -> list.contains(c.traits, "K/DA")
+          Error(_) -> False
+        }
+      False -> False
+    }
+    let target = case is_kda, u.is_carry, u.cost {
       True, _, _ -> 3
       False, True, 7 -> 0
       False, True, c if c <= 3 && reroll -> 3
@@ -62,8 +77,16 @@ pub fn star_targets(
 
 /// The non-carry frontline unit holding the most items (cost breaks ties).
 pub fn main_tank_id(units: List(UnitStats)) -> Option(String) {
+  let catalog = unit_catalog_index()
   units
-  |> list.filter(fn(u) { !u.is_carry && role_is_frontline(u.unit_id) })
+  |> list.filter(fn(u) {
+    !u.is_carry
+    && {
+      dict.get(catalog, u.unit_id)
+      |> result.map(fn(c) { c.role == Frontline })
+      |> result.unwrap(False)
+    }
+  })
   |> list.sort(fn(a, b) {
     case float.compare(b.avg_items, a.avg_items) {
       order.Eq -> int.compare(b.cost, a.cost)
@@ -83,13 +106,6 @@ pub fn role_is_frontline(unit_id: String) -> Bool {
   }
 }
 
-fn has_trait(unit_id: String, trait_name: String) -> Bool {
-  case list.find(unit_intel.all_set19_units(), fn(c) { c.unit_id == unit_id }) {
-    Ok(c) -> list.contains(c.traits, trait_name)
-    Error(_) -> False
-  }
-}
-
 pub type GamePlan {
   GamePlan(
     /// Short label for the comp card: "LVL 6 REROLL", "FAST 8", "FAST 9".
@@ -101,6 +117,32 @@ pub type GamePlan {
     /// Cheap units of the comp's main trait to play early.
     early_units: List(String),
   )
+}
+
+/// Fast path for comp cards that only need the short archetype badge
+/// ("LVL 6 REROLL", "FAST 8", "FAST 9", "FAST 10") without building steps
+/// or scanning the full unit catalog for early units.
+pub fn level_label(units: List(CompUnit)) -> String {
+  let min_reroll_cost =
+    list.fold(units, 99, fn(acc, u) {
+      case u.star_target == 3 && u.cost <= 3 {
+        True -> int.min(acc, u.cost)
+        False -> acc
+      }
+    })
+  case min_reroll_cost < 99 {
+    True -> "LVL " <> int.to_string(4 + min_reroll_cost) <> " REROLL"
+    False -> {
+      let carry_cost =
+        list.find(units, fn(u) { u.is_carry })
+        |> result_map(fn(u) { u.cost }, 4)
+      case carry_cost {
+        c if c <= 4 -> "FAST 8"
+        5 -> "FAST 9"
+        _ -> "FAST 10"
+      }
+    }
+  }
 }
 
 /// The comp's leveling plan, star targets and early units, derived from
@@ -223,6 +265,7 @@ pub fn assign_roles(
   profiles: List(ItemProfile),
   comp_games: Int,
 ) -> List(#(String, String)) {
+  let catalog = unit_catalog_index()
   let per_game = fn(total: Float, p: ItemProfile) {
     total /. int.to_float(int.max(p.games, 1))
   }
@@ -257,18 +300,15 @@ pub fn assign_roles(
         }
       False, True -> "tank"
       False, False ->
-        case role_is_utility(p.unit_id) {
+        case
+          dict.get(catalog, p.unit_id)
+          |> result.map(fn(c) { c.role == collab_solver.Utility })
+          |> result.unwrap(False)
+        {
           True -> "util"
           False -> ""
         }
     }
     #(p.unit_id, role)
   })
-}
-
-fn role_is_utility(unit_id: String) -> Bool {
-  case list.find(unit_intel.all_set19_units(), fn(c) { c.unit_id == unit_id }) {
-    Ok(c) -> c.role == collab_solver.Utility
-    Error(_) -> False
-  }
 }

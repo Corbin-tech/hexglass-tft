@@ -597,14 +597,46 @@ pub fn item_kind(api_name: String) -> ItemKind {
 /// without its `TFT19_` prefix.
 pub fn trait_display_name(trait_id: String) -> String {
   let base = string.replace(trait_id, "TFT19_", "")
-  let key = alnum_lower(base)
-  case
-    list.find(all_set19_trait_names(), fn(name) {
-      alnum_lower(name) == key || { name == "R&B" && key == "rnb" }
-    })
-  {
-    Ok(name) -> name
-    Error(_) -> base
+  case string.lowercase(base) {
+    "collab" -> "Collab"
+    "kda" | "k/da" -> "K/DA"
+    "heartsteel" -> "Heartsteel"
+    "pentakill" -> "Pentakill"
+    "ionicspark" | "ionic spark" -> "Ionic Spark"
+    "truedamage" | "true damage" -> "True Damage"
+    "classical" -> "Classical"
+    "beachpop" | "beach pop" -> "Beach Pop"
+    "hyperpop" -> "Hyperpop"
+    "illbeats" -> "Illbeats"
+    "jazz" -> "Jazz"
+    "rock" -> "Rock"
+    "edm" -> "EDM"
+    "gufeng" | "gu feng" -> "Gu Feng"
+    "rnb" | "r&b" -> "R&B"
+    "arcanist" -> "Arcanist"
+    "bodyguard" -> "Bodyguard"
+    "choreographer" -> "Choreographer"
+    "encore" -> "Encore"
+    "frontman" -> "Frontman"
+    "hitmaker" -> "Hitmaker"
+    "juggernaut" -> "Juggernaut"
+    "manager" -> "Manager"
+    "prodigy" -> "Prodigy"
+    "renegade" -> "Renegade"
+    "slayer" -> "Slayer"
+    "swiftstriker" -> "Swiftstriker"
+    "trickshot" -> "Trickshot"
+    _ -> {
+      let key = alnum_lower(base)
+      case
+        list.find(all_set19_trait_names(), fn(name) {
+          alnum_lower(name) == key || { name == "R&B" && key == "rnb" }
+        })
+      {
+        Ok(name) -> name
+        Error(_) -> base
+      }
+    }
   }
 }
 
