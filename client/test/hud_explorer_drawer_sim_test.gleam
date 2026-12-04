@@ -3,11 +3,16 @@ import app/model.{
   ToggleHudExplorerDrawer, ToggleViewMode,
 } as app_model
 import gleeunit/should
-import hexglass/domain.{ByItem, ExplorerResponse, HasUnit, StatBucket}
+import hexglass/domain.{
+  ByCarryTrio, ByItem, ExplorerResponse, HasUnit, StatBucket,
+}
 import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 import views/hud_strip.{Opacity70, Opacity85}
+
+@external(javascript, "./tauri_shortcut_test_ffi.mjs", "simulate_native_shortcut")
+fn simulate_native_shortcut(initial: a, toggle: fn(a) -> a) -> #(a, a, a)
 
 pub fn hud_explorer_drawer_and_opacity_presets_test() {
   let resp =
@@ -48,6 +53,12 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
   |> should.be_true
   query.has(in: view, matching: query.class("hg-shell--hud--expanded"))
   |> should.be_true
+  query.has(
+    in: view,
+    matching: query.test_id("pivot-builds")
+      |> query.and(query.attribute("disabled", "")),
+  )
+  |> should.be_true
 
   // Clicking a drawer row drills down & switching opacity updates class
   let drilled =
@@ -63,10 +74,34 @@ pub fn hud_explorer_drawer_and_opacity_presets_test() {
   let m2 = simulate.model(drilled)
   m2.hud_opacity |> should.equal(Opacity85)
   m2.query.pivot |> should.equal(ByItem)
-  let assert [HasUnit("ezreal", _, _, _, _)] = m2.query.filters
+  let assert [HasUnit("TFT19_Ezreal", _, _, _, _)] = m2.query.filters
+  let builds =
+    simulate.click(
+      drilled,
+      on: query.element(matching: query.test_id("pivot-builds")),
+    )
+  simulate.model(builds).query.pivot
+  |> should.equal(ByCarryTrio("TFT19_Ezreal"))
 
   // Escape closes HUD Explorer drawer
   let closed = simulate.message(drilled, GlobalEscapePressed)
+  simulate.model(closed).hud_explorer_open |> should.be_false
+}
+
+pub fn tauri_alt_e_toggles_drawer_without_a_duplicate_browser_toggle_test() {
+  let sim = simulate.start(hexglass_client.app(), Nil)
+  let #(opened, after_keydown, closed) =
+    simulate_native_shortcut(sim, fn(sim) {
+      simulate.message(sim, ToggleHudExplorerDrawer)
+    })
+
+  simulate.model(opened).mode |> should.equal(CompactOverlayHud)
+  query.has(
+    in: simulate.view(opened),
+    matching: query.test_id("hud-explorer-drawer"),
+  )
+  |> should.be_true
+  simulate.model(after_keydown).hud_explorer_open |> should.be_true
   simulate.model(closed).hud_explorer_open |> should.be_false
 }
 

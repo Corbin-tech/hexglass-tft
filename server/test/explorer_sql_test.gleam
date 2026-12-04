@@ -113,6 +113,113 @@ pub fn explorer_by_carry_trio_with_unit_bounds_and_exclusions_test() {
   trio.avg_place |> should.equal(1.5)
 }
 
+pub fn explorer_build_filter_requires_duplicate_items_on_the_holder_test() {
+  let conn = seed_memory_db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "UPDATE match_unit_items SET item_id = 'shojin'
+       WHERE match_id = 'M1' AND unit_id = 'ahri' AND item_id = 'rabadons';
+       UPDATE match_units SET item_count = 3 WHERE match_id = 'M3' AND unit_id = 'ahri';
+       INSERT INTO match_unit_items VALUES
+         ('M3', 'p1', 'ahri', 'nashors', 2),
+         ('M3', 'p1', 'lux', 'shojin', 0);",
+      conn,
+    )
+  let query =
+    ExplorerQuery(
+      Some("18.7"),
+      AllRanks,
+      LocalPersonal,
+      [
+        HasUnit(
+          "ahri",
+          IntBounds(None, None),
+          IntBounds(Some(3), Some(3)),
+          ["shojin", "shojin", "nashors"],
+          [],
+        ),
+      ],
+      ByCarryTrio("ahri"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(resp) = explorer_sql.execute(conn, query)
+  resp.baseline_games |> should.equal(1)
+  let assert [trio] = resp.rows
+  trio.entity_id |> should.equal("nashors+shojin+shojin")
+  trio.sample_size |> should.equal(1)
+}
+
+pub fn explorer_item_pivot_is_holder_bound_only_for_one_positive_unit_test() {
+  let conn = seed_memory_db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO match_unit_items VALUES
+        ('M3', 'p1', 'lux', 'lux_only', 0),
+        ('M3', 'p1', 'ahri', 'shojin', 2)",
+      conn,
+    )
+  let query =
+    ExplorerQuery(
+      Some("18.7"),
+      AllRanks,
+      LocalPersonal,
+      [],
+      ByItem,
+      1,
+      SortByDelta,
+    )
+  let bounds = IntBounds(None, None)
+  let ahri = HasUnit("ahri", bounds, bounds, [], [])
+  let lux = HasUnit("lux", bounds, bounds, [], [])
+  let assert Ok(bound) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, filters: [ahri]))
+  bound.baseline_games |> should.equal(3)
+  let assert Ok(shojin) =
+    list.find(bound.rows, fn(row) { row.entity_id == "shojin" })
+  shojin.sample_size |> should.equal(3)
+  shojin.pick_rate |> should.equal(100.0)
+  list.any(bound.rows, fn(row) { row.entity_id == "lux_only" })
+  |> should.be_false
+
+  let assert Ok(unbound) = explorer_sql.execute(conn, query)
+  unbound.baseline_games |> should.equal(3)
+  list.any(unbound.rows, fn(row) { row.entity_id == "lux_only" })
+  |> should.be_true
+  let assert Ok(multi) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, filters: [ahri, lux]))
+  multi.baseline_games |> should.equal(1)
+  list.any(multi.rows, fn(row) { row.entity_id == "lux_only" })
+  |> should.be_true
+  list.any(multi.rows, fn(row) { row.entity_id == "bt" }) |> should.be_true
+}
+
+pub fn explorer_board_wide_items_count_each_board_once_per_item_test() {
+  let conn = seed_memory_db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO match_unit_items VALUES ('M3', 'p1', 'lux', 'shojin', 0)",
+      conn,
+    )
+  let query =
+    ExplorerQuery(
+      Some("18.7"),
+      AllRanks,
+      LocalPersonal,
+      [],
+      ByItem,
+      1,
+      SortByDelta,
+    )
+  let assert Ok(resp) = explorer_sql.execute(conn, query)
+  resp.baseline_games |> should.equal(3)
+  let assert Ok(shojin) =
+    list.find(resp.rows, fn(row) { row.entity_id == "shojin" })
+  shojin.sample_size |> should.equal(3)
+  shojin.pick_rate |> should.equal(100.0)
+  shojin.avg_place |> should.equal(3.0)
+}
+
 /// Regression: ordering must use the Bayesian-shrunk estimate, not the raw
 /// average, so a single-game outlier (raw avg 1.0) cannot outrank a solid
 /// multi-game sample (raw avg 2.0) at the top of the table.

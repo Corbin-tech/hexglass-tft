@@ -15,6 +15,7 @@ import hexglass/domain.{
   ExplorerResponse, HasAugment, HasItem, HasTrait, HasUnit, SortByAvgPlace,
   SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate, StatBucket,
 }
+import hexglass/explorer_query
 import hexglass/set19_catalog
 import hexglass/stats
 import sqlight.{type Connection, type Error, type Value}
@@ -92,17 +93,27 @@ pub fn compile_for_mode(
       "p.unit_id",
       [],
     )
-    ByItem -> #(
-      "JOIN match_unit_items p ON p.match_id = f.match_id AND p.puuid = f.puuid"
-        <> " AND LOWER(p.item_id) NOT LIKE '%changeme%'"
-        <> " AND LOWER(p.item_id) NOT LIKE '%dangerousitem%'"
-        <> " AND LOWER(p.item_id) NOT LIKE '%heavenlyprayer%'"
-        <> " AND LOWER(p.item_id) NOT LIKE '%uniqueitem%'"
-        <> " AND LOWER(p.item_id) NOT LIKE '%prismaticquestitem%'"
-        <> " AND LOWER(p.item_id) NOT LIKE '%consumable%'",
-      "p.item_id",
-      [],
-    )
+    ByItem -> {
+      let #(holder_clause, holder_params) = case
+        explorer_query.single_unit_filter_id(query.filters)
+      {
+        Some(unit_id) -> #(" AND LOWER(unit_id) = LOWER(?)", [
+          sqlight.text(unit_id),
+        ])
+        None -> #("", [])
+      }
+      #("JOIN (
+           SELECT DISTINCT match_id, puuid, item_id
+           FROM match_unit_items
+           WHERE (match_id, puuid) IN (SELECT match_id, puuid FROM filtered)
+             AND LOWER(item_id) NOT LIKE '%changeme%'
+             AND LOWER(item_id) NOT LIKE '%dangerousitem%'
+             AND LOWER(item_id) NOT LIKE '%heavenlyprayer%'
+             AND LOWER(item_id) NOT LIKE '%uniqueitem%'
+             AND LOWER(item_id) NOT LIKE '%prismaticquestitem%'
+             AND LOWER(item_id) NOT LIKE '%consumable%'" <> holder_clause <> "
+         ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.item_id", holder_params)
+    }
     ByTrait -> #(
       "JOIN match_traits p ON p.match_id = f.match_id AND p.puuid = f.puuid",
       "p.trait_id || ':' || p.tier_level",
@@ -491,14 +502,20 @@ fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
         <> string.join(unit_conds, " AND ")
         <> ")"
 
+      let required_items = list.map(required_items, string.lowercase)
       let #(req_clauses, req_params) =
-        list.fold(required_items, #([], []), fn(acc, item_id) {
+        list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
           let #(cs, ps) = acc
+          let count = list.count(required_items, fn(item) { item == item_id })
           #(
             list.append(cs, [
-              "EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.unit_id) = LOWER(?) AND LOWER(i.item_id) = LOWER(?))",
+              "(SELECT COUNT(*) FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.unit_id) = LOWER(?) AND LOWER(i.item_id) = ?) >= ?",
             ]),
-            list.append(ps, [sqlight.text(unit_id), sqlight.text(item_id)]),
+            list.append(ps, [
+              sqlight.text(unit_id),
+              sqlight.text(item_id),
+              sqlight.int(count),
+            ]),
           )
         })
 

@@ -7,13 +7,13 @@ import app/model.{
   CloseAugmentLogger, CloseAugmentPopup, CloseCompGuide, CloseMatchReview,
   CloseOmnibox, CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
   CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
-  CompactOverlayHud, CompsLoaded, ConditionalComps, ConditionalCompsLoaded,
-  ConnectPlayer, CycleTheme, DeleteBookmark, DrillDownRow, ExplorerLoaded,
-  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
-  Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
-  HomeView, HudRecipeQueryChanged, Leaderboard, LeaderboardLoaded,
-  LeaderboardLoadedForRegion, LeaderboardSearchChanged, LoadBookmark,
-  LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
+  CompactOverlayHud, CompsLoaded, CompsPatchReturned, ConditionalComps,
+  ConditionalCompsLoaded, ConnectPlayer, CycleTheme, DeleteBookmark,
+  DrillDownRow, ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
+  ExplorerWorkspace, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
+  HomeExploreTrend, HomeView, HudRecipeQueryChanged, Leaderboard,
+  LeaderboardLoaded, LeaderboardLoadedForRegion, LeaderboardSearchChanged,
+  LoadBookmark, LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
   LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
   LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
   OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
@@ -39,6 +39,7 @@ import app/model.{
   ToggleExplorerTrends, ToggleFilterPicker, ToggleHudChrome,
   ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn, ToggleViewMode,
 }
+import explorer_dsl
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -52,7 +53,7 @@ import hexglass/domain.{
   SortByAvgPlace, SpatDependent, Stage21, StagedAugmentPick,
   TraitAugmentDependent,
 }
-
+import hexglass/explorer_query
 import hexglass/query_parser
 import hexglass/set19_catalog
 import hexglass/study_group
@@ -207,7 +208,19 @@ fn route_hash_effect() -> Effect(Msg) {
 }
 
 pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
-  let initial_query = load_saved_explorer_query()
+  let saved_scope = load_pref("hexglass_explorer_scope", "")
+  let saved_patch =
+    load_pref("hexglass_explorer_patch", case saved_scope {
+      "" -> "live"
+      _ -> "all"
+    })
+  let patch_follows_live = saved_patch == "live"
+  let patch = case saved_patch {
+    "live" -> Some(domain.set19_active_patch)
+    "all" -> None
+    value -> Some(value)
+  }
+  let initial_query = load_saved_explorer_query(saved_scope, patch)
   // A deep-linked hash (#/comps) wins over the stored route; otherwise we
   // hydrate the last persisted tab from localStorage (T-069 + audit item 3).
   let initial_hash = current_route_hash()
@@ -330,6 +343,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       demo_data: False,
       local_profile_name: None,
       selected_patch: initial_query.patch,
+      patch_follows_live:,
+      live_status_pending: True,
       game_mode: saved_game_mode,
       loading: True,
       error: None,
@@ -340,16 +355,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       tauri_events_effect(),
       route_hash_effect(),
       api.fetch_status(StatusLoaded),
-      api.fetch_explorer(initial_query, saved_game_mode, fn(res) {
-        ExplorerLoadedWithSeq(1, res)
-      }),
-      api.fetch_comps(
-        initial_query.scope,
-        initial_query.rank_floor,
-        initial_query.patch,
-        saved_game_mode,
-        CompsLoaded,
-      ),
+      fetch_current_explorer(model),
+      fetch_current_comps(model),
       api.fetch_conditional_comps(initial_query.scope, ConditionalCompsLoaded),
       api.fetch_leaderboard("ALL", fn(res) {
         LeaderboardLoadedForRegion("ALL", res)
@@ -413,14 +420,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           comp_positioning_variant: "STANDARD",
         ),
         case next_mode {
-          MetaComps ->
-            api.fetch_comps(
-              model.query.scope,
-              model.query.rank_floor,
-              model.selected_patch,
-              model.game_mode,
-              CompsLoaded,
-            )
+          MetaComps -> fetch_current_comps(model)
           ConditionalComps ->
             api.fetch_conditional_comps(
               model.query.scope,
@@ -542,34 +542,24 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     CommandKeyDown(_) -> #(model, effect.none())
 
     SubmitCommandFilters -> {
-      let #(parsed, bad_tokens) =
-        query_parser.parse_tokens_strict(model.command_input)
-      let dsl_err = case bad_tokens {
+      let #(parsed, unresolved) =
+        explorer_dsl.resolve(model.command_input, model.catalog)
+      let command_error = case unresolved {
         [] -> None
-        bad ->
-          Some(
-            "Unrecognized filter token: "
-            <> string.join(bad, ", ")
-            <> " (use +unit, !unit, item:id, trait:id:tier, aug:id)",
-          )
+        _ -> Some("Couldn't resolve: " <> string.join(unresolved, ", "))
       }
-      case parsed, bad_tokens {
-        [], [] -> #(
-          Model(..model, command_input: "", explorer_dsl_error: None),
-          effect.none(),
+      let model =
+        Model(
+          ..model,
+          command_input: string.join(unresolved, " "),
+          explorer_dsl_error: command_error,
         )
-        [], _ -> #(Model(..model, explorer_dsl_error: dsl_err), effect.none())
-        _, _ -> {
+      case parsed {
+        [] -> #(model, effect.none())
+        _ -> {
           let next_filters = list.append(model.query.filters, parsed)
           let next_query = ExplorerQuery(..model.query, filters: next_filters)
-          run_explorer_query(
-            Model(
-              ..model,
-              command_input: "",
-              explorer_dsl_error: dsl_err,
-              query: next_query,
-            ),
-          )
+          run_explorer_query(Model(..model, query: next_query))
         }
       }
     }
@@ -669,7 +659,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     SelectScope(scope) -> {
       let next_query = ExplorerQuery(..model.query, scope: scope)
       let next_seq = model.explorer_request_seq + 1
-      save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
@@ -680,19 +669,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           conditional_loading: True,
           error: None,
         )
+      save_explorer_query(next_model)
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_query, model.game_mode, fn(res) {
-            ExplorerLoadedWithSeq(next_seq, res)
-          }),
-          api.fetch_comps(
-            scope,
-            next_query.rank_floor,
-            model.selected_patch,
-            model.game_mode,
-            CompsLoaded,
-          ),
+          fetch_current_explorer(next_model),
+          fetch_current_comps(next_model),
           api.fetch_conditional_comps(scope, ConditionalCompsLoaded),
         ]),
       )
@@ -701,7 +683,6 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     SelectRankFloor(rank) -> {
       let next_query = ExplorerQuery(..model.query, rank_floor: rank)
       let next_seq = model.explorer_request_seq + 1
-      save_explorer_query(next_query)
       let next_model =
         Model(
           ..model,
@@ -711,19 +692,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           comps_loading: True,
           error: None,
         )
+      save_explorer_query(next_model)
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_query, model.game_mode, fn(res) {
-            ExplorerLoadedWithSeq(next_seq, res)
-          }),
-          api.fetch_comps(
-            next_query.scope,
-            rank,
-            model.selected_patch,
-            model.game_mode,
-            CompsLoaded,
-          ),
+          fetch_current_explorer(next_model),
+          fetch_current_comps(next_model),
         ]),
       )
     }
@@ -737,41 +711,38 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       // Patch selector (LIVE / ALL): keeps Explorer + Comps in lockstep so
       // stale-patch rows can never silently mix with live-patch meta.
       let next_query = ExplorerQuery(..model.query, patch: patch)
-      let next_seq = model.explorer_request_seq + 1
-      save_explorer_query(next_query)
-      #(
+      run_patch_query(
         Model(
           ..model,
           query: next_query,
           selected_patch: patch,
-          explorer_request_seq: next_seq,
-          loading: True,
+          patch_follows_live: patch == Some(model.active_patch),
         ),
-        effect.batch([
-          api.fetch_explorer(next_query, model.game_mode, fn(res) {
-            ExplorerLoadedWithSeq(next_seq, res)
-          }),
-          api.fetch_comps(
-            next_query.scope,
-            next_query.rank_floor,
-            patch,
-            model.game_mode,
-            CompsLoaded,
-          ),
-        ]),
       )
     }
 
-    StatusLoaded(Ok(status)) -> #(
-      Model(
-        ..model,
-        active_patch: status.active_patch,
-        demo_data: status.demo_data,
-      ),
-      effect.none(),
-    )
-
-    StatusLoaded(Error(_)) -> #(model, effect.none())
+    StatusLoaded(result) -> {
+      let active_patch = case result {
+        Ok(status) -> status.active_patch
+        Error(_) -> model.active_patch
+      }
+      let next_model = Model(..model, active_patch:, live_status_pending: False)
+      let next_model = case result {
+        Ok(status) -> Model(..next_model, demo_data: status.demo_data)
+        Error(_) -> next_model
+      }
+      case model.patch_follows_live {
+        True ->
+          run_patch_query(
+            Model(
+              ..next_model,
+              query: ExplorerQuery(..model.query, patch: Some(active_patch)),
+              selected_patch: Some(active_patch),
+            ),
+          )
+        False -> #(next_model, effect.none())
+      }
+    }
 
     SelectSort(col) -> {
       // UX-1: server shrunk ORDER BY is authoritative — do not re-sort client
@@ -781,16 +752,21 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     DrillDownRow(entity_id) -> {
-      let new_filter = filter_for_drill_down(model.loaded_pivot, entity_id)
-      let next_filters = list.append(model.query.filters, [new_filter])
+      let next_filters =
+        filters_for_drill_down(model.query, model.loaded_pivot, entity_id)
       let next_query = ExplorerQuery(..model.query, filters: next_filters)
       run_explorer_query(Model(..model, query: next_query))
     }
 
     HomeExploreTrend(entity_id) -> {
-      let new_filter = filter_for_drill_down(model.loaded_pivot, entity_id)
+      let filters =
+        filters_for_drill_down(
+          ExplorerQuery(..model.query, filters: []),
+          model.loaded_pivot,
+          entity_id,
+        )
       let next_query =
-        ExplorerQuery(..model.query, filters: [new_filter], min_sample: 1)
+        ExplorerQuery(..model.query, filters: filters, min_sample: 1)
       run_explorer_query(
         Model(..model, mode: ExplorerWorkspace, query: next_query),
       )
@@ -875,7 +851,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ExplorerQuery(
           ..model.query,
           filters: filters,
-          pivot: ByItem,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByItem),
           min_sample: 1,
         )
       run_explorer_query(
@@ -944,7 +920,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ExplorerQuery(
           ..model.query,
           filters: filters,
-          pivot: ByUnit,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByUnit),
           min_sample: 1,
         )
       run_explorer_query(
@@ -1009,7 +985,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               [],
             ),
           ],
-          pivot: ByItem,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByItem),
           min_sample: 1,
         )
       run_explorer_query(
@@ -1205,7 +1181,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               [],
             ),
           ],
-          pivot: ByItem,
+          pivot: pivot_for_unit_jump(model.query.pivot, ByItem),
           min_sample: 1,
         )
       run_explorer_query(
@@ -1257,11 +1233,17 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     LoadBookmark(bm) -> {
       let effective_query = case bm.follow_live_patch {
-        True -> ExplorerQuery(..bm.query, patch: None)
+        True -> ExplorerQuery(..bm.query, patch: Some(model.active_patch))
         False -> bm.query
       }
-      run_explorer_query(
-        Model(..model, mode: ExplorerWorkspace, query: effective_query),
+      run_patch_query(
+        Model(
+          ..model,
+          mode: ExplorerWorkspace,
+          query: effective_query,
+          selected_patch: effective_query.patch,
+          patch_follows_live: bm.follow_live_patch,
+        ),
       )
     }
 
@@ -1585,6 +1567,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
+    CompsPatchReturned(patch, result) ->
+      case patch == model.selected_patch {
+        True -> update(model, CompsLoaded(result))
+        False -> #(model, effect.none())
+      }
+
     ExplorerLoadedWithSeq(seq, res) ->
       case seq == model.explorer_request_seq {
         False -> #(model, effect.none())
@@ -1896,16 +1884,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       #(
         next_model,
         effect.batch([
-          api.fetch_explorer(next_model.query, mode, fn(res) {
-            ExplorerLoadedWithSeq(next_seq, res)
-          }),
-          api.fetch_comps(
-            next_model.query.scope,
-            next_model.query.rank_floor,
-            model.selected_patch,
-            mode,
-            CompsLoaded,
-          ),
+          fetch_current_explorer(next_model),
+          fetch_current_comps(next_model),
         ]),
       )
     }
@@ -1913,44 +1893,133 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 }
 
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
+  let query = model.query
+  let query =
+    ExplorerQuery(..query, pivot: valid_pivot(query.pivot, query.filters))
+  let model =
+    Model(..model, query:, explorer_request_seq: model.explorer_request_seq + 1)
   save_route(model.mode)
-  save_explorer_query(model.query)
-  let next_seq = model.explorer_request_seq + 1
-  #(
-    Model(..model, explorer_request_seq: next_seq, loading: True, error: None),
-    api.fetch_explorer(model.query, model.game_mode, fn(res) {
-      ExplorerLoadedWithSeq(next_seq, res)
-    }),
-  )
+  save_explorer_query(model)
+  #(Model(..model, loading: True, error: None), fetch_current_explorer(model))
 }
 
-fn filter_for_drill_down(
+fn pivot_for_unit_jump(
+  current: PivotDimension,
+  default: PivotDimension,
+) -> PivotDimension {
+  case current {
+    ByCarryTrio(_) -> current
+    _ -> default
+  }
+}
+
+fn valid_pivot(
+  pivot: PivotDimension,
+  filters: List(ExplorerFilter),
+) -> PivotDimension {
+  case pivot {
+    ByCarryTrio(_) -> builds_pivot(filters)
+    _ -> pivot
+  }
+}
+
+fn builds_pivot(filters: List(ExplorerFilter)) -> PivotDimension {
+  case explorer_query.single_unit_filter_id(filters) {
+    Some(unit_id) -> ByCarryTrio(unit_id)
+    None -> ByItem
+  }
+}
+
+fn run_patch_query(model: Model) -> #(Model, Effect(Msg)) {
+  let #(model, explorer) =
+    run_explorer_query(Model(..model, comps_loading: True))
+  #(model, effect.batch([explorer, fetch_current_comps(model)]))
+}
+
+fn fetch_current_explorer(model: Model) -> Effect(Msg) {
+  case model.patch_follows_live && model.live_status_pending {
+    True -> effect.none()
+    False ->
+      api.fetch_explorer(model.query, model.game_mode, ExplorerLoadedWithSeq(
+        model.explorer_request_seq,
+        _,
+      ))
+  }
+}
+
+fn fetch_current_comps(model: Model) -> Effect(Msg) {
+  case model.patch_follows_live && model.live_status_pending {
+    True -> effect.none()
+    False ->
+      api.fetch_comps(
+        model.query.scope,
+        model.query.rank_floor,
+        model.selected_patch,
+        model.game_mode,
+        CompsPatchReturned(model.selected_patch, _),
+      )
+  }
+}
+
+fn filters_for_drill_down(
+  query: ExplorerQuery,
   pivot: PivotDimension,
   entity_id: String,
-) -> ExplorerFilter {
+) -> List(ExplorerFilter) {
+  let append = fn(filter) { list.append(query.filters, [filter]) }
   case pivot {
     ByUnit ->
-      HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], [])
-    ByItem -> HasItem(entity_id, None)
+      append(
+        HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], []),
+      )
+    ByItem ->
+      append(HasItem(
+        entity_id,
+        explorer_query.single_unit_filter_id(query.filters),
+      ))
     ByTrait ->
-      case string.split(entity_id, ":") {
+      append(case string.split(entity_id, ":") {
         [trait_id, tier_str] ->
           case int.parse(tier_str) {
             Ok(tier) -> HasTrait(trait_id, tier, None)
             Error(_) -> HasTrait(trait_id, 1, None)
           }
         _ -> HasTrait(entity_id, 1, None)
-      }
-    ByAugment -> HasAugment(entity_id, None)
-    ByCarryTrio(unit_id) ->
-      HasUnit(
-        unit_id,
-        IntBounds(None, None),
-        IntBounds(Some(3), Some(3)),
-        string.split(entity_id, "+"),
-        [],
-      )
+      })
+    ByAugment -> append(HasAugment(entity_id, None))
+    ByCarryTrio(holder) ->
+      list.map(query.filters, fn(filter) {
+        case filter {
+          HasUnit(unit_id, stars, item_count, required, excluded)
+            if unit_id == holder
+          ->
+            HasUnit(
+              unit_id,
+              stars,
+              IntBounds(
+                Some(int.max(3, option.unwrap(item_count.min, 3))),
+                Some(int.min(3, option.unwrap(item_count.max, 3))),
+              ),
+              merge_required_items(required, string.split(entity_id, "+")),
+              excluded,
+            )
+          _ -> filter
+        }
+      })
   }
+}
+
+fn merge_required_items(
+  required: List(String),
+  build: List(String),
+) -> List(String) {
+  list.fold(list.unique(build), required, fn(items, item) {
+    let count = fn(ids) { list.count(ids, fn(id) { id == item }) }
+    list.append(
+      items,
+      list.repeat(item, int.max(0, count(build) - count(items))),
+    )
+  })
 }
 
 pub fn view(model: Model) -> Element(Msg) {
@@ -2210,6 +2279,7 @@ pub fn view(model: Model) -> Element(Msg) {
         is_tauri: is_tauri_shell(),
         ocr_opt_in: model.ocr_opt_in,
         command_input: model.command_input,
+        command_error: model.explorer_dsl_error,
         query: model.query,
         response: model.response,
         session_picks: model.session_picks,
@@ -2456,21 +2526,14 @@ pub fn parse_hash_section(raw: String) -> Option(String) {
   }
 }
 
-fn load_saved_explorer_query() -> ExplorerQuery {
-  let scope = case
-    string.lowercase(load_pref("hexglass_explorer_scope", "local_personal"))
-  {
-    "public_riot" -> domain.PublicRiotApi
+fn load_saved_explorer_query(
+  saved_scope: String,
+  patch: Option(String),
+) -> ExplorerQuery {
+  let scope = case string.lowercase(saved_scope) {
+    "local_personal" -> LocalPersonal
     "group_synced" -> domain.GroupSynced
-    _ -> LocalPersonal
-  }
-  let pivot = case
-    string.lowercase(load_pref("hexglass_explorer_pivot", "augment"))
-  {
-    "unit" -> ByUnit
-    "item" -> ByItem
-    "trait" -> ByTrait
-    _ -> ByAugment
+    _ -> domain.PublicRiotApi
   }
   let rank_floor = case
     string.lowercase(load_pref("hexglass_explorer_rank", "all"))
@@ -2482,17 +2545,22 @@ fn load_saved_explorer_query() -> ExplorerQuery {
     "challenger" -> domain.Challenger
     _ -> AllRanks
   }
-  let min_sample = case int.parse(load_pref("hexglass_explorer_min", "1")) {
-    Ok(n) if n == 5 || n == 20 || n == 50 -> n
-    _ -> 1
-  }
-  let patch = case string.trim(load_pref("hexglass_explorer_patch", "")) {
-    "" -> None
-    p -> Some(p)
+  let min_sample = case int.parse(load_pref("hexglass_explorer_min", "20")) {
+    Ok(n) if n == 1 || n == 5 || n == 20 || n == 50 -> n
+    _ -> 20
   }
   let filters = case string.trim(load_pref("hexglass_explorer_filters", "")) {
     "" -> []
     raw -> query_parser.parse_tokens(raw)
+  }
+  let pivot = case
+    string.lowercase(load_pref("hexglass_explorer_pivot", "unit"))
+  {
+    "augment" -> ByAugment
+    "item" -> ByItem
+    "trait" -> ByTrait
+    "builds" -> builds_pivot(filters)
+    _ -> ByUnit
   }
   ExplorerQuery(
     patch: patch,
@@ -2505,14 +2573,15 @@ fn load_saved_explorer_query() -> ExplorerQuery {
   )
 }
 
-fn save_explorer_query(q: ExplorerQuery) -> Nil {
+fn save_explorer_query(model: Model) -> Nil {
+  let q = model.query
   save_pref("hexglass_explorer_scope", domain.scope_to_string(q.scope))
   let pivot_str = case q.pivot {
     ByUnit -> "unit"
     ByItem -> "item"
     ByTrait -> "trait"
     ByAugment -> "augment"
-    ByCarryTrio(_) -> "item"
+    ByCarryTrio(_) -> "builds"
   }
   save_pref("hexglass_explorer_pivot", pivot_str)
   let rank_str = case q.rank_floor {
@@ -2525,7 +2594,11 @@ fn save_explorer_query(q: ExplorerQuery) -> Nil {
   }
   save_pref("hexglass_explorer_rank", rank_str)
   save_pref("hexglass_explorer_min", int.to_string(q.min_sample))
-  save_pref("hexglass_explorer_patch", option.unwrap(q.patch, ""))
+  let patch = case model.patch_follows_live {
+    True -> "live"
+    False -> option.unwrap(q.patch, "all")
+  }
+  save_pref("hexglass_explorer_patch", patch)
   let filters_dsl =
     q.filters
     |> list.map(query_parser.format_filter)

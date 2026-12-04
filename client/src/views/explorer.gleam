@@ -13,6 +13,7 @@ import hexglass/domain.{
   GroupSynced, LocalPersonal, MasterPlus, NormalMode, PublicRiotApi, RankedMode,
   SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate,
 }
+import hexglass/explorer_query
 import hexglass/query_parser
 import hexglass/set19_catalog
 import hexglass/unit_intel
@@ -94,10 +95,40 @@ pub fn view(cfg: ViewConfig(msg)) -> Element(msg) {
       html.div([attribute.class("hg-explorer-scroll")], [
         view_trends_strip(cfg),
         view_unit_intel_card(cfg),
+        view_items_caption(cfg),
         view_explorer_table(cfg),
       ]),
     ]),
   ])
+}
+
+fn view_items_caption(cfg: ViewConfig(msg)) -> Element(msg) {
+  case cfg.query.pivot {
+    ByItem -> {
+      let label = case explorer_query.single_unit_filter_id(cfg.query.filters) {
+        Some(unit_id) -> {
+          let name = case
+            list.find(cfg.catalog.units, fn(unit) {
+              string.lowercase(unit.api_name) == string.lowercase(unit_id)
+            })
+          {
+            Ok(unit) -> unit.name
+            Error(_) -> clean_entity_name(unit_id)
+          }
+          "Items on " <> name
+        }
+        None -> "Items anywhere on board"
+      }
+      html.p(
+        [
+          attribute.class("num hg-muted"),
+          attribute.attribute("data-test-id", "items-pivot-caption"),
+        ],
+        [html.text(label)],
+      )
+    }
+    _ -> element.none()
+  }
 }
 
 fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
@@ -264,6 +295,7 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             cfg.query.pivot == ByAugment,
             cfg.on_select_pivot(ByAugment),
           ),
+          primitives.builds_tab(cfg.query, cfg.on_select_pivot),
         ],
       ),
     ]),
@@ -536,7 +568,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "dsl-input"),
             attribute.placeholder(
-              "Filter DSL: +ahri:2+ !item:bt trait:kda:3 aug:pandoras  [Tab to complete · Enter]",
+              "Filter DSL: +ezreal[shojin,-guinsoo]#3  [Tab to complete · Enter]",
             ),
             attribute.value(cfg.command_input),
             event.on_input(cfg.on_command_input),
@@ -1142,6 +1174,7 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
                 [],
                 list.map(rows, fn(row) { view_stat_row(row, cfg) }),
               ),
+              html.th([], [html.text("Pick %")]),
             ]),
           ])
       }
@@ -1404,7 +1437,13 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
         ]),
       ],
       metric_cells,
-      [sample_cell(row.sample_size)],
+      [
+        sample_cell(row.sample_size),
+        case row.sample_size {
+          0 -> dash_cell
+          _ -> primitives.pct_cell(row.pick_rate)
+        },
+      ],
     ]),
   )
 }
@@ -1720,7 +1759,7 @@ pub fn encode_share_code(q: ExplorerQuery, region: String) -> String {
     ByItem -> "item"
     ByTrait -> "trait"
     ByAugment -> "augment"
-    ByCarryTrio(_) -> "item"
+    ByCarryTrio(_) -> "builds"
   }
   let rank_s = case q.rank_floor {
     AllRanks -> "all"
@@ -1756,12 +1795,6 @@ pub fn decode_share_code(raw: String) -> Result(#(ExplorerQuery, String), Nil) {
         "group_synced" -> GroupSynced
         _ -> LocalPersonal
       }
-      let pivot = case string.lowercase(pivot_s) {
-        "unit" -> ByUnit
-        "item" -> ByItem
-        "trait" -> ByTrait
-        _ -> ByAugment
-      }
       let rank_floor = case string.lowercase(rank_s) {
         "emerald" -> EmeraldPlus
         "diamond" -> DiamondPlus
@@ -1781,6 +1814,17 @@ pub fn decode_share_code(raw: String) -> Result(#(ExplorerQuery, String), Nil) {
       let filters = case string.trim(string.join(dsl_parts, "|")) {
         "" -> []
         dsl -> query_parser.parse_tokens(dsl)
+      }
+      let pivot = case string.lowercase(pivot_s) {
+        "unit" -> ByUnit
+        "item" -> ByItem
+        "trait" -> ByTrait
+        "builds" ->
+          case explorer_query.single_unit_filter_id(filters) {
+            Some(unit_id) -> ByCarryTrio(unit_id)
+            None -> ByItem
+          }
+        _ -> ByAugment
       }
       Ok(#(
         domain.ExplorerQuery(

@@ -82,6 +82,102 @@ pub fn query_parser_dsl_test() {
   ])
 }
 
+pub fn persisted_dsl_preserves_canonical_case_test() {
+  let assert [unit, item, trait, augment] =
+    query_parser.parse_tokens(
+      "+TFT19_Ezreal ITEM:TFT_Item_SpearOfShojin@TFT19_Ezreal !TRAIT:TFT19_EDM aug:Aug_MixedCase",
+    )
+  unit
+  |> should.equal(
+    HasUnit(
+      "TFT19_Ezreal",
+      IntBounds(None, None),
+      IntBounds(None, None),
+      [],
+      [],
+    ),
+  )
+  item |> should.equal(HasItem("TFT_Item_SpearOfShojin", Some("TFT19_Ezreal")))
+  trait |> should.equal(ExcludeTrait("TFT19_EDM"))
+  augment |> should.equal(HasAugment("Aug_MixedCase", None))
+  [unit, item, trait, augment]
+  |> list.each(fn(filter) {
+    query_parser.format_filter(filter)
+    |> query_parser.parse_tokens
+    |> should.equal([filter])
+  })
+}
+
+pub fn unit_item_constraints_roundtrip_with_stars_test() {
+  [
+    #(
+      "+TFT19_Ezreal:2+[TFT_Item_InfinityEdge,TFT_Item_InfinityEdge,TFT_Item_SpearOfShojin,-TFT_Item_GuinsoosRageblade]#3",
+      HasUnit(
+        "TFT19_Ezreal",
+        IntBounds(Some(2), None),
+        IntBounds(Some(3), Some(3)),
+        [
+          "TFT_Item_InfinityEdge",
+          "TFT_Item_InfinityEdge",
+          "TFT_Item_SpearOfShojin",
+        ],
+        ["TFT_Item_GuinsoosRageblade"],
+      ),
+    ),
+    #(
+      "+ezreal:3[shojin,-guinsoo]",
+      HasUnit(
+        "ezreal",
+        IntBounds(Some(3), Some(3)),
+        IntBounds(None, None),
+        ["shojin"],
+        ["guinsoo"],
+      ),
+    ),
+    #(
+      "+ezreal[]#1-3",
+      HasUnit(
+        "ezreal",
+        IntBounds(None, None),
+        IntBounds(Some(1), Some(3)),
+        [],
+        [],
+      ),
+    ),
+    #(
+      "+ezreal[]#0",
+      HasUnit(
+        "ezreal",
+        IntBounds(None, None),
+        IntBounds(Some(0), Some(0)),
+        [],
+        [],
+      ),
+    ),
+    #(
+      "+ezreal",
+      HasUnit("ezreal", IntBounds(None, None), IntBounds(None, None), [], []),
+    ),
+  ]
+  |> list.each(fn(entry) {
+    let #(dsl, filter) = entry
+    query_parser.parse_tokens(dsl) |> should.equal([filter])
+    query_parser.format_filter(filter) |> should.equal(dsl)
+  })
+}
+
+pub fn malformed_unit_items_report_the_original_token_test() {
+  [
+    "+ezreal[ie", "+ezrealie]", "+ezreal[[ie]]", "+ezreal[ie]junk",
+    "+ezreal[ie,,shojin]", "+ezreal[ie,]", "+ezreal[-]", "+ezreal#3",
+    "+ezreal[ie]#", "+ezreal[ie]#x", "+ezreal[ie]#-1", "+ezreal[ie]#3-1",
+    "+ezreal[ie]#1-", "+ezreal[ie]#1-2-3",
+  ]
+  |> list.each(fn(dsl) {
+    query_parser.parse_commands(dsl) |> should.equal([#(dsl, Error(Nil))])
+  })
+}
+
 pub fn codec_roundtrip_test() {
   let query =
     ExplorerQuery(

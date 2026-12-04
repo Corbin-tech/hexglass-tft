@@ -71,6 +71,7 @@ pub type HudConfig(msg) {
     is_tauri: Bool,
     ocr_opt_in: Bool,
     command_input: String,
+    command_error: Option(String),
     query: ExplorerQuery,
     response: ExplorerResponse,
     session_picks: List(StagedAugmentPick),
@@ -542,7 +543,7 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                 html.input([
                   attribute.class("hg-cmd-input hg-bookmark-input"),
                   attribute.attribute("data-test-id", "hud-explorer-input"),
-                  attribute.placeholder("Filter: +ezreal item:shojin"),
+                  attribute.placeholder("Filter: +ezreal[shojin]#3"),
                   attribute.value(cfg.command_input),
                   event.on_input(cfg.on_command_input),
                 ]),
@@ -564,6 +565,18 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                 },
               ],
             ),
+            case cfg.command_error {
+              Some(message) ->
+                html.p(
+                  [
+                    attribute.class("num hg-muted"),
+                    attribute.attribute("role", "status"),
+                    attribute.attribute("data-test-id", "hud-dsl-error"),
+                  ],
+                  [html.text(message)],
+                )
+              None -> element.none()
+            },
             html.div([attribute.class("hg-hud-card-head")], [
               html.div([attribute.class("hg-scope-group")], [
                 primitives.pivot_tab(
@@ -586,6 +599,7 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                   cfg.query.pivot == ByAugment,
                   cfg.on_select_pivot(ByAugment),
                 ),
+                primitives.builds_tab(cfg.query, cfg.on_select_pivot),
               ]),
               html.span([attribute.class("num hg-muted")], [
                 html.text(

@@ -3,6 +3,7 @@ import db/comp_guides
 import db/comps_sql
 import db/migrate
 import db/seed
+import gleam/dynamic/decode
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
@@ -21,6 +22,36 @@ pub fn comps_clustering_and_bis_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
   let assert Ok(12) = seed.seed_demo_if_empty(conn)
+  let assert Ok(_) =
+    sqlight.query(
+      "UPDATE match_units SET item_count = 3
+     WHERE match_id = 'NA1_S19_01' AND unit_id IN ('TFT19_Leona', 'TFT19_AkaliKDA')",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+     SELECT u.match_id, u.puuid, u.unit_id,
+       CASE u.unit_id WHEN 'TFT19_Leona' THEN tank.item_id ELSE utility.item_id END,
+       tank.slot
+     FROM match_units u
+     CROSS JOIN (
+       SELECT 'TFT_Item_WarmogsArmor' AS item_id, 0 AS slot
+       UNION ALL SELECT 'TFT_Item_GargoyleStoneplate', 1
+       UNION ALL SELECT 'TFT_Item_DragonsClaw', 2
+     ) tank
+     JOIN (
+       SELECT 'TFT_Item_Morellonomicon' AS item_id, 0 AS slot
+       UNION ALL SELECT 'TFT_Item_StatikkShiv', 1
+       UNION ALL SELECT 'TFT_Item_LastWhisper', 2
+     ) utility ON utility.slot = tank.slot
+     WHERE u.match_id = 'NA1_S19_01' AND u.unit_id IN ('TFT19_Leona', 'TFT19_AkaliKDA')",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
 
   let assert Ok(resp) =
     comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
@@ -40,6 +71,97 @@ pub fn comps_clustering_and_bis_test() {
   list.length(top_comp.tank_bis) |> should.equal(3)
   list.length(top_comp.utility_items) |> should.equal(3)
   { top_comp.utility_holder != "" } |> should.be_true
+  top_comp.utility_holder |> should.equal("Akali (K/DA)")
+  list.any(top_comp.tank_bis, fn(item) {
+    item.item_id == "TFT_Item_GargoyleStoneplate"
+  })
+  |> should.be_true
+  list.any(top_comp.utility_items, fn(item) {
+    item.item_id == "TFT_Item_Morellonomicon"
+  })
+  |> should.be_true
+}
+
+pub fn comps_without_tank_or_utility_observations_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(_) = seed.seed_demo_if_empty(conn)
+
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let assert [top_comp, ..] = resp.comps
+  list.length(top_comp.tank_bis) |> should.equal(3)
+  list.length(top_comp.utility_items) |> should.equal(3)
+  list.each(top_comp.tank_bis, fn(item) { item.delta |> should.equal(0.0) })
+}
+
+pub fn comps_classifies_canonical_item_ids_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(_) = seed.seed_demo_if_empty(conn)
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+       SELECT u.match_id, u.puuid, u.unit_id, items.item_id, items.slot_idx
+       FROM match_units u
+       JOIN (
+         SELECT 'TFT19_Leona' AS unit_id, 'TFT_Item_NightHarvester' AS item_id, 0 AS slot_idx
+       ) items ON items.unit_id = u.unit_id
+       WHERE u.match_id = 'NA1_S19_01'",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let assert [top_comp, ..] = resp.comps
+  let assert [observed, ..] = top_comp.tank_bis
+  observed.item_id |> should.equal("TFT_Item_NightHarvester")
+  { observed.delta <. 0.0 } |> should.be_true
+  list.any(resp.comps, fn(comp) {
+    let ids = list.map(comp.utility_items, fn(item) { item.item_id })
+    list.contains(ids, "TFT_Item_RapidFireCannon")
+    && list.contains(ids, "TFT_Item_SpectralGauntlet")
+    && !list.contains(ids, "TFT_Item_RedBuff")
+  })
+  |> should.be_true
+}
+
+pub fn comps_includes_seven_cost_frontline_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(_) = seed.seed_demo_if_empty(conn)
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count)
+       SELECT match_id, puuid, 'TFT19_BaronNashor', 1, 3
+       FROM match_units
+       WHERE match_id = 'NA1_S19_01' AND unit_id = 'TFT19_Leona'",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+  let assert Ok(_) =
+    sqlight.query(
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+       SELECT match_id, puuid, unit_id, 'TFT_Item_WarmogsArmor', 0
+       FROM match_units
+       WHERE match_id = 'NA1_S19_01' AND unit_id = 'TFT19_BaronNashor'",
+      on: conn,
+      with: [],
+      expecting: decode.dynamic,
+    )
+
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let barons =
+    list.flat_map(resp.comps, fn(comp) {
+      list.filter(comp.units, fn(unit) { unit.unit_id == "TFT19_BaronNashor" })
+    })
+  let assert [baron, ..] = barons
+  baron.is_carry |> should.be_false
+  baron.is_tank |> should.be_true
 }
 
 /// Category 2 audit QA acceptance: EVERY flagged carry — not just the primary

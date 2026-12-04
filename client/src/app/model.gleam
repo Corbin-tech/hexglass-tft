@@ -138,6 +138,8 @@ pub type Model {
     demo_data: Bool,
     local_profile_name: Option(String),
     selected_patch: Option(String),
+    patch_follows_live: Bool,
+    live_status_pending: Bool,
     /// Shared RANKED | NORMAL | DOUBLE UP game-mode filter (Category 2 audit
     /// polish item 1) kept in lockstep across EXPLORER + COMPS.
     game_mode: domain.GameMode,
@@ -254,6 +256,7 @@ pub type Msg {
   LoggerCommitPick(String)
   ExplorerLoaded(Result(ExplorerResponse, rsvp.Error))
   CompsLoaded(Result(CompsResponse, rsvp.Error))
+  CompsPatchReturned(Option(String), Result(CompsResponse, rsvp.Error))
   CompGuideLoaded(Result(CompGuide, rsvp.Error))
   ConditionalCompsLoaded(Result(ConditionalCompsResponse, rsvp.Error))
   LeaderboardLoaded(Result(LeaderboardResponse, rsvp.Error))

@@ -518,6 +518,12 @@
     color: var(--ink-primary);
   }
 
+  .hg-tab:disabled {
+    color: var(--ink-secondary);
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+
   .hg-tab:focus-visible {
     outline: 2px solid var(--accent-brass);
     outline-offset: 1px;
@@ -3857,4 +3863,3 @@
 .hg-baseline-bar .hg-scope-group {
   flex-wrap: wrap;
 }
-

@@ -913,7 +913,7 @@ fn compute_utility_bis_and_holder(
   let util_ids = case is_ad {
     True -> [
       "TFT_Item_SpectralGauntlet",
-      "TFT_Item_RedBuff",
+      "TFT_Item_RapidFireCannon",
       "TFT_Item_LastWhisper",
     ]
     False -> [

@@ -36,8 +36,10 @@ export function register_global_keys(
       !event.metaKey &&
       (key === "e" || code === "KeyE")
     ) {
-      event.preventDefault();
-      onToggleHudExplorer();
+      if (typeof window.__TAURI__?.event?.listen !== "function") {
+        event.preventDefault();
+        onToggleHudExplorer();
+      }
     } else if (key === "escape") {
       onEscape();
     }
