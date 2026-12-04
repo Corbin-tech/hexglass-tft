@@ -804,10 +804,7 @@ fn family_clause(
     True -> "NOT "
     False -> ""
   }
-  let junk = set19_catalog.excluded_item_id_parts()
-  let equippable =
-    list.map(junk, fn(_) { "INSTR(LOWER(i.item_id), ?) = 0" })
-    |> string.join(" AND ")
+  let #(equippable, equippable_params) = equippable_item_condition()
   #(
     negation
       <> "EXISTS (SELECT 1 FROM match_unit_items i WHERE "
@@ -817,7 +814,19 @@ fn family_clause(
       <> ") AND "
       <> equippable
       <> ")",
-    list.map(list.flatten([parts, ids, junk]), sqlight.text),
+    list.append(
+      list.map(list.append(parts, ids), sqlight.text),
+      equippable_params,
+    ),
+  )
+}
+
+fn equippable_item_condition() -> #(String, List(Value)) {
+  let junk = set19_catalog.excluded_item_id_parts()
+  #(
+    list.map(junk, fn(_) { "INSTR(LOWER(i.item_id), ?) = 0" })
+      |> string.join(" AND "),
+    list.map(junk, sqlight.text),
   )
 }
 
@@ -830,8 +839,15 @@ fn clean_exclusions(correlation: String) -> #(List(String), List(Value)) {
 }
 
 fn clean_unit_items() -> #(List(String), List(Value)) {
+  let #(equippable, equippable_params) = equippable_item_condition()
+  let count =
+    "(SELECT COUNT(*) FROM match_unit_items i WHERE "
+    <> same_unit_instance
+    <> " AND "
+    <> equippable
+    <> ") = 3"
   let #(exclusions, params) = clean_exclusions(same_unit_instance)
-  #(["u.item_count = 3", ..exclusions], params)
+  #([count, ..exclusions], list.append(equippable_params, params))
 }
 
 fn clean_holder_constraints(

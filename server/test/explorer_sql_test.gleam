@@ -163,6 +163,40 @@ pub fn item_families_and_clean_sample_match_the_correct_scope_test() {
   run("+ezreal:2[family:support]") |> should.equal(#(0, 4.5))
 }
 
+pub fn clean_sample_counts_only_equippable_items_on_the_same_copy_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let token = "TFT_Consumable_Radiant"
+  ingest_ezreal_copies(conn, "short", 7, ["ie", "bt", token], ["shojin"])
+  ingest_ezreal_copies(conn, "clean", 1, ["ie", "bt", "shojin"], ["ie"])
+  ingest_ezreal_copies(
+    conn,
+    "clean-with-token",
+    3,
+    ["ie", "bt", "shojin", token],
+    [],
+  )
+  list.each(["clean:sample@ezreal", "+ezreal:2 clean:sample@ezreal"], fn(dsl) {
+    let #(filters, errors) = query_parser.parse_tokens_strict(dsl)
+    errors |> should.equal([])
+    let assert Ok(response) =
+      explorer_sql.execute(
+        conn,
+        ExplorerQuery(
+          None,
+          AllRanks,
+          LocalPersonal,
+          filters,
+          ByItem,
+          1,
+          SortByDelta,
+        ),
+      )
+    response.baseline_games |> should.equal(2)
+    response.baseline_avg_place |> should.equal(2.0)
+  })
+}
+
 pub fn holder_items_stay_bound_with_teammate_and_repeated_holder_filters_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
