@@ -10,9 +10,9 @@ import gleeunit/should
 import hexglass/domain.{
   AllRanks, ByUnit, ExplorerQuery, LocalPersonal, SortByAvgPlace,
 }
+import http_testing as testing
 import sqlight
 import web/handlers.{Context}
-import wisp/testing
 
 fn fresh() -> sqlight.Connection {
   let assert Ok(conn) = sqlight.open(":memory:")

@@ -672,7 +672,7 @@ fn view_bis_item_row(item: BisItemStat) -> Element(msg) {
         html.span([attribute.class("num hg-muted")], [
           html.text("n=" <> int.to_string(item.sample_size)),
         ]),
-        // DESIGN_SYSTEM §6: crisp LOW badge beside n on sub-50-sample rows.
+        // crisp LOW badge beside n on sub-50-sample rows.
         primitives.low_n_badge(item.sample_size),
       ]),
     ],

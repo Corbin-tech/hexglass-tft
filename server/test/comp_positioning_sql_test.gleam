@@ -9,10 +9,10 @@ import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain
+import http_testing as testing
 import sqlight
 import web/handlers
 import web/router
-import wisp/testing
 
 /// Qualifying-game fixture for the Jazz/Smeech comp signature: 24 top-4
 /// games with final-board positions (14 carry-left-corner, 8 carry-right-

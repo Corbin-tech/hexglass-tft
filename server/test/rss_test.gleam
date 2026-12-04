@@ -5,12 +5,12 @@ import gleam/list
 import gleam/string
 import gleam/string_tree
 import gleeunit/should
+import http_testing as testing
 import ingest/news_feed
 import sqlight
 import web/handlers.{type Context, Context}
 import web/router
 import web/rss
-import wisp/testing
 
 fn test_ctx() -> Context {
   let assert Ok(conn) = sqlight.open(":memory:")

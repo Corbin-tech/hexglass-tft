@@ -11,12 +11,12 @@ import hexglass/domain.{
   AllRanks, ByAugment, ExplorerQuery, LocalPersonal, SavedBookmark,
   SortByAvgPlace,
 }
+import http_testing as testing
 import ingest/news_feed
 import sqlight
 import sync/signed_sync
 import web/handlers.{type Context, Context}
 import web/router
-import wisp/testing
 
 fn test_ctx() -> Context {
   let assert Ok(conn) = sqlight.open(":memory:")

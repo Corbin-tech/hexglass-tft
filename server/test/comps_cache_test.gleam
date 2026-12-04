@@ -6,11 +6,11 @@ import gleam/option.{None}
 import gleeunit/should
 import hexglass/codec
 import hexglass/domain.{AllRanks, LocalPersonal}
+import http_testing as testing
 import ingest/riot_match.{RiotMatchPayload, RiotParticipant, RiotUnit}
 import sqlight
 import web/handlers.{type Context, Context}
 import web/router
-import wisp/testing
 
 fn ctx_with_seed() -> Context {
   let assert Ok(conn) = sqlight.open(":memory:")

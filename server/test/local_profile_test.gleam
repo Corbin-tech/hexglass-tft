@@ -8,10 +8,10 @@ import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{Stage21, StagedAugmentPick}
+import http_testing as testing
 import sqlight
 import web/handlers.{Context}
 import web/router
-import wisp/testing
 
 const match_json =
   "{\"match_id\": \"NA1_ME_1\", \"patch\": \"19.1\", \"game_end_unix\": 1795702400,

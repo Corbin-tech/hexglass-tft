@@ -13,10 +13,10 @@ import hexglass/codec
 import hexglass/domain.{
   AllRanks, DoubleUpMode, LocalPersonal, NormalMode, RankedMode,
 }
+import http_testing as testing
 import sqlight
 import web/handlers.{Context}
 import web/router
-import wisp/testing
 
 pub fn comps_clustering_and_bis_test() {
   let assert Ok(conn) = sqlight.open(":memory:")

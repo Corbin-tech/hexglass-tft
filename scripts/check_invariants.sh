@@ -14,7 +14,7 @@ if [ -d "desktop/src-tauri/src" ]; then
   if grep -rnE "ReadProcessMemory|WriteProcessMemory|OpenProcess|NtReadVirtualMemory|process_vm_readv|mach_vm_read|vm_read_overwrite|task_for_pid|SetWindowsHookEx|CreateRemoteThread|VirtualAllocEx|LoadLibrary" desktop/src-tauri/src/; then
     fail "Forbidden process-memory or hook API detected in desktop/." \
          "Remove all memory-read/hooking calls. Use official LCU lockfile polling or opt-in pixel OCR only." \
-         "AGENTS.md §Riot compliance"
+         "AGENTS.md (never read or hook game process memory)"
   fi
 fi
 
@@ -59,17 +59,17 @@ for pkg in server client; do
   if [ -f "$pkg/gleam.toml" ] && grep -nE 'path *= *"\.\./' "$pkg/gleam.toml" | grep -vE 'path *= *"\.\./shared"'; then
     fail "$pkg/ depends on a sibling package other than shared/." \
          "Only shared/ may be a path dependency." \
-         "AGENTS.md §Dependency direction"
+         "AGENTS.md (shared/ has zero sibling deps)"
   fi
 done
 if [ -f "shared/gleam.toml" ] && grep -nE 'path *= *"\.\./' shared/gleam.toml; then
-  fail "shared/ depends on a sibling package." "shared/ must have zero sibling deps." "AGENTS.md §Dependency direction"
+  fail "shared/ depends on a sibling package." "shared/ must have zero sibling deps." "AGENTS.md (shared/ has zero sibling deps)"
 fi
 if [ -d "shared/src" ]; then
   if grep -rnE "import (lustre|wisp|mist|sqlight)" shared/src/; then
     fail "shared/ imported a runtime-specific package (lustre/wisp/mist/sqlight)." \
          "Keep shared/ pure so it compiles identically on Erlang and JS targets." \
-         "AGENTS.md §Dependency direction"
+         "AGENTS.md (shared/ has zero sibling deps)"
   fi
 fi
 

@@ -6,6 +6,7 @@ import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain
+import http_testing as testing
 import ingest/cdragon_http
 import ingest/oce_crawler
 import ingest/riot_http.{
@@ -16,7 +17,6 @@ import ingest/riot_match
 import sqlight
 import web/handlers.{Context}
 import web/router
-import wisp/testing
 
 pub fn riot_region_routing_and_urls_test() {
   riot_http.platform_to_region(Na1) |> should.equal(Americas)

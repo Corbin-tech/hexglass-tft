@@ -1,3 +1,4 @@
+import gleam/bit_array
 import gleam/int
 import gleam/option.{type Option, None, Some}
 import gleam/string
@@ -51,7 +52,11 @@ pub fn sync_live_catalog(
       case
         cdragon.save_cached_catalog(conn, locale, next_etag, body, now_unix)
       {
-        Ok(Nil) -> Synced(etag: next_etag, bytes: string.byte_size(body))
+        Ok(Nil) ->
+          Synced(
+            etag: next_etag,
+            bytes: bit_array.byte_size(bit_array.from_string(body)),
+          )
         Error(_) -> SyncFailed("Failed to persist catalog into SQLite")
       }
     }

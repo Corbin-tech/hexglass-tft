@@ -23,7 +23,6 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
-import gleam/string_tree
 import hexglass/codec
 import hexglass/domain.{
   AllRanks, Challenger, DiamondPlus, EmeraldPlus, GrandmasterPlus, GroupSynced,
@@ -56,7 +55,7 @@ fn local_puuid(ctx: Context) -> String {
 
 pub fn health() -> Response {
   json.object([#("status", json.string("ok"))])
-  |> json.to_string_tree
+  |> json.to_string
   |> wisp.json_response(200)
 }
 
@@ -75,7 +74,7 @@ pub fn handle_status(ctx: Context) -> Response {
     #("cdragon_etag", json.nullable(cdragon_etag, json.string)),
     #("demo_data", json.bool(demo.demo_data_visible(ctx.conn) == Ok(True))),
   ])
-  |> json.to_string_tree
+  |> json.to_string
   |> wisp.json_response(200)
 }
 
@@ -87,14 +86,14 @@ pub fn handle_sync_cdragon(ctx: Context) -> Response {
         #("etag", json.nullable(etag, json.string)),
         #("bytes", json.int(bytes)),
       ])
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     cdragon_http.NotModified(etag:) ->
       json.object([
         #("status", json.string("not_modified")),
         #("etag", json.nullable(etag, json.string)),
       ])
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     cdragon_http.SyncFailed(reason:) -> error_json(reason, 502)
   }
@@ -151,7 +150,7 @@ pub fn handle_sync_live(req: Request, ctx: Context) -> Response {
             #("status", json.string("started")),
             #("job_id", json.int(job_id)),
           ])
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(202)
         Error(Nil) -> error_json("a live sync is already running", 409)
       }
@@ -195,7 +194,7 @@ pub fn handle_comps(req: Request, ctx: Context) -> Response {
     comps_cache.memoize_ok(cache_key, fn() {
       comps_sql.list_comps_for_mode(ctx.conn, patch, rank_floor, scope, mode)
       |> result.map(fn(resp) {
-        codec.encode_comps_response(resp) |> json.to_string_tree
+        codec.encode_comps_response(resp) |> json.to_string
       })
     })
   {
@@ -220,7 +219,7 @@ pub fn handle_comp_positioning(req: Request, ctx: Context) -> Response {
   case comp_positioning_sql.positioning_for_comp(ctx.conn, comp_id, patch) {
     Ok(positioning) ->
       codec.encode_comp_positioning(positioning)
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Comp positioning query failed", 500)
   }
@@ -234,7 +233,7 @@ pub fn handle_comp_guide(req: Request) -> Response {
   }
   comp_guides.guide_for_comp(comp_id)
   |> codec.encode_comp_guide
-  |> json.to_string_tree
+  |> json.to_string
   |> wisp.json_response(200)
 }
 
@@ -269,7 +268,7 @@ pub fn handle_augment_tiers(req: Request, ctx: Context) -> Response {
   {
     Ok(resp) ->
       codec.encode_augment_tiers_response(resp)
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Augment tier aggregation failed", 500)
   }
@@ -294,7 +293,7 @@ pub fn handle_conditional_comps(req: Request, ctx: Context) -> Response {
   {
     Ok(resp) ->
       codec.encode_conditional_comps_response(resp)
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Conditional comps query failed", 500)
   }
@@ -324,7 +323,7 @@ pub fn handle_leaderboard(req: Request, ctx: Context) -> Response {
       {
         Ok(resp) ->
           codec.encode_leaderboard_response(resp)
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(200)
         Error(_) -> error_json("Leaderboard query failed", 500)
       }
@@ -359,7 +358,7 @@ fn normalize_platform(region: String) -> String {
 pub fn handle_news() -> Response {
   news_feed.latest_news()
   |> codec.encode_news_response
-  |> json.to_string_tree
+  |> json.to_string
   |> wisp.json_response(200)
 }
 
@@ -372,7 +371,7 @@ pub fn handle_rss(req: Request) -> Response {
   }
   wisp.response(200)
   |> wisp.set_header("content-type", "application/rss+xml; charset=utf-8")
-  |> wisp.set_body(wisp.Text(rss.build(base_url)))
+  |> wisp.string_tree_body(rss.build(base_url))
 }
 
 pub fn handle_player_profile(req: Request, ctx: Context) -> Response {
@@ -396,7 +395,7 @@ pub fn handle_player_profile(req: Request, ctx: Context) -> Response {
   {
     Ok(resp) ->
       codec.encode_player_profile_response(resp)
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Player profile query failed", 500)
   }
@@ -414,7 +413,7 @@ pub fn handle_explorer(req: Request, ctx: Context) -> Response {
       case explorer_sql.execute_for_mode(ctx.conn, query, mode) {
         Ok(resp) ->
           codec.encode_explorer_response(resp)
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(200)
         Error(_) -> error_json("Explorer SQL execution failed", 500)
       }
@@ -427,16 +426,15 @@ pub fn handle_metadata(ctx: Context) -> Response {
       case cdragon.parse_catalog_json(payload) {
         Ok(catalog) ->
           cdragon.encode_catalog(catalog)
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(200)
         Error(_) ->
           payload
-          |> string_tree.from_string
           |> wisp.json_response(200)
       }
     Ok(None) ->
       cdragon.encode_catalog(cdragon.Catalog([], [], [], []))
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Failed to load metadata cache", 500)
   }
@@ -449,7 +447,7 @@ pub fn handle_list_bookmarks(ctx: Context) -> Response {
   {
     Ok(items) ->
       json.array(items, codec.encode_bookmark)
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Failed to list bookmarks", 500)
   }
@@ -466,7 +464,7 @@ pub fn handle_upsert_bookmark(req: Request, ctx: Context) -> Response {
       {
         Ok(Nil) ->
           codec.encode_bookmark(bookmark)
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(200)
         Error(_) -> error_json("Failed to save bookmark", 500)
       }
@@ -480,7 +478,7 @@ pub fn handle_delete_bookmark(ctx: Context, id: String) -> Response {
   {
     Ok(Nil) ->
       json.object([#("deleted", json.string(id))])
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Failed to delete bookmark", 500)
   }
@@ -494,7 +492,7 @@ pub fn handle_stage_augment(req: Request, ctx: Context) -> Response {
       case augment_store.stage_pick(ctx.conn, local_puuid(ctx), pick) {
         Ok(session_id) ->
           json.object([#("session_id", json.string(session_id))])
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(200)
         Error(_) -> error_json("Failed to stage augment pick", 500)
       }
@@ -506,7 +504,7 @@ pub fn handle_reconcile(req: Request, ctx: Context) -> Response {
   case body {
     "" ->
       json.object([#("reconciled", json.int(0))])
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     raw ->
       case riot_match.decode_match_json(raw) {
@@ -523,7 +521,7 @@ pub fn handle_reconcile(req: Request, ctx: Context) -> Response {
           {
             Ok(count) ->
               json.object([#("reconciled", json.int(count))])
-              |> json.to_string_tree
+              |> json.to_string
               |> wisp.json_response(200)
             Error(_) -> error_json("Reconciliation failed", 500)
           }
@@ -554,7 +552,7 @@ pub fn handle_reconcile_latest(ctx: Context) -> Response {
       {
         Ok(count) ->
           json.object([#("reconciled", json.int(count))])
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(200)
         Error(reason) -> error_json(reason, 502)
       }
@@ -594,7 +592,7 @@ pub fn handle_verify_group_sync(req: Request, ctx: Context) -> Response {
             #("group_id", json.string(env.group_id)),
             #("algorithm", json.string(env.algorithm)),
           ])
-          |> json.to_string_tree
+          |> json.to_string
           |> wisp.json_response(status)
         }
       }
@@ -648,7 +646,7 @@ pub fn handle_import_group_bundle(req: Request, ctx: Context) -> Response {
                 #("duplicate", json.bool(report.duplicate)),
                 #("retired", json.bool(report.retired)),
               ])
-              |> json.to_string_tree
+              |> json.to_string
               |> wisp.json_response(200)
             Error(e) ->
               error_json(group_store.bundle_error_message(e), case e {
@@ -727,9 +725,7 @@ pub fn handle_sync_status() -> Response {
     True -> "true"
     False -> "false"
   }
-  string_tree.from_string(
-    "{\"running\":" <> running <> ",\"last\":" <> last <> "}",
-  )
+  { "{\"running\":" <> running <> ",\"last\":" <> last <> "}" }
   |> wisp.json_response(200)
 }
 
@@ -756,7 +752,7 @@ pub fn handle_identity(ctx: Context) -> Response {
   case identity_store.local_identity(ctx.conn) {
     Ok(identity) ->
       codec.encode_local_identity(identity)
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Failed to load identity", 500)
   }
@@ -772,11 +768,11 @@ pub fn handle_get_local_profile(ctx: Context) -> Response {
         #("tag_line", json.string(p.tag_line)),
         #("region", json.string(p.region)),
       ])
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Ok(None) ->
       json.object([#("configured", json.bool(False))])
-      |> json.to_string_tree
+      |> json.to_string
       |> wisp.json_response(200)
     Error(_) -> error_json("Failed to load local profile", 500)
   }
@@ -869,7 +865,7 @@ fn ranked_standing(
 
 fn error_json(message: String, status: Int) -> Response {
   json.object([#("error", json.string(message))])
-  |> json.to_string_tree
+  |> json.to_string
   |> wisp.json_response(status)
 }
 
@@ -1157,7 +1153,7 @@ pub fn identity_verify_icon(
 }
 
 fn reply(pair: #(Int, json.Json)) -> Response {
-  pair.1 |> json.to_string_tree |> wisp.json_response(pair.0)
+  pair.1 |> json.to_string |> wisp.json_response(pair.0)
 }
 
 pub fn handle_identity_connect(req: Request, ctx: Context) -> Response {

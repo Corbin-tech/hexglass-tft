@@ -9,10 +9,10 @@ import gleam/string
 import gleeunit/should
 import hexglass/augment_tiers.{type AugmentTierEntry}
 import hexglass/domain.{type AugmentTierStats}
+import http_testing as testing
 import sqlight
 import web/handlers
 import web/router
-import wisp/testing
 
 /// Offline fixture ledger: three local_personal matches for the local player,
 /// one other-player match that MUST NOT leak into the personal scope, and one

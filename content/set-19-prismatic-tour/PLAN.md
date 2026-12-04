@@ -83,8 +83,7 @@ All under `content/set-19-prismatic-tour/` — markdown drafts, no code touched.
 - In-repo canonical: `shared/src/hexglass/{set19_catalog,collab_solver,unit_intel,augment_tiers}.gleam`,
   `server/src/db/comp_guides.gleam` (curated names, costs, traits, breakpoints, unlock
   conditions, items, augments, comp archetypes).
-- Extracted sources: `_sources/repo_unit_roster.txt` (raw pool from repo),
-  `_sources/blitz_set19_article.txt` (full Blitz.gg article text).
+- Extracted source: `_sources/repo_unit_roster.txt` (raw pool from repo).
 - Web (verified readable): blitz.gg article, op.gg/tft/set/19, emblemcomp.gg/set-19,
   tftips.app/en/set19/encounters, tft-boost.net/tierlist/encounters,
   metatft.com/new-set, mobalytics patch-notes-rundown (snippets via search).
