@@ -14,10 +14,22 @@ lustre_dev_tools = ">= 2.0.0 and < 3.0.0"
 gleeunit = ">= 1.0.0 and < 2.0.0"
 
 [tools.lustre.html]
-title = "Hexglass"
+title = "Hexglass — Precision TFT telemetry, zero bloat"
 stylesheets = [
   { href = "/tokens.css" },
   { href = "/surface.css" },
+]
+meta = [
+  { name = "description", content = "Local-first Teamfight Tactics companion: honest Bayesian-shrunk comp stats, augment tier lists, and a queryable post-game explorer." },
+  { property = "og:title", content = "Hexglass — Precision TFT telemetry, zero bloat" },
+  { property = "og:site_name", content = "Hexglass" },
+  { property = "og:type", content = "website" },
+  { property = "og:description", content = "Local-first Teamfight Tactics companion: honest Bayesian-shrunk comp stats, augment tier lists, and a queryable post-game explorer." },
+  { name = "twitter:card", content = "summary" },
+]
+links = [
+  { rel = "icon", href = "/img/icon.png" },
+  { rel = "alternate", type = "application/rss+xml", title = "Hexglass TFT News", href = "/rss.xml" },
 ]
 
 [tools.lustre.dev]

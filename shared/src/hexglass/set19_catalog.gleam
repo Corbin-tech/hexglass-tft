@@ -1,4 +1,3 @@
-import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
@@ -657,10 +656,4 @@ fn alnum_lower(raw: String) -> String {
     string.contains("abcdefghijklmnopqrstuvwxyz0123456789", c)
   })
   |> string.concat
-}
-
-pub fn trait_breakpoints_label(trait_name: String) -> String {
-  collab_solver.trait_breakpoints(trait_name)
-  |> list.map(int.to_string)
-  |> string.join("/")
 }

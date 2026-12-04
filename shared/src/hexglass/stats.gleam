@@ -124,11 +124,6 @@ pub fn rate_pct(count: Int, total: Int) -> Float {
   }
 }
 
-/// Pick-when-offered conversion rate for local augment tracking.
-pub fn offered_pick_rate(times_picked: Int, times_offered: Int) -> Float {
-  rate_pct(times_picked, times_offered)
-}
-
 /// Sample-size reliability threshold used by UI dimming.
 pub fn is_low_sample(sample_size: Int) -> Bool {
   sample_size < 50

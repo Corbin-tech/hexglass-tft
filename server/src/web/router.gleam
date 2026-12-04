@@ -28,6 +28,16 @@ pub fn handle_request(req: Request, ctx: Context) -> Response {
     False -> origin_forbidden()
   }
   |> with_security_headers
+  |> with_cache_policy(req)
+}
+
+/// The RSS feed is the one public, non-personal response; feed readers may
+/// cache it for five minutes instead of the default no-store.
+fn with_cache_policy(resp: Response, req: Request) -> Response {
+  case wisp.path_segments(req) {
+    ["rss.xml"] -> wisp.set_header(resp, "cache-control", "public, max-age=300")
+    _ -> resp
+  }
 }
 
 /// T-103: the packaged overlay loads from `tauri://localhost` (or
@@ -96,6 +106,10 @@ fn route(req: Request, ctx: Context) -> Response {
       handlers.handle_verify_group_sync(req, ctx)
     Post, ["api", "group", "import"] ->
       handlers.handle_import_group_bundle(req, ctx)
+    Get, ["rss.xml"] -> handlers.handle_rss(req)
+    // Unknown /api paths keep the JSON error contract every other API
+    // error uses; the bare wisp 404 body is for non-API requests only.
+    _, ["api", ..] -> auth_error(404, "unknown endpoint")
     _, _ -> wisp.not_found()
   }
 }

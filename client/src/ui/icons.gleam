@@ -179,7 +179,7 @@ fn is_set19_unit(slug: String) -> Bool {
 /// Maps a Set 19 champion display name to Riot's always-live Data Dragon
 /// zoomed-in face-centered portrait (`img/champion/<Key>.png`). Returns ""
 /// for pure TFT-original non-League units so they render a clean monogram.
-pub fn champion_splash_url(name: String) -> String {
+fn champion_splash_url(name: String) -> String {
   let key = case string.lowercase(string.trim(name)) {
     "" -> ""
     "akali (k/da)" | "akali (td)" | "akali (true damage)" | "akali" -> "Akali"

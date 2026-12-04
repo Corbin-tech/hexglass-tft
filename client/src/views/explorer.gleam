@@ -1,4 +1,5 @@
 import api/client.{type CatalogMetadata}
+import gleam/dynamic/decode
 import gleam/float
 import gleam/int
 import gleam/list
@@ -557,6 +558,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           html.input([
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "dsl-input"),
+            attribute.attribute("aria-label", "Explorer query input"),
             attribute.placeholder(
               "Filter DSL: +ezreal[shojin,-radiant]#3  [Tab to complete · Enter]",
             ),
@@ -1390,6 +1392,20 @@ fn sort_header(
   ])
 }
 
+/// Enter opens the drill-down view for keyboard users, mirroring the row's
+/// click handler. Rows are never text inputs, so no typing guard is needed;
+/// the failure placeholder handler is never dispatched (failed decodes are
+/// dropped by the runtime, as in the HUD's roving tabindex).
+fn row_enter_action(msg: msg) -> attribute.Attribute(msg) {
+  event.advanced("keydown", {
+    use key <- decode.field("key", decode.string)
+    case key {
+      "Enter" -> decode.success(event.handler(msg, True, True))
+      _ -> decode.failure(event.handler(msg, False, False), "Enter")
+    }
+  })
+}
+
 fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
   let base_cls = case primitives.low_sample_row_class(row.sample_size) {
     "" -> "hg-row--clickable"
@@ -1424,7 +1440,11 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
     [
       attribute.class(base_cls),
       attribute.attribute("data-test-id", "row-" <> row.entity_id),
+      // Keyboard parity: rows are focusable and Enter drills down exactly
+      // like a click (WCAG 2.1.1).
+      attribute.tabindex(0),
       event.on_click(cfg.on_drill_down(row.entity_id)),
+      row_enter_action(cfg.on_drill_down(row.entity_id)),
     ],
     list.flatten([
       [
