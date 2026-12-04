@@ -108,6 +108,12 @@ pub fn session_only_study_submissions_keep_text_recoverable_after_reload_test() 
     reloaded.playbook_notes_input |> should.equal("Keep this playbook")
     reloaded.review_stage_input |> should.equal("5-1")
     reloaded.review_comment_input |> should.equal("Keep this review note")
+    let #(stage_changed, _) =
+      hexglass_client.update(submitted, model.ReviewStageChanged("3-2"))
+    stage_changed.review_stage_input |> should.equal("3-2")
+    let #(recovered, _) = hexglass_client.init(Nil)
+    recovered.review_stage_input |> should.equal("5-1")
+    recovered.review_comment_input |> should.equal("Keep this review note")
   })
 }
 

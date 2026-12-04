@@ -2006,7 +2006,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     ReviewStageChanged(val) -> {
-      save_text_draft(drafts.review_key, val, model.review_comment_input)
+      let #(_, saved_comment) = load_text_draft(drafts.review_key, #("", ""))
+      case model.review_comment_input == "" && saved_comment != "" {
+        True -> Nil
+        False ->
+          save_text_draft(drafts.review_key, val, model.review_comment_input)
+      }
       #(Model(..model, review_stage_input: val), effect.none())
     }
 
