@@ -9,8 +9,9 @@ import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByAugment, ByUnit, CompsResponse, ExplorerQuery, ExplorerResponse,
-  LeaderboardResponse, LocalPersonal, SortByAvgPlace, StatBucket,
+  AllRanks, ByAugment, ByHolder, ByItem, ByUnit, CompsResponse, ExplorerQuery,
+  ExplorerResponse, HasItem, HasUnit, LeaderboardResponse, LocalPersonal,
+  SortByAvgPlace, StatBucket,
 }
 import hexglass_client
 import lustre/dev/query
@@ -353,6 +354,53 @@ pub fn home_card_headings_and_accessible_names_test() {
     matching: query.attribute("aria-label", "Telemetry summary metrics"),
   )
   |> should.be_true
+}
+
+pub fn home_holder_trend_drills_into_items_for_the_same_holder_test() {
+  let item = "TFT_Item_SpearOfShojin"
+  let unit = "TFT19_Ezreal"
+  let loaded =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.AddGuidedFilter(HasItem(item, None)))
+    |> simulate.message(SelectPivot(ByHolder(item)))
+    |> simulate.message(app_model.SelectViewMode(HomeView))
+    |> simulate.message(
+      ExplorerLoaded(
+        Ok(
+          ExplorerResponse(100, 4.5, 50.0, 12.5, [
+            StatBucket(
+              unit,
+              "Ezreal",
+              20,
+              3.5,
+              -1.0,
+              4.0,
+              65.0,
+              20.0,
+              20.0,
+              0.4,
+              4.6,
+            ),
+          ]),
+        ),
+      ),
+    )
+  let drilled =
+    simulate.click(
+      loaded,
+      on: query.element(matching: query.test_id("home-trend-" <> unit)),
+    )
+  let model = simulate.model(drilled)
+  model.mode |> should.equal(ExplorerWorkspace)
+  model.query.pivot |> should.equal(ByItem)
+  model.query.min_sample |> should.equal(1)
+  let assert [
+    HasItem(board_item, None),
+    HasUnit(holder, _, _, _, _),
+    HasItem(holder_item, Some(item_holder)),
+  ] = model.query.filters
+  #(board_item, holder, holder_item, item_holder)
+  |> should.equal(#(item, unit, item, unit))
 }
 
 /// UX-7 (e): trend thumbnails resolve the real unit cost from the fetched

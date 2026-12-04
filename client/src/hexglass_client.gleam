@@ -834,17 +834,23 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     HomeExploreTrend(entity_id) -> {
-      let filters =
-        filters_for_drill_down(
-          ExplorerQuery(..model.query, filters: []),
-          model.loaded_pivot,
-          entity_id,
-        )
-      let next_query =
-        ExplorerQuery(..model.query, filters: filters, min_sample: 1)
-      run_explorer_query(
-        Model(..model, mode: ExplorerWorkspace, query: next_query),
-      )
+      let pivot = model.loaded_pivot
+      case pivot {
+        ByHolder(_)
+          if model.loading || model.error != None || model.query.pivot != pivot
+        -> #(model, effect.none())
+        _ -> {
+          let query = case pivot {
+            ByHolder(_) -> model.query
+            _ -> ExplorerQuery(..model.query, filters: [])
+          }
+          let filters = filters_for_drill_down(query, pivot, entity_id)
+          let next_query = ExplorerQuery(..query, filters:, min_sample: 1)
+          run_drill_down_query(
+            Model(..model, mode: ExplorerWorkspace, query: next_query),
+          )
+        }
+      }
     }
 
     SelectCompsTierFilter(tier) -> #(
