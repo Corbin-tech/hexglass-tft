@@ -163,7 +163,7 @@ fn view_card(
       attribute.attribute("data-test-id", "cond-card-" <> comp.comp_id),
     ],
     [
-      html.div([attribute.class("hg-cond-row")], [
+      html.div([attribute.class("hg-cond-row hg-card-stack")], [
         html.div([attribute.class("hg-comp-identity")], [
           html.div([attribute.class("hg-comp-unit-col")], [
             icons.unit_portrait(comp.carry_name, "", comp.carry_cost, 2),

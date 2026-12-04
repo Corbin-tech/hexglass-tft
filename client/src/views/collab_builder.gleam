@@ -27,7 +27,68 @@ pub type CollabConfig(msg) {
     on_clear_units: msg,
     on_adjust_inspirations: fn(Int) -> msg,
     on_open_in_explorer: fn(CustomCollabComp) -> msg,
+    /// T-151: the link that restores this board, the text most recently
+    /// copied, and a notice for a link that could not be read.
+    share_url: String,
+    last_copied: String,
+    on_copy: fn(String) -> msg,
+    notice: Option(String),
   )
+}
+
+/// T-151: a shareable collab board.
+pub type Board {
+  Board(selected_ids: List(String), inspirations: Int, sona_trait: String)
+}
+
+/// Encodes a board as `HC1|<inspirations>|<sona trait or ->|<unit,unit,…>`
+/// (unit IDs without the `TFT19_` prefix, to keep links short).
+pub fn encode_board(b: Board) -> String {
+  let units =
+    b.selected_ids
+    |> list.map(fn(id) { string.replace(id, "TFT19_", "") })
+    |> string.join(",")
+  let sona = case b.sona_trait {
+    "" -> "-"
+    t -> t
+  }
+  string.join(["HC1", int.to_string(b.inspirations), sona, units], "|")
+}
+
+/// Decodes a board code. Unknown units, an out-of-range inspiration count,
+/// an unknown Sona trait or more than 6 units make the whole code invalid.
+pub fn decode_board(raw: String) -> Result(Board, Nil) {
+  let pool_ids =
+    list.map(collab_solver.set19_collab_pool(), fn(u) { u.unit_id })
+  case string.split(string.trim(raw), "|") {
+    ["HC1", insp_s, sona_s, units_s] -> {
+      let ids = case string.trim(units_s) {
+        "" -> []
+        s ->
+          list.map(string.split(s, ","), fn(u) { "TFT19_" <> string.trim(u) })
+      }
+      let sona = case sona_s {
+        "-" -> ""
+        t -> t
+      }
+      let sona_ok =
+        sona == "" || list.contains(collab_solver.sona_producer_options(), sona)
+      case int.parse(insp_s) {
+        Ok(insp) if insp >= 0 && insp <= 20 && sona_ok ->
+          case
+            list.length(ids) <= 6
+            && list.all(ids, fn(id) { list.contains(pool_ids, id) })
+            && list.length(list.unique(ids)) == list.length(ids)
+          {
+            True ->
+              Ok(Board(selected_ids: ids, inspirations: insp, sona_trait: sona))
+            False -> Error(Nil)
+          }
+        _ -> Error(Nil)
+      }
+    }
+    _ -> Error(Nil)
+  }
 }
 
 pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
@@ -99,6 +160,36 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
                 ],
                 [html.text("CLEAR")],
               )
+          },
+          case cfg.selected_ids {
+            [] -> element.none()
+            _ ->
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab"),
+                  attribute.attribute("data-test-id", "collab-copy-share"),
+                  event.on_click(cfg.on_copy(cfg.share_url)),
+                ],
+                [
+                  html.text(case cfg.last_copied == cfg.share_url {
+                    True -> "COPIED"
+                    False -> "COPY SHARE LINK"
+                  }),
+                ],
+              )
+          },
+          case cfg.notice {
+            Some(text) ->
+              html.span(
+                [
+                  attribute.class("hg-cond-note"),
+                  attribute.attribute("data-test-id", "collab-link-notice"),
+                  attribute.attribute("role", "status"),
+                ],
+                [html.text(text)],
+              )
+            None -> element.none()
           },
         ]),
         html.div([attribute.class("hg-scope-group")], [

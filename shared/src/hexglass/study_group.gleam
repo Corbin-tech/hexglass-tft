@@ -193,6 +193,20 @@ pub fn initial_group_state() -> StudyGroupState {
   )
 }
 
+/// T-148: True while the roster is still the seeded example members from
+/// `initial_group_state` (no real study-group sync yet). The UI then shows a
+/// DEMO badge so the made-up stats never read as real players.
+pub fn is_seeded_roster(members: List(GroupMember)) -> Bool {
+  let seeded =
+    list.map(initial_group_state().members, fn(m) {
+      m.game_name <> "#" <> m.tag_line
+    })
+  members != []
+  && list.all(members, fn(m) {
+    list.contains(seeded, m.game_name <> "#" <> m.tag_line)
+  })
+}
+
 pub fn sorted_ladder(members: List(GroupMember)) -> List(GroupMember) {
   list.sort(members, fn(a, b) { int.compare(b.lp, a.lp) })
 }

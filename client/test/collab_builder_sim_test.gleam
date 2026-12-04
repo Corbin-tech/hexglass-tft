@@ -1,5 +1,6 @@
 import app/model as app_model
 import gleam/list
+import gleam/option
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{ByItem, HasUnit}
@@ -7,6 +8,7 @@ import hexglass_client
 import lustre/dev/query
 import lustre/dev/simulate
 import lustre/element
+import views/collab_builder
 
 pub fn collab_builder_requires_three_units_before_showing_boards_test() {
   let sim =
@@ -169,4 +171,53 @@ pub fn collab_toggles_expose_aria_pressed_test() {
     "aria-pressed=\"false\" class=\"hg-tab\" data-test-id=\"sona-trait-hyperpop\"",
   )
   |> should.be_true
+}
+
+// T-151: a board survives code → link → board, and a bad link falls back to
+// the empty board with a notice.
+pub fn collab_board_code_round_trips_test() {
+  let board =
+    collab_builder.Board(
+      selected_ids: ["TFT19_Elise", "TFT19_Gnar", "TFT19_Katarina"],
+      inspirations: 4,
+      sona_trait: "Arcanist",
+    )
+  let code = collab_builder.encode_board(board)
+  code |> should.equal("HC1|4|Arcanist|Elise,Gnar,Katarina")
+  collab_builder.decode_board(code) |> should.equal(Ok(board))
+  collab_builder.decode_board("HC1|99|-|Elise") |> should.equal(Error(Nil))
+  collab_builder.decode_board("HC1|1|-|NotAUnit") |> should.equal(Error(Nil))
+
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.RouteHashChanged(
+      "#/collab?code=HC1%7C4%7CArcanist%7CElise%2CGnar%2CKatarina",
+    ))
+  let model = simulate.model(sim)
+  model.mode |> should.equal(app_model.CollabBuilder)
+  model.collab_selected_ids
+  |> should.equal(["TFT19_Elise", "TFT19_Gnar", "TFT19_Katarina"])
+  model.collab_inspirations |> should.equal(4)
+  hexglass_client.collab_hash(model)
+  |> hexglass_client.hash_share_code
+  |> should.equal(Ok(code) |> option_from_result)
+  simulate.view(sim)
+  |> element.to_string
+  |> string.contains("collab-copy-share")
+  |> should.be_true
+}
+
+pub fn bad_collab_link_starts_empty_with_notice_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.RouteHashChanged("#/collab?code=garbage"))
+  simulate.model(sim).collab_selected_ids |> should.equal([])
+  simulate.view(sim)
+  |> element.to_string
+  |> string.contains("collab-link-notice")
+  |> should.be_true
+}
+
+fn option_from_result(r: Result(a, Nil)) -> option.Option(a) {
+  option.from_result(r)
 }

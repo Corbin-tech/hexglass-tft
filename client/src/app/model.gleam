@@ -54,6 +54,18 @@ pub type Model {
     explorer_sub_filter: String,
     explorer_region: String,
     explorer_show_trends: Bool,
+    /// T-141: the bookmarks sidebar drawer is open (only matters at ≤980px).
+    explorer_sidebar_open: Bool,
+    /// T-147: the topbar MORE menu (secondary routes) is open.
+    nav_more_open: Bool,
+    /// T-149: the text most recently copied to the clipboard.
+    last_copied: String,
+    /// T-150: a `#/comps?comp=<id>` link waiting for the comps list.
+    pending_comp_id: Option(String),
+    /// T-150: shown on the comps page when a linked comp is not in the list.
+    comps_notice: Option(String),
+    /// T-151: a collab board link that could not be read.
+    collab_notice: Option(String),
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -95,6 +107,8 @@ pub type Model {
     leaderboard_error: Option(String),
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
+    /// T-148: a news fetch is in flight (drives the Lumen loading state).
+    news_loading: Bool,
     augment_tiers: AugmentTiersResponse,
     augment_tiers_loading: Bool,
     augment_tiers_error: Option(String),
@@ -178,6 +192,9 @@ pub type Msg {
   SelectExplorerSubFilter(String)
   SelectExplorerRegion(String)
   ToggleExplorerTrends
+  ToggleExplorerSidebar
+  ToggleNavMore
+  CopyText(String)
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer

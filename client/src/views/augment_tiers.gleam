@@ -131,11 +131,14 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
       case cfg.loading {
         True ->
           html.div(
+            [attribute.attribute("data-test-id", "augment-tiers-loading")],
             [
-              attribute.class("hg-muted num"),
-              attribute.attribute("data-test-id", "augment-tiers-loading"),
+              primitives.lumen_empty_state(
+                mascot.LumenFocused,
+                "LOADING TIER LIST",
+                "Reading the augment ledger for this scope and stage...",
+              ),
             ],
-            [html.text("LOADING TIER LIST…")],
           )
         False ->
           case cfg.error {
@@ -312,8 +315,14 @@ fn delta_stat_cell(label: String, delta: option.Option(Float)) -> Element(msg) {
         [html.text("—")],
       )
   }
-  html.span([attribute.class("hg-aug-tier-stat")], [
-    html.span([attribute.class("num hg-muted")], [html.text(label <> " ")]),
+  // T-143: at ≤640px the short label replaces the long one (surface.css).
+  html.span([attribute.class("hg-aug-tier-stat"), attribute.title(label)], [
+    html.span([attribute.class("num hg-muted hg-label-long")], [
+      html.text(label <> " "),
+    ]),
+    html.span([attribute.class("num hg-muted hg-label-short")], [
+      html.text("Δ DECL "),
+    ]),
     value,
   ])
 }

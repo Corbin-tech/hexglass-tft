@@ -222,6 +222,21 @@ fn view_group_ladder(members: List(GroupMember)) -> Element(msg) {
         html.span([attribute.class("num hg-muted")], [
           html.text(int.to_string(list.length(members)) <> " MEMBERS"),
         ]),
+        case study_group.is_seeded_roster(members) {
+          True ->
+            html.span(
+              [
+                attribute.class("num hg-low-n-badge"),
+                attribute.attribute("data-test-id", "study-demo-badge"),
+                attribute.attribute(
+                  "title",
+                  "Seeded example roster: study-group sync is not connected yet",
+                ),
+              ],
+              [html.text("DEMO")],
+            )
+          False -> element.none()
+        },
       ]),
       html.div(
         [attribute.class("hg-most-played-list")],

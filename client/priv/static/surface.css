@@ -3920,3 +3920,185 @@
 .hg-baseline-bar .hg-scope-group {
   flex-wrap: wrap;
 }
+
+/* ── T-141: Explorer below 980px ─────────────────────────────────────────
+   One column. The bookmarks sidebar becomes a drawer above the results,
+   collapsed by default (state in `hexglass_explorer_sidebar`). Chip rows
+   wrap so the results table stays reachable at 390px. */
+.hg-sidebar-toggle {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .hg-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .hg-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    max-height: 40vh;
+  }
+
+  .hg-sidebar:not(.hg-sidebar--open) > :not(.hg-sidebar-header) {
+    display: none;
+  }
+
+  .hg-sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .hg-scope-group,
+  .hg-baseline-stats,
+  .hg-pill-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* ── T-142: Comp and off-meta cards below 700px ──────────────────────────
+   `.hg-card-stack` rows stack: identity and units on top, then labeled
+   stats and actions that wrap. Toolbars wrap instead of overflowing. */
+@media (max-width: 700px) {
+  .hg-card-stack {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .hg-card-stack .hg-comp-stats {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px 14px;
+  }
+
+  .hg-card-stack .hg-comp-stat {
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .hg-card-stack .hg-comp-actions {
+    flex-wrap: wrap;
+  }
+
+  .hg-comps-toolbar,
+  .hg-comps-toolbar--3col {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hg-comps-toolbar .hg-scope-group,
+  .hg-comps-toolbar .hg-baseline-stats {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}
+
+/* ── T-143: Narrow-width polish ─────────────────────────────────────────── */
+.hg-label-short {
+  display: none;
+}
+
+.hg-meta-snapshot-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.hg-meta-snapshot-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hg-meta-snapshot-row {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  padding: 3px 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hg-meta-snapshot-row:hover {
+  color: var(--accent-brass);
+}
+
+/* The collab champion picker grows with the window instead of a 220px cap. */
+.hg-collab-picker-grid {
+  max-height: min(60vh, 560px);
+}
+
+@media (max-width: 980px) {
+  .hg-footer-legal {
+    white-space: normal;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  /* The topbar wraps: brand and utilities on row 1, nav tabs on row 2, so
+     the nav is visible instead of squeezed into a hidden scroller. */
+  .hg-shell {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .hg-topbar {
+    flex-wrap: wrap;
+    padding: 4px 10px;
+    row-gap: 4px;
+  }
+
+  .hg-topbar-nav {
+    order: 2;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 4px;
+  }
+
+  .hg-label-long {
+    display: none;
+  }
+
+  .hg-label-short {
+    display: inline;
+  }
+}
+
+/* T-145: rows from the last good fetch, shown under an error strip. */
+.hg-stale {
+  opacity: 0.5;
+}
+
+/* T-147: topbar MORE menu for the secondary routes. */
+.hg-nav-more {
+  position: relative;
+  display: inline-flex;
+}
+
+.hg-nav-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 170px;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.hg-nav-more-menu .hg-tab {
+  justify-content: flex-start;
+  white-space: nowrap;
+}
