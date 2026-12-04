@@ -2,6 +2,9 @@
 
 > Full dated task log moved from `STATE.md` on 2026-12-02 to cut agent token cost. Newest first. Read only for history.
 
+## 2026-12-03 T-102/T-106/T-116 · Desktop LCU watcher (DONE)
+- Desktop LCU watcher (reqwest native-tls, lockfile + gameflow poll, reconcile/latest with backoff). The in-game augment popup is a logger only (COMPLIANCE.md). Types split into `client/src/app/model.gleam`, with tests migrated.
+
 ## 2026-12-02 T-118 · Set 19 Artifact Replacements + Seed Duplication Fix (DONE)
 - **Replacements**: Ezreal Off-Meta comp Sniper's Focus → Rapid Firecannon (`cond_artifact_ezreal_rfc`). Leona comp Unending Despair → Mogul's Mail (`cond_artifact_leona_moguls`), early holder Amumu → Jax. `unit_intel` generic artifacts Sniper's Focus → Blighting Jewel / Rapid Firecannon / Lightshield Crest. Seed rows were swapped to match. The reasons are in ROADMAP T-118 (mechanic fit plus live usage on Leona and Thresh).
 - **Renamed-item text** was updated in `collab_solver`, `unit_intel`, `comp_guides`, `fundamentals.gleam` and the seeded catalog JSON (Striker's Flail, Spirit Visage, Void Staff).

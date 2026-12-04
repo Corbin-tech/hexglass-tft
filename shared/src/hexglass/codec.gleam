@@ -24,6 +24,7 @@ import hexglass/domain.{
   SavedBookmark, SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate,
   SortByWinRate, Stage21, Stage32, Stage42, StagedAugmentPick, StatBucket,
 }
+import hexglass/set19_catalog
 
 // --- Encoders ---
 
@@ -129,6 +130,17 @@ fn encode_filter(f: ExplorerFilter) -> Json {
       json.object([
         #("kind", json.string("exclude_item")),
         #("item_id", json.string(item_id)),
+      ])
+    domain.ItemFamilyFilter(family, excluded) ->
+      json.object([
+        #("kind", json.string("item_family")),
+        #("family", json.string(set19_catalog.family_key(family))),
+        #("excluded", json.bool(excluded)),
+      ])
+    domain.CleanSample(holder) ->
+      json.object([
+        #("kind", json.string("clean_sample")),
+        #("holder", json.nullable(holder, json.string)),
       ])
     HasAugment(augment_id, stage) ->
       json.object([
@@ -332,6 +344,18 @@ fn filter_decoder() -> Decoder(ExplorerFilter) {
     "exclude_item" -> {
       use item_id <- decode.field("item_id", decode.string)
       decode.success(ExcludeItem(item_id:))
+    }
+    "item_family" -> {
+      use family <- decode.field("family", decode.string)
+      use excluded <- decode.field("excluded", decode.bool)
+      case set19_catalog.parse_family(family) {
+        Ok(family) -> decode.success(domain.ItemFamilyFilter(family, excluded))
+        Error(_) -> decode.failure(ExcludeUnit(""), "ItemFamily")
+      }
+    }
+    "clean_sample" -> {
+      use holder <- decode.field("holder", decode.optional(decode.string))
+      decode.success(domain.CleanSample(holder))
     }
     "has_augment" -> {
       use augment_id <- decode.field("augment_id", decode.string)

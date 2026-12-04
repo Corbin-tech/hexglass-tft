@@ -168,6 +168,8 @@ pub type Msg {
   SelectPickerCategory(FilterCategory)
   PickerQueryChanged(String)
   AddGuidedFilter(ExplorerFilter)
+  AddGuidedHolderFamily(domain.ItemFamily, Bool)
+  ToggleCleanSample
   SelectPivot(PivotDimension)
   SelectExplorerSubFilter(String)
   SelectExplorerRegion(String)

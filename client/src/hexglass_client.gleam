@@ -1,19 +1,20 @@
 import api/client as api
 import app/model.{
   type Model, type Msg, type Theme, type ViewMode, AddGuidedFilter,
-  AddMatchStageNote, AdjustCollabInspirations, AugmentStaged, AugmentTiersLoaded,
-  AugmentsView, BookmarkDeleted, BookmarkLabelChanged, BookmarkSaved,
-  BookmarksLoaded, CatalogLoaded, ClearAllFilters, ClearCollabUnits,
-  CloseAugmentLogger, CloseAugmentPopup, CloseCompGuide, CloseMatchReview,
-  CloseOmnibox, CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
-  CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
-  CompactOverlayHud, CompsLoaded, CompsPatchReturned, ConditionalComps,
-  ConditionalCompsLoaded, ConnectPlayer, CycleTheme, DeleteBookmark,
-  DrillDownRow, ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
-  ExplorerWorkspace, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
-  HomeExploreTrend, HomeView, HudRecipeQueryChanged, Leaderboard,
-  LeaderboardLoaded, LeaderboardLoadedForRegion, LeaderboardSearchChanged,
-  LoadBookmark, LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
+  AddGuidedHolderFamily, AddMatchStageNote, AdjustCollabInspirations,
+  AugmentStaged, AugmentTiersLoaded, AugmentsView, BookmarkDeleted,
+  BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded, CatalogLoaded,
+  ClearAllFilters, ClearCollabUnits, CloseAugmentLogger, CloseAugmentPopup,
+  CloseCompGuide, CloseMatchReview, CloseOmnibox, CollabBuilder,
+  CollabCostFilterSelected, CollabSearchChanged, CommandInputChanged,
+  CommandKeyDown, CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud,
+  CompsLoaded, CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
+  ConnectPlayer, CycleTheme, DeleteBookmark, DrillDownRow, ExplorerLoaded,
+  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
+  Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
+  HomeView, HudRecipeQueryChanged, Leaderboard, LeaderboardLoaded,
+  LeaderboardLoadedForRegion, LeaderboardSearchChanged, LoadBookmark,
+  LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
   LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
   LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
   OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
@@ -34,8 +35,8 @@ import app/model.{
   SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
   SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
   TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
-  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleClickThrough,
-  ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
+  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
+  ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
   ToggleExplorerTrends, ToggleFilterPicker, ToggleHudChrome,
   ToggleHudExplorerDrawer, ToggleHudModule, ToggleOcrOptIn, ToggleViewMode,
 }
@@ -43,6 +44,7 @@ import explorer_dsl
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import hexglass/domain.{
   type ExplorerFilter, type ExplorerQuery, type MetaComp, type PivotDimension,
@@ -602,6 +604,64 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let next_filters = list.append(model.query.filters, [filter])
       let next_query = ExplorerQuery(..model.query, filters: next_filters)
       run_explorer_query(Model(..model, query: next_query, picker_query: ""))
+    }
+
+    AddGuidedHolderFamily(family, excluded) -> {
+      case explorer_query.single_unit_filter_id(model.query.filters) {
+        None -> #(model, effect.none())
+        Some(_) -> {
+          let item = set19_catalog.family_ref(family)
+          let add_family = fn(items) {
+            case list.contains(items, item) {
+              True -> items
+              False -> list.append(items, [item])
+            }
+          }
+          let filters =
+            list.map(model.query.filters, fn(filter) {
+              case filter, excluded {
+                HasUnit(..), True ->
+                  HasUnit(
+                    ..filter,
+                    excluded_items: add_family(filter.excluded_items),
+                  )
+                HasUnit(..), False ->
+                  HasUnit(
+                    ..filter,
+                    required_items: add_family(filter.required_items),
+                  )
+                _, _ -> filter
+              }
+            })
+          let query = ExplorerQuery(..model.query, filters: filters)
+          run_explorer_query(Model(..model, query: query, picker_query: ""))
+        }
+      }
+    }
+
+    ToggleCleanSample -> {
+      let filters = model.query.filters
+      let next = case list.any(filters, explorer_query.is_clean_sample) {
+        True ->
+          Ok(
+            list.filter(filters, fn(filter) {
+              !explorer_query.is_clean_sample(filter)
+            }),
+          )
+        False ->
+          explorer_query.clean_sample_filter(filters)
+          |> result.map(fn(filter) { list.append(filters, [filter]) })
+      }
+      case next {
+        Ok(filters) ->
+          run_explorer_query(
+            Model(
+              ..model,
+              query: ExplorerQuery(..model.query, filters: filters),
+            ),
+          )
+        Error(_) -> #(model, effect.none())
+      }
     }
 
     SelectPivot(dim) -> {
@@ -2247,6 +2307,8 @@ pub fn view(model: Model) -> Element(Msg) {
         on_select_picker_category: SelectPickerCategory,
         on_picker_query_input: PickerQueryChanged,
         on_add_guided_filter: AddGuidedFilter,
+        on_add_guided_holder_family: AddGuidedHolderFamily,
+        on_toggle_clean_sample: ToggleCleanSample,
         on_select_scope: SelectScope,
         on_select_pivot: SelectPivot,
         sub_filter: model.explorer_sub_filter,
@@ -2301,6 +2363,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_command_input: CommandInputChanged,
         on_submit_filters: SubmitCommandFilters,
         on_clear_filters: ClearAllFilters,
+        on_toggle_clean_sample: ToggleCleanSample,
         on_select_pivot: SelectPivot,
         on_drill_down: DrillDownRow,
         on_recipe_query: HudRecipeQueryChanged,

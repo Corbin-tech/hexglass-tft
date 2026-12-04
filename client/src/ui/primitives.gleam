@@ -1,6 +1,8 @@
 import gleam/float
 import gleam/int
+import gleam/list
 import gleam/option.{None, Some}
+import gleam/result
 import hexglass/domain.{type ExplorerQuery, type PivotDimension, ByCarryTrio}
 import hexglass/explorer_query
 import hexglass/stats
@@ -9,6 +11,41 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import ui/mascot.{type LumenPose}
+
+pub fn clean_sample_chip(
+  query: ExplorerQuery,
+  test_id: String,
+  on_toggle: msg,
+) -> Element(msg) {
+  let active = list.any(query.filters, explorer_query.is_clean_sample)
+  let disabled =
+    !active && !result.is_ok(explorer_query.clean_sample_filter(query.filters))
+  let label = case active {
+    True -> "true"
+    False -> "false"
+  }
+  html.button(
+    [
+      attribute.type_("button"),
+      attribute.class("hg-tab"),
+      attribute.attribute("aria-pressed", label),
+      attribute.attribute("data-test-id", test_id),
+      attribute.disabled(disabled),
+      attribute.title(case disabled {
+        True -> "Keep at most one unit filter to apply Clean sample"
+        False ->
+          "No artifacts, radiants, or emblems; a selected holder must have exactly 3 items"
+      }),
+      event.on_click(on_toggle),
+    ],
+    [
+      html.text(case active {
+        True -> "Clean sample: On"
+        False -> "Clean sample"
+      }),
+    ],
+  )
+}
 
 pub type DeltaTone {
   StrongGain

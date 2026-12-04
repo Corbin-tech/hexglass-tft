@@ -178,6 +178,34 @@ pub fn malformed_unit_items_report_the_original_token_test() {
   })
 }
 
+pub fn item_family_and_clean_sample_roundtrip_test() {
+  let dsl =
+    "family:artifact -radiant +ezreal[family:support,-family:emblem]#3 clean:sample@ezreal"
+  let #(filters, errors) = query_parser.parse_tokens_strict(dsl)
+  errors |> should.equal([])
+  list.length(filters) |> should.equal(4)
+  filters
+  |> list.map(query_parser.format_filter)
+  |> string.join(" ")
+  |> should.equal(
+    "family:artifact !family:radiant +ezreal[family:support,-family:emblem]#3 clean:sample@ezreal",
+  )
+  query_parser.parse_tokens_strict("family:unknown +ezreal[-family:unknown]").1
+  |> should.equal(["family:unknown", "+ezreal[-family:unknown]"])
+  let q =
+    ExplorerQuery(
+      None,
+      DiamondPlus,
+      LocalPersonal,
+      filters,
+      ByCarryTrio("ezreal"),
+      1,
+      SortByDelta,
+    )
+  let encoded = codec.encode_explorer_query(q) |> json.to_string
+  json.parse(encoded, codec.explorer_query_decoder()) |> should.equal(Ok(q))
+}
+
 pub fn codec_roundtrip_test() {
   let query =
     ExplorerQuery(
