@@ -1963,8 +1963,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     OpenAugmentPopup(offers) -> {
-      let next_stage =
-        augment_logger.next_stage_for_count(list.length(model.session_picks))
+      let next_stage = augment_logger.next_stage(model.session_picks)
       #(
         Model(
           ..model,
@@ -2011,8 +2010,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           session_picks: next_picks,
           logger_stage: case model.logger_has_draft {
             True -> model.logger_stage
-            False ->
-              augment_logger.next_stage_for_count(list.length(next_picks))
+            False -> augment_logger.next_stage(next_picks)
           },
           augment_popup_open: False,
           click_through: model.restore_click_through,
@@ -2055,7 +2053,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     ReviewStageChanged(val) -> {
-      save_text_draft(drafts.review_key, val, model.review_comment_input)
+      let #(_, saved_comment) = load_text_draft(drafts.review_key, #("", ""))
+      case model.review_comment_input == "" && saved_comment != "" {
+        True -> Nil
+        False ->
+          save_text_draft(drafts.review_key, val, model.review_comment_input)
+      }
       #(Model(..model, review_stage_input: val), effect.none())
     }
 
@@ -2102,8 +2105,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     OpenAugmentLogger -> {
       let next_stage = case model.logger_has_draft {
         True -> model.logger_stage
-        False ->
-          augment_logger.next_stage_for_count(list.length(model.session_picks))
+        False -> augment_logger.next_stage(model.session_picks)
       }
       #(
         Model(
@@ -2206,8 +2208,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           captured_at_unix: 0,
         )
       let next_picks = list.append(model.session_picks, [pick])
-      let next_stage =
-        augment_logger.next_stage_for_count(list.length(next_picks))
+      let next_stage = augment_logger.next_stage(next_picks)
       #(
         Model(
           ..model,
@@ -2527,18 +2528,23 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    PlayerProfileLoaded(Error(err)) -> #(
-      Model(
-        ..model,
-        player_loading: False,
-        error: case model.player_lookup_enabled {
-          False -> model.error
-          True ->
-            Some(api.friendly_error(api.PlayerLookup(model.player_region), err))
-        },
-      ),
-      effect.none(),
-    )
+    PlayerProfileLoaded(Error(err)) ->
+      case model.player_lookup_enabled {
+        False -> #(Model(..model, player_loading: False), effect.none())
+        True -> #(
+          Model(
+            ..model,
+            player_loading: False,
+            player_profile: None,
+            selected_match_review: None,
+            error: Some(api.friendly_error(
+              api.PlayerLookup(model.player_region),
+              err,
+            )),
+          ),
+          effect.none(),
+        )
+      }
 
     BookmarksLoaded(Ok(items)) -> {
       let optimistic =

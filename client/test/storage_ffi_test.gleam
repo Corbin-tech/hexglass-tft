@@ -88,6 +88,35 @@ pub fn drafts_survive_reload_and_logger_clears_only_on_success_test() {
   })
 }
 
+pub fn reopening_after_committing_restored_stage_three_two_defaults_to_four_two_test() {
+  with_storage(fn() {
+    let #(initial, _) = hexglass_client.init(Nil)
+    let #(_, _) =
+      hexglass_client.update(initial, model.LoggerSelectStage(domain.Stage32))
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    reloaded.session_picks |> should.equal([])
+    let #(opened, _) = hexglass_client.update(reloaded, model.OpenAugmentLogger)
+    let #(pending, _) =
+      hexglass_client.update(opened, model.LoggerCommitPick("chosen"))
+    let assert [pick] = pending.session_picks
+    pick.stage |> should.equal(domain.Stage32)
+    let #(saved, _) =
+      hexglass_client.update(
+        pending,
+        model.LoggerPickStaged(
+          pending.logger_draft_revision,
+          pick,
+          drafts.LoggerDraft(domain.Stage32, "", []),
+          Ok("saved"),
+        ),
+      )
+    let #(reopened, _) = hexglass_client.update(saved, model.OpenAugmentLogger)
+    reopened.logger_stage |> should.equal(domain.Stage42)
+    let #(popup, _) = hexglass_client.update(saved, model.OpenAugmentPopup([]))
+    popup.augment_popup_stage |> should.equal(domain.Stage42)
+  })
+}
+
 pub fn session_only_study_submissions_keep_text_recoverable_after_reload_test() {
   with_storage(fn() {
     let sim = simulate.start(hexglass_client.app(), Nil)
@@ -108,6 +137,12 @@ pub fn session_only_study_submissions_keep_text_recoverable_after_reload_test() 
     reloaded.playbook_notes_input |> should.equal("Keep this playbook")
     reloaded.review_stage_input |> should.equal("5-1")
     reloaded.review_comment_input |> should.equal("Keep this review note")
+    let #(stage_changed, _) =
+      hexglass_client.update(submitted, model.ReviewStageChanged("3-2"))
+    stage_changed.review_stage_input |> should.equal("3-2")
+    let #(recovered, _) = hexglass_client.init(Nil)
+    recovered.review_stage_input |> should.equal("5-1")
+    recovered.review_comment_input |> should.equal("Keep this review note")
   })
 }
 
