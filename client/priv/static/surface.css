@@ -1124,35 +1124,12 @@
     padding-top: 8px;
   }
 
-  /* Comp cards get larger unit tiles and BiS item icons than the shared
-     48x30 tile used elsewhere (ladder rows, explorer cells, HOME thumbs).
-     56x35 keeps the exact 1.6 shop-card crop aspect. */
-  .hg-comp-units .hg-unit-tile {
-    width: 58px;
-  }
-
-  .hg-comp-units .hg-unit-frame {
-    width: 56px;
-    height: 35px;
-  }
-
-  .hg-comp-units .hg-unit-stars {
-    top: -7px;
-    font-size: 9px;
-    padding: 1px 4px;
-  }
-
-  .hg-comp-units .hg-item-strip {
-    gap: 3px;
-  }
-
-  .hg-comp-units .hg-item-icon {
-    width: 20px;
-    height: 20px;
-  }
-
-  .hg-comp-units .hg-item-fallback {
-    font-size: 9px;
+  /* Comp cards: every row of a unit column (role bar, portrait, BiS items,
+     role tag) spans the same --comp-col width so their edges line up.
+     70px = 3 x 22px item icons + 2 x 2px gaps; the portrait keeps the 1.6
+     shop-card crop aspect (70 / 1.6 ~= 44). */
+  .hg-comp-units {
+    --comp-col: 70px;
   }
 
   .hg-comp-unit-col {
@@ -1162,11 +1139,50 @@
     gap: 3px;
   }
 
-  /* In comp cards the column is exactly as wide as a full 3-item BiS strip
-     (3 x 20px icons + 2 x 3px gaps), so the role-colored top border spans
-     from the left edge of the first item to the right edge of the third. */
   .hg-comp-units .hg-comp-unit-col {
-    width: 66px;
+    width: var(--comp-col);
+    align-items: stretch;
+  }
+
+  .hg-comp-units .hg-unit-tile {
+    display: flex;
+    width: 100%;
+  }
+
+  .hg-comp-units .hg-unit-frame {
+    width: 100%;
+    height: 44px;
+  }
+
+  /* Stars sit on the portrait's bottom edge instead of over the role bar. */
+  .hg-comp-units .hg-unit-stars {
+    top: auto;
+    bottom: 2px;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    padding: 1px 4px;
+  }
+
+  .hg-comp-units .hg-item-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    width: 100%;
+  }
+
+  .hg-comp-units .hg-item-icon {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .hg-comp-units .hg-item-fallback {
+    font-size: 9px;
+  }
+
+  .hg-comp-units .hg-role-tag {
+    justify-content: center;
+    padding: 3px 4px;
   }
 
   /* T-125: the unit's role colors a bar on top of its column and a tag. */
