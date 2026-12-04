@@ -12,13 +12,15 @@ import app/model.{
   ConnectPlayer, CycleTheme, DeleteBookmark, DrillDownRow, ExplorerLoaded,
   ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
   Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
-  HomeView, HudRecipeQueryChanged, Leaderboard, LeaderboardLoaded,
-  LeaderboardLoadedForRegion, LeaderboardSearchChanged, LoadBookmark,
-  LoadExplorerShareCode, LoadMoreLeaderboard, LocalProfileSaved,
-  LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
-  LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
-  OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
-  OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
+  HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown, HudFocusResult,
+  HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot,
+  Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
+  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode,
+  LoadMoreLeaderboard, LocalProfileSaved, LoggerAddUnpicked, LoggerCommitPick,
+  LoggerKeyDown, LoggerQueryChanged, LoggerSelectStage, MetaComps, Model,
+  NewsFeed, NewsLoaded, OmniboxJumpUnit, OmniboxQueryChanged,
+  OpenAugmentInExplorer, OpenAugmentLogger, OpenAugmentPopup,
+  OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
   OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
   OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
   PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
@@ -257,6 +259,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       command_input: "",
       query: initial_query,
       loaded_pivot: initial_query.pivot,
+      loaded_explorer_query: None,
       explorer_sub_filter: "all",
       explorer_region: "ALL",
       explorer_show_trends: False,
@@ -320,6 +323,9 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       hud_opacity: saved_hud_opacity,
       hud_modules: parse_hud_modules(load_pref("hexglass_hud_prefs", "1011")),
       hud_explorer_open: False,
+      hud_carry_search: "",
+      hud_carry_index: 0,
+      hud_build_undo: None,
       hud_restore_drawer_click_through: False,
       hud_chrome_open: False,
       ocr_opt_in: False,
@@ -1195,17 +1201,13 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         True, _, _, _, _ -> update(model, CloseOmnibox)
         _, True, _, _, _ -> update(model, CloseAugmentPopup)
         _, _, True, _, _ -> update(model, CloseAugmentLogger)
+        _, _, _, _, True if model.mode == CompactOverlayHud ->
+          close_hud_drawer(model)
         _, _, _, True, _ -> #(
           Model(..model, picker_open: False, picker_query: ""),
           effect.none(),
         )
-        _, _, _, _, True -> {
-          let restored = model.hud_restore_drawer_click_through
-          #(
-            Model(..model, hud_explorer_open: False, click_through: restored),
-            set_click_through_effect(restored),
-          )
-        }
+        _, _, _, _, True -> close_hud_drawer(model)
         False, False, False, False, False ->
           case model.mode {
             Fundamentals -> {
@@ -1343,30 +1345,133 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         _ -> True
       }
       case next_open {
-        True -> #(
-          Model(
-            ..model,
-            mode: CompactOverlayHud,
-            hud_explorer_open: True,
-            hud_restore_drawer_click_through: model.click_through,
-            click_through: False,
-          ),
-          set_click_through_effect(False),
-        )
-        False -> {
-          let restored = model.hud_restore_drawer_click_through
-          #(
+        True -> {
+          let opened =
             Model(
               ..model,
               mode: CompactOverlayHud,
-              hud_explorer_open: False,
-              click_through: restored,
-            ),
-            set_click_through_effect(restored),
+              hud_explorer_open: True,
+              hud_restore_drawer_click_through: model.click_through,
+              click_through: False,
+              hud_carry_search: "",
+              hud_carry_index: 0,
+            )
+          let #(opened, fetch) = case opened.query.pivot {
+            ByAugment ->
+              run_explorer_query(
+                Model(
+                  ..opened,
+                  query: ExplorerQuery(..opened.query, pivot: ByItem),
+                ),
+              )
+            _ -> #(opened, effect.none())
+          }
+          #(
+            opened,
+            effect.batch([
+              set_click_through_effect(False),
+              focus_effect("hud-carry-search"),
+              fetch,
+            ]),
           )
+        }
+        False -> close_hud_drawer(model)
+      }
+    }
+
+    HudCarrySearchChanged(search) -> #(
+      Model(..model, hud_carry_search: search, hud_carry_index: 0),
+      effect.none(),
+    )
+
+    HudHighlightCarry(index) -> #(
+      Model(..model, hud_carry_index: index),
+      effect.none(),
+    )
+
+    HudSelectCarry(unit_id) -> {
+      let filters = hud_carry_filters(model.query.filters, unit_id)
+      let #(model, fetch) =
+        run_explorer_query(
+          Model(
+            ..model,
+            query: ExplorerQuery(..model.query, filters:, pivot: ByItem),
+            hud_carry_search: "",
+            hud_carry_index: 0,
+            hud_build_undo: None,
+          ),
+        )
+      #(model, effect.batch([fetch, focus_effect("hud-explorer-results")]))
+    }
+
+    HudSelectPivot(pivot) -> {
+      let #(model, fetch) = update(model, SelectPivot(pivot))
+      #(model, effect.batch([fetch, focus_effect("hud-explorer-results")]))
+    }
+
+    HudFocusResult(entity_id) -> #(
+      model,
+      focus_effect(case entity_id {
+        Some(id) -> "hud-row-" <> id
+        None -> "hud-explorer-results"
+      }),
+    )
+
+    HudDrillDown(entity_id) -> {
+      let can_drill =
+        model.hud_explorer_open
+        && hud_response_is_current(model)
+        && !model.loading
+        && model.error == None
+        && list.any(list.take(model.response.rows, 8), fn(row) {
+          row.entity_id == entity_id
+        })
+      case can_drill {
+        False -> #(model, effect.none())
+        True -> {
+          let before = model.query.filters
+          let filters =
+            filters_for_drill_down(model.query, model.loaded_pivot, entity_id)
+          let undo = case model.loaded_pivot, filters == before {
+            _, True -> model.hud_build_undo
+            ByCarryTrio(_), False -> {
+              let original = case model.hud_build_undo {
+                Some(#(original, refined)) if refined == before -> original
+                _ -> before
+              }
+              Some(#(original, filters))
+            }
+            _, False -> None
+          }
+          let #(model, fetch) =
+            run_explorer_query(
+              Model(
+                ..model,
+                query: ExplorerQuery(..model.query, filters:),
+                hud_build_undo: undo,
+              ),
+            )
+          #(model, effect.batch([fetch, focus_effect("hud-explorer-results")]))
         }
       }
     }
+
+    HudBackspace ->
+      case model.hud_build_undo {
+        Some(#(original, refined)) if refined == model.query.filters ->
+          run_explorer_query(
+            Model(
+              ..model,
+              query: ExplorerQuery(..model.query, filters: original),
+              hud_build_undo: None,
+            ),
+          )
+        _ ->
+          case list.length(model.query.filters) {
+            0 -> #(model, effect.none())
+            count -> update(model, RemoveFilter(count - 1))
+          }
+      }
 
     ToggleOcrOptIn -> {
       let next = !model.ocr_opt_in
@@ -1614,6 +1719,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(
         ..model,
         loaded_pivot: model.query.pivot,
+        loaded_explorer_query: Some(#(model.query, model.game_mode)),
         response: resp,
         explorer_has_response: True,
         loading: False,
@@ -1642,6 +1748,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               Model(
                 ..model,
                 loaded_pivot: model.query.pivot,
+                loaded_explorer_query: Some(#(model.query, model.game_mode)),
                 response: resp,
                 explorer_has_response: True,
                 loading: False,
@@ -1956,11 +2063,65 @@ fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
   let query = model.query
   let query =
     ExplorerQuery(..query, pivot: valid_pivot(query.pivot, query.filters))
+  let undo = case model.hud_build_undo {
+    Some(#(_, refined)) if refined == query.filters -> model.hud_build_undo
+    _ -> None
+  }
   let model =
-    Model(..model, query:, explorer_request_seq: model.explorer_request_seq + 1)
+    Model(
+      ..model,
+      query:,
+      explorer_request_seq: model.explorer_request_seq + 1,
+      hud_build_undo: undo,
+    )
   save_route(model.mode)
   save_explorer_query(model)
   #(Model(..model, loading: True, error: None), fetch_current_explorer(model))
+}
+
+fn close_hud_drawer(model: Model) -> #(Model, Effect(Msg)) {
+  let restored = model.hud_restore_drawer_click_through
+  #(
+    Model(..model, hud_explorer_open: False, click_through: restored),
+    effect.batch([
+      set_click_through_effect(restored),
+      focus_effect("hud-explorer-toggle"),
+    ]),
+  )
+}
+
+fn hud_response_is_current(model: Model) -> Bool {
+  model.loaded_explorer_query == Some(#(model.query, model.game_mode))
+}
+
+fn hud_carry_filters(
+  filters: List(ExplorerFilter),
+  unit_id: String,
+) -> List(ExplorerFilter) {
+  let selected = string.lowercase(unit_id)
+  let old_holders =
+    list.filter_map(filters, fn(filter) {
+      case filter {
+        HasUnit(id, ..) if id != "" -> Ok(string.lowercase(id))
+        _ -> Error(Nil)
+      }
+    })
+  let replaced = fn(holder) {
+    let id = string.lowercase(holder)
+    id != selected && list.contains(old_holders, id)
+  }
+  let remaining =
+    list.filter(filters, fn(filter) {
+      case filter {
+        HasUnit(..) -> False
+        HasItem(_, Some(holder)) | domain.CleanSample(Some(holder)) ->
+          !replaced(holder)
+        _ -> True
+      }
+    })
+  list.append(remaining, [
+    HasUnit(unit_id, IntBounds(None, None), IntBounds(None, None), [], []),
+  ])
 }
 
 fn pivot_for_unit_jump(
@@ -2348,8 +2509,14 @@ pub fn view(model: Model) -> Element(Msg) {
         ocr_opt_in: model.ocr_opt_in,
         command_input: model.command_input,
         command_error: model.explorer_dsl_error,
+        catalog: model.catalog,
+        carry_search: model.hud_carry_search,
+        carry_index: model.hud_carry_index,
         query: model.query,
         response: model.response,
+        response_is_current: hud_response_is_current(model),
+        loading: model.loading,
+        error: model.error,
         session_picks: model.session_picks,
         bookmarks: model.bookmarks,
         recipe_query: model.hud_recipe_query,
@@ -2363,9 +2530,16 @@ pub fn view(model: Model) -> Element(Msg) {
         on_command_input: CommandInputChanged,
         on_submit_filters: SubmitCommandFilters,
         on_clear_filters: ClearAllFilters,
+        on_remove_filter: RemoveFilter,
         on_toggle_clean_sample: ToggleCleanSample,
-        on_select_pivot: SelectPivot,
-        on_drill_down: DrillDownRow,
+        on_select_pivot: HudSelectPivot,
+        on_drill_down: HudDrillDown,
+        on_focus_result: HudFocusResult,
+        on_carry_search: HudCarrySearchChanged,
+        on_highlight_carry: HudHighlightCarry,
+        on_select_carry: HudSelectCarry,
+        on_backspace: HudBackspace,
+        on_retry: RetryExplorer,
         on_recipe_query: HudRecipeQueryChanged,
         on_open_logger: OpenAugmentLogger,
         on_toggle_click_through: ToggleClickThrough,
