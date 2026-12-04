@@ -1,0 +1,52 @@
+import gleam/dynamic/decode
+import gleam/result
+import gleam/uri
+import sqlight.{type Connection, type Error}
+
+pub fn write(
+  conn: Connection,
+  run: fn(Connection) -> Result(a, Error),
+) -> Result(a, Error) {
+  use files <- result.try(sqlight.query(
+    "SELECT file FROM pragma_database_list WHERE name = 'main'",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  ))
+
+  case files {
+    [file] if file != "" -> {
+      // Other HTTP requests share conn and must not join this transaction.
+      use writer <- result.try(sqlight.open(
+        "file:" <> uri.percent_encode(file) <> "?mode=rw",
+      ))
+      let written =
+        sqlight.exec("PRAGMA foreign_keys = ON", writer)
+        |> result.try(fn(_) { transact(writer, run) })
+      let closed = sqlight.close(writer)
+      use value <- result.try(written)
+      closed |> result.replace(value)
+    }
+    _ -> transact(conn, run)
+  }
+}
+
+fn transact(
+  conn: Connection,
+  run: fn(Connection) -> Result(a, Error),
+) -> Result(a, Error) {
+  use _ <- result.try(sqlight.exec("BEGIN IMMEDIATE", conn))
+  let written =
+    run(conn)
+    |> result.try(fn(value) {
+      sqlight.exec("COMMIT", conn) |> result.replace(value)
+    })
+
+  case written {
+    Ok(_) -> written
+    Error(_) -> {
+      let _ = sqlight.exec("ROLLBACK", conn)
+      written
+    }
+  }
+}

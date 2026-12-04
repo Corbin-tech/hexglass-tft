@@ -1,11 +1,13 @@
 import db/duckdb_adapter.{DuckDbBackend, SqliteBackend}
 import db/explorer_sql
 import db/migrate
-import gleam/option.{Some}
+import gleam/dynamic/decode
+import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{
-  AllRanks, ByAugment, ExplorerQuery, GroupSynced, SortByDelta,
+  AllRanks, ByAugment, ByCarryTrio, ExplorerQuery, GroupSynced, HasUnit,
+  IntBounds, SortByDelta,
 }
 import sqlight
 import sync/group_sync.{AnonymizedMatch, SyncedAugment, SyncedTrait, SyncedUnit}
@@ -32,7 +34,10 @@ pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
         rank_tier: 3,
         placement: 1,
         played_at: 1_795_720_000,
-        units: [SyncedUnit("ahri", 2, ["shojin", "rabadons", "nashors"])],
+        units: [
+          SyncedUnit("ahri", 2, ["shojin", "rabadons", "nashors"]),
+          SyncedUnit("ahri", 1, ["bt"]),
+        ],
         traits: [SyncedTrait("arcanist", 4)],
         augments: [
           SyncedAugment("2-1", "pandoras", True),
@@ -70,4 +75,60 @@ pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
     duckdb_adapter.execute(DuckDbBackend(conn), query)
   sqlite_resp |> should.equal(duckdb_resp)
   sqlite_resp.baseline_games |> should.equal(1)
+
+  let two = IntBounds(Some(2), Some(2))
+  let assert Ok(builds) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(
+        ..query,
+        filters: [
+          HasUnit("ahri", two, IntBounds(None, None), [], ["bt"]),
+        ],
+        pivot: ByCarryTrio("ahri"),
+      ),
+    )
+  let assert [trio] = builds.rows
+  trio.entity_id |> should.equal("nashors+rabadons+shojin")
+}
+
+pub fn group_sync_import_rolls_back_a_failed_board_and_can_retry_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let bundle =
+    group_sync.export_ndjson([
+      AnonymizedMatch(
+        "NA1_GRP_2",
+        "grp_test",
+        "19.1",
+        0,
+        4,
+        100,
+        [SyncedUnit("ezreal", 2, ["ie", "shojin"])],
+        [],
+        [],
+      ),
+    ])
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "CREATE TRIGGER reject_item BEFORE INSERT ON match_unit_items
+       WHEN NEW.slot_idx = 1 BEGIN SELECT RAISE(ABORT, 'test failure'); END;",
+      conn,
+    )
+  let counts = fn() {
+    sqlight.query(
+      "SELECT COUNT(*) FROM matches
+       UNION ALL SELECT COUNT(*) FROM match_units
+       UNION ALL SELECT COUNT(*) FROM match_unit_items",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  }
+  let assert Error(_) = group_sync.import_ndjson(conn, bundle)
+  counts() |> should.equal(Ok([0, 0, 0]))
+  let assert Ok(Nil) = sqlight.exec("DROP TRIGGER reject_item", conn)
+  group_sync.import_ndjson(conn, bundle) |> should.equal(Ok(1))
+  group_sync.import_ndjson(conn, bundle) |> should.equal(Ok(0))
+  counts() |> should.equal(Ok([1, 1, 2]))
 }

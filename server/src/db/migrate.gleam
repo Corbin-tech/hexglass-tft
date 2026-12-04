@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS match_units (
   unit_id    TEXT NOT NULL,
   star_level INTEGER NOT NULL,
   item_count INTEGER NOT NULL,
+  unit_idx   INTEGER NOT NULL DEFAULT 0,
   board_row  INTEGER,
   board_col  INTEGER
 );
@@ -38,7 +39,8 @@ CREATE TABLE IF NOT EXISTS match_unit_items (
   puuid    TEXT NOT NULL,
   unit_id  TEXT NOT NULL,
   item_id  TEXT NOT NULL,
-  slot_idx INTEGER NOT NULL DEFAULT 0
+  slot_idx INTEGER NOT NULL DEFAULT 0,
+  unit_idx INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS match_traits (
@@ -155,13 +157,30 @@ pub fn up(conn: Connection) -> Result(Nil, Error) {
       // T-082: additive final-board position columns on existing local DBs.
       // Guarded by PRAGMA table_info so repeated migrations are no-ops
       // (fresh DBs already create the columns via schema_sql above).
-      let _ = add_column_if_missing(conn, "match_units", "board_row")
-      let _ = add_column_if_missing(conn, "match_units", "board_col")
-      let _ = add_column_if_missing(conn, "match_traits", "num_units")
+      let _ = add_column_if_missing(conn, "match_units", "board_row", "INTEGER")
+      let _ = add_column_if_missing(conn, "match_units", "board_col", "INTEGER")
+      let _ =
+        add_column_if_missing(conn, "match_traits", "num_units", "INTEGER")
       // The superseded narrow index is fully covered by idx_matches_mode's
       // prefix; drop it to avoid duplicate index maintenance cost.
       let _ = sqlight.exec("DROP INDEX IF EXISTS idx_matches_patch_rank;", conn)
-      Ok(Nil)
+      use _ <- result.try(add_column_if_missing(
+        conn,
+        "match_units",
+        "unit_idx",
+        "INTEGER NOT NULL DEFAULT 0",
+      ))
+      use _ <- result.try(add_column_if_missing(
+        conn,
+        "match_unit_items",
+        "unit_idx",
+        "INTEGER NOT NULL DEFAULT 0",
+      ))
+      sqlight.exec(
+        "CREATE INDEX IF NOT EXISTS idx_items_unit_instance
+         ON match_unit_items(match_id, puuid, unit_id, unit_idx, item_id)",
+        conn,
+      )
     }
   }
 }
@@ -173,6 +192,7 @@ fn add_column_if_missing(
   conn: Connection,
   table: String,
   column: String,
+  definition: String,
 ) -> Result(Nil, Error) {
   let count_dec = decode.at([0], decode.int)
   use existing <- result.try(sqlight.query(
@@ -184,7 +204,7 @@ fn add_column_if_missing(
   case existing {
     [0] ->
       sqlight.exec(
-        "ALTER TABLE " <> table <> " ADD COLUMN " <> column <> " INTEGER",
+        "ALTER TABLE " <> table <> " ADD COLUMN " <> column <> " " <> definition,
         conn,
       )
     _ -> Ok(Nil)

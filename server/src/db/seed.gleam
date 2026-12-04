@@ -224,17 +224,17 @@ fn seed_extended_items_if_missing(conn: Connection) -> Result(Nil, Error) {
     // `match_unit_items` has no unique key, so `INSERT OR IGNORE` would add
     // a copy on every boot. The NOT EXISTS guard keeps this step idempotent.
     sqlight.query(
-      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
-       SELECT ?, ?, ?, ?, ?
-       WHERE NOT EXISTS (
-         SELECT 1 FROM match_unit_items
-         WHERE match_id = ? AND puuid = ? AND unit_id = ? AND item_id = ?
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx)
+       SELECT u.match_id, u.puuid, u.unit_id, ?, ?, u.unit_idx
+       FROM match_units u
+       WHERE u.match_id = ? AND u.puuid = ? AND u.unit_id = ?
+       AND NOT EXISTS (
+         SELECT 1 FROM match_unit_items i
+         WHERE i.match_id = u.match_id AND i.puuid = u.puuid
+           AND i.unit_id = u.unit_id AND i.unit_idx = u.unit_idx AND i.item_id = ?
        )",
       on: conn,
       with: [
-        sqlight.text(match_id),
-        sqlight.text(puuid),
-        sqlight.text(unit_id),
         sqlight.text(item_id),
         sqlight.int(slot_idx),
         sqlight.text(match_id),
@@ -561,9 +561,11 @@ fn insert_board_match(
   ))
   // Deterministic final-board positions (T-082) — same layout on every seed.
   let layout = seed_board_layout(match_id, board_units, carry_id)
+  let indexed_units =
+    list.index_map(board_units, fn(u, idx) { #(u.0, u.1, u.2, idx) })
   use _ <- result.try(
-    list.try_each(board_units, fn(u) {
-      let #(uid, stars, icount) = u
+    list.try_each(indexed_units, fn(u) {
+      let #(uid, stars, icount, unit_idx) = u
       let #(board_row, board_col) = case
         list.find(layout, fn(cell) { cell.0 == uid })
       {
@@ -571,7 +573,7 @@ fn insert_board_match(
         Error(_) -> #(2, 3)
       }
       sqlight.query(
-        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, board_row, board_col) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx, board_row, board_col) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         on: conn,
         with: [
           sqlight.text(match_id),
@@ -579,6 +581,7 @@ fn insert_board_match(
           sqlight.text(uid),
           sqlight.int(stars),
           sqlight.int(icount),
+          sqlight.int(unit_idx),
           sqlight.int(board_row),
           sqlight.int(board_col),
         ],
@@ -587,24 +590,27 @@ fn insert_board_match(
       |> result.replace(Nil)
     }),
   )
-  use _ <- result.try(
-    list.index_map(carry_items, fn(item_id, slot) { #(item_id, slot) })
-    |> list.try_each(fn(pair) {
-      sqlight.query(
-        "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES (?, ?, ?, ?, ?)",
-        on: conn,
-        with: [
-          sqlight.text(match_id),
-          sqlight.text(puuid),
-          sqlight.text(carry_id),
-          sqlight.text(pair.0),
-          sqlight.int(pair.1),
-        ],
-        expecting: decode.dynamic,
-      )
-      |> result.replace(Nil)
-    }),
-  )
+  use _ <- result.try(case list.find(indexed_units, fn(u) { u.0 == carry_id }) {
+    Ok(unit) ->
+      list.index_map(carry_items, fn(item_id, slot) { #(item_id, slot) })
+      |> list.try_each(fn(pair) {
+        sqlight.query(
+          "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
+          on: conn,
+          with: [
+            sqlight.text(match_id),
+            sqlight.text(puuid),
+            sqlight.text(carry_id),
+            sqlight.text(pair.0),
+            sqlight.int(pair.1),
+            sqlight.int(unit.3),
+          ],
+          expecting: decode.dynamic,
+        )
+        |> result.replace(Nil)
+      })
+    Error(_) -> Ok(Nil)
+  })
   list.try_each(traits, fn(tr) {
     let #(tid, tier_level) = tr
     sqlight.query(

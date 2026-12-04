@@ -1,4 +1,5 @@
 import db/augment_store
+import db/transaction
 import gleam/dynamic/decode
 import gleam/int
 import gleam/json
@@ -359,28 +360,17 @@ fn insert_participant(
   scope: DataScope,
   participant: RiotParticipant,
 ) -> Result(Bool, Error) {
-  use _ <- result.try(sqlight.exec("BEGIN IMMEDIATE", conn))
-  let written =
-    insert_participant_rows(
-      conn,
-      match_id,
-      patch,
-      played_at,
-      queue_id,
-      rank_tier,
-      scope,
-      participant,
-    )
-    |> result.try(fn(inserted) {
-      sqlight.exec("COMMIT", conn) |> result.replace(inserted)
-    })
-  case written {
-    Ok(inserted) -> Ok(inserted)
-    Error(e) -> {
-      let _ = sqlight.exec("ROLLBACK", conn)
-      Error(e)
-    }
-  }
+  use conn <- transaction.write(conn)
+  insert_participant_rows(
+    conn,
+    match_id,
+    patch,
+    played_at,
+    queue_id,
+    rank_tier,
+    scope,
+    participant,
+  )
 }
 
 fn insert_participant_rows(
@@ -419,9 +409,12 @@ fn insert_participant_rows(
       ))
 
       use _ <- result.try(
-        list.try_each(participant.units, fn(u) {
+        participant.units
+        |> list.index_map(fn(unit, unit_idx) { #(unit, unit_idx) })
+        |> list.try_each(fn(pair) {
+          let #(u, unit_idx) = pair
           use _ <- result.try(sqlight.query(
-            "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, board_row, board_col) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, board_row, board_col, unit_idx) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             on: conn,
             with: [
               sqlight.text(match_id),
@@ -431,6 +424,7 @@ fn insert_participant_rows(
               sqlight.int(list.length(u.item_names)),
               position_param(u.position, 0),
               position_param(u.position, 1),
+              sqlight.int(unit_idx),
             ],
             expecting: decode.dynamic,
           ))
@@ -440,7 +434,7 @@ fn insert_participant_rows(
           |> list.try_each(fn(pair) {
             let #(item_id, slot_idx) = pair
             sqlight.query(
-              "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES (?, ?, ?, ?, ?)",
+              "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx) VALUES (?, ?, ?, ?, ?, ?)",
               on: conn,
               with: [
                 sqlight.text(match_id),
@@ -448,6 +442,7 @@ fn insert_participant_rows(
                 sqlight.text(u.character_id),
                 sqlight.text(item_id),
                 sqlight.int(slot_idx),
+                sqlight.int(unit_idx),
               ],
               expecting: decode.dynamic,
             )

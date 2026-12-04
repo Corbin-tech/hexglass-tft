@@ -1973,10 +1973,16 @@ fn filters_for_drill_down(
         HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], []),
       )
     ByItem ->
-      append(HasItem(
-        entity_id,
-        explorer_query.single_unit_filter_id(query.filters),
-      ))
+      case explorer_query.single_unit_filter_id(query.filters) {
+        None -> append(HasItem(entity_id, None))
+        Some(holder) -> {
+          let filter = HasItem(entity_id, Some(holder))
+          case list.contains(query.filters, filter) {
+            True -> query.filters
+            False -> append(filter)
+          }
+        }
+      }
     ByTrait ->
       append(case string.split(entity_id, ":") {
         [trait_id, tier_str] ->

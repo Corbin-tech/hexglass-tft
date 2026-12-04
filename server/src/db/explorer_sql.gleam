@@ -74,14 +74,31 @@ pub fn compile_for_mode(
     None -> #(base_clauses, base_params)
   }
 
+  let unit_filter_ids =
+    list.filter_map(query.filters, fn(filter) {
+      case filter {
+        HasUnit(unit_id, ..) -> Ok(string.lowercase(unit_id))
+        _ -> Error(Nil)
+      }
+    })
   let #(where_clauses, filter_params) =
     list.fold(
       query.filters,
       #(clauses_with_patch, params_with_patch),
       fn(acc, filter) {
         let #(clauses, params) = acc
-        let #(clause, next_params) = compile_filter(filter)
-        #(list.append(clauses, [clause]), list.append(params, next_params))
+        let bound_to_unit = case filter {
+          HasItem(_, Some(holder)) ->
+            list.contains(unit_filter_ids, string.lowercase(holder))
+          _ -> False
+        }
+        case bound_to_unit {
+          True -> acc
+          False -> {
+            let #(clause, next_params) = compile_filter(filter, query.filters)
+            #(list.append(clauses, [clause]), list.append(params, next_params))
+          }
+        }
       },
     )
 
@@ -94,24 +111,25 @@ pub fn compile_for_mode(
       [],
     )
     ByItem -> {
-      let #(holder_clause, holder_params) = case
+      let #(item_source, holder_params) = case
         explorer_query.single_unit_filter_id(query.filters)
       {
-        Some(unit_id) -> #(" AND LOWER(unit_id) = LOWER(?)", [
-          sqlight.text(unit_id),
-        ])
-        None -> #("", [])
+        Some(unit_id) -> holder_item_source(unit_id, query.filters)
+        None -> #(
+          "FROM match_unit_items i
+           WHERE (i.match_id, i.puuid) IN (SELECT match_id, puuid FROM filtered)",
+          [],
+        )
       }
       #("JOIN (
            SELECT DISTINCT match_id, puuid, item_id
-           FROM match_unit_items
-           WHERE (match_id, puuid) IN (SELECT match_id, puuid FROM filtered)
-             AND LOWER(item_id) NOT LIKE '%changeme%'
-             AND LOWER(item_id) NOT LIKE '%dangerousitem%'
-             AND LOWER(item_id) NOT LIKE '%heavenlyprayer%'
-             AND LOWER(item_id) NOT LIKE '%uniqueitem%'
-             AND LOWER(item_id) NOT LIKE '%prismaticquestitem%'
-             AND LOWER(item_id) NOT LIKE '%consumable%'" <> holder_clause <> "
+           " <> item_source <> "
+             AND LOWER(i.item_id) NOT LIKE '%changeme%'
+             AND LOWER(i.item_id) NOT LIKE '%dangerousitem%'
+             AND LOWER(i.item_id) NOT LIKE '%heavenlyprayer%'
+             AND LOWER(i.item_id) NOT LIKE '%uniqueitem%'
+             AND LOWER(i.item_id) NOT LIKE '%prismaticquestitem%'
+             AND LOWER(i.item_id) NOT LIKE '%consumable%'
          ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.item_id", holder_params)
     }
     ByTrait -> #(
@@ -124,29 +142,31 @@ pub fn compile_for_mode(
       "p.augment_id",
       [],
     )
-    ByCarryTrio(unit_id) -> #(
-      "JOIN (
-         SELECT
-           match_id,
-           puuid,
-           MAX(CASE WHEN rn = 1 THEN item_id END) || '+' ||
-           MAX(CASE WHEN rn = 2 THEN item_id END) || '+' ||
-           MAX(CASE WHEN rn = 3 THEN item_id END) AS trio
+    ByCarryTrio(unit_id) -> {
+      let #(item_source, holder_params) =
+        holder_item_source(unit_id, query.filters)
+      #("JOIN (
+         SELECT DISTINCT match_id, puuid, trio
          FROM (
            SELECT
              match_id,
              puuid,
-             item_id,
-             ROW_NUMBER() OVER (PARTITION BY match_id, puuid ORDER BY item_id ASC, slot_idx ASC) AS rn
-           FROM match_unit_items
-           WHERE LOWER(unit_id) = LOWER(?)
-         ) ranked
-         GROUP BY match_id, puuid
-         HAVING COUNT(*) = 3
-       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid",
-      "p.trio",
-      [sqlight.text(unit_id)],
-    )
+             MAX(CASE WHEN rn = 1 THEN item_id END) || '+' ||
+             MAX(CASE WHEN rn = 2 THEN item_id END) || '+' ||
+             MAX(CASE WHEN rn = 3 THEN item_id END) AS trio
+           FROM (
+             SELECT match_id, puuid, unit_id, unit_idx, item_id,
+               ROW_NUMBER() OVER (
+                 PARTITION BY match_id, puuid, unit_id, unit_idx
+                 ORDER BY item_id, slot_idx
+               ) AS rn
+             " <> item_source <> "
+           ) ranked
+           GROUP BY match_id, puuid, unit_id, unit_idx
+           HAVING COUNT(*) = 3
+         ) builds
+       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.trio", holder_params)
+    }
   }
 
   let order_by_sql = sort_column_to_sql(query.sort_by)
@@ -164,7 +184,8 @@ pub fn compile_for_mode(
         COALESCE(AVG(CASE WHEN placement <= 4 THEN 100.0 ELSE 0.0 END), 0.0) AS base_top4,
         COALESCE(AVG(CASE WHEN placement = 1  THEN 100.0 ELSE 0.0 END), 0.0) AS base_win
       FROM filtered
-    )
+    ),
+    pivot_rows AS (
     SELECT
       " <> entity_expr <> " AS entity_id,
       COUNT(*) AS n,
@@ -174,17 +195,21 @@ pub fn compile_for_mode(
       AVG(f.placement) - b.base_avg AS delta,
       AVG(CASE WHEN f.placement <= 4 THEN 100.0 ELSE 0.0 END) AS top4_rate,
       AVG(CASE WHEN f.placement = 1  THEN 100.0 ELSE 0.0 END) AS win_rate,
-      b.total_games,
-      b.base_avg,
-      b.base_top4,
-      b.base_win
+      ROW_NUMBER() OVER (ORDER BY " <> order_by_sql <> ") AS row_order
     FROM filtered f
     " <> pivot_join <> "
     CROSS JOIN baseline b
     GROUP BY entity_id
     HAVING COUNT(*) >= ?
-    ORDER BY " <> order_by_sql <> "
+    ORDER BY row_order
     LIMIT 150
+    )
+    SELECT p.entity_id, p.n, p.sum_place, p.sum_sq_place, p.avg_place,
+      p.delta, p.top4_rate, p.win_rate,
+      b.total_games, b.base_avg, b.base_top4, b.base_win
+    FROM baseline b
+    LEFT JOIN pivot_rows p ON TRUE
+    ORDER BY p.row_order
     "
 
   CompiledQuery(
@@ -214,19 +239,26 @@ pub fn execute_for_mode(
     compiled.sql,
     on: conn,
     with: compiled.params,
-    expecting: raw_row_decoder(),
+    expecting: response_row_decoder(),
   ))
 
   case raw_rows {
     [] -> Ok(ExplorerResponse(0, stats.lobby_prior_mean, 0.0, 0.0, []))
-    [first, ..] -> {
+    [#(total_games, base_avg, base_top4, base_win, _), ..] -> {
+      let rows =
+        list.filter_map(raw_rows, fn(row) {
+          case row.4 {
+            Some(r) -> Ok(r)
+            None -> Error(Nil)
+          }
+        })
       let normalized_rows = case query.pivot {
-        ByTrait -> snap_and_merge_trait_rows(raw_rows, query.sort_by)
+        ByTrait -> snap_and_merge_trait_rows(rows, query.sort_by)
         ByItem ->
-          list.filter(raw_rows, fn(r) {
+          list.filter(rows, fn(r) {
             !set19_catalog.is_excluded_item(r.entity_id)
           })
-        _ -> raw_rows
+        _ -> rows
       }
       let buckets =
         list.map(normalized_rows, fn(r) {
@@ -260,16 +292,21 @@ pub fn execute_for_mode(
             ),
           )
         })
-      let final_buckets = case query.pivot, query.filters, query.min_sample {
-        ByItem, [], min_n if min_n <= 1 ->
-          merge_missing_set19_items(buckets, first.base_avg)
-        _, _, _ -> buckets
+      let final_buckets = case
+        query.pivot,
+        query.filters,
+        query.min_sample,
+        rows
+      {
+        ByItem, [], min_n, [_, ..] if min_n <= 1 ->
+          merge_missing_set19_items(buckets, base_avg)
+        _, _, _, _ -> buckets
       }
       Ok(ExplorerResponse(
-        baseline_games: first.total_games,
-        baseline_avg_place: first.base_avg,
-        baseline_top4_rate: first.base_top4,
-        baseline_win_rate: first.base_win,
+        baseline_games: total_games,
+        baseline_avg_place: base_avg,
+        baseline_top4_rate: base_top4,
+        baseline_win_rate: base_win,
         rows: final_buckets,
       ))
     }
@@ -421,33 +458,46 @@ fn clean_trait_display(trait_id: String) -> String {
   }
 }
 
-fn raw_row_decoder() -> decode.Decoder(RawRow) {
-  use entity_id <- decode.field(0, decode.string)
-  use n <- decode.field(1, decode.int)
-  use sum_place <- decode.field(2, decode.int)
-  use sum_sq_place <- decode.field(3, decode.int)
-  use avg_place <- decode.field(4, decode.float)
-  use delta <- decode.field(5, decode.float)
-  use top4_rate <- decode.field(6, decode.float)
-  use win_rate <- decode.field(7, decode.float)
+fn response_row_decoder() -> decode.Decoder(
+  #(Int, Float, Float, Float, option.Option(RawRow)),
+) {
   use total_games <- decode.field(8, decode.int)
   use base_avg <- decode.field(9, decode.float)
   use base_top4 <- decode.field(10, decode.float)
   use base_win <- decode.field(11, decode.float)
-  decode.success(RawRow(
-    entity_id:,
-    n:,
-    sum_place:,
-    sum_sq_place:,
-    avg_place:,
-    delta:,
-    top4_rate:,
-    win_rate:,
-    total_games:,
-    base_avg:,
-    base_top4:,
-    base_win:,
-  ))
+  use entity_id <- decode.field(0, decode.optional(decode.string))
+  case entity_id {
+    None -> decode.success(#(total_games, base_avg, base_top4, base_win, None))
+    Some(entity_id) -> {
+      use n <- decode.field(1, decode.int)
+      use sum_place <- decode.field(2, decode.int)
+      use sum_sq_place <- decode.field(3, decode.int)
+      use avg_place <- decode.field(4, decode.float)
+      use delta <- decode.field(5, decode.float)
+      use top4_rate <- decode.field(6, decode.float)
+      use win_rate <- decode.field(7, decode.float)
+      decode.success(#(
+        total_games,
+        base_avg,
+        base_top4,
+        base_win,
+        Some(RawRow(
+          entity_id:,
+          n:,
+          sum_place:,
+          sum_sq_place:,
+          avg_place:,
+          delta:,
+          top4_rate:,
+          win_rate:,
+          total_games:,
+          base_avg:,
+          base_top4:,
+          base_win:,
+        )),
+      ))
+    }
+  }
 }
 
 /// Explorer ordering uses the same Empirical Bayes shrink estimate that rows
@@ -471,68 +521,171 @@ fn sort_column_to_sql(sort: SortColumn) -> String {
     SortByAvgPlace -> shrunk_place_expr() <> " ASC, COUNT(*) DESC"
     SortByDelta ->
       "(" <> shrunk_place_expr() <> " - b.base_avg) ASC, COUNT(*) DESC"
-    SortByTop4Rate -> "top4_rate DESC, n DESC"
-    SortByWinRate -> "win_rate DESC, n DESC"
-    SortBySampleSize -> "n DESC, avg_place ASC"
+    SortByTop4Rate ->
+      "AVG(CASE WHEN f.placement <= 4 THEN 100.0 ELSE 0.0 END) DESC, COUNT(*) DESC"
+    SortByWinRate ->
+      "AVG(CASE WHEN f.placement = 1 THEN 100.0 ELSE 0.0 END) DESC, COUNT(*) DESC"
+    SortBySampleSize -> "COUNT(*) DESC, AVG(f.placement) ASC"
   }
 }
 
-fn compile_filter(filter: ExplorerFilter) -> #(String, List(Value)) {
+const same_unit_instance =
+  "i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id AND i.unit_idx = u.unit_idx"
+
+fn holder_item_source(
+  unit_id: String,
+  filters: List(ExplorerFilter),
+) -> #(String, List(Value)) {
+  let lower_id = string.lowercase(unit_id)
+  let #(constraints, params) = case
+    explorer_query.single_unit_filter_id(filters)
+    |> option.map(string.lowercase)
+  {
+    Some(id) if id == lower_id ->
+      case
+        list.find(filters, fn(filter) {
+          case filter {
+            HasUnit(_, ..) -> True
+            _ -> False
+          }
+        })
+      {
+        Ok(HasUnit(_, stars, item_count, required, excluded)) ->
+          unit_constraints(
+            stars,
+            item_count,
+            required,
+            excluded,
+            holder_items(unit_id, filters),
+          )
+        _ -> #([], [])
+      }
+    _ -> #([], [])
+  }
+  let unit_match = case constraints {
+    [] -> ""
+    _ -> " AND " <> string.join(constraints, " AND ")
+  }
+  #("FROM match_unit_items i
+     WHERE (i.match_id, i.puuid) IN (SELECT match_id, puuid FROM filtered)
+       AND LOWER(i.unit_id) = LOWER(?)
+       AND EXISTS (SELECT 1 FROM match_units u WHERE " <> same_unit_instance <> unit_match <> ")", [
+    sqlight.text(unit_id),
+    ..params
+  ])
+}
+
+fn unit_constraints(
+  stars: domain.IntBounds,
+  item_count: domain.IntBounds,
+  required_items: List(String),
+  excluded_items: List(String),
+  holder_items: List(String),
+) -> #(List(String), List(Value)) {
+  let #(unit_conds, unit_params) = #([], [])
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.star_level >=", stars.min)
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.star_level <=", stars.max)
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.item_count >=", item_count.min)
+  let #(unit_conds, unit_params) =
+    add_bound(unit_conds, unit_params, "u.item_count <=", item_count.max)
+
+  let required_items = list.map(required_items, string.lowercase)
+  let #(req_clauses, req_params) =
+    list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
+      let #(cs, ps) = acc
+      let count = list.count(required_items, fn(item) { item == item_id })
+      #(
+        list.append(cs, [
+          "(SELECT COUNT(*) FROM match_unit_items i WHERE "
+          <> same_unit_instance
+          <> " AND LOWER(i.item_id) = ?) >= ?",
+        ]),
+        list.append(ps, [
+          sqlight.text(item_id),
+          sqlight.int(count),
+        ]),
+      )
+    })
+
+  let #(exc_clauses, exc_params) =
+    list.fold(excluded_items, #([], []), fn(acc, item_id) {
+      let #(cs, ps) = acc
+      #(
+        list.append(cs, [
+          "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE "
+          <> same_unit_instance
+          <> " AND LOWER(i.item_id) = LOWER(?))",
+        ]),
+        list.append(ps, [sqlight.text(item_id)]),
+      )
+    })
+
+  let holder_clauses =
+    list.map(holder_items, fn(_) {
+      "EXISTS (SELECT 1 FROM match_unit_items i WHERE "
+      <> same_unit_instance
+      <> " AND LOWER(i.item_id) = ?)"
+    })
+  let all_clauses =
+    list.flatten([unit_conds, req_clauses, exc_clauses, holder_clauses])
+  let all_params =
+    list.flatten([
+      unit_params,
+      req_params,
+      exc_params,
+      list.map(holder_items, sqlight.text),
+    ])
+  #(all_clauses, all_params)
+}
+
+fn holder_items(
+  unit_id: String,
+  filters: List(ExplorerFilter),
+) -> List(String) {
+  let unit_id = string.lowercase(unit_id)
+  filters
+  |> list.filter_map(fn(filter) {
+    case filter {
+      HasItem(item_id, Some(holder)) ->
+        case string.lowercase(holder) == unit_id {
+          True -> Ok(string.lowercase(item_id))
+          False -> Error(Nil)
+        }
+      _ -> Error(Nil)
+    }
+  })
+  |> list.unique
+}
+
+fn compile_filter(
+  filter: ExplorerFilter,
+  filters: List(ExplorerFilter),
+) -> #(String, List(Value)) {
   case filter {
     HasUnit(unit_id, stars, item_count, required_items, excluded_items) -> {
-      let #(unit_conds, unit_params) = #(
-        [
-          "u.match_id = m.match_id",
-          "u.puuid = m.puuid",
-          "LOWER(u.unit_id) = LOWER(?)",
-        ],
-        [sqlight.text(unit_id)],
-      )
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.star_level >=", stars.min)
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.star_level <=", stars.max)
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.item_count >=", item_count.min)
-      let #(unit_conds, unit_params) =
-        add_bound(unit_conds, unit_params, "u.item_count <=", item_count.max)
-
-      let base_exists =
+      let #(constraints, params) =
+        unit_constraints(
+          stars,
+          item_count,
+          required_items,
+          excluded_items,
+          holder_items(unit_id, filters),
+        )
+      let conditions = [
+        "u.match_id = m.match_id",
+        "u.puuid = m.puuid",
+        "LOWER(u.unit_id) = LOWER(?)",
+        ..constraints
+      ]
+      #(
         "EXISTS (SELECT 1 FROM match_units u WHERE "
-        <> string.join(unit_conds, " AND ")
-        <> ")"
-
-      let required_items = list.map(required_items, string.lowercase)
-      let #(req_clauses, req_params) =
-        list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
-          let #(cs, ps) = acc
-          let count = list.count(required_items, fn(item) { item == item_id })
-          #(
-            list.append(cs, [
-              "(SELECT COUNT(*) FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.unit_id) = LOWER(?) AND LOWER(i.item_id) = ?) >= ?",
-            ]),
-            list.append(ps, [
-              sqlight.text(unit_id),
-              sqlight.text(item_id),
-              sqlight.int(count),
-            ]),
-          )
-        })
-
-      let #(exc_clauses, exc_params) =
-        list.fold(excluded_items, #([], []), fn(acc, item_id) {
-          let #(cs, ps) = acc
-          #(
-            list.append(cs, [
-              "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE i.match_id = m.match_id AND i.puuid = m.puuid AND LOWER(i.unit_id) = LOWER(?) AND LOWER(i.item_id) = LOWER(?))",
-            ]),
-            list.append(ps, [sqlight.text(unit_id), sqlight.text(item_id)]),
-          )
-        })
-
-      let all_clauses = list.flatten([[base_exists], req_clauses, exc_clauses])
-      let all_params = list.flatten([unit_params, req_params, exc_params])
-      #("(" <> string.join(all_clauses, " AND ") <> ")", all_params)
+          <> string.join(conditions, " AND ")
+          <> ")",
+        [sqlight.text(unit_id), ..params],
+      )
     }
 
     ExcludeUnit(unit_id) -> #(

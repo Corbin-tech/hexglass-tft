@@ -114,18 +114,25 @@ fn load_matches(
     }),
   )
   use unit_rows <- result.try(
-    sqlight.query("SELECT u.match_id, u.unit_id, u.star_level, i.item_id
+    sqlight.query(
+      "SELECT u.match_id, u.unit_id, u.star_level, u.unit_idx, i.item_id
      FROM match_units u
      LEFT JOIN match_unit_items i
        ON i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id
+       AND i.unit_idx = u.unit_idx
      WHERE u.puuid = ?1 AND u.match_id IN (" <> recent_match_ids() <> ")
-     ORDER BY u.match_id, u.star_level DESC, u.item_count DESC, u.unit_id ASC, i.slot_idx ASC", on: conn, with: p, expecting: {
-      use match_id <- decode.field(0, decode.string)
-      use unit_id <- decode.field(1, decode.string)
-      use star_level <- decode.field(2, decode.int)
-      use item_id <- decode.field(3, decode.optional(decode.string))
-      decode.success(#(match_id, unit_id, star_level, item_id))
-    }),
+     ORDER BY u.match_id, u.star_level DESC, u.item_count DESC, u.unit_id ASC, u.unit_idx, i.slot_idx ASC",
+      on: conn,
+      with: p,
+      expecting: {
+        use match_id <- decode.field(0, decode.string)
+        use unit_id <- decode.field(1, decode.string)
+        use star_level <- decode.field(2, decode.int)
+        use unit_idx <- decode.field(3, decode.int)
+        use item_id <- decode.field(4, decode.optional(decode.string))
+        decode.success(#(match_id, unit_id, star_level, unit_idx, item_id))
+      },
+    ),
   )
   use trait_rows <- result.try(
     sqlight.query("SELECT match_id, trait_id, tier_level FROM match_traits
@@ -171,29 +178,41 @@ fn load_matches(
 /// Folds the ordered unit+item join rows of one match into units, keeping
 /// the query's unit order and each unit's item slot order.
 fn units_of(
-  rows: List(#(String, String, Int, Option(String))),
+  rows: List(#(String, String, Int, Int, Option(String))),
   match_id: String,
 ) -> List(MatchHistoryUnit) {
   rows
   |> list.filter(fn(r) { r.0 == match_id })
-  |> list.fold([], fn(acc: List(MatchHistoryUnit), r) {
-    let #(_, unit_id, star_level, item) = r
+  |> list.fold([], fn(acc: List(#(Int, MatchHistoryUnit)), r) {
+    let #(_, unit_id, star_level, unit_idx, item) = r
     let items = case item {
       Some(id) -> [prettify_entity_id(id)]
       None -> []
     }
     case acc {
-      [last, ..rest] if last.unit_id == unit_id -> [
-        MatchHistoryUnit(..last, items: list.append(last.items, items)),
+      [#(last_idx, last), ..rest]
+        if last.unit_id == unit_id && last_idx == unit_idx
+      -> [
+        #(
+          unit_idx,
+          MatchHistoryUnit(..last, items: list.append(last.items, items)),
+        ),
         ..rest
       ]
       _ -> {
         let #(name, cost) = lookup_unit_meta(unit_id)
-        [MatchHistoryUnit(unit_id:, name:, cost:, star_level:, items:), ..acc]
+        [
+          #(
+            unit_idx,
+            MatchHistoryUnit(unit_id:, name:, cost:, star_level:, items:),
+          ),
+          ..acc
+        ]
       }
     }
   })
   |> list.reverse
+  |> list.map(fn(entry) { entry.1 })
 }
 
 fn split_riot_id(raw: String) -> #(String, String) {

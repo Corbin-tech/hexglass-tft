@@ -678,6 +678,7 @@ fn aggregate_bis_items(
   let singles =
     item_rows
     |> list.filter(fn(i) { i.item_id != thiefs_gloves })
+    |> list.unique
     |> list.group(fn(i) { i.item_id })
     |> dict.to_list
     |> list.map(fn(entry) {

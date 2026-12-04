@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS match_units (
   unit_id    TEXT NOT NULL,
   star_level INTEGER NOT NULL,
   item_count INTEGER NOT NULL,
+  unit_idx   INTEGER NOT NULL DEFAULT 0,
   -- Final-board cell (T-082): row 0 = back row nearest the own bench,
   -- rows cover the player's own half (0-3), columns 0-6. NULL = unknown
   -- (Riot Match-v1 units carry no position field today).
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS match_unit_items (
   puuid    TEXT NOT NULL,
   unit_id  TEXT NOT NULL,
   item_id  TEXT NOT NULL,
-  slot_idx INTEGER NOT NULL DEFAULT 0
+  slot_idx INTEGER NOT NULL DEFAULT 0,
+  unit_idx INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS match_traits (
@@ -124,6 +126,7 @@ CREATE INDEX IF NOT EXISTS idx_items_match ON match_unit_items(match_id, puuid, 
 CREATE INDEX IF NOT EXISTS idx_traits_match ON match_traits(match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_units_lookup       ON match_units(unit_id, star_level, item_count, match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_items_lookup       ON match_unit_items(item_id, unit_id, match_id, puuid);
+CREATE INDEX IF NOT EXISTS idx_items_unit_instance ON match_unit_items(match_id, puuid, unit_id, unit_idx, item_id);
 CREATE INDEX IF NOT EXISTS idx_traits_lookup      ON match_traits(trait_id, tier_level, match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_augments_lookup    ON match_augments(augment_id, stage, was_picked, match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puuid, matched_match_id, started_at);

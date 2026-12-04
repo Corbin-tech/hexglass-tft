@@ -1,5 +1,6 @@
 import db/explorer_sql
 import db/migrate
+import db/player_profile_sql
 import gleam/float
 import gleam/list
 import gleam/option.{None, Some}
@@ -7,11 +8,273 @@ import gleam/string
 import gleeunit/should
 import hexglass/domain.{
   AllRanks, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, ExcludeUnit,
-  ExplorerQuery, HasUnit, IntBounds, LocalPersonal, MasterPlus, SortByAvgPlace,
-  SortByDelta,
+  ExplorerQuery, HasItem, HasUnit, IntBounds, LocalPersonal, MasterPlus,
+  SortByAvgPlace, SortByDelta,
 }
 import hexglass/stats
+import ingest/riot_match.{RiotMatchPayload, RiotParticipant, RiotUnit}
 import sqlight
+
+fn ingest_ezreal_copies(
+  conn: sqlight.Connection,
+  match_id: String,
+  placement: Int,
+  first: List(String),
+  second: List(String),
+) -> Nil {
+  let assert Ok(0) =
+    riot_match.ingest_and_reconcile(
+      conn,
+      RiotMatchPayload(match_id, "19.1", 100, 1100, [
+        RiotParticipant(
+          "p1",
+          placement,
+          [
+            RiotUnit("ezreal", 2, first, None),
+            RiotUnit("ezreal", 1, second, None),
+          ],
+          [],
+        ),
+      ]),
+      "p1",
+      AllRanks,
+      LocalPersonal,
+    )
+  Nil
+}
+
+pub fn explorer_empty_holder_items_keep_filtered_baseline_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "win", 1, [], ["ie"])
+  ingest_ezreal_copies(conn, "loss", 7, [], ["shojin"])
+  let two_stars = IntBounds(Some(2), Some(2))
+  let query =
+    ExplorerQuery(
+      patch: Some("19.1"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [HasUnit("ezreal", two_stars, IntBounds(None, None), [], [])],
+      pivot: ByItem,
+      min_sample: 1,
+      sort_by: SortByDelta,
+    )
+  let assert Ok(response) = explorer_sql.execute(conn, query)
+  response.baseline_games |> should.equal(2)
+  response.baseline_avg_place |> should.equal(4.0)
+  response.baseline_top4_rate |> should.equal(50.0)
+  response.baseline_win_rate |> should.equal(50.0)
+  response.rows |> should.equal([])
+}
+
+pub fn holder_item_filter_requires_the_qualifying_unit_copy_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 7, ["ie", "bt"], ["shojin"])
+  ingest_ezreal_copies(conn, "matching", 2, ["ie", "shojin"], ["bt"])
+  ingest_ezreal_copies(conn, "excluded", 4, ["ie", "shojin", "guinsoo"], [])
+  let unit =
+    HasUnit(
+      "ezreal",
+      IntBounds(Some(2), Some(2)),
+      IntBounds(Some(2), Some(3)),
+      ["ie"],
+      ["guinsoo"],
+    )
+  let query =
+    ExplorerQuery(
+      patch: Some("19.1"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters: [unit, HasItem("SHOJIN", Some("EZREAL"))],
+      pivot: ByItem,
+      min_sample: 1,
+      sort_by: SortByDelta,
+    )
+  let assert Ok(drilled) = explorer_sql.execute(conn, query)
+  drilled.baseline_games |> should.equal(1)
+  drilled.baseline_avg_place |> should.equal(2.0)
+  drilled.rows
+  |> list.map(fn(row) { row.entity_id })
+  |> list.sort(string.compare)
+  |> should.equal(["ie", "shojin"])
+
+  let assert Ok(removed) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, filters: [unit]))
+  removed.baseline_games |> should.equal(2)
+  let assert Ok(empty) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [
+        unit,
+        HasItem("shojin", Some("ezreal")),
+        HasItem("bt", Some("ezreal")),
+      ]),
+    )
+  empty.baseline_games |> should.equal(0)
+  empty.rows |> should.equal([])
+}
+
+pub fn holder_items_stay_bound_with_teammate_and_repeated_holder_filters_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 7, ["ie"], ["shojin"])
+  ingest_ezreal_copies(conn, "one", 4, ["shojin"], ["ie"])
+  ingest_ezreal_copies(conn, "both", 2, ["shojin"], ["shojin"])
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx)
+       SELECT match_id, puuid, 'jinx', 1, 0, 2 FROM matches",
+      conn,
+    )
+  let unbounded = IntBounds(None, None)
+  let ezreal = fn(stars) {
+    HasUnit("ezreal", IntBounds(Some(stars), Some(stars)), unbounded, [], [])
+  }
+  let filters = [
+    ezreal(2),
+    HasUnit("jinx", unbounded, unbounded, [], []),
+    HasItem("SHOJIN", Some("EZREAL")),
+  ]
+  let query =
+    ExplorerQuery(
+      patch: Some("19.1"),
+      rank_floor: AllRanks,
+      scope: LocalPersonal,
+      filters:,
+      pivot: ByItem,
+      min_sample: 1,
+      sort_by: SortByDelta,
+    )
+
+  let assert Ok(with_teammate) = explorer_sql.execute(conn, query)
+  with_teammate.baseline_games |> should.equal(2)
+  with_teammate.baseline_avg_place |> should.equal(3.0)
+
+  let assert Ok(with_both_holders) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [ezreal(1), ..filters]),
+    )
+  with_both_holders.baseline_games |> should.equal(1)
+  with_both_holders.baseline_avg_place |> should.equal(2.0)
+}
+
+pub fn explorer_constraints_require_one_unit_copy_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 4, ["ie", "ie"], ["shojin"])
+  ingest_ezreal_copies(conn, "split", 4, ["ie", "ie"], ["shojin"])
+  let unbounded = IntBounds(None, None)
+  let two = IntBounds(Some(2), Some(2))
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      [],
+      ByItem,
+      1,
+      SortByDelta,
+    )
+  let assert Ok(split) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [
+        HasUnit("ezreal", unbounded, unbounded, ["ie", "ie", "shojin"], []),
+      ]),
+    )
+  split.baseline_games |> should.equal(0)
+  split.rows |> should.equal([])
+
+  let assert Ok(wrong_stars) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [
+        HasUnit("ezreal", two, two, ["shojin"], []),
+      ]),
+    )
+  wrong_stars.baseline_games |> should.equal(0)
+
+  let assert Ok(bound) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [
+        HasUnit("ezreal", two, two, ["ie", "ie"], ["shojin"]),
+      ]),
+    )
+  bound.baseline_games |> should.equal(1)
+  let assert [item] = bound.rows
+  item.entity_id |> should.equal("ie")
+  item.sample_size |> should.equal(1)
+
+  let assert Ok(bound_by_stars) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [
+        HasUnit("ezreal", two, unbounded, [], []),
+      ]),
+    )
+  let assert [item] = bound_by_stars.rows
+  item.entity_id |> should.equal("ie")
+
+  let assert Ok(profile) =
+    player_profile_sql.fetch_player_profile(
+      conn,
+      "Player#NA",
+      "NA1",
+      fn(_, _, _) { Ok("p1") },
+      fn(_, _) { Error(Nil) },
+    )
+  let assert [board] = profile.matches
+  let assert [two_star, one_star] = board.units
+  list.length(two_star.items) |> should.equal(2)
+  list.length(one_star.items) |> should.equal(1)
+}
+
+pub fn explorer_builds_keep_same_champion_copies_separate_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  ingest_ezreal_copies(conn, "split", 8, ["ie", "ie"], ["shojin"])
+  ingest_ezreal_copies(conn, "full", 2, ["ie", "ie", "bt"], [
+    "shojin", "nashors", "rabadons",
+  ])
+  ingest_ezreal_copies(conn, "identical", 6, ["ie", "ie", "bt"], [
+    "ie", "ie", "bt",
+  ])
+  let unbounded = IntBounds(None, None)
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      [HasUnit("ezreal", unbounded, unbounded, [], [])],
+      ByCarryTrio("ezreal"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(resp) = explorer_sql.execute(conn, query)
+  resp.baseline_games |> should.equal(3)
+  list.length(resp.rows) |> should.equal(2)
+  let assert Ok(ie) =
+    list.find(resp.rows, fn(row) { row.entity_id == "bt+ie+ie" })
+  ie.sample_size |> should.equal(2)
+  ie.avg_place |> should.equal(4.0)
+  let assert Ok(ap) =
+    list.find(resp.rows, fn(row) { row.entity_id == "nashors+rabadons+shojin" })
+  ap.sample_size |> should.equal(1)
+
+  let two = IntBounds(Some(2), Some(2))
+  let assert Ok(two_star) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, filters: [
+        HasUnit("ezreal", two, unbounded, [], []),
+      ]),
+    )
+  let assert [build] = two_star.rows
+  build.entity_id |> should.equal("bt+ie+ie")
+}
 
 fn seed_memory_db() -> sqlight.Connection {
   let assert Ok(conn) = sqlight.open(":memory:")
@@ -32,7 +295,7 @@ fn seed_memory_db() -> sqlight.Connection {
         ('M3', 'p1', 'lux',  2, 1),
         ('M4', 'p1', 'ahri', 2, 3);
 
-      INSERT INTO match_unit_items VALUES
+      INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES
         ('M1', 'p1', 'ahri', 'shojin', 0),
         ('M1', 'p1', 'ahri', 'rabadons', 1),
         ('M1', 'p1', 'ahri', 'nashors', 2),
@@ -120,7 +383,7 @@ pub fn explorer_build_filter_requires_duplicate_items_on_the_holder_test() {
       "UPDATE match_unit_items SET item_id = 'shojin'
        WHERE match_id = 'M1' AND unit_id = 'ahri' AND item_id = 'rabadons';
        UPDATE match_units SET item_count = 3 WHERE match_id = 'M3' AND unit_id = 'ahri';
-       INSERT INTO match_unit_items VALUES
+       INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES
          ('M3', 'p1', 'ahri', 'nashors', 2),
          ('M3', 'p1', 'lux', 'shojin', 0);",
       conn,
@@ -154,7 +417,7 @@ pub fn explorer_item_pivot_is_holder_bound_only_for_one_positive_unit_test() {
   let conn = seed_memory_db()
   let assert Ok(Nil) =
     sqlight.exec(
-      "INSERT INTO match_unit_items VALUES
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES
         ('M3', 'p1', 'lux', 'lux_only', 0),
         ('M3', 'p1', 'ahri', 'shojin', 2)",
       conn,
@@ -198,7 +461,7 @@ pub fn explorer_board_wide_items_count_each_board_once_per_item_test() {
   let conn = seed_memory_db()
   let assert Ok(Nil) =
     sqlight.exec(
-      "INSERT INTO match_unit_items VALUES ('M3', 'p1', 'lux', 'shojin', 0)",
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx) VALUES ('M3', 'p1', 'lux', 'shojin', 0)",
       conn,
     )
   let query =

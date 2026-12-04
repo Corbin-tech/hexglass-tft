@@ -32,10 +32,10 @@ pub fn comps_clustering_and_bis_test() {
     )
   let assert Ok(_) =
     sqlight.query(
-      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx)
      SELECT u.match_id, u.puuid, u.unit_id,
        CASE u.unit_id WHEN 'TFT19_Leona' THEN tank.item_id ELSE utility.item_id END,
-       tank.slot
+       tank.slot, u.unit_idx
      FROM match_units u
      CROSS JOIN (
        SELECT 'TFT_Item_WarmogsArmor' AS item_id, 0 AS slot
@@ -101,8 +101,8 @@ pub fn comps_classifies_canonical_item_ids_test() {
   let assert Ok(_) = seed.seed_demo_if_empty(conn)
   let assert Ok(_) =
     sqlight.query(
-      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
-       SELECT u.match_id, u.puuid, u.unit_id, items.item_id, items.slot_idx
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx)
+       SELECT u.match_id, u.puuid, u.unit_id, items.item_id, items.slot_idx, u.unit_idx
        FROM match_units u
        JOIN (
          SELECT 'TFT19_Leona' AS unit_id, 'TFT_Item_NightHarvester' AS item_id, 0 AS slot_idx
@@ -144,8 +144,8 @@ pub fn comps_includes_seven_cost_frontline_test() {
     )
   let assert Ok(_) =
     sqlight.query(
-      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
-       SELECT match_id, puuid, unit_id, 'TFT_Item_WarmogsArmor', 0
+      "INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx)
+       SELECT match_id, puuid, unit_id, 'TFT_Item_WarmogsArmor', 0, unit_idx
        FROM match_units
        WHERE match_id = 'NA1_S19_01' AND unit_id = 'TFT19_BaronNashor'",
       on: conn,
@@ -219,6 +219,69 @@ pub fn seed_tags_mixed_queue_ids_test() {
       DoubleUpMode,
     )
   double_up.total_games |> should.equal(1)
+}
+
+pub fn comps_bis_ranks_individual_items_not_trios_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at) VALUES
+         ('split', 'p', '19.1', 0, 1, 'local_personal', 100),
+         ('full', 'p', '19.1', 0, 5, 'local_personal', 200);
+       INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx) VALUES
+         ('split', 'p', 'ezreal', 2, 2, 0),
+         ('split', 'p', 'ezreal', 1, 1, 1),
+         ('full', 'p', 'ezreal', 2, 3, 0);
+       INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx) VALUES
+         ('split', 'p', 'ezreal', 'ie', 0, 0),
+         ('split', 'p', 'ezreal', 'bt', 1, 0),
+         ('split', 'p', 'ezreal', 'shojin', 0, 1),
+         ('full', 'p', 'ezreal', 'bramble', 0, 0),
+         ('full', 'p', 'ezreal', 'warmog', 1, 0),
+         ('full', 'p', 'ezreal', 'redbuff', 2, 0);",
+      conn,
+    )
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let assert [comp] = resp.comps
+  let assert [carry] = comp.units
+  list.map(carry.bis_items, fn(item) { item.item_id })
+  |> should.equal(["bt", "ie", "shojin"])
+}
+
+pub fn comps_bis_counts_identical_items_once_per_board_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at) VALUES
+         ('m1', 'p1', '19.1', 0, 1, 'local_personal', 100),
+         ('m1', 'p2', '19.1', 0, 5, 'local_personal', 100),
+         ('m2', 'p1', '19.1', 0, 6, 'local_personal', 200);
+       INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, unit_idx) VALUES
+         ('m1', 'p1', 'ezreal', 2, 3, 0),
+         ('m1', 'p1', 'ezreal', 1, 3, 1),
+         ('m1', 'p2', 'ezreal', 2, 3, 0),
+         ('m2', 'p1', 'ezreal', 2, 3, 0);
+       INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx, unit_idx)
+       SELECT u.match_id, u.puuid, u.unit_id, i.item_id, i.slot_idx, u.unit_idx
+       FROM match_units u
+       CROSS JOIN (
+         SELECT 'bt' AS item_id, 0 AS slot_idx
+         UNION ALL SELECT 'ie', 1
+         UNION ALL SELECT 'shojin', 2
+       ) i;",
+      conn,
+    )
+  let assert Ok(resp) =
+    comps_sql.list_comps(conn, None, AllRanks, LocalPersonal)
+  let assert [comp] = resp.comps
+  let assert [carry] = comp.units
+  list.map(carry.bis_items, fn(item) {
+    #(item.item_id, item.sample_size, item.avg_place)
+  })
+  |> should.equal([#("bt", 3, 4.0), #("ie", 3, 4.0), #("shojin", 3, 4.0)])
 }
 
 pub fn comps_http_endpoint_roundtrip_test() {

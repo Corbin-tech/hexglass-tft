@@ -94,6 +94,43 @@ pub fn stage_and_idempotent_reconcile_test() {
   ])
 }
 
+pub fn riot_ingest_rolls_back_a_failed_board_and_can_retry_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(payload) = riot_match.decode_match_json(sample_match_json)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "CREATE TRIGGER reject_item BEFORE INSERT ON match_unit_items
+       WHEN NEW.slot_idx = 1 BEGIN SELECT RAISE(ABORT, 'test failure'); END;",
+      conn,
+    )
+  let ingest = fn() {
+    riot_match.ingest_and_reconcile(
+      conn,
+      payload,
+      "local_player",
+      MasterPlus,
+      LocalPersonal,
+    )
+  }
+  let counts = fn() {
+    sqlight.query(
+      "SELECT COUNT(*) FROM matches
+       UNION ALL SELECT COUNT(*) FROM match_units
+       UNION ALL SELECT COUNT(*) FROM match_unit_items",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  }
+  let assert Error(_) = ingest()
+  counts() |> should.equal(Ok([0, 0, 0]))
+  let assert Ok(Nil) = sqlight.exec("DROP TRIGGER reject_item", conn)
+  ingest() |> should.equal(Ok(0))
+  ingest() |> should.equal(Ok(0))
+  counts() |> should.equal(Ok([1, 1, 3]))
+}
+
 /// T-082: forward-compatible fixture mirroring
 /// `server/test/fixtures/match_with_positions.json`. Riot Match-v1 units carry
 /// NO `position` field today (long-open feature request
@@ -256,7 +293,7 @@ pub fn board_position_migration_upgrades_legacy_db_idempotently_test() {
       );
       INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at) VALUES
         ('LEGACY_1', 'local_player', '19.1', 3, 2, 'local_personal', 100);
-      INSERT INTO match_units VALUES
+      INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count) VALUES
         ('LEGACY_1', 'local_player', 'ahri', 2, 3),
         ('LEGACY_1', 'local_player', 'leona', 2, 0);
       ",
