@@ -323,6 +323,25 @@ pub fn execute_for_mode(
             ),
           )
         })
+      // T-134: rank binomial rate sorts by 95% Wilson lower bound so 1/1=100%
+      // rows never outrank solid samples.
+      let ranked_buckets = case query.sort_by {
+        SortByTop4Rate ->
+          list.sort(buckets, fn(a, b) {
+            float.compare(
+              stats.wilson_lower_pct(b.top4_rate, b.sample_size),
+              stats.wilson_lower_pct(a.top4_rate, a.sample_size),
+            )
+          })
+        SortByWinRate ->
+          list.sort(buckets, fn(a, b) {
+            float.compare(
+              stats.wilson_lower_pct(b.win_rate, b.sample_size),
+              stats.wilson_lower_pct(a.win_rate, a.sample_size),
+            )
+          })
+        _ -> buckets
+      }
       let final_buckets = case
         query.pivot,
         query.filters,
@@ -330,8 +349,8 @@ pub fn execute_for_mode(
         rows
       {
         ByItem, [], min_n, [_, ..] if min_n <= 1 ->
-          merge_missing_set19_items(buckets, base_avg)
-        _, _, _, _ -> buckets
+          merge_missing_set19_items(ranked_buckets, base_avg)
+        _, _, _, _ -> ranked_buckets
       }
       Ok(ExplorerResponse(
         baseline_games: total_games,
@@ -552,10 +571,12 @@ fn sort_column_to_sql(sort: SortColumn) -> String {
     SortByAvgPlace -> shrunk_place_expr() <> " ASC, COUNT(*) DESC"
     SortByDelta ->
       "(" <> shrunk_place_expr() <> " - b.base_avg) ASC, COUNT(*) DESC"
+    // T-134: Bayesian-shrunk pre-ordering before LIMIT 150 (exact Wilson LB
+    // sort runs in Gleam after fetch without requiring SQLite SQRT()).
     SortByTop4Rate ->
-      "AVG(CASE WHEN f.placement <= 4 THEN 100.0 ELSE 0.0 END) DESC, COUNT(*) DESC"
+      "((SUM(CASE WHEN f.placement <= 4 THEN 1.0 ELSE 0.0 END) + 2.0) / (COUNT(*) + 4.0)) DESC, COUNT(*) DESC"
     SortByWinRate ->
-      "AVG(CASE WHEN f.placement = 1 THEN 100.0 ELSE 0.0 END) DESC, COUNT(*) DESC"
+      "((SUM(CASE WHEN f.placement = 1 THEN 1.0 ELSE 0.0 END) + 0.5) / (COUNT(*) + 4.0)) DESC, COUNT(*) DESC"
     SortBySampleSize -> "COUNT(*) DESC, AVG(f.placement) ASC"
   }
 }

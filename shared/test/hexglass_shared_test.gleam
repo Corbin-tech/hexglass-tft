@@ -1053,3 +1053,62 @@ pub fn comp_display_order_test() {
   |> list.map(fn(u) { u.unit_id })
   |> should.equal(["c", "f", "e", "b", "a", "d"])
 }
+
+/// T-134 Honesty Engine: Wilson lower bound ranking, normal two-sided p-value,
+/// Benjamini-Hochberg FDR at q = 0.05, and MDE-aware sample labels.
+pub fn honesty_engine_t134_verified_numbers_test() {
+  // Wilson lower bound prevents 1/1 = 100% from outranking 60/100 = 60%.
+  let lb_one = stats.wilson_lower_pct(100.0, 1)
+  let lb_solid = stats.wilson_lower_pct(60.0, 100)
+  { lb_solid >. lb_one } |> should.be_true
+  float.loosely_equals(lb_solid, 50.2, tolerating: 0.25) |> should.be_true
+
+  // Two-sided normal p-value at z = 0 -> 1.0, z = 1.96 -> 0.05, z = 2.576 -> 0.01.
+  float.loosely_equals(stats.two_sided_p_value(0.0), 1.0, tolerating: 0.0001)
+  |> should.be_true
+  float.loosely_equals(stats.two_sided_p_value(1.96), 0.05, tolerating: 0.001)
+  |> should.be_true
+  float.loosely_equals(stats.two_sided_p_value(2.576), 0.01, tolerating: 0.001)
+  |> should.be_true
+
+  // Benjamini-Hochberg step-up at q = 0.05 on m = 5 hypotheses:
+  // Sorted p: 0.001 (<=0.01), 0.008 (<=0.02), 0.039 (>0.03), 0.041 (>0.04), 0.20 (>0.05)
+  // Largest k with p_(k) <= (k/5)*0.05 is k = 2 -> ["a", "b"] survive.
+  stats.benjamini_hochberg(
+    [
+      #("c", 0.039),
+      #("a", 0.001),
+      #("e", 0.2),
+      #("b", 0.008),
+      #("d", 0.041),
+    ],
+    0.05,
+  )
+  |> should.equal(["a", "b"])
+
+  // MDE-aware sample label: n = 45 -> ±15pp top4.
+  stats.mde_top4_pp(45) |> should.equal(15)
+  stats.mde_sample_label(45)
+  |> should.equal(
+    "n=45 → differences smaller than ±15pp top4 are indistinguishable from noise",
+  )
+
+  // BH on Explorer StatBuckets: strong large-n signal survives, noisy row does not.
+  let rows = [
+    StatBucket("sig", "Sig", 200, 3.8, -0.7, 3.83, 62.0, 18.0, 20.0, 0.28, 3.97),
+    StatBucket(
+      "noise",
+      "Noise",
+      30,
+      4.4,
+      -0.1,
+      4.42,
+      51.0,
+      12.0,
+      5.0,
+      0.8,
+      4.82,
+    ),
+  ]
+  stats.bh_significant_buckets(rows, 0.05) |> should.equal(["sig"])
+}

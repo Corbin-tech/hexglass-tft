@@ -17,6 +17,7 @@ import hexglass/domain.{
 import hexglass/explorer_query
 import hexglass/query_parser
 import hexglass/set19_catalog
+import hexglass/stats
 import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
@@ -1130,7 +1131,9 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
               [html.text("SHOW ALL")],
             ),
           ])
-        _ ->
+        _ -> {
+          let bh_survivors =
+            stats.bh_significant_buckets(rows, stats.default_bh_q)
           html.div([attribute.class("hg-table-wrap")], [
             html.table([attribute.class("hg-table")], [
               html.thead([], [
@@ -1168,15 +1171,22 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
                     cfg.query.sort_by,
                     cfg.on_select_sort,
                   ),
+                  html.th([], [html.text("Pick %")]),
                 ]),
               ]),
               html.tbody(
                 [],
-                list.map(rows, fn(row) { view_stat_row(row, cfg) }),
+                list.map(rows, fn(row) {
+                  view_stat_row(
+                    row,
+                    list.contains(bh_survivors, row.entity_id),
+                    cfg,
+                  )
+                }),
               ),
-              html.th([], [html.text("Pick %")]),
             ]),
           ])
+        }
       }
     }
   }
@@ -1406,7 +1416,11 @@ fn row_enter_action(msg: msg) -> attribute.Attribute(msg) {
   })
 }
 
-fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
+fn view_stat_row(
+  row: StatBucket,
+  above_noise: Bool,
+  cfg: ViewConfig(msg),
+) -> Element(msg) {
   let base_cls = case primitives.low_sample_row_class(row.sample_size) {
     "" -> "hg-row--clickable"
     low -> "hg-row--clickable " <> low
@@ -1431,8 +1445,8 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
         row.ci95,
         row.worst_case,
       ),
-      primitives.pct_cell(row.top4_rate),
-      primitives.pct_cell(row.win_rate),
+      primitives.pct_wilson_cell(row.top4_rate, row.sample_size),
+      primitives.pct_wilson_cell(row.win_rate, row.sample_size),
       html.td([], [primitives.placement_bar(row.top4_rate, row.win_rate)]),
     ]
   }
@@ -1449,12 +1463,18 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
     list.flatten([
       [
         html.td([], [
-          view_entity_cell(
-            cfg.loaded_pivot,
-            row,
-            cfg.catalog,
-            cfg.comps_response,
-          ),
+          html.div([attribute.class("hg-entity-cell")], [
+            view_entity_cell(
+              cfg.loaded_pivot,
+              row,
+              cfg.catalog,
+              cfg.comps_response,
+            ),
+            case above_noise {
+              True -> primitives.above_noise_chip()
+              False -> element.none()
+            },
+          ]),
         ]),
       ],
       metric_cells,
@@ -1469,30 +1489,33 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
   )
 }
 
-/// Sample-size cell with the crisp LOW badge for n < 50 (T-068 parity): the
-/// row stays at full contrast and the badge beside n carries the
-/// honest-sample signal instead of whole-row greyscale dimming.
+/// Sample-size cell with the crisp LOW badge for n < 50 (T-068 parity) and
+/// MDE-aware tooltip (T-134).
 fn sample_cell(n: Int) -> Element(msg) {
   let is_low = primitives.low_sample_row_class(n) != ""
-  html.td([attribute.class("num hg-sample-cell")], [
-    html.span([attribute.class("hg-sample-val")], [
-      html.span([attribute.class("num")], [html.text(int.to_string(n))]),
-      case is_low {
-        True ->
-          html.span(
-            [
-              attribute.class("num hg-low-n-badge"),
-              attribute.attribute(
-                "title",
-                "Low sample size (n < 50) — interpret with caution",
-              ),
-            ],
-            [html.text("LOW")],
-          )
-        False -> element.none()
-      },
-    ]),
-  ])
+  let mde_tip = stats.mde_sample_label(n)
+  html.td(
+    [
+      attribute.class("num hg-sample-cell"),
+      attribute.attribute("title", mde_tip),
+    ],
+    [
+      html.span([attribute.class("hg-sample-val")], [
+        html.span([attribute.class("num")], [html.text(int.to_string(n))]),
+        case is_low {
+          True ->
+            html.span(
+              [
+                attribute.class("num hg-low-n-badge"),
+                attribute.attribute("title", mde_tip),
+              ],
+              [html.text("LOW")],
+            )
+          False -> element.none()
+        },
+      ]),
+    ],
+  )
 }
 
 fn view_entity_cell(
