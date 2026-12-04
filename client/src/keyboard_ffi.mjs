@@ -47,7 +47,7 @@ export function register_global_keys(
       onEscape();
     } else if (
       !event.defaultPrevented && !event.repeat && !event.isComposing &&
-      !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+      !event.altKey && !event.ctrlKey && !event.metaKey &&
       !is_editing(event.target) && !is_editing(window.document?.activeElement)
     ) {
       if (key === "/") {
