@@ -8,7 +8,8 @@ import ui/mascot
 import ui/primitives
 
 /// Compact DPM.LOL-inspired TFT News & Patch Notes strip.
-pub fn view(news: NewsResponse, loading: Bool) -> Element(msg) {
+pub fn view(news: NewsResponse, loading: Bool, fetched: Bool) -> Element(msg) {
+  let refreshing = loading && fetched
   html.aside(
     [
       attribute.class("hg-news-panel"),
@@ -19,6 +20,10 @@ pub fn view(news: NewsResponse, loading: Bool) -> Element(msg) {
         html.span([attribute.class("num hg-section-label")], [
           html.text("RECENT TFT NEWS & PATCHES"),
         ]),
+        case refreshing {
+          True -> primitives.refresh_indicator()
+          False -> element.none()
+        },
         html.span(
           [
             attribute.class("num hg-badge-live"),
@@ -32,24 +37,33 @@ pub fn view(news: NewsResponse, loading: Bool) -> Element(msg) {
           ],
         ),
       ]),
-      html.div([attribute.class("hg-news-list")], case news.items {
-        // T-148: Lumen loading state, like every other route.
-        [] if loading -> [
-          primitives.lumen_empty_state(
-            mascot.LumenFocused,
-            "FETCHING TFT NEWS",
-            "Loading the curated news and patch feed...",
-          ),
-        ]
-        [] -> [
-          html.div([attribute.class("hg-cond-note")], [
-            html.text(
-              "No curated items in this feed snapshot — check back after the next sync.",
-            ),
+      html.div(
+        [
+          attribute.classes([
+            #("hg-news-list", True),
+            #("hg-refreshing", refreshing),
           ]),
-        ]
-        items -> list.map(items, view_item)
-      }),
+          attribute.aria_busy(loading),
+        ],
+        case news.items {
+          // T-148: Lumen loading state, like every other route.
+          [] if loading && !fetched -> [
+            primitives.lumen_empty_state(
+              mascot.LumenFocused,
+              "FETCHING TFT NEWS",
+              "Loading the curated news and patch feed...",
+            ),
+          ]
+          [] -> [
+            html.div([attribute.class("hg-cond-note")], [
+              html.text(
+                "No curated items in this feed snapshot — check back after the next sync.",
+              ),
+            ]),
+          ]
+          items -> list.map(items, view_item)
+        },
+      ),
     ],
   )
 }

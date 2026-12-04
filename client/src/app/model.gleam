@@ -3,6 +3,7 @@
 //// them with no import cycle. `hexglass_client` keeps init/update/view.
 
 import api/client.{type AugmentOption, type CatalogMetadata} as api
+import gleam/dict.{type Dict}
 import gleam/option.{type Option}
 import hexglass/collab_solver.{type CustomCollabComp}
 import hexglass/domain.{
@@ -92,10 +93,11 @@ pub type Model {
     explorer_share_error: Option(String),
     explorer_request_seq: Int,
     explorer_response_revision: Int,
+    explorer_cache: Dict(String, ExplorerResponse),
     /// True once any explorer response has been received this session. A
     /// re-query (RANK / MIN / pivot switch...) then keeps the prior table or
     /// empty state on screen while loading instead of flashing the boot-time
-    /// "QUERYING SET 19 LEDGER" mascot.
+    /// loading skeleton.
     explorer_has_response: Bool,
     response: ExplorerResponse,
     catalog: CatalogMetadata,
@@ -117,6 +119,7 @@ pub type Model {
     conditional_response: ConditionalCompsResponse,
     conditional_kind_filter: Option(ConditionKind),
     conditional_loading: Bool,
+    conditional_fetched_scope: Option(DataScope),
     collab_selected_ids: List(String),
     collab_inspirations: Int,
     collab_search_query: String,
@@ -128,13 +131,16 @@ pub type Model {
     leaderboard_queue: LeaderboardQueue,
     leaderboard_visible_count: Int,
     leaderboard_loading: Bool,
+    leaderboard_fetched: Bool,
     leaderboard_error: Option(String),
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
     /// T-148: a news fetch is in flight (drives the Lumen loading state).
     news_loading: Bool,
+    news_fetched: Bool,
     augment_tiers: AugmentTiersResponse,
     augment_tiers_loading: Bool,
+    augment_tiers_fetched_for: Option(#(DataScope, Option(String), String)),
     augment_tiers_error: Option(String),
     augment_tiers_rarity: String,
     augment_tiers_stage: String,
@@ -238,6 +244,14 @@ pub type Msg {
   LoadExplorerShareCode
   RetryExplorer
   ExplorerLoadedWithSeq(Int, Result(ExplorerResponse, rsvp.Error))
+  ConditionalCompsLoadedForScope(
+    DataScope,
+    Result(ConditionalCompsResponse, rsvp.Error),
+  )
+  AugmentTiersLoadedForQuery(
+    #(DataScope, Option(String), String),
+    Result(AugmentTiersResponse, rsvp.Error),
+  )
   LeaderboardLoadedForRegion(String, Result(LeaderboardResponse, rsvp.Error))
   TauriOverlayConfig(Int, Bool, Bool)
   TauriClickThroughSynced(Bool)

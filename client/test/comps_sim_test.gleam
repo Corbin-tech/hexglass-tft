@@ -99,7 +99,7 @@ pub fn comps_refresh_keeps_prior_cards_and_empty_results_test() {
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
   let indicator = query.test_id("refresh-indicator")
-  let cold = query.text("CALIBRATING META LINES")
+  let cold = query.test_id("result-skeleton")
   let card = query.test_id("comp-card-TFT18_Arcanist::TFT18_Ahri")
   let busy =
     query.class("hg-comps-list")

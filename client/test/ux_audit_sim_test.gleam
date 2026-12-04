@@ -112,6 +112,42 @@ pub fn leaderboard_loading_and_region_race_guard_test() {
   simulate.model(after_stale).leaderboard_loading |> should.be_true
 }
 
+pub fn leaderboard_revalidation_keeps_only_the_current_regions_results_test() {
+  let initial =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(model.Leaderboard))
+    |> simulate.message(SelectLeaderboardRegion("KR"))
+  let ready =
+    simulate.message(
+      initial,
+      LeaderboardLoadedForRegion(
+        "KR",
+        Ok(LeaderboardResponse("KR", sample_entries(), "riot")),
+      ),
+    )
+  let refreshing = simulate.message(ready, SelectViewMode(model.Leaderboard))
+  let view = simulate.view(refreshing)
+  query.has(in: view, matching: query.test_id("leaderboard-podium"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("refresh-indicator"))
+  |> should.be_true
+  query.has(
+    in: view,
+    matching: query.class("hg-stale")
+      |> query.and(query.attribute("aria-busy", "true")),
+  )
+  |> should.be_true
+
+  let different = simulate.message(refreshing, SelectLeaderboardRegion("NA"))
+  let view = simulate.view(different)
+  query.has(in: view, matching: query.test_id("leaderboard-podium"))
+  |> should.be_false
+  query.has(in: view, matching: query.test_id("refresh-indicator"))
+  |> should.be_false
+  query.has(in: view, matching: query.text("LOADING REGIONAL LADDER"))
+  |> should.be_true
+}
+
 /// UX-5 (c): HUD mode round-trips through route_to_slug / parse_route so F5
 /// reload stays in CompactOverlayHud.
 pub fn hud_route_slug_roundtrips_test() {

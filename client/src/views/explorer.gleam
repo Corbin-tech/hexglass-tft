@@ -24,7 +24,7 @@ import lustre/element/html
 import lustre/element/keyed
 import lustre/event
 import ui/icons.{GoldBadge, PrismaticBadge, SilverBadge}
-import ui/mascot.{LumenFocused, LumenObservant, LumenSleeping}
+import ui/mascot.{LumenObservant, LumenSleeping}
 import ui/primitives
 import views/filter_picker.{type FilterCategory}
 
@@ -1108,16 +1108,11 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
   case cfg.loading, cfg.response.rows {
     // Screen-flash fix: a re-query (RANK / MIN / pivot switch) from an empty
     // prior cohort keeps the previous honest empty state on screen; only the
-    // initial boot (no response yet) shows the full QUERYING mascot.
+    // initial boot (no response yet) shows the skeleton.
     True, [] ->
       case cfg.has_prior_response {
         True -> view_empty_cohort(cfg)
-        False ->
-          primitives.lumen_empty_state(
-            LumenFocused,
-            "QUERYING SET 19 LEDGER",
-            "Computing Bayesian placement deltas and cohort statistics...",
-          )
+        False -> primitives.result_skeleton("Loading Explorer results", 8, 8)
       }
     False, [] -> view_empty_cohort(cfg)
     _, raw_rows -> {
@@ -1189,9 +1184,12 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
             ),
             #(
               int.to_string(cfg.response_revision),
-              html.tbody(
+              keyed.element(
+                "tbody",
                 [],
-                list.map(rows, fn(row) { view_stat_row(row, cfg) }),
+                list.map(rows, fn(row) {
+                  #(row.entity_id, view_stat_row(row, cfg))
+                }),
               ),
             ),
             #("pick", html.th([], [html.text("Pick %")])),
