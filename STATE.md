@@ -22,10 +22,12 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
+- **Instruction-set ablation prune** (DONE 2026-12-04): 3 conditions × 3 blinded replicates scored equal (all 7/7 objective; craft medians A=3.0/B=2.5/C=3.0) → minimal root `AGENTS.md` applied per pre-registered rule; 4 package `AGENTS.md` deleted; 9 never-opened instruction docs archived to `docs/history/instructions-2026-12-04/`. Operational ledgers (`ROADMAP.md`, `AUDIT_SITEWIDE`, `REVIEW_PRELAUNCH`, `history/`, `research/`) kept.
+- **News pub dates + unknown-route notice** (DONE 2026-12-04): `NewsItem.pub_date` (ISO, backward-compatible codec decode) → real 2026 curated dates → per-item RFC-822 `<pubDate>` in `/rss.xml`; unknown hash routes now show "Unknown route — opened Home" via the existing status notice, cleared on next navigation.
 - **Pre-launch production audit** (DONE 2026-12-04, branch `perf/comps-page-loading`): 10-category audit (SEO/OG/RSS/perf/mobile/a11y/links/security/cleanup/prod) fixed in one batch — `/api/comps` ETS memoization, `/rss.xml` feed, API-404 JSON, pre-LIMIT item exclusion, keyboard/a11y + mobile CSS pass, Tauri opener for news links, dead code + shell cleanup. Consolidated review: `docs/REVIEW_PRELAUNCH_2026-12-04.md`.
 - **T-131/T-133 follow-ups** (DONE 2026-12-04): dev key saved in the OS keychain (desktop, `keyring`); group rows and local aggregates scoped to the active profile (`profile_groups`, migration v6).
 - **T-133** (DONE 2026-12-04): study-group privacy: keyed per-group member ids, v2 bundles without identities, secret versions, chain + replay checks, retirement.
 - **T-132** (DONE 2026-12-04): SQLite hardening: checksummed migration ladder, per-connection pragmas, cache.db split, integrity gate, pre-migration + weekly backups.
 - **T-131** (DONE 2026-12-04): connect flows: /api/identity/connect (lcu/dev_key/manual), icon-challenge verify, LCU current-summoner offer, CONNECTED ACCOUNTS UI.
 - **T-130** (DONE 2026-12-04): local profiles + connected accounts, user_version migrations (v2), owner scoping; /api/player lookup ≠ login.
-- **Gate at last update** (2026-12-04, pre-launch audit batch): `make check` PASS — invariants 6/6, shared 45+45, server 187, client 176, cargo check.
+- **Gate at last update** (2026-12-04, ablation prune + news dates batch): `make check` PASS — invariants 7/7, shared 47+47, server 187, client 181, cargo check.
