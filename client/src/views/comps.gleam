@@ -17,6 +17,7 @@ import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/element/keyed
 import lustre/event
 import ui/icons
 import ui/mascot.{LumenFocused, LumenSleeping}
@@ -32,6 +33,7 @@ pub type CompsConfig(msg) {
     visible_count: Int,
     expanded_comp_id: Option(String),
     loading: Bool,
+    response_revision: Int,
     error: Option(String),
     /// T-150: a deep-linked comp that is not in the list.
     notice: Option(String),
@@ -112,84 +114,98 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
     False -> []
   }
 
-  let comp_cards = case cfg.loading, shown_comps {
+  let refreshing = cfg.loading && cfg.response_revision > 0
+  let revision = int.to_string(cfg.response_revision)
+  let comp_cards = case cfg.loading && !refreshing, shown_comps {
     True, [] -> [
-      primitives.lumen_empty_state(
-        LumenFocused,
-        "CALIBRATING META LINES",
-        "Clustering Set 19 boards and BiS items...",
+      #(
+        "loading",
+        primitives.lumen_empty_state(
+          LumenFocused,
+          "CALIBRATING META LINES",
+          "Clustering Set 19 boards and BiS items...",
+        ),
       ),
     ]
     False, [] if cfg.game_mode != AllModes && cfg.response.total_games == 0 -> [
-      primitives.queue_empty_state(cfg.game_mode),
+      #("empty", primitives.queue_empty_state(cfg.game_mode)),
     ]
     False, [] -> [
-      primitives.lumen_empty_state(
-        LumenSleeping,
-        "NO MATCHING COMPS",
-        "No comps match the active scope or tier filter. Try switching to Public Riot or ALL tiers.",
+      #(
+        "empty",
+        primitives.lumen_empty_state(
+          LumenSleeping,
+          "NO MATCHING COMPS",
+          "No comps match the active scope or tier filter. Try switching to Public Riot or ALL tiers.",
+        ),
       ),
     ]
     _, comps ->
-      list.map(comps, fn(comp) { view_comp_card(comp, cost_index, cfg) })
+      list.map(comps, fn(comp) {
+        #(
+          revision <> ":" <> comp.comp_id,
+          view_comp_card(comp, cost_index, cfg),
+        )
+      })
   }
 
   let load_more = case total_matching > shown_count {
     True -> [
-      html.div([attribute.class("hg-empty-action-wrap")], [
-        html.button(
-          [
-            attribute.type_("button"),
-            attribute.class("hg-action-btn"),
-            attribute.attribute("data-test-id", "comps-load-more-btn"),
-            attribute.attribute(
-              "aria-label",
-              "Load more comps ("
+      #(
+        "load-more",
+        html.div([attribute.class("hg-empty-action-wrap")], [
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-action-btn"),
+              attribute.attribute("data-test-id", "comps-load-more-btn"),
+              attribute.attribute(
+                "aria-label",
+                "Load more comps ("
+                  <> int.to_string(shown_count)
+                  <> " of "
+                  <> int.to_string(total_matching)
+                  <> " shown)",
+              ),
+              event.on_click(cfg.on_load_more),
+            ],
+            [
+              html.text(
+                "LOAD MORE ("
                 <> int.to_string(shown_count)
-                <> " of "
+                <> " / "
                 <> int.to_string(total_matching)
-                <> " shown)",
-            ),
-            event.on_click(cfg.on_load_more),
-          ],
-          [
-            html.text(
-              "LOAD MORE ("
-              <> int.to_string(shown_count)
-              <> " / "
-              <> int.to_string(total_matching)
-              <> ")",
-            ),
-          ],
-        ),
-      ]),
+                <> ")",
+              ),
+            ],
+          ),
+        ]),
+      ),
     ]
     False -> []
   }
 
   let list_children = case cfg.x_tier_only {
-    True -> [view_x_tier_section(cfg)]
+    True -> [#("x-tier", view_x_tier_section(cfg))]
     False ->
       list.flatten([
-        force_banner,
+        list.map(force_banner, fn(banner) { #("force", banner) }),
         comp_cards,
         load_more,
-        [view_meta_snapshot(cfg, visible_comps)],
+        [#("meta", view_meta_snapshot(cfg, visible_comps))],
       ])
   }
 
   // T-145: a failed fetch shows the shared error strip with RETRY (same
   // pattern as explorer and off-meta), and rows from the last good fetch
   // are dimmed so they do not read as fresh.
-  let #(error_strip, list_class) = case cfg.error {
-    Some(err) -> #(
+  let error_strip = case cfg.error {
+    Some(err) ->
       primitives.error_strip(
         "Comps failed to load: " <> err,
         cfg.on_select_scope(cfg.scope),
-      ),
-      "hg-comps-list hg-stale",
-    )
-    None -> #(element.none(), "hg-comps-list")
+      )
+    None -> element.none()
   }
   let notice = case cfg.notice {
     Some(text) ->
@@ -205,7 +221,17 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
   }
   html.section([attribute.class("hg-comps-wrap")], [
     html.div([], [view_toolbar(cfg), error_strip, notice]),
-    html.div([attribute.class(list_class)], list_children),
+    keyed.div(
+      [
+        attribute.classes([
+          #("hg-comps-list", True),
+          #("hg-refreshing", refreshing),
+          #("hg-stale", option.is_some(cfg.error)),
+        ]),
+        attribute.aria_busy(refreshing),
+      ],
+      list_children,
+    ),
   ])
 }
 
@@ -353,13 +379,17 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
       html.span([attribute.class("hg-baseline-metric")], [
         html.span([attribute.class("hg-muted")], [html.text("GAMES ")]),
         html.span([attribute.class("num")], [
-          html.text(case cfg.loading && cfg.response.total_games == 0 {
+          html.text(case cfg.loading && cfg.response_revision == 0 {
             True -> "—"
             False -> int.to_string(cfg.response.total_games)
           }),
         ]),
       ]),
     ]),
+    case cfg.loading && cfg.response_revision > 0 {
+      True -> primitives.refresh_indicator()
+      False -> element.none()
+    },
   ])
 }
 
@@ -372,9 +402,11 @@ fn view_comp_card(
 
   html.article(
     [
-      attribute.class(
-        "hg-comp-card " <> primitives.low_sample_row_class(comp.sample_size),
-      ),
+      attribute.classes([
+        #("hg-comp-card", True),
+        #(primitives.low_sample_row_class(comp.sample_size), True),
+        #("hg-rise", True),
+      ]),
       attribute.attribute("data-test-id", "comp-card-" <> comp.comp_id),
     ],
     [

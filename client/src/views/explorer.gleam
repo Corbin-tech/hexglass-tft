@@ -21,6 +21,7 @@ import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/element/keyed
 import lustre/event
 import ui/icons.{GoldBadge, PrismaticBadge, SilverBadge}
 import ui/mascot.{LumenFocused, LumenObservant, LumenSleeping}
@@ -46,6 +47,7 @@ pub type ViewConfig(msg) {
     /// keep the prior table/empty state on screen instead of flashing the
     /// boot-time "QUERYING" mascot while the fetch is in flight.
     has_prior_response: Bool,
+    response_revision: Int,
     error: Option(String),
     dsl_error: Option(String),
     share_error: Option(String),
@@ -107,7 +109,16 @@ pub fn view(cfg: ViewConfig(msg)) -> Element(msg) {
         view_trends_strip(cfg),
         view_unit_intel_card(cfg),
         view_items_caption(cfg),
-        view_explorer_table(cfg),
+        html.div(
+          [
+            attribute.classes([
+              #("hg-table-wrap", True),
+              #("hg-refreshing", cfg.loading && cfg.has_prior_response),
+            ]),
+            attribute.aria_busy(cfg.loading && cfg.has_prior_response),
+          ],
+          [view_explorer_table(cfg)],
+        ),
       ]),
     ]),
   ])
@@ -314,6 +325,10 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
     case cfg.error {
       Some(err) -> primitives.error_strip(err, cfg.on_retry)
       None -> element.none()
+    },
+    case cfg.loading && cfg.has_prior_response {
+      True -> primitives.refresh_indicator()
+      False -> element.none()
     },
     html.div(
       [
@@ -1131,8 +1146,9 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
             ),
           ])
         _ ->
-          html.div([attribute.class("hg-table-wrap")], [
-            html.table([attribute.class("hg-table")], [
+          keyed.element("table", [attribute.class("hg-table")], [
+            #(
+              "header",
               html.thead([], [
                 html.tr([], [
                   html.th([], [html.text("Entity (click row to drill down)")]),
@@ -1170,12 +1186,15 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
                   ),
                 ]),
               ]),
+            ),
+            #(
+              int.to_string(cfg.response_revision),
               html.tbody(
                 [],
                 list.map(rows, fn(row) { view_stat_row(row, cfg) }),
               ),
-              html.th([], [html.text("Pick %")]),
-            ]),
+            ),
+            #("pick", html.th([], [html.text("Pick %")])),
           ])
       }
     }
@@ -1408,8 +1427,8 @@ fn row_enter_action(msg: msg) -> attribute.Attribute(msg) {
 
 fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
   let base_cls = case primitives.low_sample_row_class(row.sample_size) {
-    "" -> "hg-row--clickable"
-    low -> "hg-row--clickable " <> low
+    "" -> "hg-row--clickable hg-rise"
+    low -> "hg-row--clickable hg-rise " <> low
   }
   let dash_cell = html.td([attribute.class("num hg-muted")], [html.text("—")])
   let metric_cells = case row.sample_size == 0 {
