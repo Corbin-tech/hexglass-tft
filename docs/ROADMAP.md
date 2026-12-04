@@ -85,11 +85,12 @@
 - **Result**: NEW topbar MORE menu (`view_nav_more`, `Model.nav_more_open`, `ToggleNavMore`; aria-haspopup/aria-expanded, menuitems with aria-current) for AUGMENTS, OFF-META, COLLAB, STUDY and FIELD MANUAL. MORE is active while one of them is the current route; choosing a route closes it. Footer gains Home and Augments. Test every_route_is_linked_from_topbar_or_footer (each parse_route slug has a topbar and a footer link). Client 142.
 
 #### T-148 · Honesty & State Polish (B-09, B-10, B-13)
-- **Track**: Shared + C | **Depends On**: T-140 | **Status**: READY
+- **Track**: Shared + C | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `shared/src/hexglass/set19_catalog.gleam` (artifact-item image path/fallback), `client/src/views/{study_group_hub,news_feed,augment_tiers}.gleam`, `client/test/`
 - **Interface Contract**: (a) `ArtifactItem` portraits render a styled glyph fallback (or the correct CDN path) — no broken image on OFF-META; (b) seeded study-group members carry the ladder-style DEMO badge; (c) news gets a Lumen loading state; augments' bare "LOADING TIER LIST…" text becomes `primitives.lumen_empty_state` consistent with other routes.
 - **Non-Goals**: no data changes; no new endpoints.
 - **Verification Gate**: a server/shared test that artifact items never emit a DDragon URL that 404s/ORBs (fixture list); sim tests for DEMO badge + loading states; `make check`.
+- **Result**: (a) The artifact image was already fixed on main: all 32 Data Dragon 16.23.1 artifact images resolve, and 0 of 3136 images on OFF-META are broken (checked live). NEW regression test artifact_items_resolve_to_real_ddragon_images (fixture: every artifact image name in tft-item.json). (b) NEW `study_group.is_seeded_roster`; the group ladder shows the ladder-style DEMO badge while the roster is the seeded example. (c) NEW `Model.news_loading`; news shows a Lumen "FETCHING TFT NEWS" state; augments' bare "LOADING TIER LIST…" text is now `primitives.lumen_empty_state`. Tests in honesty_states_sim_test. Client 146.
 
 ### Milestone M11 — Share & Deep Links (P1; competitive gap C-01/C-06)
 

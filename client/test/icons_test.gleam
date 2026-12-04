@@ -282,3 +282,69 @@ pub fn artifact_and_emblem_item_icons_resolve_test() {
   let kda_emb = icons.item_icon_url("TFT19_Item_KDAEmblemItem")
   string.contains(kda_emb, "DA_KDA19_Emblem.png") |> should.be_true
 }
+
+// T-148 (B-09): every Artifact item resolves to a Data Dragon 16.23.1 image
+// that exists (fixture: every artifact image name in tft-item.json) or
+// to the monogram fallback (""). A wrong path is blocked by the CDN (ORB)
+// and shows a broken image on OFF-META.
+const ddragon_artifact_images = [
+  "DA_Artifact_AegisOfDawn",
+  "DA_Artifact_AegisOfDusk",
+  "DA_Artifact_BlightingJewel",
+  "DA_Artifact_CappaJuice",
+  "DA_Artifact_Dawncore",
+  "DA_Artifact_DeathsDefiance",
+  "DA_Artifact_EternalPact",
+  "DA_Artifact_Fishbones",
+  "DA_Artifact_ForbiddenIdol",
+  "DA_Artifact_GamblersBlade",
+  "DA_Artifact_GoldCollector",
+  "DA_Artifact_HellfireHatchet",
+  "DA_Artifact_HorizonFocus",
+  "DA_Artifact_Hullcrusher",
+  "DA_Artifact_InfinityForce",
+  "DA_Artifact_LichBane",
+  "DA_Artifact_LightshieldCrest",
+  "DA_Artifact_LudensTempest",
+  "DA_Artifact_Manazane",
+  "DA_Artifact_Mittens",
+  "DA_Artifact_MogulsMail",
+  "DA_Artifact_NavoriFlickerblade",
+  "DA_Artifact_RapidFireCannon",
+  "DA_Artifact_SeekersArmguard",
+  "DA_Artifact_SilvermereDawn",
+  "DA_Artifact_StatikkShiv",
+  "DA_Artifact_TheIndomitable",
+  "DA_Artifact_TitanicHydra",
+  "DA_Artifact_VoidGauntlet",
+  "DA_Artifact_WitsEnd",
+  "DA_Artifact_ZhonyasParadox",
+  "DA_Item_Artifact_TalismanOfAscension",
+]
+
+pub fn artifact_items_resolve_to_real_ddragon_images_test() {
+  set19_catalog.all_set19_items()
+  |> list.filter(fn(i) { i.category == set19_catalog.ArtifactItem })
+  |> list.each(fn(i) {
+    let url = icons.item_icon_url(i.api_name)
+    case url {
+      "" -> Nil
+      _ -> {
+        let file =
+          url
+          |> string.split("/")
+          |> list.last
+          |> fn(r) {
+            case r {
+              Ok(f) -> string.replace(f, ".png", "")
+              Error(_) -> ""
+            }
+          }
+        case list.contains(ddragon_artifact_images, file) {
+          True -> Nil
+          False -> panic as { i.api_name <> " -> missing image " <> file }
+        }
+      }
+    }
+  })
+}

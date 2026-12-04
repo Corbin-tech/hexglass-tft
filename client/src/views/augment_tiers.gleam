@@ -131,11 +131,14 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
       case cfg.loading {
         True ->
           html.div(
+            [attribute.attribute("data-test-id", "augment-tiers-loading")],
             [
-              attribute.class("hg-muted num"),
-              attribute.attribute("data-test-id", "augment-tiers-loading"),
+              primitives.lumen_empty_state(
+                mascot.LumenFocused,
+                "LOADING TIER LIST",
+                "Reading the augment ledger for this scope and stage...",
+              ),
             ],
-            [html.text("LOADING TIER LIST…")],
           )
         False ->
           case cfg.error {

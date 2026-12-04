@@ -98,6 +98,8 @@ pub type Model {
     leaderboard_error: Option(String),
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
+    /// T-148: a news fetch is in flight (drives the Lumen loading state).
+    news_loading: Bool,
     augment_tiers: AugmentTiersResponse,
     augment_tiers_loading: Bool,
     augment_tiers_error: Option(String),

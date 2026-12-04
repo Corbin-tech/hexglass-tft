@@ -300,6 +300,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       leaderboard_error: None,
       leaderboard_response: LeaderboardResponse("ALL", [], "riot"),
       news_response: NewsResponse([], ""),
+      news_loading: True,
       augment_tiers: domain.AugmentTiersResponse(
         scope: "personal",
         patch: domain.set19_active_patch,
@@ -399,7 +400,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectViewMode(next_mode) -> {
       save_route(next_mode)
-      let model = Model(..model, nav_more_open: False)
+      let model =
+        Model(..model, nav_more_open: False, news_loading: case next_mode {
+          NewsFeed -> True
+          _ -> model.news_loading
+        })
       let next_fund_section = case next_mode {
         Fundamentals -> model.fundamentals_section
         _ -> None
@@ -1806,12 +1811,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
 
     NewsLoaded(Ok(resp)) -> #(
-      Model(..model, news_response: resp),
+      Model(..model, news_response: resp, news_loading: False),
       effect.none(),
     )
 
     NewsLoaded(Error(err)) -> #(
-      Model(..model, error: Some(api.error_label(err))),
+      Model(..model, news_loading: False, error: Some(api.error_label(err))),
       effect.none(),
     )
 
@@ -2237,7 +2242,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_load_more: LoadMoreLeaderboard,
         on_open_player: OpenLeaderboardPlayer,
       ))
-    NewsFeed -> news_feed.view(model.news_response)
+    NewsFeed -> news_feed.view(model.news_response, model.news_loading)
     Fundamentals ->
       fundamentals.view(fundamentals.FundConfig(
         active_patch: model.active_patch,
