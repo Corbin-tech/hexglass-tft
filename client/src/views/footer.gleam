@@ -21,6 +21,7 @@ pub type FooterConfig(msg) {
     on_open_news: msg,
     on_open_fundamentals: msg,
     on_open_explorer: msg,
+    on_open_trust: msg,
   )
 }
 
@@ -39,6 +40,7 @@ pub fn view(cfg: FooterConfig(msg)) -> Element(msg) {
     #("news", "News", cfg.on_open_news),
     #("fundamentals", "Field Manual", cfg.on_open_fundamentals),
     #("explorer", "Explorer", cfg.on_open_explorer),
+    #("trust", "Trust", cfg.on_open_trust),
   ]
 
   html.footer(

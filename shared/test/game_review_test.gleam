@@ -34,6 +34,7 @@ pub fn game_review_detects_econ_items_and_tempo_verdicts_test() {
         MatchHistoryUnit("TFT19_Janna", "Janna", 5, 1, []),
       ],
       traits: [MatchHistoryTrait("K/DA", 7), MatchHistoryTrait("Bodyguard", 2)],
+      queue_id: 1100,
       augments: ["Pandora's Items"],
     )
 
@@ -76,6 +77,7 @@ pub fn game_review_flags_contested_carry_and_untransferred_holder_test() {
         MatchHistoryUnit("TFT19_Evelynn", "Evelynn", 3, 1, []),
       ],
       traits: [MatchHistoryTrait("K/DA", 5)],
+      queue_id: 1100,
       augments: [],
     )
 

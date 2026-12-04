@@ -29,6 +29,38 @@ pub type GameMode {
   RankedMode
   NormalMode
   DoubleUpMode
+  /// T-154: Hyper Roll (queue 1130).
+  HyperRollMode
+}
+
+/// T-154: every game mode in chip order.
+pub const game_modes = [
+  AllModes,
+  RankedMode,
+  NormalMode,
+  DoubleUpMode,
+  HyperRollMode,
+]
+
+pub fn game_mode_label(mode: GameMode) -> String {
+  case mode {
+    AllModes -> "ALL"
+    RankedMode -> "RANKED"
+    NormalMode -> "NORMAL"
+    DoubleUpMode -> "DOUBLE UP"
+    HyperRollMode -> "HYPER ROLL"
+  }
+}
+
+/// The mode of a stored match's Riot queue ID (unknown queues map to ALL).
+pub fn game_mode_from_queue_id(queue_id: Int) -> GameMode {
+  case queue_id {
+    1100 -> RankedMode
+    1090 -> NormalMode
+    1160 -> DoubleUpMode
+    1130 -> HyperRollMode
+    _ -> AllModes
+  }
 }
 
 pub fn game_mode_to_queue_id(mode: GameMode) -> Option(Int) {
@@ -37,6 +69,7 @@ pub fn game_mode_to_queue_id(mode: GameMode) -> Option(Int) {
     RankedMode -> option.Some(1100)
     NormalMode -> option.Some(1090)
     DoubleUpMode -> option.Some(1160)
+    HyperRollMode -> option.Some(1130)
   }
 }
 
@@ -46,6 +79,7 @@ pub fn game_mode_to_string(mode: GameMode) -> String {
     RankedMode -> "ranked"
     NormalMode -> "normal"
     DoubleUpMode -> "double_up"
+    HyperRollMode -> "hyper_roll"
   }
 }
 
@@ -54,6 +88,7 @@ pub fn game_mode_from_string(raw: String) -> GameMode {
     "ranked" | "1100" -> RankedMode
     "normal" | "1090" -> NormalMode
     "double_up" | "doubleup" | "1160" -> DoubleUpMode
+    "hyper_roll" | "hyperroll" | "turbo" | "1130" -> HyperRollMode
     _ -> AllModes
   }
 }
@@ -520,6 +555,9 @@ pub type MatchHistoryEntry {
     units: List(MatchHistoryUnit),
     traits: List(MatchHistoryTrait),
     augments: List(String),
+    /// T-154: Riot queue ID (1100 ranked, 1090 normal, 1160 Double Up,
+    /// 1130 Hyper Roll).
+    queue_id: Int,
   )
 }
 

@@ -7,9 +7,8 @@ import hexglass/collab_solver.{type CollabCandidate}
 import hexglass/comp_roles
 import hexglass/domain.{
   type BisItemStat, type CompTier, type CompUnit, type CompsResponse,
-  type DataScope, type GameMode, type MetaComp, AllModes, DoubleUpMode,
-  GroupSynced, LocalPersonal, NormalMode, PublicRiotApi, RankedMode, TierA,
-  TierB, TierC, TierS,
+  type DataScope, type GameMode, type MetaComp, AllModes, GroupSynced,
+  LocalPersonal, PublicRiotApi, TierA, TierB, TierC, TierS,
 }
 import hexglass/set19_catalog
 import hexglass/unit_intel
@@ -92,6 +91,9 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
         "Clustering Set 19 boards and BiS items...",
       ),
     ]
+    False, [] if cfg.game_mode != AllModes && cfg.response.total_games == 0 -> [
+      primitives.queue_empty_state(cfg.game_mode),
+    ]
     False, [] -> [
       primitives.lumen_empty_state(
         LumenSleeping,
@@ -170,28 +172,6 @@ fn patch_btn(
   )
 }
 
-fn mode_btn(
-  label: String,
-  mode: GameMode,
-  active: GameMode,
-  test_id: String,
-  on_select: fn(GameMode) -> msg,
-) -> Element(msg) {
-  let cls = case mode == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(mode == active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(mode)),
-    ],
-    [html.text(label)],
-  )
-}
-
 fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
   html.div([attribute.class("hg-comps-toolbar hg-comps-toolbar--modes")], [
     html.div([attribute.class("hg-scope-group")], [
@@ -219,30 +199,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
     ]),
     // Game-mode chips (Category 2 audit polish item 1): one shared
     // RANKED | NORMAL | DOUBLE UP filter persisted across reloads.
-    html.div([attribute.class("hg-scope-group")], [
-      mode_btn("ALL", AllModes, cfg.game_mode, "mode-all", cfg.on_select_mode),
-      mode_btn(
-        "RANKED",
-        RankedMode,
-        cfg.game_mode,
-        "mode-ranked",
-        cfg.on_select_mode,
-      ),
-      mode_btn(
-        "NORMAL",
-        NormalMode,
-        cfg.game_mode,
-        "mode-normal",
-        cfg.on_select_mode,
-      ),
-      mode_btn(
-        "DOUBLE UP",
-        DoubleUpMode,
-        cfg.game_mode,
-        "mode-double-up",
-        cfg.on_select_mode,
-      ),
-    ]),
+    primitives.game_mode_chips(cfg.game_mode, cfg.on_select_mode),
     html.div([attribute.class("hg-scope-group")], [
       tier_filter_btn(
         "ALL",

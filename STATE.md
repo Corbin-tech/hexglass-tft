@@ -1,6 +1,6 @@
 # Hexglass State Ledger
 
-Updated: 2026-12-04 · Active milestone: **Phase 17 — Screenshot Audit Remediation & Competitive Wedge** (`docs/ROADMAP.md`; audit: `docs/AUDIT_SITEWIDE_2026-12-03.md`)
+Updated: 2026-12-04 · Active milestone: **Phase 17 done (T-144 on hold); Backlog next** (`docs/ROADMAP.md`; audit: `docs/AUDIT_SITEWIDE_2026-12-03.md`)
 History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits in `audits/`). Do not read it unless you need history.
 
 ## Rules for this file
@@ -9,11 +9,7 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - Do not record running dev servers here: they do not outlive a session.
 
 ## Queue (execution order)
-1. M9 mobile P0s: T-141 (explorer ≤980px collapse) → T-142 (comps + off-meta cards ≤700px) → T-143 (narrow-width polish).
-2. M10: T-145 (error/retry parity), T-146 (terminology/regions), T-147 (nav completeness), T-148 (honesty polish).
-3. M11 share/deep links: T-149 (explorer URL sync) → T-150 (comps deep links) → T-151 (collab codes).
-4. M12: T-152 (match recap), T-153 (trust page), T-154 (DU/Hyper Roll real data).
-5. Backlog T-130..T-138 (identity flows, SQLite hardening, statistics engine). Not started.
+1. Phase 17 is DONE except T-144 (on hold). Next: Backlog T-130..T-138 (identity flows, SQLite hardening, statistics engine), not started. Read only the task's block.
 
 ## Blocked (needs the user)
 - **T-144** (hotkeys): on hold by the user's request (2026-12-04). Do not start it.
@@ -26,18 +22,11 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
+- **T-154** (DONE 2026-12-04): queue-honest scoping: Hyper Roll mode, queue chips on explorer/comps/profile, empty states, ladder ranked chip.
+- **T-153** (DONE 2026-12-04): #/trust page: compliance posture, stats method, dated feature matrix.
+- **T-152** (DONE 2026-12-04): LATEST MATCH RECAP card on the profile with RULE/HEURISTIC leaks (shared match_recap).
 - **T-151** (DONE 2026-12-04): collab boards share as #/collab?code=HC1|… links with COPY SHARE LINK.
 - **T-150** (DONE 2026-12-04): comp deep links (#/comps?comp=…&scope=…) and COPY LINK on the comp detail.
 - **T-149** (DONE 2026-12-04): Explorer views are URLs (HG2 code in #/explorer?code=…), with COPY CODE/LINK.
 - **T-148** (DONE 2026-12-04): DEMO badge on the seeded study roster; Lumen loading on news and augments; artifact image regression test.
-- **T-147** (DONE 2026-12-04): topbar MORE menu for the 5 secondary routes; footer adds Home and Augments.
-- **T-146** (DONE 2026-12-04): one axis count, one manual name, one region list (NA1/EUW1/KR/OC1).
-- **T-145** (DONE 2026-12-04): comps and comp guide errors use the shared strip with RETRY; stale rows dimmed.
-- **T-143** (DONE 2026-12-04): footer wraps, short delta label, taller collab picker, comps meta snapshot, phone topbar shows all tabs.
-- **T-142** (DONE 2026-12-04): comp and off-meta cards stack at ≤700px; toolbars wrap.
-- **T-141** (DONE 2026-12-04): explorer one column at ≤980px; bookmarks sidebar is a collapsible drawer.
-- **Docs hygiene** (2026-12-04): Phase 16 + T-114 archived (all DONE); T-140 DONE (landed through PRs #1..#7); 8 superseded audit docs moved to `docs/history/audits/`; STATE trimmed.
-- **T-125** (DONE 2026-12-03): comp roles from item builds (`CompUnit.role`: AD/AP carry, tank, util), carries listed first, role color bar + tag.
-- **Explorer** (DONE 2026-12-03, PRs #2/#3/#5/#6): canonical DSL IDs, server-authoritative sort, holder-bound items, per-copy unit identity (`unit_idx`), item-family filters, Clean sample preset.
-- **Security** (DONE 2026-12-03, PR #7): Riot root CA pinned for the LCU client.
-- **Gate at last update**: `make check` PASS on `main` (client 132).
+- **Gate at last update** (2026-12-04, branch `phase-17-remediation`): `make check` PASS — invariants 6/6, shared 42+42, server 143, client 161, cargo check.

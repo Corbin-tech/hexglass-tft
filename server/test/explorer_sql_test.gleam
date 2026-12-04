@@ -654,6 +654,16 @@ pub fn explorer_filters_by_game_mode_test() {
       domain.DoubleUpMode,
     )
   double_up.baseline_games |> should.equal(1)
+
+  // T-154: a queue with no synced matches returns no rows (never invented).
+  let assert Ok(hyper_roll) =
+    explorer_sql.execute_for_mode(
+      conn,
+      ExplorerQuery(..base_query, patch: None),
+      domain.HyperRollMode,
+    )
+  hyper_roll.baseline_games |> should.equal(0)
+  hyper_roll.rows |> should.equal([])
 }
 
 pub fn explorer_by_item_catalog_and_by_trait_breakpoint_snapping_test() {

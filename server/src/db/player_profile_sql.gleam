@@ -103,15 +103,21 @@ fn load_matches(
 ) -> Result(List(domain.MatchHistoryEntry), sqlight.Error) {
   let p = [sqlight.text(puuid)]
   use rows <- result.try(
-    sqlight.query("SELECT match_id, patch, placement, played_at FROM matches
+    sqlight.query(
+      "SELECT match_id, patch, placement, played_at, queue_id FROM matches
      WHERE puuid = ?1 AND match_id IN (" <> recent_match_ids() <> ")
-     ORDER BY played_at DESC, match_id DESC", on: conn, with: p, expecting: {
-      use match_id <- decode.field(0, decode.string)
-      use patch <- decode.field(1, decode.string)
-      use placement <- decode.field(2, decode.int)
-      use played_at <- decode.field(3, decode.int)
-      decode.success(#(match_id, patch, placement, played_at))
-    }),
+     ORDER BY played_at DESC, match_id DESC",
+      on: conn,
+      with: p,
+      expecting: {
+        use match_id <- decode.field(0, decode.string)
+        use patch <- decode.field(1, decode.string)
+        use placement <- decode.field(2, decode.int)
+        use played_at <- decode.field(3, decode.int)
+        use queue_id <- decode.field(4, decode.int)
+        decode.success(#(match_id, patch, placement, played_at, queue_id))
+      },
+    ),
   )
   use unit_rows <- result.try(
     sqlight.query(
@@ -155,7 +161,7 @@ fn load_matches(
   )
   Ok(
     list.map(rows, fn(row) {
-      let #(match_id, patch, placement, played_at) = row
+      let #(match_id, patch, placement, played_at, queue_id) = row
       MatchHistoryEntry(
         match_id:,
         patch:,
@@ -170,6 +176,7 @@ fn load_matches(
         augments: augment_rows
           |> list.filter(fn(a) { a.0 == match_id })
           |> list.map(fn(a) { prettify_entity_id(a.1) }),
+        queue_id:,
       )
     }),
   )

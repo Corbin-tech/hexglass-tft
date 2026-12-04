@@ -205,6 +205,18 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
         )
       _ -> element.none()
     },
+    // T-154: the ladder is ranked-only (Riot's league data synced here
+    // covers the ranked queue), so say so instead of offering other queues.
+    html.span(
+      [
+        attribute.class("num hg-patch-badge"),
+        attribute.attribute("data-test-id", "ladder-queue-chip"),
+        attribute.title(
+          "Ranked queue only: Double Up and Hyper Roll ladders are not synced",
+        ),
+      ],
+      [html.text("QUEUE · RANKED")],
+    ),
     html.div([attribute.class("hg-scope-group")], [
       primitives.pivot_tab(
         "RANKED",

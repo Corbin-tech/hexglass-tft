@@ -222,3 +222,15 @@
 - **T-122** (DONE 2026-12-03): comps traits (live counts and names, unique traits hidden), key-unit star targets (K/DA reroll 3★ all cheap K/DA units), GAME PLAN guide card. Live breakpoints corrected (K/DA 7 tiers, Collab 3/5). A live multi-region ingest ran for the comps page.
 - **Dev servers**: the API (:4180, with the key) and the Lustre client (:1234) are running from the agent session. `make dev` no longer owns them.
 - **Gate at last update**: `make check` **PASS** — invariants 6/6, shared 32+32, server 124, client 118, cargo check (verified over the combined tree after the site-wide un-slop rounds; the earlier `zz_scratch_sweep_test.gleam` gate failure was a transient scratch harness, since deleted).
+
+## Archived from STATE.md Recent on 2026-12-04 (Phase 17)
+- **T-147** (DONE 2026-12-04): topbar MORE menu for the 5 secondary routes; footer adds Home and Augments.
+- **T-146** (DONE 2026-12-04): one axis count, one manual name, one region list (NA1/EUW1/KR/OC1).
+- **T-145** (DONE 2026-12-04): comps and comp guide errors use the shared strip with RETRY; stale rows dimmed.
+- **T-143** (DONE 2026-12-04): footer wraps, short delta label, taller collab picker, comps meta snapshot, phone topbar shows all tabs.
+- **T-142** (DONE 2026-12-04): comp and off-meta cards stack at ≤700px; toolbars wrap.
+- **T-141** (DONE 2026-12-04): explorer one column at ≤980px; bookmarks sidebar is a collapsible drawer.
+- **Docs hygiene** (2026-12-04): Phase 16 + T-114 archived (all DONE); T-140 DONE (landed through PRs #1..#7); 8 superseded audit docs moved to `docs/history/audits/`; STATE trimmed.
+- **T-125** (DONE 2026-12-03): comp roles from item builds (`CompUnit.role`: AD/AP carry, tank, util), carries listed first, role color bar + tag.
+- **Explorer** (DONE 2026-12-03, PRs #2/#3/#5/#6): canonical DSL IDs, server-authoritative sort, holder-bound items, per-copy unit identity (`unit_idx`), item-family filters, Clean sample preset.
+- **Security** (DONE 2026-12-03, PR #7): Riot root CA pinned for the LCU client.

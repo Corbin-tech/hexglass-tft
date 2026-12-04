@@ -51,6 +51,7 @@ fn sample_profile() -> PlayerProfileResponse {
           ),
         ],
         traits: [MatchHistoryTrait(name: "Arcade", tier_level: 3)],
+        queue_id: 1100,
         augments: ["Pandora's Items"],
       ),
     ],
@@ -153,4 +154,62 @@ pub fn profile_inputs_and_climb_graph_have_accessible_names_test() {
   string.contains(html, "role=\"img\"") |> should.be_true
   string.contains(html, "aria-label=\"Estimated LP trend across 1 games")
   |> should.be_true
+}
+
+// T-152: the profile shows a recap of the newest match with tagged leaks.
+pub fn profile_shows_latest_match_recap_test() {
+  let base = sample_profile()
+  let bad_game =
+    MatchHistoryEntry(
+      match_id: "NA1_S19_002",
+      patch: "19.1",
+      placement: 7,
+      played_at: 1_764_700_000,
+      units: [
+        MatchHistoryUnit(
+          unit_id: "TFT19_Jax",
+          name: "Jax",
+          cost: 2,
+          star_level: 1,
+          items: ["Bloodthirster", "Titan's Resolve"],
+        ),
+      ],
+      traits: [MatchHistoryTrait(name: "TFT19_Bodyguard", tier_level: 1)],
+      queue_id: 1100,
+      augments: [],
+    )
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(PlayerProfile))
+    |> simulate.message(
+      PlayerProfileLoaded(Ok(
+        PlayerProfileResponse(..base, matches: [bad_game, ..base.matches]),
+      )),
+    )
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "profile-match-recap") |> should.be_true
+  string.contains(html, "#7") |> should.be_true
+  string.contains(html, "Main carry Jax ended 1★") |> should.be_true
+  string.contains(html, ">RULE<") |> should.be_true
+  string.contains(html, ">HEURISTIC<") |> should.be_true
+  string.contains(html, "LP Δ —") |> should.be_true
+}
+
+// T-154: the profile history scopes by queue; an empty queue says so and
+// shows no numbers from other queues.
+pub fn profile_queue_filter_shows_empty_state_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(SelectViewMode(PlayerProfile))
+    |> simulate.message(PlayerProfileLoaded(Ok(sample_profile())))
+  string.contains(element.to_string(simulate.view(sim)), "mode-double-up")
+  |> should.be_true
+  let html =
+    sim
+    |> simulate.message(app_model.SelectProfileQueue(domain.DoubleUpMode))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "NO DOUBLE UP MATCHES SYNCED YET") |> should.be_true
+  string.contains(html, "profile-match-recap") |> should.be_false
 }

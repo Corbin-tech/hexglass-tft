@@ -8,10 +8,10 @@ import hexglass/domain.{
   type CompsResponse, type DataScope, type ExplorerFilter, type ExplorerQuery,
   type ExplorerResponse, type GameMode, type PivotDimension, type RankTier,
   type SavedBookmark, type SortColumn, type StatBucket, AllModes, AllRanks,
-  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, DiamondPlus, DoubleUpMode,
-  EmeraldPlus, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
-  GroupSynced, LocalPersonal, MasterPlus, NormalMode, PublicRiotApi, RankedMode,
-  SortByAvgPlace, SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate,
+  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, DiamondPlus, EmeraldPlus,
+  ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit, GroupSynced,
+  LocalPersonal, MasterPlus, PublicRiotApi, SortByAvgPlace, SortByDelta,
+  SortBySampleSize, SortByTop4Rate, SortByWinRate,
 }
 import hexglass/explorer_query
 import hexglass/query_parser
@@ -277,30 +277,7 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       ]),
       // Game-mode chips (Category 2 audit polish item 1): shared RANKED |
       // NORMAL | DOUBLE UP filter, persisted across reloads.
-      html.div([attribute.class("hg-scope-group")], [
-        mode_btn("ALL", AllModes, cfg.game_mode, "mode-all", cfg.on_select_mode),
-        mode_btn(
-          "RANKED",
-          RankedMode,
-          cfg.game_mode,
-          "mode-ranked",
-          cfg.on_select_mode,
-        ),
-        mode_btn(
-          "NORMAL",
-          NormalMode,
-          cfg.game_mode,
-          "mode-normal",
-          cfg.on_select_mode,
-        ),
-        mode_btn(
-          "DOUBLE UP",
-          DoubleUpMode,
-          cfg.game_mode,
-          "mode-double-up",
-          cfg.on_select_mode,
-        ),
-      ]),
+      primitives.game_mode_chips(cfg.game_mode, cfg.on_select_mode),
       html.div(
         [
           attribute.class("hg-scope-group"),
@@ -394,27 +371,6 @@ fn scope_btn(
       attribute.class(cls),
       attribute.attribute("data-test-id", test_id),
       event.on_click(on_select(scope)),
-    ],
-    [html.text(label)],
-  )
-}
-
-fn mode_btn(
-  label: String,
-  mode: GameMode,
-  active: GameMode,
-  test_id: String,
-  on_select: fn(GameMode) -> msg,
-) -> Element(msg) {
-  let cls = case mode == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(mode)),
     ],
     [html.text(label)],
   )
@@ -1255,6 +1211,8 @@ fn view_empty_cohort(cfg: ViewConfig(msg)) -> Element(msg) {
           ),
         ]),
       ])
+    False if cfg.game_mode != AllModes && cfg.response.baseline_games == 0 ->
+      primitives.queue_empty_state(cfg.game_mode)
     False ->
       html.div([attribute.class("hg-empty-action-wrap")], [
         primitives.lumen_empty_state(

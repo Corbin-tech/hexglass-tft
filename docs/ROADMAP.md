@@ -121,27 +121,30 @@
 ### Milestone M12 — Competitive Wedge (P2; after M8; M11 recommended first)
 
 #### T-152 · Post-Game Match Recap Report (C-02)
-- **Track**: Shared + A + C | **Depends On**: T-101, T-102 (DONE), T-140 | **Status**: READY
+- **Track**: Shared + A + C | **Depends On**: T-101, T-102 (DONE), T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/views/{game_review,player_profile}.gleam`, `shared/src/hexglass/{domain,codec}.gleam` (recap payload), `server/src/web/handlers.gleam` (reuse `/api/player` rows), `client/test/`
 - **Interface Contract**: after a reconcile, the profile surfaces a MATCH RECAP card: placement, LP delta, final board snapshot, held items/traits, and a "leaks" list computed offline from match-v1 (econ/leveling mistakes, unlevelled carries, itemless carries, missing trait breakpoints) — strictly post-game; no live scouting, no in-game prescriptions (Hard Invariant #1). Every derived claim shows its n or is labeled heuristic.
 - **Non-Goals**: no overlay changes; no live in-game analysis; no opponent data.
 - **Verification Gate**: tests for each leak rule on fixtures; compliance grep clean; `make check`.
+- **Result**: NEW pure shared module `match_recap` (post-game only; Hard Invariant #1): `latest(matches)`, `recap(entry)` and four leak rules, each tagged RULE (exact on the final board) or HEURISTIC, with the counts in the detail: unlevelled_carry (RULE: most-itemized unit 1★), items_on_cheap_units (HEURISTIC), one_short_traits (HEURISTIC: emblems not counted, K/DA skipped), small_final_board (HEURISTIC: level estimated from board size, bottom-4 only). The profile shows a LATEST MATCH RECAP card (placement, final board with items, active traits, leaks). LP delta shows "—" with a tooltip: per-match LP is not stored, so it is not invented. No server or schema change (the recap reuses /api/player rows). Tests: shared match_recap_test (each rule), client profile_shows_latest_match_recap. Shared 41+41, client 156.
 
 #### T-153 · Compliance, Methodology & Comparison Page (C-03/C-06)
-- **Track**: C (+ content docs) | **Depends On**: T-140 | **Status**: READY
+- **Track**: C (+ content docs) | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: NEW `client/src/views/trust.gleam`, route wiring in `client/src/hexglass_client.gleam`, `client/priv/static/surface.css` (rules only), content in `docs/COMPLIANCE.md` (extend)
 - **Interface Contract**: a public `#/trust` page: (a) zero-memory posture quoting Riot's third-party policy (tftsense `/faq` pattern), (b) stats methodology (EB shrinkage, LOW/n<50, Wilson LB roadmap → links backlog T-134), (c) a feature-comparison matrix vs MetaTFT/tactics.tools/Mobalytics/Blitz/tftsense (factual, sourced from `docs/research/COMPETITOR_LANDSCAPE.md`, dated). Un-slop compliant.
 - **Non-Goals**: no live data; no competitor trash-talk (factual matrix only).
 - **Verification Gate**: content review in the task Result; sim test route renders; invariants 6/6; `make check`.
+- **Result**: NEW route `#/trust` (`TrustView`, `views/trust.gleam`), linked from the MORE menu and the footer. Sections: (a) no memory reads / post-game only / data sources / augment-stat limits / local-only storage, with a labeled summary (not a quote) of Riot's developer policies pointing to developer.riotgames.com, because the policy wording was not available to quote exactly; (b) stats method (EB shrinkage, LOW n<50, B-tier cap n<20, n on every stat, RULE vs HEURISTIC, Wilson LB planned as T-134); (c) feature matrix Hexglass vs tactics.tools, MetaTFT, Mobalytics, Blitz, tftsense, dated 2026-12-02 and taken from COMPETITOR_LANDSCAPE.md (factual cells only). COMPLIANCE.md gains a section. Content review: every claim maps to a doc or to code (invariant script, loopback binding, logger-only popup). Tests trust_page_renders; the route-link test now includes trust. Client 157.
 
 #### T-154 · Double Up / Hyper Roll Real-Data Support (C-05)
-- **Track**: Shared + A + C | **Depends On**: T-140; live-ingest check first | **Status**: READY
+- **Track**: Shared + A + C | **Depends On**: T-140; live-ingest check first | **Status**: DONE (2026-12-04)
 - **Owns Files**: `shared/src/hexglass/domain.gleam` (queue labels), `server/src/db/explorer_sql.gleam` + ingest (queue filter), `client/src/views/{explorer,leaderboard}.gleam`, `client/test/`
 - **Interface Contract**: first verify live `queue_id` coverage (RANKED_TFT_DOUBLE_UP / RANKED_TFT_TURBO) in the ledger. Then: explorer + ladder + profile scope honestly by queue with an explicit queue chip; queues with zero real rows render an honest empty state ("no Double Up matches synced yet") — never synthesized rows (T-121 lesson). Double Up leaderboards only if league-v1 data exists for them.
 - **Non-Goals**: no fabricated transforms; no overlays.
 - **Verification Gate**: a test that a queue with no rows renders the empty state and no numbers; queue-filtered explorer test; `make check`.
 
 > **Phase 17 Backlog candidates (unspecced, do not schedule yet):** prior-set archive browsing (lolchess pattern), human curation credit layer on comps (OP.GG TFT Labs pattern), portals/rewards-odds calculators, "Wrapped" seasonal recap + set-end countdown, phone-companion packaging, pro/vod surfaces.
+- **Result**: Live-ingest check first (copy of the dev DB, 2026-12-04): public_riot has 227 ranked (1100), 1 normal (1090), 1 Double Up (1160) and 0 Hyper Roll (1130) matches. NEW `HyperRollMode` (queue 1130, `hyper_roll`/`turbo`), `domain.game_modes`, `game_mode_label`, `game_mode_from_queue_id`. NEW `MatchHistoryEntry.queue_id` (server selects it; codec optional, default 1100). Explorer and comps chips come from one helper (`primitives.game_mode_chips`, now with HYPER ROLL). A queue with no rows shows `primitives.queue_empty_state` ("NO DOUBLE UP MATCHES SYNCED YET") on explorer, comps and the profile, which gains queue chips that filter its history. The ladder shows a QUEUE · RANKED chip: only ranked league data is synced, so no Double Up ladder is offered. Tests: shared match_entry_queue_id_round_trips; server Hyper Roll filter returns 0 rows, profile rows carry queue_id; client queue_scope_sim_test (3) and profile_queue_filter_shows_empty_state. Shared 42+42, server 143, client 161.
 
 ## Backlog — Identity, Storage & Statistics Engine (`T-130`..`T-138`, formerly the duplicate "Phase 14" `T-067`..`T-075`)
 
