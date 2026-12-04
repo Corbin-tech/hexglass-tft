@@ -1993,18 +1993,15 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         )
       case updated == model.study_group {
         True -> #(model, effect.none())
-        False -> {
-          save_pref(drafts.playbook_key, "")
-          #(
-            Model(
-              ..model,
-              study_group: updated,
-              playbook_title_input: "",
-              playbook_notes_input: "",
-            ),
-            effect.none(),
-          )
-        }
+        False -> #(
+          Model(
+            ..model,
+            study_group: updated,
+            playbook_title_input: "",
+            playbook_notes_input: "",
+          ),
+          effect.none(),
+        )
       }
     }
 
@@ -2029,13 +2026,10 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         )
       case updated == model.study_group {
         True -> #(model, effect.none())
-        False -> {
-          save_text_draft(drafts.review_key, model.review_stage_input, "")
-          #(
-            Model(..model, study_group: updated, review_comment_input: ""),
-            effect.none(),
-          )
-        }
+        False -> #(
+          Model(..model, study_group: updated, review_comment_input: ""),
+          effect.none(),
+        )
       }
     }
 

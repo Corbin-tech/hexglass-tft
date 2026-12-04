@@ -88,6 +88,29 @@ pub fn drafts_survive_reload_and_logger_clears_only_on_success_test() {
   })
 }
 
+pub fn session_only_study_submissions_keep_text_recoverable_after_reload_test() {
+  with_storage(fn() {
+    let sim = simulate.start(hexglass_client.app(), Nil)
+    let submitted =
+      sim
+      |> simulate.message(model.PlaybookTitleChanged("Board notes"))
+      |> simulate.message(model.PlaybookNotesChanged("Keep this playbook"))
+      |> simulate.message(model.PublishPlaybook)
+      |> simulate.message(model.ReviewStageChanged("5-1"))
+      |> simulate.message(model.ReviewCommentChanged("Keep this review note"))
+      |> simulate.message(model.AddMatchStageNote("rev_na1_s19_001"))
+    let submitted = simulate.model(submitted)
+    submitted.playbook_title_input |> should.equal("")
+    submitted.review_comment_input |> should.equal("")
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    reloaded.study_group |> should.equal(simulate.model(sim).study_group)
+    reloaded.playbook_title_input |> should.equal("Board notes")
+    reloaded.playbook_notes_input |> should.equal("Keep this playbook")
+    reloaded.review_stage_input |> should.equal("5-1")
+    reloaded.review_comment_input |> should.equal("Keep this review note")
+  })
+}
+
 pub fn restored_logger_stage_and_removed_offers_are_used_when_logging_a_pick_test() {
   with_storage(fn() {
     let start = fn() { simulate.start(hexglass_client.app(), Nil) }

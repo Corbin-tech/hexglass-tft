@@ -65,6 +65,11 @@ pub fn view(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           view_group_ladder(ladder),
           view_pooled_augments(cfg.group.pooled_augments),
         ]),
+        html.p([attribute.class("hg-muted")], [
+          html.text(
+            "New playbooks and review notes appear in this session only. Your latest draft for each stays on this device.",
+          ),
+        ]),
         html.div([attribute.class("hg-review-grid")], [
           view_match_reviews_section(cfg),
         ]),
