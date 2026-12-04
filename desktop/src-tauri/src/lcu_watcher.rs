@@ -117,25 +117,28 @@ fn reconcile_with_retry(api: reqwest::blocking::Client, url: String, api_token: 
     );
 }
 
+/// Riot's public "LoL Game Engineering Certificate Authority" root, which signs
+/// the League client's local HTTPS certificate. Source:
+/// https://static.developer.riotgames.com/docs/lol/riotgames.pem
+/// (SHA-256 CA:8C:9D:32:5B:4C:DC:46:4C:6C:94:A5:85:C8:5E:91:EC:23:D4:0B:A5:BF:3A:E2:82:2B:95:1A:4A:50:4E:A3,
+/// valid until 2043-11-27).
+const RIOT_LCU_ROOT_PEM: &[u8] = include_bytes!("../certs/riotgames.pem");
+
 fn build_lcu_client() -> Result<reqwest::blocking::Client, reqwest::Error> {
+    let riot_root = reqwest::Certificate::from_pem(RIOT_LCU_ROOT_PEM)?;
     // Restrict the LCU client strictly to loopback: no system proxy and no
     // HTTP redirects (prevents forwarding the LCU basic_auth token off-host).
-    let mut builder = reqwest::blocking::Client::builder()
+    // Trust only Riot's root CA: the chain must verify against it, and no
+    // system root is accepted. The client's leaf names `127.0.0.1` only in its
+    // CN (no SAN), which platform verifiers reject, so hostname checks are
+    // relaxed; the URL is always the loopback lockfile port.
+    reqwest::blocking::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(3));
-
-    // Prefer pinning Riot's root CA PEM if `HEXGLASS_LCU_CA_CERT` is provided;
-    // otherwise fall back to accepting the loopback LCU self-signed cert.
-    if let Ok(ca_path) = std::env::var("HEXGLASS_LCU_CA_CERT") {
-        if let Ok(pem) = std::fs::read(ca_path.trim()) {
-            if let Ok(cert) = reqwest::Certificate::from_pem(&pem) {
-                return builder.add_root_certificate(cert).build();
-            }
-        }
-    }
-    builder = builder.danger_accept_invalid_certs(true);
-    builder.build()
+        .timeout(Duration::from_secs(3))
+        .tls_certs_only([riot_root])
+        .danger_accept_invalid_hostnames(true)
+        .build()
 }
 
 /// Starts the watcher on its own thread. Without a lockfile (client not
@@ -187,6 +190,13 @@ pub fn spawn() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lcu_client_pins_embedded_riot_root() {
+        let pem = std::str::from_utf8(RIOT_LCU_ROOT_PEM).unwrap();
+        assert!(pem.contains("BEGIN CERTIFICATE"));
+        assert!(build_lcu_client().is_ok());
+    }
 
     #[test]
     fn gameflow_url_targets_loopback_lockfile_port() {

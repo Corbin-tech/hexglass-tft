@@ -106,7 +106,7 @@ Net effect: the secondary hero CTA no longer renders the duplicated token `class
 
 ## 5) Desktop Overlay Audit (Tauri v2)
 
-**Riot compliance verdict: PASS.** Zero process-memory APIs (grep-clean), OCR modules are pure geometry + string matching, LCU access is loopback-only lockfile auth against the documented gameflow endpoint, `danger_accept_invalid_certs` confined to the loopback LCU client.
+**Riot compliance verdict: PASS.** Zero process-memory APIs (grep-clean), OCR modules are pure geometry + string matching, LCU access is loopback-only lockfile auth against the documented gameflow endpoint, the loopback LCU client trusts only the embedded Riot root CA (`desktop/src-tauri/certs/riotgames.pem`).
 
 - **[P1] The Rust↔webview bridge is entirely dead (corroborates HUD audit)** — `lib.rs:165,180,195,225,251` emit five `overlay:*` events; no `@tauri-apps/api` dependency and no `listen()` anywhere in `client/src`; `set_ocr_opt_in`/`get_platform_info` never invoked. Rust state and Lustre state are two divergent sources of truth for the same flags. Fix: one JS bridge module (listeners + `invoke`) or delete the emissions; pick one owner per flag.
 - **[P1] `HEXGLASS_PORT` is configurable in name only — four hardcoded `4180`s** — `lcu_watcher.rs:15`, `tauri.conf.json:29,40` (CSP `connect-src`), `client/src/api/client.gleam:30`, plus the server's loopback allowlist (`router.gleam:120`). Change the port and the watcher POSTs to the wrong port, CSP blocks the webview fetch, and the Host guard rejects it. Derive from one source of truth (config command or build-time templating).
