@@ -170,6 +170,7 @@ fn fetch_phase(client: &reqwest::blocking::Client, lockfile: &Lockfile) -> Optio
         .basic_auth("riot", Some(&lockfile.auth_token))
         .send()
         .and_then(|resp| resp.text())
+        .map_err(|err| eprintln!("[hexglass][lcu_watcher] gameflow poll failed: {}", err))
         .ok()
         .map(|body| GameflowPhase::from_lcu_str(&body))
 }

@@ -3,14 +3,12 @@
 
 import api/client as api
 import app/model as app_model
-import gleam/http/response
 import gleam/string
 import gleeunit/should
 import hexglass/domain
 import hexglass_client
 import lustre/dev/simulate
 import lustre/element
-import rsvp
 
 fn identity(accounts) {
   domain.LocalIdentity("local", "Local", accounts)
@@ -88,14 +86,15 @@ pub fn icon_challenge_shows_the_icon_to_set_test() {
 }
 
 pub fn rejected_dev_key_explains_the_24h_expiry_test() {
-  let resp =
-    response.new(401)
-    |> response.set_body(
-      "{\"error\":\"Riot key rejected\",\"key_state\":\"expired\"}",
-    )
-  profile_sim()
-  |> simulate.message(app_model.IdentityConnected(Error(rsvp.HttpError(resp))))
-  |> html
+  api.identity_error_from_body(
+    "{\"error\":\"Riot key rejected\",\"key_state\":\"expired\"}",
+    "fallback",
+  )
   |> string.contains("Dev keys expire every 24 hours")
   |> should.be_true
+  api.identity_error_from_body("{\"expected_icon\":7}", "fallback")
+  |> string.contains("Set icon #7")
+  |> should.be_true
+  api.identity_error_from_body("not json", "fallback")
+  |> should.equal("fallback")
 }

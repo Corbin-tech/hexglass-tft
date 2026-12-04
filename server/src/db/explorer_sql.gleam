@@ -142,9 +142,11 @@ pub fn compile_for_mode(
       "p.augment_id",
       [],
     )
+    domain.ByHolder(item_id) -> holder_pivot_source(item_id, query.filters)
     ByCarryTrio(unit_id) -> {
       let #(item_source, holder_params) =
         holder_item_source(unit_id, query.filters)
+      let #(equippable, equippable_params) = equippable_item_condition()
       #("JOIN (
          SELECT DISTINCT match_id, puuid, trio
          FROM (
@@ -161,11 +163,15 @@ pub fn compile_for_mode(
                  ORDER BY item_id, slot_idx
                ) AS rn
              " <> item_source <> "
+               AND " <> equippable <> "
            ) ranked
            GROUP BY match_id, puuid, unit_id, unit_idx
            HAVING COUNT(*) = 3
          ) builds
-       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.trio", holder_params)
+       ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.trio", list.append(
+        holder_params,
+        equippable_params,
+      ))
     }
   }
 
@@ -532,6 +538,49 @@ fn sort_column_to_sql(sort: SortColumn) -> String {
 const same_unit_instance =
   "i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id AND i.unit_idx = u.unit_idx"
 
+fn holder_pivot_source(
+  item_id: String,
+  filters: List(ExplorerFilter),
+) -> #(String, String, List(Value)) {
+  let requested = string.lowercase(item_id)
+  case
+    explorer_query.single_board_item_filter_id(filters)
+    |> option.map(string.lowercase)
+  {
+    Some(item) if item == requested -> {
+      let #(constraints, params) =
+        list.fold(filters, #("", []), fn(acc, filter) {
+          let #(conditions, params) = acc
+          case filter {
+            HasUnit(unit_id, ..) -> {
+              let #(clause, values) =
+                compile_filter(filter, [HasItem(item, Some(unit_id)), ..filters])
+              #(
+                conditions
+                  <> " AND (LOWER(u.unit_id) != LOWER(?) OR "
+                  <> clause
+                  <> ")",
+                list.append(params, [sqlight.text(unit_id), ..values]),
+              )
+            }
+            _ -> acc
+          }
+        })
+      #("JOIN (
+        SELECT DISTINCT i.match_id, i.puuid, u.unit_id
+        FROM filtered m
+        JOIN match_unit_items i ON i.match_id = m.match_id AND i.puuid = m.puuid
+        JOIN match_units u ON " <> same_unit_instance <> "
+        WHERE LOWER(i.item_id) = ?" <> constraints <> "
+      ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.unit_id", [
+        sqlight.text(item),
+        ..params
+      ])
+    }
+    _ -> #("JOIN match_units p ON FALSE", "p.unit_id", [])
+  }
+}
+
 fn holder_item_source(
   unit_id: String,
   filters: List(ExplorerFilter),
@@ -591,10 +640,9 @@ fn unit_constraints(
     add_bound(unit_conds, unit_params, "u.star_level >=", stars.min)
   let #(unit_conds, unit_params) =
     add_bound(unit_conds, unit_params, "u.star_level <=", stars.max)
-  let #(unit_conds, unit_params) =
-    add_bound(unit_conds, unit_params, "u.item_count >=", item_count.min)
-  let #(unit_conds, unit_params) =
-    add_bound(unit_conds, unit_params, "u.item_count <=", item_count.max)
+  let #(item_conds, item_params) = equippable_item_bounds(item_count)
+  let unit_conds = list.append(unit_conds, item_conds)
+  let unit_params = list.append(unit_params, item_params)
 
   let required_items = list.map(required_items, string.lowercase)
   let #(req_clauses, req_params) =
@@ -838,16 +886,46 @@ fn clean_exclusions(correlation: String) -> #(List(String), List(Value)) {
   |> fn(result) { #(result.0, list.flatten(result.1)) }
 }
 
-fn clean_unit_items() -> #(List(String), List(Value)) {
+fn equippable_unit_item_count() -> #(String, List(Value)) {
   let #(equippable, equippable_params) = equippable_item_condition()
-  let count =
+  #(
     "(SELECT COUNT(*) FROM match_unit_items i WHERE "
-    <> same_unit_instance
-    <> " AND "
-    <> equippable
-    <> ") = 3"
+      <> same_unit_instance
+      <> " AND "
+      <> equippable
+      <> ")",
+    equippable_params,
+  )
+}
+
+fn equippable_item_bounds(
+  bounds: domain.IntBounds,
+) -> #(List(String), List(Value)) {
+  let #(comparison, bounds_params) = case bounds {
+    domain.IntBounds(None, None) -> #("", [])
+    domain.IntBounds(Some(low), Some(high)) if low == high -> #(" = ?", [
+      sqlight.int(low),
+    ])
+    domain.IntBounds(Some(low), Some(high)) -> #(" BETWEEN ? AND ?", [
+      sqlight.int(low),
+      sqlight.int(high),
+    ])
+    domain.IntBounds(Some(low), None) -> #(" >= ?", [sqlight.int(low)])
+    domain.IntBounds(None, Some(high)) -> #(" <= ?", [sqlight.int(high)])
+  }
+  case bounds_params {
+    [] -> #([], [])
+    _ -> {
+      let #(count, params) = equippable_unit_item_count()
+      #([count <> comparison], list.append(params, bounds_params))
+    }
+  }
+}
+
+fn clean_unit_items() -> #(List(String), List(Value)) {
+  let #(count, equippable_params) = equippable_unit_item_count()
   let #(exclusions, params) = clean_exclusions(same_unit_instance)
-  #([count, ..exclusions], list.append(equippable_params, params))
+  #([count <> " = 3", ..exclusions], list.append(equippable_params, params))
 }
 
 fn clean_holder_constraints(

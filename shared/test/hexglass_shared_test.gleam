@@ -10,7 +10,7 @@ import hexglass/codec
 import hexglass/collab_solver
 import hexglass/comp_roles
 import hexglass/domain.{
-  ByCarryTrio, DiamondPlus, ExcludeAugment, ExcludeItem, ExcludeTrait,
+  ByCarryTrio, ByHolder, DiamondPlus, ExcludeAugment, ExcludeItem, ExcludeTrait,
   ExcludeUnit, ExplorerQuery, ExplorerResponse, HasAugment, HasItem, HasTrait,
   HasUnit, IntBounds, LocalPersonal, SavedBookmark, SortByDelta, Stage21,
   Stage32, StagedAugmentPick, StatBucket,
@@ -204,6 +204,21 @@ pub fn item_family_and_clean_sample_roundtrip_test() {
     )
   let encoded = codec.encode_explorer_query(q) |> json.to_string
   json.parse(encoded, codec.explorer_query_decoder()) |> should.equal(Ok(q))
+}
+
+pub fn holders_pivot_codec_roundtrip_test() {
+  let query =
+    ExplorerQuery(
+      None,
+      DiamondPlus,
+      LocalPersonal,
+      [HasItem("shojin", None)],
+      ByHolder("shojin"),
+      1,
+      SortByDelta,
+    )
+  let encoded = codec.encode_explorer_query(query) |> json.to_string
+  json.parse(encoded, codec.explorer_query_decoder()) |> should.equal(Ok(query))
 }
 
 pub fn codec_roundtrip_test() {

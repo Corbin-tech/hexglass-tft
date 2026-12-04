@@ -26,7 +26,7 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - **T-132** (DONE 2026-12-04): SQLite hardening: checksummed migration ladder, per-connection pragmas, cache.db split, integrity gate, pre-migration + weekly backups.
 - **T-131** (DONE 2026-12-04): connect flows: /api/identity/connect (lcu/dev_key/manual), icon-challenge verify, LCU current-summoner offer, CONNECTED ACCOUNTS UI.
 - **T-130** (DONE 2026-12-04): local profiles + connected accounts, user_version migrations (v2), owner scoping; /api/player lookup ≠ login.
+- **Explorer Holders** (DONE 2026-12-04, PR #14): `holders` pivot (HUD key 5) counts each champion holding a single board-wide item filter once per board; drill-down binds the item to the unit.
+- **HUD Explorer drawer** (DONE 2026-12-04, PR #8): Alt/Option+E focuses carry search, 1–5 switch pivots outside text fields; Backspace undoes HUD refinements.
 - **T-154** (DONE 2026-12-04): queue-honest scoping: Hyper Roll mode, queue chips on explorer/comps/profile, empty states, ladder ranked chip.
-- **T-153** (DONE 2026-12-04): #/trust page: compliance posture, stats method, dated feature matrix.
-- **T-152** (DONE 2026-12-04): LATEST MATCH RECAP card on the profile with RULE/HEURISTIC leaks (shared match_recap).
-- **Gate at last update** (2026-12-04, branch `backlog-t131-133`): `make check` PASS — invariants 6/6, shared 44+44, server 176, client 165, cargo check (cargo test 21).
+- **Gate at last update** (2026-12-04, `backlog-t131-133` with main merged): `make check` PASS — invariants 6/6, shared 45+45, server 180, client 174, cargo check; cargo test 21.

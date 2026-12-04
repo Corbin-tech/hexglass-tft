@@ -8,10 +8,10 @@ import hexglass/domain.{
   type CompsResponse, type DataScope, type ExplorerFilter, type ExplorerQuery,
   type ExplorerResponse, type GameMode, type PivotDimension, type RankTier,
   type SavedBookmark, type SortColumn, type StatBucket, AllModes, AllRanks,
-  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, DiamondPlus, EmeraldPlus,
-  ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit, GroupSynced,
-  LocalPersonal, MasterPlus, PublicRiotApi, SortByAvgPlace, SortByDelta,
-  SortBySampleSize, SortByTop4Rate, SortByWinRate,
+  ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait, ByUnit, DiamondPlus,
+  EmeraldPlus, ExcludeAugment, ExcludeItem, ExcludeTrait, ExcludeUnit,
+  GroupSynced, LocalPersonal, MasterPlus, PublicRiotApi, SortByAvgPlace,
+  SortByDelta, SortBySampleSize, SortByTop4Rate, SortByWinRate,
 }
 import hexglass/explorer_query
 import hexglass/query_parser
@@ -306,6 +306,7 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             cfg.on_select_pivot(ByAugment),
           ),
           primitives.builds_tab(cfg.query, cfg.on_select_pivot),
+          primitives.holders_tab(cfg.query, cfg.on_select_pivot),
         ],
       ),
     ]),
@@ -933,7 +934,7 @@ fn preset_trait_btn(
   )
 }
 
-fn view_filter_pill(
+pub fn view_filter_pill(
   filter: ExplorerFilter,
   idx: Int,
   on_remove: fn(Int) -> msg,
@@ -1258,7 +1259,7 @@ fn view_sub_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       #("GOLD", "gold"),
       #("PRISMATIC", "prismatic"),
     ]
-    ByUnit -> [
+    ByUnit | ByHolder(_) -> [
       #("ALL", "all"),
       #("1g", "1"),
       #("2g", "2"),
@@ -1346,7 +1347,7 @@ fn apply_sub_filter(
             }
             tier == want
           }
-          ByUnit -> {
+          ByUnit | ByHolder(_) -> {
             let lower_id = string.lowercase(row.entity_id)
             let cost = case
               list.find(catalog.units, fn(u) {
@@ -1481,7 +1482,7 @@ fn view_entity_cell(
   comps: CompsResponse,
 ) -> Element(msg) {
   case pivot {
-    ByUnit -> {
+    ByUnit | ByHolder(_) -> {
       let lower_id = string.lowercase(row.entity_id)
       let #(name, icon_url, cost) = case
         list.find(catalog.units, fn(u) {
@@ -1796,6 +1797,7 @@ pub fn encode_share_view(v: ShareView) -> String {
     ByTrait -> "trait"
     ByAugment -> "augment"
     ByCarryTrio(_) -> "builds"
+    ByHolder(_) -> "holders"
   }
   let rank_s = case q.rank_floor {
     AllRanks -> "all"
@@ -1922,6 +1924,10 @@ fn decode_core(
     "unit" -> ByUnit
     "item" -> ByItem
     "trait" -> ByTrait
+    "holders" ->
+      explorer_query.single_board_item_filter_id(filters)
+      |> option.map(ByHolder)
+      |> option.unwrap(ByUnit)
     "builds" ->
       case explorer_query.single_unit_filter_id(filters) {
         Some(unit_id) -> ByCarryTrio(unit_id)

@@ -283,7 +283,7 @@ fn matches_query(query: String, name: String, api_name: String) -> Bool {
   }
 }
 
-fn filter_units(units: List(UnitOption), q: String) -> List(UnitOption) {
+pub fn filter_units(units: List(UnitOption), q: String) -> List(UnitOption) {
   list.filter(units, fn(u) { matches_query(q, u.name, u.api_name) })
 }
 

@@ -21,3 +21,6 @@ desktop/src-tauri/target/
 .env
 .env.*
 !.env.example
+
+# Lustre dev tools download their own bun binary
+client/.lustre/

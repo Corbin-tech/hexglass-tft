@@ -51,6 +51,7 @@ pub type Model {
     command_input: String,
     query: ExplorerQuery,
     loaded_pivot: PivotDimension,
+    loaded_explorer_query: Option(#(ExplorerQuery, domain.GameMode)),
     explorer_sub_filter: String,
     explorer_region: String,
     explorer_show_trends: Bool,
@@ -142,6 +143,9 @@ pub type Model {
     hud_modules: HudModules,
     hud_explorer_open: Bool,
     hud_restore_drawer_click_through: Bool,
+    hud_carry_search: String,
+    hud_carry_index: Int,
+    hud_build_undo: Option(#(List(ExplorerFilter), List(ExplorerFilter))),
     hud_chrome_open: Bool,
     ocr_opt_in: Bool,
     augment_popup_open: Bool,
@@ -277,6 +281,13 @@ pub type Msg {
   SelectHudOpacity(HudOpacity)
   ToggleHudModule(HudModuleToggle)
   ToggleHudExplorerDrawer
+  HudCarrySearchChanged(String)
+  HudHighlightCarry(Int)
+  HudSelectCarry(String)
+  HudSelectPivot(PivotDimension)
+  HudFocusResult(Option(String))
+  HudDrillDown(String)
+  HudBackspace
   ToggleOcrOptIn
   OpenAugmentPopup(List(String))
   CloseAugmentPopup

@@ -4,7 +4,9 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
-import hexglass/domain.{type ExplorerQuery, type PivotDimension, ByCarryTrio}
+import hexglass/domain.{
+  type ExplorerQuery, type PivotDimension, ByCarryTrio, ByHolder,
+}
 import hexglass/explorer_query
 import hexglass/stats
 import lustre/attribute
@@ -141,11 +143,43 @@ pub fn builds_tab(
   query: ExplorerQuery,
   on_select: fn(PivotDimension) -> msg,
 ) -> Element(msg) {
-  let test_id = attribute.attribute("data-test-id", "pivot-builds")
-  let attributes = case explorer_query.single_unit_filter_id(query.filters) {
-    Some(unit_id) -> {
-      let pivot = ByCarryTrio(unit_id)
-      let cls = case pivot == query.pivot {
+  gated_pivot_tab(
+    "BUILDS",
+    "pivot-builds",
+    "Add one unit filter to see its 3-item builds",
+    query.pivot,
+    explorer_query.single_unit_filter_id(query.filters)
+      |> option.map(ByCarryTrio),
+    on_select,
+  )
+}
+
+pub fn holders_tab(
+  query: ExplorerQuery,
+  on_select: fn(PivotDimension) -> msg,
+) -> Element(msg) {
+  gated_pivot_tab(
+    "HOLDERS",
+    "pivot-holders",
+    "Add one board-wide item filter to see who held it",
+    query.pivot,
+    explorer_query.single_board_item_filter_id(query.filters)
+      |> option.map(ByHolder),
+    on_select,
+  )
+}
+
+fn gated_pivot_tab(
+  label: String,
+  test_id: String,
+  hint: String,
+  current: PivotDimension,
+  target: option.Option(PivotDimension),
+  on_select: fn(PivotDimension) -> msg,
+) -> Element(msg) {
+  let attributes = case target {
+    Some(pivot) -> {
+      let cls = case pivot == current {
         True -> "hg-tab hg-tab--active"
         False -> "hg-tab"
       }
@@ -154,10 +188,12 @@ pub fn builds_tab(
     None -> [
       attribute.class("hg-tab"),
       attribute.disabled(True),
-      attribute.title("Add one unit filter to see its 3-item builds"),
+      attribute.title(hint),
     ]
   }
-  html.button([test_id, ..attributes], [html.text("BUILDS")])
+  html.button([attribute.attribute("data-test-id", test_id), ..attributes], [
+    html.text(label),
+  ])
 }
 
 pub fn filter_pill(

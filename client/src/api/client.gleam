@@ -462,25 +462,28 @@ pub fn verify_icon(
 /// (dev keys expire every 24 hours) instead of failing quietly.
 pub fn identity_error_message(err: rsvp.Error) -> String {
   case err {
-    rsvp.HttpError(resp) -> {
-      let field = fn(name) {
-        json.parse(resp.body, decode.at([name], decode.string))
-      }
-      let icon = json.parse(resp.body, decode.at(["expected_icon"], decode.int))
-      case field("key_state"), icon, field("result"), field("error") {
-        Ok("expired"), _, _, _ ->
-          "Your Riot key was rejected. Dev keys expire every 24 hours: paste a new one."
-        Ok("missing"), _, _, _ ->
-          "No Riot key is set. Paste your dev key to connect."
-        _, Ok(n), _, _ ->
-          "Riot still shows your old icon. Set icon #"
-          <> int.to_string(n)
-          <> " in the League client, then check again."
-        _, _, Ok("expired"), _ -> "The icon check expired. Start it again."
-        _, _, _, Ok(message) -> message
-        _, _, _, _ -> error_label(err)
-      }
-    }
+    rsvp.HttpError(resp) ->
+      identity_error_from_body(resp.body, error_label(err))
     _ -> error_label(err)
+  }
+}
+
+/// The message for an identity error response body (`fallback` when the
+/// body says nothing useful).
+pub fn identity_error_from_body(body: String, fallback: String) -> String {
+  let field = fn(name) { json.parse(body, decode.at([name], decode.string)) }
+  let icon = json.parse(body, decode.at(["expected_icon"], decode.int))
+  case field("key_state"), icon, field("result"), field("error") {
+    Ok("expired"), _, _, _ ->
+      "Your Riot key was rejected. Dev keys expire every 24 hours: paste a new one."
+    Ok("missing"), _, _, _ ->
+      "No Riot key is set. Paste your dev key to connect."
+    _, Ok(n), _, _ ->
+      "Riot still shows your old icon. Set icon #"
+      <> int.to_string(n)
+      <> " in the League client, then check again."
+    _, _, Ok("expired"), _ -> "The icon check expired. Start it again."
+    _, _, _, Ok(message) -> message
+    _, _, _, _ -> fallback
   }
 }

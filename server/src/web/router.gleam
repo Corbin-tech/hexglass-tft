@@ -259,9 +259,6 @@ fn host_is_loopback(req: Request, port: Int) -> Bool {
       let loop = config.default_host
       list.contains(
         [
-          loop <> ":4180",
-          "localhost:4180",
-          "[::1]:4180",
           loop <> ":" <> p,
           "localhost:" <> p,
           "[::1]:" <> p,
@@ -282,8 +279,6 @@ fn local_allowed_origins(port: Int) -> List(String) {
   [
     "http://localhost:1234",
     "http://" <> loop <> ":1234",
-    "http://localhost:4180",
-    "http://" <> loop <> ":4180",
     "http://localhost:" <> p,
     "http://" <> loop <> ":" <> p,
     "https://localhost:1234",
