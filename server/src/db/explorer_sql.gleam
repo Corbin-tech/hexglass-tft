@@ -142,6 +142,7 @@ pub fn compile_for_mode(
       "p.augment_id",
       [],
     )
+    domain.ByHolder(item_id) -> holder_pivot_source(item_id, query.filters)
     ByCarryTrio(unit_id) -> {
       let #(item_source, holder_params) =
         holder_item_source(unit_id, query.filters)
@@ -531,6 +532,28 @@ fn sort_column_to_sql(sort: SortColumn) -> String {
 
 const same_unit_instance =
   "i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id AND i.unit_idx = u.unit_idx"
+
+fn holder_pivot_source(
+  item_id: String,
+  filters: List(ExplorerFilter),
+) -> #(String, String, List(Value)) {
+  let requested = string.lowercase(item_id)
+  case
+    explorer_query.single_board_item_filter_id(filters)
+    |> option.map(string.lowercase)
+  {
+    Some(item) if item == requested -> #("JOIN (
+        SELECT DISTINCT i.match_id, i.puuid, u.unit_id
+        FROM match_unit_items i
+        JOIN match_units u ON " <> same_unit_instance <> "
+        WHERE LOWER(i.item_id) = ?
+          AND (i.match_id, i.puuid) IN (SELECT match_id, puuid FROM filtered)
+      ) p ON p.match_id = f.match_id AND p.puuid = f.puuid", "p.unit_id", [
+      sqlight.text(item),
+    ])
+    _ -> #("JOIN match_units p ON FALSE", "p.unit_id", [])
+  }
+}
 
 fn holder_item_source(
   unit_id: String,

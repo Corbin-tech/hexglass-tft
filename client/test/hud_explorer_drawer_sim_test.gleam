@@ -6,8 +6,8 @@ import gleam/json
 import gleam/option.{None, Some}
 import gleeunit/should
 import hexglass/domain.{
-  ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit, CleanSample, ExplorerResponse,
-  HasItem, HasTrait, HasUnit, StatBucket,
+  ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait, ByUnit, CleanSample,
+  ExplorerResponse, HasItem, HasTrait, HasUnit, StatBucket,
 }
 import hexglass_client
 import lustre/dev/query
@@ -32,6 +32,41 @@ fn key(sim, test_id: String, name: String) {
 
 fn hud_bucket(id: String) {
   StatBucket(id, "Test row", 8, 3.4, -0.45, 3.62, 75.0, 25.0, 66.7, 0.6, 3.92)
+}
+
+pub fn hud_holders_shortcut_requires_one_board_item_and_drills_to_items_test() {
+  let open =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(ToggleHudExplorerDrawer)
+  let disabled =
+    query.test_id("pivot-holders") |> query.and(query.attribute("disabled", ""))
+  query.has(in: simulate.view(open), matching: disabled) |> should.be_true
+  simulate.model(key(open, "hud-explorer-drawer", "5")).query
+  |> should.equal(simulate.model(open).query)
+  let picked =
+    open
+    |> simulate.message(app_model.AddGuidedFilter(HasItem("shojin", None)))
+    |> key("hud-explorer-drawer", "5")
+  simulate.model(picked).query.pivot
+  |> should.equal(ByHolder("shojin"))
+  let loaded =
+    simulate.message(
+      picked,
+      ExplorerLoaded(
+        Ok(
+          ExplorerResponse(12, 3.85, 66.7, 25.0, [
+            hud_bucket("TFT19_Ezreal"),
+          ]),
+        ),
+      ),
+    )
+  let drilled = key(loaded, "hud-row-TFT19_Ezreal", "Enter")
+  simulate.model(drilled).query.pivot |> should.equal(ByItem)
+  let assert [
+    HasItem("shojin", None),
+    HasUnit("TFT19_Ezreal", _, _, _, _),
+    HasItem("shojin", Some("TFT19_Ezreal")),
+  ] = simulate.model(drilled).query.filters
 }
 
 pub fn hud_keeps_saved_augments_until_an_explicit_pivot_selection_test() {

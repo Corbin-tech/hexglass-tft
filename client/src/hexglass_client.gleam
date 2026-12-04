@@ -50,10 +50,10 @@ import gleam/result
 import gleam/string
 import hexglass/domain.{
   type ExplorerFilter, type ExplorerQuery, type MetaComp, type PivotDimension,
-  AllRanks, ArtifactDependent, ByAugment, ByCarryTrio, ByItem, ByTrait, ByUnit,
-  CompsResponse, ConditionalCompsResponse, ExplorerQuery, ExplorerResponse,
-  HasAugment, HasItem, HasTrait, HasUnit, HeroAugmentDependent, IntBounds,
-  LeaderboardResponse, LocalPersonal, NewsResponse, SavedBookmark,
+  AllRanks, ArtifactDependent, ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait,
+  ByUnit, CompsResponse, ConditionalCompsResponse, ExplorerQuery,
+  ExplorerResponse, HasAugment, HasItem, HasTrait, HasUnit, HeroAugmentDependent,
+  IntBounds, LeaderboardResponse, LocalPersonal, NewsResponse, SavedBookmark,
   SortByAvgPlace, SpatDependent, Stage21, StagedAugmentPick,
   TraitAugmentDependent,
 }
@@ -818,10 +818,19 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     DrillDownRow(entity_id) -> {
-      let next_filters =
-        filters_for_drill_down(model.query, model.loaded_pivot, entity_id)
-      let next_query = ExplorerQuery(..model.query, filters: next_filters)
-      run_explorer_query(Model(..model, query: next_query))
+      case model.loaded_pivot {
+        ByHolder(_)
+          if model.loading
+          || model.error != None
+          || model.query.pivot != model.loaded_pivot
+        -> #(model, effect.none())
+        _ -> {
+          let next_filters =
+            filters_for_drill_down(model.query, model.loaded_pivot, entity_id)
+          let next_query = ExplorerQuery(..model.query, filters: next_filters)
+          run_drill_down_query(Model(..model, query: next_query))
+        }
+      }
     }
 
     HomeExploreTrend(entity_id) -> {
@@ -1431,7 +1440,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             _, False -> None
           }
           let #(model, fetch) =
-            run_explorer_query(
+            run_drill_down_query(
               Model(
                 ..model,
                 query: ExplorerQuery(..model.query, filters:),
@@ -2127,6 +2136,7 @@ fn valid_pivot(
 ) -> PivotDimension {
   case pivot {
     ByCarryTrio(_) -> builds_pivot(filters)
+    ByHolder(_) -> holders_pivot(filters)
     _ -> pivot
   }
 }
@@ -2135,6 +2145,19 @@ fn builds_pivot(filters: List(ExplorerFilter)) -> PivotDimension {
   case explorer_query.single_unit_filter_id(filters) {
     Some(unit_id) -> ByCarryTrio(unit_id)
     None -> ByItem
+  }
+}
+
+fn holders_pivot(filters: List(ExplorerFilter)) -> PivotDimension {
+  explorer_query.single_board_item_filter_id(filters)
+  |> option.map(ByHolder)
+  |> option.unwrap(ByUnit)
+}
+
+fn run_drill_down_query(model: Model) -> #(Model, Effect(Msg)) {
+  case model.loaded_pivot {
+    ByHolder(_) -> update(model, SelectPivot(ByItem))
+    _ -> run_explorer_query(model)
   }
 }
 
@@ -2180,6 +2203,34 @@ fn filters_for_drill_down(
       append(
         HasUnit(entity_id, IntBounds(None, None), IntBounds(None, None), [], []),
       )
+    ByHolder(item) -> {
+      let unit_present =
+        list.any(query.filters, fn(filter) {
+          case filter {
+            HasUnit(id, ..) ->
+              string.lowercase(id) == string.lowercase(entity_id)
+            _ -> False
+          }
+        })
+      let filters = case unit_present {
+        True -> query.filters
+        False ->
+          append(
+            HasUnit(
+              entity_id,
+              IntBounds(None, None),
+              IntBounds(None, None),
+              [],
+              [],
+            ),
+          )
+      }
+      let item_filter = HasItem(item, Some(entity_id))
+      case list.contains(filters, item_filter) {
+        True -> filters
+        False -> list.append(filters, [item_filter])
+      }
+    }
     ByItem ->
       case explorer_query.single_unit_filter_id(query.filters) {
         None -> append(HasItem(entity_id, None))
@@ -2790,6 +2841,7 @@ fn load_saved_explorer_query(
     "item" -> ByItem
     "trait" -> ByTrait
     "builds" -> builds_pivot(filters)
+    "holders" -> holders_pivot(filters)
     _ -> ByUnit
   }
   ExplorerQuery(
@@ -2812,6 +2864,7 @@ fn save_explorer_query(model: Model) -> Nil {
     ByTrait -> "trait"
     ByAugment -> "augment"
     ByCarryTrio(_) -> "builds"
+    ByHolder(_) -> "holders"
   }
   save_pref("hexglass_explorer_pivot", pivot_str)
   let rank_str = case q.rank_floor {

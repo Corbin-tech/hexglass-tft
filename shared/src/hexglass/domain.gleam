@@ -95,6 +95,7 @@ pub type PivotDimension {
   ByTrait
   ByAugment
   ByCarryTrio(unit_id: String)
+  ByHolder(item_id: String)
 }
 
 pub type SortColumn {

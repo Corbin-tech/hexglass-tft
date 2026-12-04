@@ -44,6 +44,66 @@ fn ingest_ezreal_copies(
   Nil
 }
 
+pub fn explorer_holders_count_each_unit_once_per_item_holding_board_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let insert = fn(id, placement, units) {
+    let assert Ok(0) =
+      riot_match.ingest_and_reconcile(
+        conn,
+        RiotMatchPayload(id, "19.1", 100, 1100, [
+          RiotParticipant("p1", placement, units, []),
+        ]),
+        "p1",
+        AllRanks,
+        LocalPersonal,
+      )
+    Nil
+  }
+  let unit = fn(id, items) { RiotUnit(id, 1, items, None) }
+  insert("win", 1, [
+    unit("ezreal", ["shojin", "shojin"]),
+    unit("ezreal", ["shojin"]),
+    unit("ahri", ["shojin"]),
+    unit("jinx", ["ie"]),
+  ])
+  insert("loss", 7, [unit("ezreal", ["ie"]), unit("ahri", ["shojin"])])
+  insert("outside", 4, [unit("ezreal", ["ie"])])
+  let query =
+    ExplorerQuery(
+      Some("19.1"),
+      AllRanks,
+      LocalPersonal,
+      [HasItem("SHOJIN", None)],
+      domain.ByHolder("SHOJIN"),
+      1,
+      SortByDelta,
+    )
+  let assert Ok(response) = explorer_sql.execute(conn, query)
+  response.baseline_games |> should.equal(2)
+  response.baseline_avg_place |> should.equal(4.0)
+  response.rows
+  |> list.map(fn(row) {
+    #(row.entity_id, row.sample_size, row.pick_rate, row.avg_place, row.delta)
+  })
+  |> should.equal([
+    #("ezreal", 1, 50.0, 1.0, -3.0),
+    #("ahri", 2, 100.0, 4.0, 0.0),
+  ])
+  let assert Ok(empty) =
+    explorer_sql.execute(conn, ExplorerQuery(..query, min_sample: 3))
+  empty.rows |> should.equal([])
+  empty.baseline_games |> should.equal(2)
+  empty.baseline_avg_place |> should.equal(4.0)
+  let assert Ok(mismatched) =
+    explorer_sql.execute(
+      conn,
+      ExplorerQuery(..query, pivot: domain.ByHolder("ie")),
+    )
+  mismatched.rows |> should.equal([])
+  mismatched.baseline_games |> should.equal(2)
+}
+
 pub fn explorer_empty_holder_items_keep_filtered_baseline_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
