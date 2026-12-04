@@ -420,7 +420,9 @@ fn view_comp_card(
         ]),
         html.div(
           [attribute.class("hg-comp-units")],
-          list.map(comp.units, fn(u) { view_comp_unit(u, cost_index) }),
+          comp.units
+            |> comp_roles.display_order
+            |> list.map(fn(u) { view_comp_unit(u, cost_index) }),
         ),
         html.div([attribute.class("hg-comp-stats")], [
           stat_pair("AVG", primitives.format_2dp(comp.avg_place)),

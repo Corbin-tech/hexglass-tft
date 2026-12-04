@@ -993,3 +993,32 @@ pub fn roles_follow_item_builds_test() {
     #("TFT19_Bard", "util"),
   ])
 }
+
+// Comp cards list the carries, then the main tank, then utility units,
+// keeping the incoming order within each group.
+pub fn comp_display_order_test() {
+  let unit = fn(id, role) {
+    domain.CompUnit(
+      unit_id: id,
+      display_name: id,
+      icon_path: "",
+      cost: 1,
+      avg_star: 2.0,
+      is_carry: False,
+      bis_items: [],
+      star_target: 0,
+      is_tank: False,
+      role: role,
+    )
+  }
+  comp_roles.display_order([
+    unit("a", ""),
+    unit("b", "util"),
+    unit("c", "ap_carry"),
+    unit("d", ""),
+    unit("e", "tank"),
+    unit("f", "ad_carry"),
+  ])
+  |> list.map(fn(u) { u.unit_id })
+  |> should.equal(["c", "f", "e", "b", "a", "d"])
+}

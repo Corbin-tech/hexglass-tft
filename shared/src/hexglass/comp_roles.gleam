@@ -312,3 +312,23 @@ pub fn assign_roles(
     #(p.unit_id, role)
   })
 }
+
+/// Comp card display order: carries first, then the main tank, then utility
+/// units, then the rest of the board. Stable within each group, so units
+/// keep their incoming order (e.g. by cost) inside a role.
+pub fn display_order(units: List(CompUnit)) -> List(CompUnit) {
+  let rank = fn(u: CompUnit) {
+    case u.role {
+      "ad_carry" | "ap_carry" -> 0
+      "tank" -> 1
+      "util" -> 2
+      _ ->
+        case u.is_carry, u.is_tank {
+          True, _ -> 0
+          False, True -> 1
+          False, False -> 3
+        }
+    }
+  }
+  list.sort(units, fn(a, b) { int.compare(rank(a), rank(b)) })
+}
