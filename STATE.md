@@ -22,6 +22,7 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
+- **T-131** (DONE 2026-12-04): connect flows: /api/identity/connect (lcu/dev_key/manual), icon-challenge verify, LCU current-summoner offer, CONNECTED ACCOUNTS UI.
 - **T-130** (DONE 2026-12-04): local profiles + connected accounts, user_version migrations (v2), owner scoping; /api/player lookup ≠ login.
 - **T-154** (DONE 2026-12-04): queue-honest scoping: Hyper Roll mode, queue chips on explorer/comps/profile, empty states, ladder ranked chip.
 - **T-153** (DONE 2026-12-04): #/trust page: compliance posture, stats method, dated feature matrix.

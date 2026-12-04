@@ -196,7 +196,21 @@ pub fn run() {
         ])
         .setup(|app| {
             // T-102: official lockfile + LCU gameflow polling only.
-            lcu_watcher::spawn();
+            // T-131: offer the client's logged-in account to the overlay; the
+            // user decides whether to connect it.
+            let summoner_handle = app.handle().clone();
+            lcu_watcher::spawn(move |found| {
+                if let Some(win) = summoner_handle.get_webview_window("overlay") {
+                    let _ = win.emit(
+                        "overlay:lcu_summoner",
+                        serde_json::json!({
+                            "game_name": found.game_name,
+                            "tag_line": found.tag_line,
+                            "puuid": found.puuid,
+                        }),
+                    );
+                }
+            });
             let window = app
                 .get_webview_window("overlay")
                 .expect("Hexglass overlay webview window 'overlay' missing from tauri.conf.json");

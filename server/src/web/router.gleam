@@ -76,6 +76,10 @@ fn route(req: Request, ctx: Context) -> Response {
     Get, ["api", "news"] -> handlers.handle_news()
     Get, ["api", "player"] -> handlers.handle_player_profile(req, ctx)
     Get, ["api", "identity"] -> handlers.handle_identity(ctx)
+    Post, ["api", "identity", "connect"] ->
+      handlers.handle_identity_connect(req, ctx)
+    Post, ["api", "identity", "verify-icon"] ->
+      handlers.handle_identity_verify_icon(req, ctx)
     Get, ["api", "profile", "local"] -> handlers.handle_get_local_profile(ctx)
     Post, ["api", "profile", "local"] ->
       handlers.handle_set_local_profile(req, ctx)
@@ -104,6 +108,8 @@ fn is_write_route(req: Request) -> Bool {
     Post, ["api", "reconcile"] -> True
     Post, ["api", "reconcile", "latest"] -> True
     Post, ["api", "profile", "local"] -> True
+    Post, ["api", "identity", "connect"] -> True
+    Post, ["api", "identity", "verify-icon"] -> True
     Post, ["api", "augments", "stage"] -> True
     Post, ["api", "sync", "live"] -> True
     Post, ["api", "sync", "cdragon"] -> True

@@ -279,3 +279,113 @@ pub fn local_identity(conn: Connection) -> Result(domain.LocalIdentity, Error) {
     }),
   ))
 }
+
+// ── T-131: profile-icon challenge ─────────────────────────────────────────
+
+/// Seconds a challenge stays open.
+pub const challenge_ttl = 600
+
+pub type IconChallengeResult {
+  /// The icon matched: the account is now icon-challenge verified.
+  IconVerified
+  /// The account still shows another icon.
+  WrongIcon(expected: Int)
+  NoOpenChallenge
+  ChallengeExpired
+}
+
+/// A starter icon (1..28, available to every account) that differs from the
+/// account's current icon.
+pub fn challenge_icon(current_icon: Int, now: Int) -> Int {
+  let pick = now / 60 % 28 + 1
+  case pick == current_icon {
+    True -> pick % 28 + 1
+    False -> pick
+  }
+}
+
+/// Opens (or replaces) the challenge for a connected account and returns
+/// the icon the player must set.
+pub fn start_icon_challenge(
+  conn: Connection,
+  profile_id: String,
+  puuid: String,
+  current_icon: Int,
+  now: Int,
+) -> Result(Int, Error) {
+  let icon = challenge_icon(current_icon, now)
+  use _ <- result.try(sqlight.query(
+    "INSERT OR REPLACE INTO icon_challenges (profile_id, puuid, icon_id, expires_at)
+     VALUES (?, ?, ?, ?)",
+    on: conn,
+    with: [
+      sqlight.text(profile_id),
+      sqlight.text(puuid),
+      sqlight.int(icon),
+      sqlight.int(now + challenge_ttl),
+    ],
+    expecting: decode.dynamic,
+  ))
+  Ok(icon)
+}
+
+/// Checks the icon Riot now reports. A match stamps the account as
+/// icon-challenge verified (one time; PUUIDs never change) and closes the
+/// challenge.
+pub fn complete_icon_challenge(
+  conn: Connection,
+  profile_id: String,
+  puuid: String,
+  observed_icon: Int,
+  now: Int,
+) -> Result(IconChallengeResult, Error) {
+  use rows <- result.try(
+    sqlight.query(
+      "SELECT icon_id, expires_at FROM icon_challenges WHERE profile_id = ? AND puuid = ?",
+      on: conn,
+      with: [sqlight.text(profile_id), sqlight.text(puuid)],
+      expecting: {
+        use icon <- decode.field(0, decode.int)
+        use expires_at <- decode.field(1, decode.int)
+        decode.success(#(icon, expires_at))
+      },
+    ),
+  )
+  case rows {
+    [] -> Ok(NoOpenChallenge)
+    [#(_, expires_at), ..] if expires_at < now -> Ok(ChallengeExpired)
+    [#(icon, _), ..] if icon != observed_icon -> Ok(WrongIcon(icon))
+    [_, ..] -> {
+      use _ <- result.try(sqlight.query(
+        "UPDATE connected_accounts SET verification_method = 'icon_challenge', verified_at = ?
+         WHERE profile_id = ? AND puuid = ?",
+        on: conn,
+        with: [sqlight.int(now), sqlight.text(profile_id), sqlight.text(puuid)],
+        expecting: decode.dynamic,
+      ))
+      use _ <- result.try(sqlight.query(
+        "DELETE FROM icon_challenges WHERE profile_id = ? AND puuid = ?",
+        on: conn,
+        with: [sqlight.text(profile_id), sqlight.text(puuid)],
+        expecting: decode.dynamic,
+      ))
+      Ok(IconVerified)
+    }
+  }
+}
+
+/// The active profile's account with this Riot ID (case-insensitive).
+pub fn find_account_by_riot_id(
+  conn: Connection,
+  profile_id: String,
+  game_name: String,
+  tag_line: String,
+) -> Result(Result(ConnectedAccount, Nil), Error) {
+  use accts <- result.try(accounts(conn, profile_id))
+  Ok(
+    list.find(accts, fn(a) {
+      string.lowercase(a.game_name) == string.lowercase(game_name)
+      && string.lowercase(a.tag_line) == string.lowercase(tag_line)
+    }),
+  )
+}

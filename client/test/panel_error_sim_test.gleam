@@ -96,7 +96,21 @@ pub fn saved_local_profile_is_shown_test() {
   let html =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.click(on: query.element(matching: query.test_id("nav-profile")))
-    |> simulate.message(app_model.LocalProfileSaved(Ok("Me#NA1")))
+    |> simulate.message(
+      app_model.IdentityLoaded(
+        Ok(
+          domain.LocalIdentity("local", "Local", [
+            domain.IdentityAccount(
+              "Me",
+              "NA1",
+              "NA1",
+              domain.VerifiedByDevKey,
+              True,
+            ),
+          ]),
+        ),
+      ),
+    )
     |> simulate.view
     |> element.to_string
   string.contains(html, "profile-set-local") |> should.be_true

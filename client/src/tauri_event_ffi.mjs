@@ -102,3 +102,28 @@ export function invoke_set_ocr_opt_in(enabled, onConfirmed) {
     onConfirmed(Boolean(enabled));
   }
 }
+
+// T-131: the desktop LCU watcher found the account logged in to the League
+// client ({game_name, tag_line, puuid}). The app only offers to connect it.
+let lcuListenerRegistered = false;
+
+export function register_lcu_summoner(onSummoner) {
+  const tauri = tauriInternals();
+  if (!tauri || lcuListenerRegistered) {
+    return;
+  }
+  const listen = tauri.event && tauri.event.listen;
+  if (typeof listen !== "function") {
+    return;
+  }
+  lcuListenerRegistered = true;
+  listen("overlay:lcu_summoner", (ev) => {
+    const p = (ev && ev.payload) || {};
+    const game = String(p.game_name || "").trim();
+    const tag = String(p.tag_line || "").trim();
+    const puuid = String(p.puuid || "").trim();
+    if (game && tag && puuid) {
+      onSummoner(game, tag, puuid);
+    }
+  });
+}

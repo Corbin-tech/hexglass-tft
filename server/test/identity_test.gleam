@@ -67,7 +67,7 @@ pub fn v0_database_upgrades_and_backfills_owners_test() {
   migrate.user_version(conn) |> should.equal(Ok(0))
 
   let assert Ok(Nil) = migrate.up(conn)
-  migrate.user_version(conn) |> should.equal(Ok(2))
+  migrate.user_version(conn) |> should.equal(Ok(migrate.schema_version))
   let assert Ok([me]) = identity_store.accounts(conn, "local")
   me.puuid |> should.equal("me")
   me.verification_method |> should.equal(domain.VerifiedByDevKey)

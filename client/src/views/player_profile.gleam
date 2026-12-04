@@ -41,6 +41,17 @@ pub type ProfileConfig(msg) {
     /// T-154: queue filter for the match history.
     queue: domain.GameMode,
     on_select_queue: fn(domain.GameMode) -> msg,
+    /// T-131: connected accounts and the connect flows.
+    identity: Option(domain.LocalIdentity),
+    dev_key: String,
+    identity_notice: Option(String),
+    icon_challenge: Option(#(String, Int)),
+    lcu_offer: Option(#(String, String, String)),
+    on_dev_key_input: fn(String) -> msg,
+    on_start_icon: fn(String) -> msg,
+    on_check_icon: fn(String) -> msg,
+    on_accept_lcu: msg,
+    on_dismiss_lcu: msg,
   )
 }
 
@@ -75,7 +86,8 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                 attribute.class("hg-tab hg-tab--active"),
                 attribute.attribute("data-test-id", "profile-connect-btn"),
               ],
-              [html.text("CONNECT")],
+              // Looking a player up is never a login (T-130/T-131).
+              [html.text("LOOK UP")],
             ),
             html.button(
               [
@@ -84,11 +96,11 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                 attribute.attribute("data-test-id", "profile-set-local"),
                 attribute.attribute(
                   "title",
-                  "Use this Riot ID for your personal ledger (augment picks, reconcile)",
+                  "Connect this Riot ID to your local profile (your key resolves it; your personal ledger then uses it)",
                 ),
                 event.on_click(cfg.on_set_local),
               ],
-              [html.text("SET AS MY PROFILE")],
+              [html.text("CONNECT AS MINE")],
             ),
             case cfg.local_profile {
               Some(name) ->
@@ -111,6 +123,7 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
         ),
       ]),
       html.div([attribute.class("hg-profile-body")], [
+        view_accounts_card(cfg),
         case cfg.profile {
           None ->
             case cfg.loading {
@@ -739,6 +752,178 @@ fn view_match_recap(
             )
           })
       }),
+    ],
+  )
+}
+
+/// T-131: the active profile's connected accounts, the optional dev key, the
+/// icon challenge and the League-client offer. Connecting is always an
+/// explicit button; viewing a profile never connects it.
+fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
+  let accounts = case cfg.identity {
+    Some(i) -> i.accounts
+    None -> []
+  }
+  html.div(
+    [
+      attribute.class("hg-detail-card"),
+      attribute.attribute("data-test-id", "profile-accounts-card"),
+    ],
+    [
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("CONNECTED ACCOUNTS"),
+        ]),
+        html.span([attribute.class("num hg-muted")], [
+          html.text(int.to_string(list.length(accounts))),
+        ]),
+      ]),
+      case cfg.lcu_offer {
+        Some(#(game, tag, _)) ->
+          html.div(
+            [
+              attribute.class("hg-cond-note"),
+              attribute.attribute("data-test-id", "lcu-offer"),
+              attribute.attribute("role", "status"),
+            ],
+            [
+              html.text(
+                "Hexglass found "
+                <> game
+                <> "#"
+                <> tag
+                <> " on your League client.",
+              ),
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab hg-tab--active"),
+                  attribute.attribute("data-test-id", "lcu-offer-connect"),
+                  event.on_click(cfg.on_accept_lcu),
+                ],
+                [html.text("CONNECT")],
+              ),
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab"),
+                  event.on_click(cfg.on_dismiss_lcu),
+                ],
+                [html.text("NOT NOW")],
+              ),
+            ],
+          )
+        None -> element.none()
+      },
+      case accounts {
+        [] ->
+          html.p([attribute.class("hg-muted")], [
+            html.text(
+              "No accounts yet. Look up your Riot ID, then CONNECT AS MINE. The desktop app can also connect the account logged in to your League client.",
+            ),
+          ])
+        _ ->
+          html.div(
+            [attribute.class("hg-axis-list")],
+            list.map(accounts, fn(a) { view_account_row(a, cfg) }),
+          )
+      },
+      case cfg.icon_challenge {
+        Some(#(riot_id, icon)) ->
+          html.div(
+            [
+              attribute.class("hg-cond-note"),
+              attribute.attribute("data-test-id", "icon-challenge"),
+            ],
+            [
+              html.text(
+                "Set your League profile icon to #"
+                <> int.to_string(icon)
+                <> " (a free starter icon), then check. You can change it back after.",
+              ),
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab hg-tab--active"),
+                  attribute.attribute("data-test-id", "icon-challenge-check"),
+                  event.on_click(cfg.on_check_icon(riot_id)),
+                ],
+                [html.text("CHECK")],
+              ),
+            ],
+          )
+        None -> element.none()
+      },
+      html.label([attribute.class("hg-check-label")], [
+        html.span([attribute.class("num hg-muted")], [
+          html.text("RIOT DEV KEY (OPTIONAL, USED ONCE, NEVER SAVED)"),
+        ]),
+        html.input([
+          attribute.type_("password"),
+          attribute.class("hg-cmd-input"),
+          attribute.attribute("data-test-id", "identity-dev-key"),
+          attribute.attribute("autocomplete", "off"),
+          attribute.placeholder("RGAPI-…"),
+          attribute.value(cfg.dev_key),
+          event.on_input(cfg.on_dev_key_input),
+        ]),
+      ]),
+      case cfg.identity_notice {
+        Some(text) ->
+          html.p(
+            [
+              attribute.class("hg-muted"),
+              attribute.attribute("data-test-id", "identity-notice"),
+              attribute.attribute("role", "status"),
+            ],
+            [html.text(text)],
+          )
+        None -> element.none()
+      },
+    ],
+  )
+}
+
+fn view_account_row(
+  a: domain.IdentityAccount,
+  cfg: ProfileConfig(msg),
+) -> Element(msg) {
+  let riot_id = a.game_name <> "#" <> a.tag_line
+  let method = case a.verification_method {
+    domain.VerifiedByLcu -> "LEAGUE CLIENT"
+    domain.VerifiedByDevKey -> "DEV KEY"
+    domain.VerifiedByIconChallenge -> "ICON CHECK"
+    domain.ManualClaim -> "MANUAL"
+  }
+  html.div(
+    [
+      attribute.class("hg-played-row"),
+      attribute.attribute("data-test-id", "identity-account"),
+    ],
+    [
+      html.span([attribute.class("hg-comp-name")], [html.text(riot_id)]),
+      html.span([attribute.class("num hg-muted")], [
+        html.text(a.platform <> " · " <> method),
+      ]),
+      html.span([attribute.class("num hg-low-n-badge")], [
+        html.text(case a.unlocks_private {
+          True -> "PRIVATE DATA ON"
+          False -> "LOOKUPS ONLY"
+        }),
+      ]),
+      case a.verification_method {
+        domain.VerifiedByIconChallenge | domain.VerifiedByLcu -> element.none()
+        _ ->
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-tab"),
+              attribute.attribute("data-test-id", "identity-verify-icon"),
+              event.on_click(cfg.on_start_icon(riot_id)),
+            ],
+            [html.text("VERIFY WITH ICON")],
+          )
+      },
     ],
   )
 }
