@@ -117,6 +117,29 @@ pub fn reopening_after_committing_restored_stage_three_two_defaults_to_four_two_
   })
 }
 
+pub fn backfilling_an_earlier_augment_does_not_move_the_popup_stage_back_test() {
+  with_storage(fn() {
+    let logged =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.message(model.OpenAugmentLogger)
+      |> simulate.message(model.LoggerSelectStage(domain.Stage32))
+      |> simulate.message(model.LoggerCommitPick("second-stage"))
+      |> simulate.message(model.OpenAugmentLogger)
+      |> simulate.message(model.LoggerSelectStage(domain.Stage21))
+      |> simulate.message(model.LoggerCommitPick("backfilled"))
+    let state = simulate.model(logged)
+    list.map(state.session_picks, fn(pick) { pick.stage })
+    |> should.equal([domain.Stage32, domain.Stage21])
+    let picked =
+      logged
+      |> simulate.message(model.OpenAugmentPopup(["third-stage"]))
+      |> simulate.message(model.PopupPickAugment("third-stage"))
+      |> simulate.model
+    list.map(picked.session_picks, fn(pick) { pick.stage })
+    |> should.equal([domain.Stage32, domain.Stage21, domain.Stage42])
+  })
+}
+
 pub fn session_only_study_submissions_keep_text_recoverable_after_reload_test() {
   with_storage(fn() {
     let sim = simulate.start(hexglass_client.app(), Nil)
