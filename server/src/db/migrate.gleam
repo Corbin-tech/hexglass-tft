@@ -397,6 +397,18 @@ pub fn backup_into(conn: Connection, path: String) -> Result(Nil, Error) {
   |> result.replace(Nil)
 }
 
+/// True when the main database already has tables (so it holds data worth a
+/// backup before migrating).
+pub fn has_user_tables(conn: Connection) -> Result(Bool, Error) {
+  use rows <- result.try(sqlight.query(
+    "SELECT COUNT(*) FROM main.sqlite_master WHERE type = 'table'",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.int),
+  ))
+  Ok(rows != [0])
+}
+
 /// True when the database needs a migration (take a backup first).
 pub fn needs_migration(conn: Connection) -> Result(Bool, Error) {
   use v <- result.try(user_version(conn))
@@ -417,6 +429,79 @@ pub fn newest_backup_time(names: List(String)) -> Result(Int, Nil) {
     }
   })
   |> list.max(int.compare)
+}
+
+@external(erlang, "hexglass_fs_ffi", "ensure_dir")
+fn ensure_dir(dir: String) -> Result(Nil, String)
+
+@external(erlang, "hexglass_fs_ffi", "list_names")
+fn list_names(dir: String) -> Result(List(String), String)
+
+@external(erlang, "hexglass_fs_ffi", "delete_file")
+fn delete_file(path: String) -> Result(Nil, String)
+
+/// How many backup snapshots to keep.
+pub const backups_kept = 4
+
+fn dir_of(db_path: String) -> String {
+  case string.split(db_path, "/") |> list.reverse {
+    [_] | [] -> "."
+    [_, ..rest] ->
+      case list.reverse(rest) |> string.join("/") {
+        "" -> "/"
+        dir -> dir
+      }
+  }
+}
+
+/// `backups/` next to the database file.
+pub fn backup_dir_for(db_path: String) -> String {
+  dir_of(db_path) <> "/backups"
+}
+
+/// The cache database next to the user database (`:memory:` stays memory).
+pub fn cache_path_for(db_path: String) -> String {
+  case db_path {
+    ":memory:" -> ":memory:"
+    _ -> dir_of(db_path) <> "/hexglass-cache.db"
+  }
+}
+
+/// Writes `backups/hexglass-<now>.db` and keeps the newest `backups_kept`.
+pub fn take_backup(
+  conn: Connection,
+  dir: String,
+  now: Int,
+) -> Result(String, String) {
+  use _ <- result.try(ensure_dir(dir))
+  let path = dir <> "/hexglass-" <> int.to_string(now) <> ".db"
+  use _ <- result.try(
+    backup_into(conn, path) |> result.map_error(fn(e) { e.message }),
+  )
+  use names <- result.try(list_names(dir))
+  let stamps =
+    names
+    |> list.filter_map(fn(n) { newest_backup_time([n]) })
+    |> list.sort(fn(a, b) { int.compare(b, a) })
+  list.drop(stamps, backups_kept)
+  |> list.each(fn(t) {
+    let _ = delete_file(dir <> "/hexglass-" <> int.to_string(t) <> ".db")
+    Nil
+  })
+  Ok(path)
+}
+
+/// Takes the weekly backup when one is due.
+pub fn maybe_weekly_backup(
+  conn: Connection,
+  dir: String,
+  now: Int,
+) -> Result(Result(String, Nil), String) {
+  let names = list_names(dir) |> result.unwrap([])
+  case weekly_backup_due(names, now) {
+    True -> take_backup(conn, dir, now) |> result.map(Ok)
+    False -> Ok(Error(Nil))
+  }
 }
 
 /// Weekly backups: due when there is none or the newest is 7+ days old.
