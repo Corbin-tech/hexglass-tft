@@ -163,7 +163,11 @@ fn base_where(
   patch: Option(String),
   stage: String,
 ) -> #(List(String), List(sqlight.Value)) {
-  let clauses = ["m.source_scope = ?", demo.live_rows_only("m")]
+  let clauses = [
+    "m.source_scope = ?",
+    scoped_queries.visible_rows_sql("m"),
+    demo.live_rows_only("m"),
+  ]
   let params = [sqlight.text(domain.scope_to_string(scope))]
   // The personal ledger is keyed to the locally verified player.
   let #(c1, p1) = case scope {

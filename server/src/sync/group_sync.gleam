@@ -99,10 +99,6 @@ pub fn parse_ndjson(
 /// Idempotently imports an NDJSON study-group bundle into SQLite under the
 /// `group_synced` scope. Duplicate (match_id, anon_player_hash) rows are skipped.
 /// Returns the count of newly inserted matches.
-pub fn import_ndjson(conn: Connection, raw: String) -> Result(Int, String) {
-  import_ndjson_for_group(conn, raw, None)
-}
-
 /// T-133: the legacy (v1) import, recording which group the rows came from.
 pub fn import_ndjson_for_group(
   conn: Connection,

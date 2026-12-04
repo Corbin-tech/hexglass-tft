@@ -58,7 +58,12 @@ pub fn match_scope_sql(
   scopes: PlayerScopes,
   owner_param: Int,
 ) -> String {
-  let public = table <> ".source_scope IN ('public_riot', 'group_synced')"
+  let public =
+    "("
+    <> table
+    <> ".source_scope = 'public_riot' OR "
+    <> member_group(table)
+    <> ")"
   case scopes {
     PublicOnly -> public
     WithLocal(_) ->
@@ -72,6 +77,37 @@ pub fn match_scope_sql(
       <> int.to_string(owner_param)
       <> "))"
   }
+}
+
+const active_profile_sql = "(SELECT id FROM profiles WHERE is_active = 1)"
+
+/// `group_synced` rows of groups the active profile belongs to.
+fn member_group(table: String) -> String {
+  "("
+  <> table
+  <> ".source_scope = 'group_synced' AND "
+  <> table
+  <> ".group_id IN (SELECT group_id FROM profile_groups WHERE profile_id = "
+  <> active_profile_sql
+  <> "))"
+}
+
+/// The rows of `matches` (aliased `table`) the active profile may count in
+/// aggregates (Explorer, Comps, Off-meta, augment tiers): public rows, its
+/// own `local_personal` rows, and `group_synced` rows of its groups. AND it
+/// with the caller's `source_scope = ?` filter.
+pub fn visible_rows_sql(table: String) -> String {
+  "("
+  <> table
+  <> ".source_scope = 'public_riot' OR ("
+  <> table
+  <> ".source_scope = 'local_personal' AND "
+  <> table
+  <> ".owner_profile_id = "
+  <> active_profile_sql
+  <> ") OR "
+  <> member_group(table)
+  <> ")"
 }
 
 pub fn match_scope_params(scopes: PlayerScopes) -> List(sqlight.Value) {

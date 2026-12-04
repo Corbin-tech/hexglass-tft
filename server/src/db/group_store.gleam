@@ -139,6 +139,7 @@ pub fn export_bundle(
     _ -> study_group.encode_bundle_header(header) <> "\n" <> lines
   }
   let envelope = signed_sync.sign_ndjson(group_id, secret, payload)
+  use _ <- result.try(join_active_profile(conn, group_id, secret_version, now))
   use _ <- result.try(record_bundle(
     conn,
     signed_sync.bundle_hash(payload),
@@ -266,6 +267,15 @@ fn import_v2(
           |> result.replace_error(StoreFailed)
       })
       use _ <- result.try(
+        join_active_profile(
+          conn,
+          header.group_id,
+          header.secret_version,
+          header.created_at,
+        )
+        |> result.map_error(store_error),
+      )
+      use _ <- result.try(
         remember_member(conn, header) |> result.map_error(store_error),
       )
       use _ <- result.try(
@@ -295,6 +305,10 @@ fn import_v1(
     True -> Ok(Nil)
     False -> Error(TamperedBundle)
   })
+  use _ <- result.try(
+    join_active_profile(conn, envelope.group_id, current_version, now)
+    |> result.map_error(store_error),
+  )
   use inserted <- result.try(
     group_sync.import_ndjson_for_group(
       conn,
@@ -310,6 +324,53 @@ fn import_v1(
     duplicate: False,
     retired: False,
   ))
+}
+
+/// Makes the active profile a member of a group (it holds the group secret:
+/// it imported or exported a bundle). Membership decides which group rows
+/// the profile sees.
+pub fn join_active_profile(
+  conn: Connection,
+  group_id: String,
+  secret_version: Int,
+  now: Int,
+) -> Result(Nil, Error) {
+  use _ <- result.try(sqlight.query(
+    "INSERT INTO groups (id, name, secret_version, created_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET secret_version = excluded.secret_version",
+    on: conn,
+    with: [
+      sqlight.text(group_id),
+      sqlight.text(group_id),
+      sqlight.int(secret_version),
+      sqlight.int(now),
+    ],
+    expecting: decode.dynamic,
+  ))
+  sqlight.query(
+    "INSERT OR IGNORE INTO profile_groups (profile_id, group_id, joined_at)
+     SELECT id, ?, ? FROM profiles WHERE is_active = 1",
+    on: conn,
+    with: [sqlight.text(group_id), sqlight.int(now)],
+    expecting: decode.dynamic,
+  )
+  |> result.replace(Nil)
+}
+
+/// Removes a profile from a group; the rows stay, but this profile stops
+/// seeing them.
+pub fn leave_group(
+  conn: Connection,
+  profile_id: String,
+  group_id: String,
+) -> Result(Nil, Error) {
+  sqlight.query(
+    "DELETE FROM profile_groups WHERE profile_id = ? AND group_id = ?",
+    on: conn,
+    with: [sqlight.text(profile_id), sqlight.text(group_id)],
+    expecting: decode.dynamic,
+  )
+  |> result.replace(Nil)
 }
 
 fn remember_member(

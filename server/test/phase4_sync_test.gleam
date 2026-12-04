@@ -1,5 +1,6 @@
 import db/duckdb_adapter.{DuckDbBackend, SqliteBackend}
 import db/explorer_sql
+import db/group_store
 import db/migrate
 import gleam/dynamic/decode
 import gleam/option.{None, Some}
@@ -15,6 +16,7 @@ import sync/group_sync.{AnonymizedMatch, SyncedAugment, SyncedTrait, SyncedUnit}
 pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) = group_store.join_active_profile(conn, "g1", 1, 0)
 
   let anon_hash = group_sync.anonymize_puuid("raw-secret-puuid", "study-salt")
   should.be_false(anon_hash == "raw-secret-puuid")
@@ -47,10 +49,12 @@ pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
     ])
 
   // First import inserts 1 match
-  let assert Ok(1) = group_sync.import_ndjson(conn, bundle)
+  let assert Ok(1) =
+    group_sync.import_ndjson_for_group(conn, bundle, Some("g1"))
 
   // Second import of identical bundle deduplicates cleanly (0 new inserts)
-  let assert Ok(0) = group_sync.import_ndjson(conn, bundle)
+  let assert Ok(0) =
+    group_sync.import_ndjson_for_group(conn, bundle, Some("g1"))
 
   // Explorer query on GroupSynced scope reads the imported augment stats
   let query =
@@ -95,6 +99,7 @@ pub fn group_sync_ndjson_roundtrip_and_deduplication_test() {
 pub fn group_sync_import_rolls_back_a_failed_board_and_can_retry_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) = group_store.join_active_profile(conn, "g1", 1, 0)
   let bundle =
     group_sync.export_ndjson([
       AnonymizedMatch(
@@ -125,10 +130,13 @@ pub fn group_sync_import_rolls_back_a_failed_board_and_can_retry_test() {
       expecting: decode.at([0], decode.int),
     )
   }
-  let assert Error(_) = group_sync.import_ndjson(conn, bundle)
+  let assert Error(_) =
+    group_sync.import_ndjson_for_group(conn, bundle, Some("g1"))
   counts() |> should.equal(Ok([0, 0, 0]))
   let assert Ok(Nil) = sqlight.exec("DROP TRIGGER reject_item", conn)
-  group_sync.import_ndjson(conn, bundle) |> should.equal(Ok(1))
-  group_sync.import_ndjson(conn, bundle) |> should.equal(Ok(0))
+  group_sync.import_ndjson_for_group(conn, bundle, Some("g1"))
+  |> should.equal(Ok(1))
+  group_sync.import_ndjson_for_group(conn, bundle, Some("g1"))
+  |> should.equal(Ok(0))
   counts() |> should.equal(Ok([1, 1, 2]))
 }

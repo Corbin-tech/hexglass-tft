@@ -141,8 +141,9 @@ CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puui
 /// v1 = the pre-versioning schema (idempotent, so version-0 databases
 /// upgrade); v2 = profiles, accounts and owner scoping (T-130); v3 = icon
 /// challenges (T-131); v4 = migration checksums and the cache split (T-132);
-/// v5 = study groups, members, retired members and bundle chain (T-133).
-pub const schema_version = 5
+/// v5 = study groups, members, retired members and bundle chain (T-133);
+/// v6 = which local profiles belong to which groups.
+pub const schema_version = 6
 
 /// One migration. `sql` is what its checksum covers (T-132): migrations are
 /// immutable once released, and a recorded checksum that no longer matches
@@ -168,6 +169,7 @@ pub fn migrations() -> List(Migration) {
     Migration(3, "icon_challenges", v3_sql, fn(c) { sqlight.exec(v3_sql, c) }),
     Migration(4, "checksums_and_cache_split", v4_sql, v4_steps),
     Migration(5, "study_groups", v5_sql, fn(c) { sqlight.exec(v5_sql, c) }),
+    Migration(6, "profile_groups", v6_sql, fn(c) { sqlight.exec(v6_sql, c) }),
   ]
 }
 
@@ -516,6 +518,28 @@ pub fn weekly_backup_due(names: List(String), now: Int) -> Bool {
     Ok(t) -> now - t >= 7 * 24 * 3600
   }
 }
+
+const v6_sql =
+  "
+-- A local profile sees group_synced rows only for groups it belongs to.
+CREATE TABLE IF NOT EXISTS profile_groups (
+  profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  group_id   TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  joined_at  INTEGER NOT NULL,
+  PRIMARY KEY (profile_id, group_id)
+);
+-- Group rows from before groups were tracked (v1 imports, demo seeds)
+-- become the 'legacy' group, which the default profile keeps seeing.
+INSERT OR IGNORE INTO groups (id, name, secret_version, created_at)
+  SELECT 'legacy', 'Earlier group data', 1, 0
+  WHERE EXISTS (SELECT 1 FROM matches WHERE source_scope = 'group_synced' AND group_id IS NULL);
+UPDATE matches SET group_id = 'legacy'
+  WHERE source_scope = 'group_synced' AND group_id IS NULL;
+INSERT OR IGNORE INTO profile_groups (profile_id, group_id, joined_at)
+  SELECT 'local', 'legacy', 0
+  WHERE EXISTS (SELECT 1 FROM groups WHERE id = 'legacy')
+    AND EXISTS (SELECT 1 FROM profiles WHERE id = 'local');
+"
 
 const v5_sql =
   "
