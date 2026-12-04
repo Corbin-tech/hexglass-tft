@@ -95,11 +95,12 @@
 ### Milestone M11 — Share & Deep Links (P1; competitive gap C-01/C-06)
 
 #### T-149 · Explorer Views Are URLs (B-06)
-- **Track**: C + Shared | **Depends On**: T-140 | **Status**: READY
+- **Track**: C + Shared | **Depends On**: T-140 | **Status**: DONE (2026-12-04)
 - **Owns Files**: `client/src/route_hash_ffi.mjs`, `client/src/hexglass_client.gleam` (hash parse/sync), `client/src/views/explorer.gleam` (share panel), `client/test/`
 - **Interface Contract**: the full Explorer view state (scope, mode, pivot, rank, min-n, patch, sort, sub-filter, region, DSL filters) encodes losslessly into the route hash (`#/explorer?code=…`); any query change syncs the hash; loading a URL restores the exact view; the share panel gains COPY (code + full URL); invalid codes show an error strip instead of a silent no-op.
 - **Non-Goals**: no server-side share storage; no bookmark schema change.
 - **Verification Gate**: round-trip sim test (state → hash → state equal, including patch/sort); invalid-code error test; `make check`.
+- **Result**: NEW versioned code `HG2|scope|mode|pivot|rank|min|patch|sort|sub|region|filters` (`explorer.ShareView`, `encode_share_view`/`decode_share_view`; HG1 codes still decode). The view is mirrored into `#/explorer?code=…` after every update (`update_synced` + `history.replaceState`, so Back is not filled with filter clicks; `sync_route_hash` now compares only the route part). A code URL restores the view on load and on hashchange; LOAD accepts a code or a full link. Share panel: COPY CODE and COPY LINK (button reads COPIED). Invalid codes show the error strip. Live check: a pasted link restored ranked/items/MASTER+/n≥50/KR/+jinx/top-4 sort. Note: a view that follows the live patch resolves to the concrete patch after load, so shared links pin the patch the sharer saw. Tests explorer_share_view_round_trips, invalid_share_code_shows_error_strip, share_panel_copy_buttons. Client 149.
 
 #### T-150 · Comps Deep Links + Card Share (B-07)
 - **Track**: C | **Depends On**: T-149 (shared hash machinery) | **Status**: READY

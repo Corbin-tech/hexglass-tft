@@ -22,7 +22,10 @@ export function sync_route_hash(slug) {
       return;
     }
     const next = "#/" + String(slug || "home");
-    if (window.location.hash !== next) {
+    // T-149: `#/explorer?code=…` is already on the explorer route; only the
+    // route part decides whether to navigate.
+    const current = (window.location.hash || "").split("?")[0];
+    if (current !== next) {
       window.location.hash = next;
     }
   } catch {
@@ -48,4 +51,42 @@ export function register_hash_change(on_hash_change) {
       // Never let a listener error break the page.
     }
   });
+}
+
+// T-149: rewrite the hash for the current view without adding a history
+// entry (query changes should not fill Back with every filter click) and
+// without firing `hashchange`.
+export function replace_route_hash(hash) {
+  try {
+    if (typeof window === "undefined" || !window.history || !window.location) {
+      return;
+    }
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, "", hash);
+    }
+  } catch {
+    // Ignore (sandboxed webview).
+  }
+}
+
+// Origin + path of the page, for share links (`""` outside a browser).
+export function page_base_url() {
+  try {
+    if (typeof window === "undefined" || !window.location) {
+      return "";
+    }
+    return window.location.origin + window.location.pathname;
+  } catch {
+    return "";
+  }
+}
+
+export function copy_text(text) {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(String(text)).catch(() => {});
+    }
+  } catch {
+    // Clipboard is optional: the code stays visible in the panel.
+  }
 }

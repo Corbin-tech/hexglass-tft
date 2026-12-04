@@ -57,6 +57,8 @@ pub type Model {
     explorer_sidebar_open: Bool,
     /// T-147: the topbar MORE menu (secondary routes) is open.
     nav_more_open: Bool,
+    /// T-149: the text most recently copied to the clipboard.
+    last_copied: String,
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
@@ -182,6 +184,7 @@ pub type Msg {
   ToggleExplorerTrends
   ToggleExplorerSidebar
   ToggleNavMore
+  CopyText(String)
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer
