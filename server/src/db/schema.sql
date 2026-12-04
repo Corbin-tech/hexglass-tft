@@ -130,3 +130,13 @@ CREATE INDEX IF NOT EXISTS idx_items_unit_instance ON match_unit_items(match_id,
 CREATE INDEX IF NOT EXISTS idx_traits_lookup      ON match_traits(trait_id, tier_level, match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_augments_lookup    ON match_augments(augment_id, stage, was_picked, match_id, puuid);
 CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puuid, matched_match_id, started_at);
+
+-- ── v2 (T-130), applied by migrate.gleam `v2` under PRAGMA user_version ──
+-- profiles(id, display_name, created_at, is_active)   -- exactly one active
+-- connected_accounts(profile_id, puuid, route, platform, game_name, tag_line,
+--   last_resolved_at, verification_method lcu|dev_key|icon_challenge|manual,
+--   verified_at)                                      -- PK (profile_id, puuid)
+-- owner_profile_id on bookmarks, local_augment_sessions, staged_augment_picks
+-- matches.owner_profile_id (local_personal rows only) and matches.group_id
+-- Triggers: new local_personal rows get the active profile as owner; a
+-- non-local row with an owner is rejected.

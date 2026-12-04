@@ -8,14 +8,17 @@ import db/comps_sql
 import db/conditional_comps_sql
 import db/demo
 import db/explorer_sql
+import db/group_store
+import db/identity_store
 import db/leaderboard_sql
 import db/local_profile
 import db/player_profile_sql
+import db/scoped_queries
 import gleam/dynamic/decode
 import gleam/int
 import gleam/json
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import gleam/string_tree
@@ -28,6 +31,7 @@ import ingest/cdragon
 import ingest/cdragon_http
 import ingest/news_feed
 import ingest/oce_crawler
+import ingest/riot_account
 import ingest/riot_http
 import ingest/riot_match
 import sqlight.{type Connection}
@@ -411,7 +415,10 @@ pub fn handle_metadata(ctx: Context) -> Response {
 }
 
 pub fn handle_list_bookmarks(ctx: Context) -> Response {
-  case bookmarks_store.list_bookmarks(ctx.conn) {
+  case
+    scoped_queries.active(ctx.conn)
+    |> result.try(bookmarks_store.list_bookmarks(ctx.conn, _))
+  {
     Ok(items) ->
       json.array(items, codec.encode_bookmark)
       |> json.to_string_tree
@@ -425,7 +432,10 @@ pub fn handle_upsert_bookmark(req: Request, ctx: Context) -> Response {
   case json.parse(body, codec.bookmark_decoder()) {
     Error(_) -> error_json("Invalid SavedBookmark JSON", 400)
     Ok(bookmark) ->
-      case bookmarks_store.upsert_bookmark(ctx.conn, bookmark, 0) {
+      case
+        scoped_queries.active(ctx.conn)
+        |> result.try(bookmarks_store.upsert_bookmark(ctx.conn, _, bookmark, 0))
+      {
         Ok(Nil) ->
           codec.encode_bookmark(bookmark)
           |> json.to_string_tree
@@ -436,7 +446,10 @@ pub fn handle_upsert_bookmark(req: Request, ctx: Context) -> Response {
 }
 
 pub fn handle_delete_bookmark(ctx: Context, id: String) -> Response {
-  case bookmarks_store.delete_bookmark(ctx.conn, id) {
+  case
+    scoped_queries.active(ctx.conn)
+    |> result.try(bookmarks_store.delete_bookmark(ctx.conn, _, id))
+  {
     Ok(Nil) ->
       json.object([#("deleted", json.string(id))])
       |> json.to_string_tree
@@ -561,6 +574,67 @@ pub fn handle_verify_group_sync(req: Request, ctx: Context) -> Response {
   }
 }
 
+/// T-133: `POST /api/group/import` with a signed bundle envelope. The group
+/// secret and its version come from local config, never from the request
+/// body (security candidate C-1).
+pub fn handle_import_group_bundle(req: Request, ctx: Context) -> Response {
+  case ctx.config.group_sync_secret {
+    None -> error_json("HEXGLASS_GROUP_SYNC_SECRET not configured", 503)
+    Some(secret) -> {
+      use body <- wisp.require_string_body(req)
+      let dec = {
+        use group_id <- decode.field("group_id", decode.string)
+        use algorithm <- decode.field("algorithm", decode.string)
+        use signature_hex <- decode.field("signature_hex", decode.string)
+        use ndjson_payload <- decode.field("ndjson_payload", decode.string)
+        decode.success(signed_sync.SignedEnvelope(
+          group_id:,
+          algorithm:,
+          signature_hex:,
+          ndjson_payload:,
+        ))
+      }
+      case json.parse(body, dec) {
+        Error(_) -> error_json("Invalid signed bundle envelope JSON", 400)
+        Ok(env) -> {
+          let version = ctx.config.group_secret_version
+          let secret_of = fn(v) {
+            case v == version {
+              True -> Ok(secret)
+              False -> Error(Nil)
+            }
+          }
+          case
+            group_store.import_bundle(
+              ctx.conn,
+              env,
+              secret_of,
+              version,
+              now_unix(),
+            )
+          {
+            Ok(report) ->
+              json.object([
+                #("group_id", json.string(report.group_id)),
+                #("inserted", json.int(report.inserted)),
+                #("duplicate", json.bool(report.duplicate)),
+                #("retired", json.bool(report.retired)),
+              ])
+              |> json.to_string_tree
+              |> wisp.json_response(200)
+            Error(e) ->
+              error_json(group_store.bundle_error_message(e), case e {
+                group_store.StoreFailed -> 500
+                group_store.InvalidBundle(_) -> 400
+                _ -> 403
+              })
+          }
+        }
+      }
+    }
+  }
+}
+
 /// T-099: the crawl as a job body. Returns the report (or error) as JSON.
 pub fn live_sync_run(
   conn: Connection,
@@ -645,6 +719,18 @@ fn reject_unknown_region(
         _, Error(Nil) -> error_json("unknown region", 400)
       }
     Error(_) -> next()
+  }
+}
+
+/// T-130: `GET /api/identity`: the active local profile and its connected
+/// accounts (no PUUIDs).
+pub fn handle_identity(ctx: Context) -> Response {
+  case identity_store.local_identity(ctx.conn) {
+    Ok(identity) ->
+      codec.encode_local_identity(identity)
+      |> json.to_string_tree
+      |> wisp.json_response(200)
+    Error(_) -> error_json("Failed to load identity", 500)
   }
 }
 
@@ -757,4 +843,306 @@ fn error_json(message: String, status: Int) -> Response {
   json.object([#("error", json.string(message))])
   |> json.to_string_tree
   |> wisp.json_response(status)
+}
+
+// ── T-131: identity connect flows ─────────────────────────────────────────
+
+/// Riot ID → account (account-v1) with an optional one-time dev key.
+pub type AccountResolver =
+  fn(String, String, String, Option(String)) ->
+    Result(riot_account.ResolvedAccount, riot_http.RiotHttpError)
+
+/// PUUID → current profile icon (tft-summoner-v1) with an optional dev key.
+pub type IconLookup =
+  fn(String, String, Option(String)) -> Result(Int, riot_http.RiotHttpError)
+
+fn riot_error_reply(err: riot_http.RiotHttpError) -> #(Int, json.Json) {
+  let state =
+    riot_account.key_state_to_string(riot_account.key_state_of(Error(err)))
+  let #(status, message) = case err {
+    riot_http.Unauthorized -> #(
+      401,
+      "Riot key rejected: dev keys expire every 24 hours",
+    )
+    riot_http.MissingApiKey -> #(503, "No Riot key: paste a dev key")
+    riot_http.NotFound -> #(404, "Riot ID not found")
+    riot_http.RateLimited(_) -> #(429, "Riot rate limit, try again shortly")
+    _ -> #(502, "Riot lookup failed")
+  }
+  #(
+    status,
+    json.object([
+      #("error", json.string(message)),
+      #("key_state", json.string(state)),
+    ]),
+  )
+}
+
+fn identity_reply(conn: Connection, key_state: String) -> #(Int, json.Json) {
+  case identity_store.local_identity(conn) {
+    Ok(identity) -> #(
+      200,
+      json.object([
+        #("identity", codec.encode_local_identity(identity)),
+        #("key_state", json.string(key_state)),
+      ]),
+    )
+    Error(_) -> #(
+      500,
+      json.object([#("error", json.string("identity read failed"))]),
+    )
+  }
+}
+
+fn bad_request(message: String) -> #(Int, json.Json) {
+  #(400, json.object([#("error", json.string(message))]))
+}
+
+/// `POST /api/identity/connect {riot_id, region, dev_key?, source?, puuid?}`.
+/// An explicit connect gesture (never triggered by viewing a profile):
+/// - `source: "lcu"` (desktop found the logged-in client): uses the PUUID
+///   the League client reported; no Riot call. Stored as `lcu`, verified.
+/// - `source: "manual"`: resolved, stored unverified (never unlocks private
+///   data).
+/// - otherwise: resolved with the pasted dev key (or the configured key) and
+///   stored as `dev_key`, verified. The dev key is used once, never stored.
+pub fn identity_connect(
+  conn: Connection,
+  body: String,
+  resolve: AccountResolver,
+  now: Int,
+) -> #(Int, json.Json) {
+  let dec = {
+    use riot_id <- decode.field("riot_id", decode.string)
+    use region <- decode.optional_field("region", "NA1", decode.string)
+    use dev_key <- decode.optional_field(
+      "dev_key",
+      None,
+      decode.optional(decode.string),
+    )
+    use source <- decode.optional_field("source", "riot", decode.string)
+    use puuid <- decode.optional_field("puuid", "", decode.string)
+    decode.success(#(riot_id, region, dev_key, source, puuid))
+  }
+  case json.parse(body, dec) {
+    Error(_) ->
+      bad_request("Invalid body: {riot_id, region, dev_key?, source?}")
+    Ok(#(riot_id, region, dev_key, source, lcu_puuid)) ->
+      case
+        string.split_once(string.trim(riot_id), "#"),
+        scoped_queries.active(conn)
+      {
+        Ok(#(name, tag)), Ok(scope) if name != "" && tag != "" -> {
+          let platform = string.uppercase(string.trim(region))
+          let dev_key = case dev_key {
+            Some(k) ->
+              case string.trim(k) {
+                "" -> None
+                key -> Some(key)
+              }
+            None -> None
+          }
+          let store = fn(puuid, game_name, tag_line, method, verified_at) {
+            identity_store.connect_account(
+              conn,
+              identity_store.ConnectedAccount(
+                profile_id: scoped_queries.profile_id(scope),
+                puuid:,
+                route: identity_store.route_for_platform(platform),
+                platform:,
+                game_name:,
+                tag_line:,
+                last_resolved_at: Some(now),
+                verification_method: method,
+                verified_at:,
+              ),
+            )
+          }
+          case source {
+            "lcu" ->
+              case string.trim(lcu_puuid) {
+                "" -> bad_request("source lcu needs the client's puuid")
+                puuid ->
+                  case
+                    store(puuid, name, tag, domain.VerifiedByLcu, Some(now))
+                  {
+                    Ok(Nil) -> identity_reply(conn, "ok")
+                    Error(_) -> #(
+                      500,
+                      json.object([#("error", json.string("save failed"))]),
+                    )
+                  }
+              }
+            _ ->
+              case resolve(platform, name, tag, dev_key) {
+                Error(err) -> riot_error_reply(err)
+                Ok(acct) -> {
+                  let #(method, verified_at) = case source {
+                    "manual" -> #(domain.ManualClaim, None)
+                    _ -> #(domain.VerifiedByDevKey, Some(now))
+                  }
+                  let game_name = case acct.game_name {
+                    "" -> name
+                    g -> g
+                  }
+                  let tag_line = case acct.tag_line {
+                    "" -> tag
+                    t -> t
+                  }
+                  case
+                    store(acct.puuid, game_name, tag_line, method, verified_at)
+                  {
+                    Ok(Nil) -> identity_reply(conn, "ok")
+                    Error(_) -> #(
+                      500,
+                      json.object([#("error", json.string("save failed"))]),
+                    )
+                  }
+                }
+              }
+          }
+        }
+        _, Error(_) -> #(
+          500,
+          json.object([#("error", json.string("no active profile"))]),
+        )
+        _, _ -> bad_request("riot_id must look like Name#TAG")
+      }
+  }
+}
+
+/// `POST /api/identity/verify-icon {riot_id, step: "start" | "check",
+/// dev_key?}`: the one-time profile-icon challenge for a connected account.
+pub fn identity_verify_icon(
+  conn: Connection,
+  body: String,
+  icon_of: IconLookup,
+  now: Int,
+) -> #(Int, json.Json) {
+  let dec = {
+    use riot_id <- decode.field("riot_id", decode.string)
+    use step <- decode.optional_field("step", "start", decode.string)
+    use dev_key <- decode.optional_field(
+      "dev_key",
+      None,
+      decode.optional(decode.string),
+    )
+    decode.success(#(riot_id, step, dev_key))
+  }
+  case json.parse(body, dec) {
+    Error(_) -> bad_request("Invalid body: {riot_id, step, dev_key?}")
+    Ok(#(riot_id, step, dev_key)) ->
+      case
+        string.split_once(string.trim(riot_id), "#"),
+        scoped_queries.active(conn)
+      {
+        Ok(#(name, tag)), Ok(scope) -> {
+          let profile_id = scoped_queries.profile_id(scope)
+          case
+            identity_store.find_account_by_riot_id(conn, profile_id, name, tag)
+          {
+            Ok(Error(Nil)) -> #(
+              404,
+              json.object([
+                #("error", json.string("Connect this account first")),
+              ]),
+            )
+            Error(_) -> #(
+              500,
+              json.object([#("error", json.string("lookup failed"))]),
+            )
+            Ok(Ok(account)) ->
+              case icon_of(account.platform, account.puuid, dev_key) {
+                Error(err) -> riot_error_reply(err)
+                Ok(current) ->
+                  case step {
+                    "check" ->
+                      case
+                        identity_store.complete_icon_challenge(
+                          conn,
+                          profile_id,
+                          account.puuid,
+                          current,
+                          now,
+                        )
+                      {
+                        Ok(identity_store.IconVerified) ->
+                          identity_reply(conn, "ok")
+                        Ok(identity_store.WrongIcon(expected)) -> #(
+                          409,
+                          json.object([
+                            #("result", json.string("wrong_icon")),
+                            #("expected_icon", json.int(expected)),
+                            #("current_icon", json.int(current)),
+                          ]),
+                        )
+                        Ok(identity_store.ChallengeExpired) -> #(
+                          410,
+                          json.object([#("result", json.string("expired"))]),
+                        )
+                        Ok(identity_store.NoOpenChallenge) -> #(
+                          404,
+                          json.object([#("result", json.string("no_challenge"))]),
+                        )
+                        Error(_) -> #(
+                          500,
+                          json.object([#("error", json.string("check failed"))]),
+                        )
+                      }
+                    _ ->
+                      case
+                        identity_store.start_icon_challenge(
+                          conn,
+                          profile_id,
+                          account.puuid,
+                          current,
+                          now,
+                        )
+                      {
+                        Ok(icon) -> #(
+                          200,
+                          json.object([
+                            #("icon_id", json.int(icon)),
+                            #("current_icon", json.int(current)),
+                            #(
+                              "expires_in",
+                              json.int(identity_store.challenge_ttl),
+                            ),
+                          ]),
+                        )
+                        Error(_) -> #(
+                          500,
+                          json.object([#("error", json.string("start failed"))]),
+                        )
+                      }
+                  }
+              }
+          }
+        }
+        _, Error(_) -> #(
+          500,
+          json.object([#("error", json.string("no active profile"))]),
+        )
+        _, _ -> bad_request("riot_id must look like Name#TAG")
+      }
+  }
+}
+
+fn reply(pair: #(Int, json.Json)) -> Response {
+  pair.1 |> json.to_string_tree |> wisp.json_response(pair.0)
+}
+
+pub fn handle_identity_connect(req: Request, ctx: Context) -> Response {
+  use body <- wisp.require_string_body(req)
+  reply(identity_connect(ctx.conn, body, riot_account.resolve, now_unix()))
+}
+
+pub fn handle_identity_verify_icon(req: Request, ctx: Context) -> Response {
+  use body <- wisp.require_string_body(req)
+  reply(identity_verify_icon(
+    ctx.conn,
+    body,
+    riot_account.profile_icon,
+    now_unix(),
+  ))
 }

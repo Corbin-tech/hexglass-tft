@@ -1,4 +1,5 @@
 import db/bookmarks_store
+import db/scoped_queries
 import gleam/dict
 import gleam/dynamic/decode
 import gleam/int
@@ -73,6 +74,7 @@ pub fn seed_demo_if_empty(conn: Connection) -> Result(Int, Error) {
 
   use _ <- result.try(seed_public_if_empty(conn))
   use _ <- result.try(seed_group_if_empty(conn))
+  use _ <- result.try(adopt_demo_group_rows(conn))
   use _ <- result.try(tag_demo_queue_ids(conn))
   use _ <- result.try(seed_extended_items_if_missing(conn))
   use _ <- result.try(mark_demo_rows(conn))
@@ -1436,8 +1438,9 @@ fn seed_bookmarks(conn: Connection) -> Result(Nil, Error) {
         sort_by: SortByAvgPlace,
       ),
     )
-  use _ <- result.try(bookmarks_store.upsert_bookmark(conn, bm1, 1))
-  bookmarks_store.upsert_bookmark(conn, bm2, 2)
+  use scope <- result.try(scoped_queries.active(conn))
+  use _ <- result.try(bookmarks_store.upsert_bookmark(conn, scope, bm1, 1))
+  bookmarks_store.upsert_bookmark(conn, scope, bm2, 2)
 }
 
 pub fn format_seed_notice(inserted: Int) -> String {
@@ -1446,4 +1449,20 @@ pub fn format_seed_notice(inserted: Int) -> String {
     n ->
       "Seeded " <> int.to_string(n) <> " Set 19 demo matches into hexglass.db."
   }
+}
+
+/// T-133: demo group rows go in a demo group that the active profile
+/// belongs to (group rows show only for member profiles).
+fn adopt_demo_group_rows(conn: Connection) -> Result(Nil, Error) {
+  sqlight.exec(
+    "INSERT OR IGNORE INTO groups (id, name, secret_version, created_at)
+       SELECT 'demo-group', 'Demo study group', 1, 0
+       WHERE EXISTS (SELECT 1 FROM matches WHERE source_scope = 'group_synced' AND group_id IS NULL);
+     UPDATE matches SET group_id = 'demo-group'
+       WHERE source_scope = 'group_synced' AND group_id IS NULL;
+     INSERT OR IGNORE INTO profile_groups (profile_id, group_id, joined_at)
+       SELECT id, 'demo-group', 0 FROM profiles
+       WHERE is_active = 1 AND EXISTS (SELECT 1 FROM groups WHERE id = 'demo-group');",
+    conn,
+  )
 }

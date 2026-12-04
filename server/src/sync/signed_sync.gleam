@@ -7,6 +7,39 @@ fn ffi_hmac_sha256_hex(secret: BitArray, payload: BitArray) -> BitArray
 @external(erlang, "hexglass_crypto_ffi", "constant_time_eq")
 fn ffi_constant_time_eq(a: BitArray, b: BitArray) -> Bool
 
+@external(erlang, "hexglass_crypto_ffi", "hkdf_sha256_32")
+fn ffi_hkdf_sha256_32(ikm: BitArray, salt: BitArray, info: BitArray) -> BitArray
+
+@external(erlang, "hexglass_crypto_ffi", "sha256_hex")
+fn ffi_sha256_hex(data: BitArray) -> String
+
+/// T-133: a member's id inside one group:
+/// `HMAC-SHA256(HKDF(group_secret, salt = "hexglass-member-id",
+/// info = group_id), puuid)`, 128 bits as hex. Keyed and per group, so the
+/// same player is unlinkable across groups, and irreversible.
+pub fn member_id(
+  group_secret: String,
+  group_id: String,
+  puuid: String,
+) -> String {
+  let key =
+    ffi_hkdf_sha256_32(
+      bit_array.from_string(group_secret),
+      bit_array.from_string("hexglass-member-id"),
+      bit_array.from_string(group_id),
+    )
+  let mac = ffi_hmac_sha256_hex(key, bit_array.from_string(puuid))
+  case bit_array.to_string(mac) {
+    Ok(hex) -> "m_" <> string.slice(hex, 0, 32)
+    Error(_) -> ""
+  }
+}
+
+/// SHA-256 of a bundle's signed text (the chain link).
+pub fn bundle_hash(ndjson_payload: String) -> String {
+  ffi_sha256_hex(bit_array.from_string(ndjson_payload))
+}
+
 pub type SignedEnvelope {
   SignedEnvelope(
     group_id: String,

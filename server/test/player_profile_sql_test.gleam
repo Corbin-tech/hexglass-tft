@@ -58,6 +58,8 @@ pub fn two_riot_ids_get_disjoint_profiles_test() {
       no_rank,
     )
   list.map(a.matches, fn(m) { m.match_id }) |> should.equal(["A2", "A1"])
+  // T-154: rows carry their queue (the column defaults to ranked, 1100).
+  list.map(a.matches, fn(m) { m.queue_id }) |> should.equal([1100, 1100])
   list.map(b.matches, fn(m) { m.match_id }) |> should.equal(["B1"])
   a.summary.games |> should.equal(2)
   a.summary.avg_place |> should.equal(3.0)

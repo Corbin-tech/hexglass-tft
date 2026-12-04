@@ -4,6 +4,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/augment_tiers
 import hexglass/domain.{type MatchHistoryEntry, type PlayerProfileResponse}
+import hexglass/match_recap
 import hexglass/player_review.{
   type ClimbPoint, type PlayedTraitStat, type PlayedUnitStat, type ReviewAxis,
 }
@@ -37,6 +38,26 @@ pub type ProfileConfig(msg) {
     on_explore_unit: fn(String) -> msg,
     on_review_match: fn(MatchHistoryEntry) -> msg,
     on_open_manual_section: fn(String) -> msg,
+    /// T-154: queue filter for the match history.
+    queue: domain.GameMode,
+    on_select_queue: fn(domain.GameMode) -> msg,
+    /// T-131: connected accounts and the connect flows.
+    identity: Option(domain.LocalIdentity),
+    dev_key: String,
+    identity_notice: Option(String),
+    icon_challenge: Option(#(String, Int)),
+    lcu_offer: Option(#(String, String, String)),
+    on_dev_key_input: fn(String) -> msg,
+    on_start_icon: fn(String) -> msg,
+    on_check_icon: fn(String) -> msg,
+    on_accept_lcu: msg,
+    on_dismiss_lcu: msg,
+    dev_key_saved: Bool,
+    dev_key_expired: Bool,
+    /// Only the desktop app has an OS keychain to save the key in.
+    can_remember_key: Bool,
+    on_remember_key: msg,
+    on_forget_key: msg,
   )
 }
 
@@ -71,7 +92,8 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                 attribute.class("hg-tab hg-tab--active"),
                 attribute.attribute("data-test-id", "profile-connect-btn"),
               ],
-              [html.text("CONNECT")],
+              // Looking a player up is never a login (T-130/T-131).
+              [html.text("LOOK UP")],
             ),
             html.button(
               [
@@ -80,11 +102,11 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                 attribute.attribute("data-test-id", "profile-set-local"),
                 attribute.attribute(
                   "title",
-                  "Use this Riot ID for your personal ledger (augment picks, reconcile)",
+                  "Connect this Riot ID to your local profile (your key resolves it; your personal ledger then uses it)",
                 ),
                 event.on_click(cfg.on_set_local),
               ],
-              [html.text("SET AS MY PROFILE")],
+              [html.text("CONNECT AS MINE")],
             ),
             case cfg.local_profile {
               Some(name) ->
@@ -107,6 +129,7 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
         ),
       ]),
       html.div([attribute.class("hg-profile-body")], [
+        view_accounts_card(cfg),
         case cfg.profile {
           None ->
             case cfg.loading {
@@ -129,42 +152,75 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                   },
                 )
             }
-          Some(resp) -> {
-            let review = player_review.analyze(resp.matches, resp.summary.lp)
-            element.fragment([
-              view_summary_strip(resp, review.overall_grade),
-              html.div([attribute.class("hg-review-grid")], [
-                view_review_axes_card(
-                  review.axes,
-                  review.overall_grade,
-                  cfg.on_open_manual_section,
-                ),
-                view_climb_graph_card(review.climb),
-              ]),
-              view_most_played_grid(
-                review.top_units,
-                review.top_traits,
-                cfg.on_explore_unit,
-              ),
-              case resp.matches {
-                [] ->
-                  primitives.lumen_empty_state(
-                    LumenSleeping,
-                    "NO SET 19 MATCHES YET",
-                    "Play a Set 19 game or connect a Riot ID to populate your ledger.",
-                  )
-                matches ->
-                  html.div(
-                    [
-                      attribute.class("hg-comps-list"),
-                      attribute.attribute("data-test-id", "profile-match-list"),
-                    ],
-                    list.map(matches, fn(m) {
-                      view_match_card(m, cfg.on_review_match)
-                    }),
-                  )
-              },
-            ])
+          Some(full) -> {
+            // T-154: scope the history by queue; a queue with no synced
+            // matches shows an honest empty state, never numbers.
+            let matches = case cfg.queue {
+              domain.AllModes -> full.matches
+              q ->
+                list.filter(full.matches, fn(m) {
+                  domain.game_mode_from_queue_id(m.queue_id) == q
+                })
+            }
+            let resp = domain.PlayerProfileResponse(..full, matches: matches)
+            let chips =
+              primitives.game_mode_chips(cfg.queue, cfg.on_select_queue)
+            case cfg.queue != domain.AllModes && matches == [] {
+              True ->
+                element.fragment([
+                  chips,
+                  primitives.queue_empty_state(cfg.queue),
+                ])
+              False ->
+                element.fragment([
+                  chips,
+                  {
+                    let review =
+                      player_review.analyze(resp.matches, resp.summary.lp)
+                    element.fragment([
+                      view_summary_strip(resp, review.overall_grade),
+                      case match_recap.latest(resp.matches) {
+                        Ok(r) -> view_match_recap(r, cfg.on_explore_unit)
+                        Error(_) -> element.none()
+                      },
+                      html.div([attribute.class("hg-review-grid")], [
+                        view_review_axes_card(
+                          review.axes,
+                          review.overall_grade,
+                          cfg.on_open_manual_section,
+                        ),
+                        view_climb_graph_card(review.climb),
+                      ]),
+                      view_most_played_grid(
+                        review.top_units,
+                        review.top_traits,
+                        cfg.on_explore_unit,
+                      ),
+                      case resp.matches {
+                        [] ->
+                          primitives.lumen_empty_state(
+                            LumenSleeping,
+                            "NO SET 19 MATCHES YET",
+                            "Play a Set 19 game or connect a Riot ID to populate your ledger.",
+                          )
+                        matches ->
+                          html.div(
+                            [
+                              attribute.class("hg-comps-list"),
+                              attribute.attribute(
+                                "data-test-id",
+                                "profile-match-list",
+                              ),
+                            ],
+                            list.map(matches, fn(m) {
+                              view_match_card(m, cfg.on_review_match)
+                            }),
+                          )
+                      },
+                    ])
+                  },
+                ])
+            }
           }
         },
       ]),
@@ -615,4 +671,319 @@ fn stat_col(label: String, value: String) -> Element(msg) {
     html.span([attribute.class("num hg-muted")], [html.text(label)]),
     html.span([attribute.class("num")], [html.text(value)]),
   ])
+}
+
+/// T-152: post-game recap of the newest match (computed from the stored
+/// board after the game; never live). Leaks are tagged RULE or HEURISTIC.
+fn view_match_recap(
+  r: match_recap.MatchRecap,
+  on_explore_unit: fn(String) -> msg,
+) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-detail-card"),
+      attribute.attribute("data-test-id", "profile-match-recap"),
+    ],
+    [
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("LATEST MATCH RECAP"),
+        ]),
+        html.span([attribute.class("num")], [
+          html.text("#" <> int.to_string(r.placement)),
+        ]),
+        html.span(
+          [
+            attribute.class("num hg-muted"),
+            attribute.title("LP change per match is not tracked yet"),
+          ],
+          [html.text("LP Δ —")],
+        ),
+      ]),
+      html.div(
+        [attribute.class("hg-recap-board")],
+        list.map(r.units, fn(u) {
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-recap-unit"),
+              attribute.title(
+                u.name
+                <> " · "
+                <> int.to_string(list.length(u.items))
+                <> " items",
+              ),
+              event.on_click(on_explore_unit(u.unit_id)),
+            ],
+            [
+              icons.unit_portrait(u.name, "", u.cost, u.star_level),
+              case u.items {
+                [] -> element.none()
+                items ->
+                  icons.bis_item_strip(list.map(items, fn(i) { #(i, "") }))
+              },
+            ],
+          )
+        }),
+      ),
+      html.div(
+        [attribute.class("hg-comp-traits")],
+        list.map(r.active_traits, fn(t) { icons.trait_badge(t.0, "", t.1) }),
+      ),
+      html.div([attribute.class("hg-recap-leaks")], case r.leaks {
+        [] -> [
+          html.span([attribute.class("hg-muted")], [
+            html.text("No leaks found on the final board."),
+          ]),
+        ]
+        leaks ->
+          list.map(leaks, fn(l) {
+            html.div(
+              [
+                attribute.class("hg-recap-leak"),
+                attribute.attribute("data-test-id", "recap-leak"),
+              ],
+              [
+                html.span([attribute.class("num hg-low-n-badge")], [
+                  html.text(case l.kind {
+                    match_recap.RuleLeak -> "RULE"
+                    match_recap.HeuristicLeak -> "HEURISTIC"
+                  }),
+                ]),
+                html.span([attribute.class("hg-comp-name")], [
+                  html.text(l.title),
+                ]),
+                html.span([attribute.class("hg-muted")], [html.text(l.detail)]),
+              ],
+            )
+          })
+      }),
+    ],
+  )
+}
+
+/// T-131: the active profile's connected accounts, the optional dev key, the
+/// icon challenge and the League-client offer. Connecting is always an
+/// explicit button; viewing a profile never connects it.
+fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
+  let accounts = case cfg.identity {
+    Some(i) -> i.accounts
+    None -> []
+  }
+  html.div(
+    [
+      attribute.class("hg-detail-card"),
+      attribute.attribute("data-test-id", "profile-accounts-card"),
+    ],
+    [
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.span([attribute.class("num hg-section-label")], [
+          html.text("CONNECTED ACCOUNTS"),
+        ]),
+        html.span([attribute.class("num hg-muted")], [
+          html.text(int.to_string(list.length(accounts))),
+        ]),
+      ]),
+      case cfg.lcu_offer {
+        Some(#(game, tag, _)) ->
+          html.div(
+            [
+              attribute.class("hg-cond-note"),
+              attribute.attribute("data-test-id", "lcu-offer"),
+              attribute.attribute("role", "status"),
+            ],
+            [
+              html.text(
+                "Hexglass found "
+                <> game
+                <> "#"
+                <> tag
+                <> " on your League client.",
+              ),
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab hg-tab--active"),
+                  attribute.attribute("data-test-id", "lcu-offer-connect"),
+                  event.on_click(cfg.on_accept_lcu),
+                ],
+                [html.text("CONNECT")],
+              ),
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab"),
+                  event.on_click(cfg.on_dismiss_lcu),
+                ],
+                [html.text("NOT NOW")],
+              ),
+            ],
+          )
+        None -> element.none()
+      },
+      case accounts {
+        [] ->
+          html.p([attribute.class("hg-muted")], [
+            html.text(
+              "No accounts yet. Look up your Riot ID, then CONNECT AS MINE. The desktop app can also connect the account logged in to your League client.",
+            ),
+          ])
+        _ ->
+          html.div(
+            [attribute.class("hg-axis-list")],
+            list.map(accounts, fn(a) { view_account_row(a, cfg) }),
+          )
+      },
+      case cfg.icon_challenge {
+        Some(#(riot_id, icon)) ->
+          html.div(
+            [
+              attribute.class("hg-cond-note"),
+              attribute.attribute("data-test-id", "icon-challenge"),
+            ],
+            [
+              html.text(
+                "Set your League profile icon to #"
+                <> int.to_string(icon)
+                <> " (a free starter icon), then check. You can change it back after.",
+              ),
+              html.button(
+                [
+                  attribute.type_("button"),
+                  attribute.class("hg-tab hg-tab--active"),
+                  attribute.attribute("data-test-id", "icon-challenge-check"),
+                  event.on_click(cfg.on_check_icon(riot_id)),
+                ],
+                [html.text("CHECK")],
+              ),
+            ],
+          )
+        None -> element.none()
+      },
+      html.label([attribute.class("hg-check-label")], [
+        html.span([attribute.class("num hg-muted")], [
+          html.text(
+            "RIOT DEV KEY (OPTIONAL; SENT ONLY TO RIOT THROUGH YOUR LOCAL SERVER)",
+          ),
+        ]),
+        html.input([
+          attribute.type_("password"),
+          attribute.class("hg-cmd-input"),
+          attribute.attribute("data-test-id", "identity-dev-key"),
+          attribute.attribute("autocomplete", "off"),
+          attribute.placeholder("RGAPI-…"),
+          attribute.value(cfg.dev_key),
+          event.on_input(cfg.on_dev_key_input),
+        ]),
+      ]),
+      view_key_storage(cfg),
+      case cfg.identity_notice {
+        Some(text) ->
+          html.p(
+            [
+              attribute.class("hg-muted"),
+              attribute.attribute("data-test-id", "identity-notice"),
+              attribute.attribute("role", "status"),
+            ],
+            [html.text(text)],
+          )
+        None -> element.none()
+      },
+    ],
+  )
+}
+
+fn view_account_row(
+  a: domain.IdentityAccount,
+  cfg: ProfileConfig(msg),
+) -> Element(msg) {
+  let riot_id = a.game_name <> "#" <> a.tag_line
+  let method = case a.verification_method {
+    domain.VerifiedByLcu -> "LEAGUE CLIENT"
+    domain.VerifiedByDevKey -> "DEV KEY"
+    domain.VerifiedByIconChallenge -> "ICON CHECK"
+    domain.ManualClaim -> "MANUAL"
+  }
+  html.div(
+    [
+      attribute.class("hg-played-row"),
+      attribute.attribute("data-test-id", "identity-account"),
+    ],
+    [
+      html.span([attribute.class("hg-comp-name")], [html.text(riot_id)]),
+      html.span([attribute.class("num hg-muted")], [
+        html.text(a.platform <> " · " <> method),
+      ]),
+      html.span([attribute.class("num hg-low-n-badge")], [
+        html.text(case a.unlocks_private {
+          True -> "PRIVATE DATA ON"
+          False -> "LOOKUPS ONLY"
+        }),
+      ]),
+      case a.verification_method {
+        domain.VerifiedByIconChallenge | domain.VerifiedByLcu -> element.none()
+        _ ->
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-tab"),
+              attribute.attribute("data-test-id", "identity-verify-icon"),
+              event.on_click(cfg.on_start_icon(riot_id)),
+            ],
+            [html.text("VERIFY WITH ICON")],
+          )
+      },
+    ],
+  )
+}
+
+/// Keychain storage for the dev key: REMEMBER (desktop only) or FORGET, and
+/// an expired notice (Riot dev keys last 24 hours).
+fn view_key_storage(cfg: ProfileConfig(msg)) -> Element(msg) {
+  let forget =
+    html.button(
+      [
+        attribute.type_("button"),
+        attribute.class("hg-tab"),
+        attribute.attribute("data-test-id", "dev-key-forget"),
+        event.on_click(cfg.on_forget_key),
+      ],
+      [html.text("FORGET KEY")],
+    )
+  case cfg.dev_key_saved, cfg.dev_key_expired, cfg.can_remember_key {
+    True, True, _ ->
+      html.p(
+        [
+          attribute.class("hg-cond-note"),
+          attribute.attribute("data-test-id", "dev-key-expired"),
+          attribute.attribute("role", "status"),
+        ],
+        [
+          html.text(
+            "Your saved key has probably expired (dev keys last 24 hours). Paste a new one.",
+          ),
+          forget,
+        ],
+      )
+    True, False, _ ->
+      html.p([attribute.class("hg-muted")], [
+        html.text("Saved in your OS keychain. "),
+        forget,
+      ])
+    False, _, True ->
+      case string.trim(cfg.dev_key) {
+        "" -> element.none()
+        _ ->
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-tab"),
+              attribute.attribute("data-test-id", "dev-key-remember"),
+              event.on_click(cfg.on_remember_key),
+            ],
+            [html.text("REMEMBER ON THIS COMPUTER")],
+          )
+      }
+    False, _, False -> element.none()
+  }
 }

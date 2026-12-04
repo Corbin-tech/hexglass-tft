@@ -1,4 +1,5 @@
 import db/demo
+import db/scoped_queries
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/float
@@ -88,6 +89,7 @@ pub fn list_comps_for_mode(
 
   let base_clauses = [
     "m.source_scope = ?",
+    scoped_queries.visible_rows_sql("m"),
     "m.rank_tier >= ?",
     demo.live_rows_only("m"),
   ]

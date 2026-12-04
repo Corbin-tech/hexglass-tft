@@ -1,4 +1,5 @@
 import db/demo
+import db/scoped_queries
 import gleam/dict
 import gleam/dynamic/decode
 import gleam/float
@@ -51,6 +52,7 @@ pub fn compile_for_mode(
 ) -> CompiledQuery {
   let base_clauses = [
     "m.source_scope = ?",
+    scoped_queries.visible_rows_sql("m"),
     "m.rank_tier >= ?",
     demo.live_rows_only("m"),
   ]

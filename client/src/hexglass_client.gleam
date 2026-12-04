@@ -1,47 +1,49 @@
 import api/client as api
 import app/model.{
-  type Model, type Msg, type Theme, type ViewMode, AddGuidedFilter,
-  AddGuidedHolderFamily, AddMatchStageNote, AdjustCollabInspirations,
-  AugmentStaged, AugmentTiersLoaded, AugmentsView, BookmarkDeleted,
-  BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded, CatalogLoaded,
-  ClearAllFilters, ClearCollabUnits, CloseAugmentLogger, CloseAugmentPopup,
-  CloseCompGuide, CloseMatchReview, CloseOmnibox, CollabBuilder,
-  CollabCostFilterSelected, CollabSearchChanged, CommandInputChanged,
-  CommandKeyDown, CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud,
-  CompsLoaded, CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
-  ConnectPlayer, CopyText, CycleTheme, DeleteBookmark, DrillDownRow,
+  type Model, type Msg, type Theme, type ViewMode, AcceptLcuOffer,
+  AddGuidedFilter, AddGuidedHolderFamily, AddMatchStageNote,
+  AdjustCollabInspirations, AugmentStaged, AugmentTiersLoaded, AugmentsView,
+  BookmarkDeleted, BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded,
+  CatalogLoaded, CheckIconChallenge, ClearAllFilters, ClearCollabUnits,
+  CloseAugmentLogger, CloseAugmentPopup, CloseCompGuide, CloseMatchReview,
+  CloseOmnibox, CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
+  CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
+  CompactOverlayHud, CompsLoaded, CompsPatchReturned, ConditionalComps,
+  ConditionalCompsLoaded, ConnectPlayer, CopyText, CycleTheme, DeleteBookmark,
+  DevKeyForgotten, DevKeyLoaded, DevKeyRemembered, DismissLcuOffer, DrillDownRow,
   ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
-  ExplorerWorkspace, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
-  HomeExploreTrend, HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown,
-  HudFocusResult, HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry,
-  HudSelectPivot, Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
+  ExplorerWorkspace, ForgetDevKey, Fundamentals, FundamentalsQueryChanged,
+  GlobalEscapePressed, HomeExploreTrend, HomeView, HudBackspace,
+  HudCarrySearchChanged, HudDrillDown, HudFocusResult, HudHighlightCarry,
+  HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot, IconStepDone,
+  IdentityConnected, IdentityDevKeyChanged, IdentityLoaded, LcuSummonerFound,
+  Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
   LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode,
-  LoadMoreLeaderboard, LocalProfileSaved, LoggerAddUnpicked, LoggerCommitPick,
-  LoggerKeyDown, LoggerQueryChanged, LoggerSelectStage, MetaComps, Model,
-  NewsFeed, NewsLoaded, OmniboxJumpUnit, OmniboxQueryChanged,
-  OpenAugmentInExplorer, OpenAugmentLogger, OpenAugmentPopup,
-  OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
+  LoadMoreLeaderboard, LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown,
+  LoggerQueryChanged, LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded,
+  OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
+  OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
   OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
   OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
   PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
   PlayerRegionSelected, PlayerRiotIdChanged, PopupPickAugment, PublishPlaybook,
-  RemoveFilter, RetryExplorer, ReviewCommentChanged, ReviewStageChanged,
-  RouteHashChanged, SaveCurrentBookmark, SelectAugmentsRarity,
-  SelectAugmentsScope, SelectAugmentsStage, SelectCollabSonaTrait,
-  SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
-  SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
-  SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
-  SelectLeaderboardQueue, SelectLeaderboardRegion, SelectLeaderboardSort,
-  SelectMinSample, SelectPatch, SelectPickerCategory, SelectPivot,
-  SelectPositioningVariant, SelectRankFloor, SelectScope, SelectSort,
-  SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
-  SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
-  TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
-  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
-  ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
-  ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
-  ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
-  ToggleOcrOptIn, ToggleViewMode,
+  RememberDevKey, RemoveFilter, RetryExplorer, ReviewCommentChanged,
+  ReviewStageChanged, RouteHashChanged, SaveCurrentBookmark,
+  SelectAugmentsRarity, SelectAugmentsScope, SelectAugmentsStage,
+  SelectCollabSonaTrait, SelectCompsTierFilter, SelectCompsXTier,
+  SelectConditionalKind, SelectExplorerRegion, SelectExplorerSubFilter,
+  SelectFundamentalsMode, SelectFundamentalsSection, SelectGameMode,
+  SelectHudOpacity, SelectLeaderboardQueue, SelectLeaderboardRegion,
+  SelectLeaderboardSort, SelectMinSample, SelectPatch, SelectPickerCategory,
+  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
+  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StartIconChallenge,
+  StatusLoaded, StudyGroup, SubmitCommandFilters, TauriClickThroughSynced,
+  TauriCollabPrefill, TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig,
+  ThemeGraphite, ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive,
+  ToggleCleanSample, ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded,
+  ToggleCompsForceList, ToggleExplorerSidebar, ToggleExplorerTrends,
+  ToggleFilterPicker, ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule,
+  ToggleNavMore, ToggleOcrOptIn, ToggleViewMode, TrustView,
 }
 import explorer_dsl
 import gleam/int
@@ -98,6 +100,7 @@ import views/news_feed
 import views/omnibox
 import views/player_profile
 import views/study_group_hub
+import views/trust
 
 @external(javascript, "./keyboard_ffi.mjs", "register_global_keys")
 fn register_global_keys(
@@ -142,6 +145,18 @@ fn register_tauri_overlay_events(
   on_click_through: fn(Bool) -> Nil,
   on_overlay_config: fn(Int, Bool, Bool) -> Nil,
 ) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "invoke_load_dev_key")
+fn invoke_load_dev_key(on_loaded: fn(String, Bool) -> Nil) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "invoke_save_dev_key")
+fn invoke_save_dev_key(key: String, on_done: fn(Bool, String) -> Nil) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "invoke_clear_dev_key")
+fn invoke_clear_dev_key(on_done: fn() -> Nil) -> Nil
+
+@external(javascript, "./tauri_event_ffi.mjs", "register_lcu_summoner")
+fn register_lcu_summoner(on_summoner: fn(String, String, String) -> Nil) -> Nil
 
 @external(javascript, "./tauri_event_ffi.mjs", "invoke_set_click_through")
 fn invoke_set_click_through(enabled: Bool, on_confirmed: fn(Bool) -> Nil) -> Nil
@@ -191,6 +206,12 @@ fn tauri_events_effect() -> Effect(Msg) {
         dispatch(TauriOverlayConfig(port, click_through, ocr_enabled))
       },
     )
+    register_lcu_summoner(fn(game, tag, puuid) {
+      dispatch(LcuSummonerFound(game, tag, puuid))
+    })
+    invoke_load_dev_key(fn(key, expired) {
+      dispatch(DevKeyLoaded(key, expired))
+    })
   })
 }
 
@@ -280,6 +301,14 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       pending_comp_id: None,
       comps_notice: None,
       collab_notice: None,
+      profile_queue: domain.AllModes,
+      identity: None,
+      identity_dev_key: "",
+      identity_notice: None,
+      icon_challenge: None,
+      lcu_offer: None,
+      dev_key_saved: False,
+      dev_key_expired: False,
       explorer_share_input: "",
       explorer_dsl_error: None,
       explorer_share_error: None,
@@ -417,6 +446,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
         LeaderboardLoadedForRegion("ALL", res)
       }),
       api.fetch_news(NewsLoaded),
+      api.fetch_identity(IdentityLoaded),
       api.fetch_augment_tiers(
         LocalPersonal,
         initial_query.patch,
@@ -787,6 +817,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     ToggleExplorerTrends -> #(
       Model(..model, explorer_show_trends: !model.explorer_show_trends),
+      effect.none(),
+    )
+
+    SelectProfileQueue(queue) -> #(
+      Model(..model, profile_queue: queue),
       effect.none(),
     )
 
@@ -1265,22 +1300,182 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
+    // T-131: "CONNECT AS MINE" is the explicit connect gesture.
     SetLocalProfile -> #(
-      Model(..model, error: None),
-      api.set_local_profile(
+      Model(..model, error: None, identity_notice: None),
+      api.connect_identity(
         model.player_riot_id,
         model.player_region,
-        LocalProfileSaved,
+        model.identity_dev_key,
+        "riot",
+        "",
+        IdentityConnected,
       ),
     )
 
-    LocalProfileSaved(Ok(name)) -> #(
-      Model(..model, local_profile_name: Some(name)),
+    IdentityLoaded(Ok(identity)) -> #(
+      Model(
+        ..model,
+        identity: Some(identity),
+        local_profile_name: verified_name(identity),
+      ),
       effect.none(),
     )
 
-    LocalProfileSaved(Error(err)) -> #(
-      Model(..model, error: Some(api.error_label(err))),
+    IdentityLoaded(Error(_)) -> #(model, effect.none())
+
+    IdentityDevKeyChanged(key) -> #(
+      Model(..model, identity_dev_key: key),
+      effect.none(),
+    )
+
+    IdentityConnected(Ok(identity)) -> #(
+      Model(
+        ..model,
+        identity: Some(identity),
+        local_profile_name: verified_name(identity),
+        identity_notice: Some("Account connected."),
+        lcu_offer: None,
+      ),
+      effect.none(),
+    )
+
+    IdentityConnected(Error(err)) -> #(
+      Model(
+        ..model,
+        identity_notice: Some(api.identity_error_message(err)),
+        dev_key_expired: model.dev_key_expired || api.is_key_expired(err),
+      ),
+      effect.none(),
+    )
+
+    StartIconChallenge(riot_id) -> #(
+      Model(..model, identity_notice: None),
+      api.verify_icon(riot_id, "start", model.identity_dev_key, fn(r) {
+        IconStepDone(riot_id, r)
+      }),
+    )
+
+    CheckIconChallenge(riot_id) -> #(
+      model,
+      api.verify_icon(riot_id, "check", model.identity_dev_key, fn(r) {
+        IconStepDone(riot_id, r)
+      }),
+    )
+
+    IconStepDone(riot_id, Ok(api.IconStarted(icon))) -> #(
+      Model(..model, icon_challenge: Some(#(riot_id, icon))),
+      effect.none(),
+    )
+
+    IconStepDone(_, Ok(api.IconVerified(identity))) -> #(
+      Model(
+        ..model,
+        identity: Some(identity),
+        local_profile_name: verified_name(identity),
+        icon_challenge: None,
+        identity_notice: Some(
+          "Verified with your profile icon. You can change it back.",
+        ),
+      ),
+      effect.none(),
+    )
+
+    IconStepDone(_, Error(err)) -> #(
+      Model(
+        ..model,
+        identity_notice: Some(api.identity_error_message(err)),
+        dev_key_expired: model.dev_key_expired || api.is_key_expired(err),
+      ),
+      effect.none(),
+    )
+
+    LcuSummonerFound(game, tag, puuid) -> {
+      // Offer only accounts that are not connected yet.
+      let known = case model.identity {
+        Some(i) ->
+          list.any(i.accounts, fn(a) {
+            string.lowercase(a.game_name <> "#" <> a.tag_line)
+            == string.lowercase(game <> "#" <> tag)
+          })
+        None -> False
+      }
+      case known {
+        True -> #(model, effect.none())
+        False -> #(
+          Model(..model, lcu_offer: Some(#(game, tag, puuid))),
+          effect.none(),
+        )
+      }
+    }
+
+    AcceptLcuOffer ->
+      case model.lcu_offer {
+        Some(#(game, tag, puuid)) -> #(
+          model,
+          api.connect_identity(
+            game <> "#" <> tag,
+            model.player_region,
+            "",
+            "lcu",
+            puuid,
+            IdentityConnected,
+          ),
+        )
+        None -> #(model, effect.none())
+      }
+
+    DismissLcuOffer -> #(Model(..model, lcu_offer: None), effect.none())
+
+    DevKeyLoaded(key, expired) -> #(
+      Model(
+        ..model,
+        identity_dev_key: key,
+        dev_key_saved: True,
+        dev_key_expired: expired,
+      ),
+      effect.none(),
+    )
+
+    RememberDevKey -> #(
+      model,
+      effect.from(fn(dispatch) {
+        invoke_save_dev_key(model.identity_dev_key, fn(ok, message) {
+          dispatch(DevKeyRemembered(ok, message))
+        })
+      }),
+    )
+
+    DevKeyRemembered(True, _) -> #(
+      Model(
+        ..model,
+        dev_key_saved: True,
+        dev_key_expired: False,
+        identity_notice: Some("Key saved in your OS keychain."),
+      ),
+      effect.none(),
+    )
+
+    DevKeyRemembered(False, message) -> #(
+      Model(..model, identity_notice: Some(message)),
+      effect.none(),
+    )
+
+    ForgetDevKey -> #(
+      model,
+      effect.from(fn(dispatch) {
+        invoke_clear_dev_key(fn() { dispatch(DevKeyForgotten) })
+      }),
+    )
+
+    DevKeyForgotten -> #(
+      Model(
+        ..model,
+        identity_dev_key: "",
+        dev_key_saved: False,
+        dev_key_expired: False,
+        identity_notice: Some("Key removed from this computer."),
+      ),
       effect.none(),
     )
 
@@ -2424,6 +2619,7 @@ pub fn view(model: Model) -> Element(Msg) {
   }
 
   let body = case model.mode {
+    TrustView -> trust.view()
     HomeView ->
       home.view(home.HomeConfig(
         active_patch: model.active_patch,
@@ -2591,6 +2787,23 @@ pub fn view(model: Model) -> Element(Msg) {
             on_explore_unit: OmniboxJumpUnit,
             on_review_match: OpenMatchReview,
             on_open_manual_section: OpenFundamentalsSection,
+            queue: model.profile_queue,
+            on_select_queue: SelectProfileQueue,
+            identity: model.identity,
+            dev_key: model.identity_dev_key,
+            identity_notice: model.identity_notice,
+            icon_challenge: model.icon_challenge,
+            lcu_offer: model.lcu_offer,
+            on_dev_key_input: IdentityDevKeyChanged,
+            on_start_icon: StartIconChallenge,
+            on_check_icon: CheckIconChallenge,
+            on_accept_lcu: AcceptLcuOffer,
+            on_dismiss_lcu: DismissLcuOffer,
+            dev_key_saved: model.dev_key_saved,
+            dev_key_expired: model.dev_key_expired,
+            can_remember_key: is_tauri_shell(),
+            on_remember_key: RememberDevKey,
+            on_forget_key: ForgetDevKey,
           ))
       }
     StudyGroup ->
@@ -2785,6 +2998,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_open_news: SelectViewMode(NewsFeed),
         on_open_fundamentals: SelectViewMode(Fundamentals),
         on_open_explorer: SelectViewMode(ExplorerWorkspace),
+        on_open_trust: SelectViewMode(TrustView),
       ))
   }
 
@@ -2897,6 +3111,7 @@ pub fn route_to_slug(mode: ViewMode) -> String {
     NewsFeed -> "news"
     Fundamentals -> "fundamentals"
     ExplorerWorkspace -> "explorer"
+    TrustView -> "trust"
     CompactOverlayHud -> "hud"
   }
 }
@@ -2913,6 +3128,7 @@ pub fn parse_route(raw: String) -> ViewMode {
     "news" -> NewsFeed
     "fundamentals" -> Fundamentals
     "explorer" -> ExplorerWorkspace
+    "trust" -> TrustView
     "hud" -> CompactOverlayHud
     _ -> HomeView
   }
@@ -3114,6 +3330,7 @@ fn view_nav_more(model: Model) -> Element(Msg) {
     #(GlyphCollab, "COLLAB", "collab", CollabBuilder),
     #(GlyphStudy, "STUDY", "study", StudyGroup),
     #(GlyphFundamentals, "FIELD MANUAL", "field-manual", Fundamentals),
+    #(GlyphHud, "TRUST", "trust", TrustView),
   ]
   let here = list.any(items, fn(i) { i.3 == model.mode })
   let cls = case here || model.nav_more_open {
@@ -3329,6 +3546,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
         StudyGroup -> "HEXGLASS // STUDY"
         NewsFeed -> "HEXGLASS // NEWS"
         Fundamentals -> "HEXGLASS // FIELD MANUAL"
+        TrustView -> "HEXGLASS // TRUST"
         ExplorerWorkspace -> "HEXGLASS // EXPLORER"
         CompactOverlayHud -> "HEXGLASS // HUD"
       }
@@ -3608,4 +3826,13 @@ fn apply_board_code(model: Model, code: String) -> Model {
         ),
       )
   }
+}
+
+/// T-131: the Riot ID of the active profile's account that unlocks private
+/// data (shown as "MY PROFILE").
+fn verified_name(identity: domain.LocalIdentity) -> Option(String) {
+  identity.accounts
+  |> list.find(fn(a) { a.unlocks_private })
+  |> result.map(fn(a) { a.game_name <> "#" <> a.tag_line })
+  |> option.from_result
 }

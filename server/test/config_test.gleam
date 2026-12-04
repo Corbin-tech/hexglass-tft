@@ -94,6 +94,7 @@ pub fn host_trusted_matches_origin_host_test() {
       ],
       api_token: None,
       group_sync_secret: None,
+      group_secret_version: 1,
     )
   config.host_trusted(cfg, "hexglass.gg") |> should.be_true
   config.host_trusted(cfg, "  Hexglass.GG ") |> should.be_true
@@ -114,6 +115,7 @@ pub fn origin_trusted_is_exact_match_test() {
       ],
       api_token: None,
       group_sync_secret: None,
+      group_secret_version: 1,
     )
   config.origin_trusted(cfg, "https://hexglass.gg") |> should.be_true
   config.origin_trusted(cfg, "https://evil.example") |> should.be_false

@@ -140,6 +140,7 @@ pub fn categories_4_to_7_audit_regressions_test() {
         ]),
       ],
       traits: [domain.MatchHistoryTrait("K/DA", 7)],
+      queue_id: 1100,
       augments: ["Pandora's Items"],
     )
   let review_sim =

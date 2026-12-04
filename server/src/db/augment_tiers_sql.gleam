@@ -1,4 +1,5 @@
 import db/demo
+import db/scoped_queries
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/float
@@ -111,7 +112,16 @@ fn fetch_ledger(
   case scope {
     domain.PublicRiotApi -> Ok([])
     LocalPersonal | domain.GroupSynced -> {
-      let #(clauses, params) = base_where(scope, local_puuid, patch, stage)
+      // T-130: the personal ledger is the active profile's own rows.
+      use profile <- result.try(scoped_queries.active(conn))
+      let #(clauses, params) =
+        base_where(
+          scope,
+          local_puuid,
+          scoped_queries.profile_id(profile),
+          patch,
+          stage,
+        )
       let where_sql = "WHERE " <> string.join(clauses, " AND ")
       let sql =
         "SELECT a.augment_id, COUNT(*), SUM(a.was_picked), "
@@ -149,17 +159,23 @@ fn fetch_ledger(
 fn base_where(
   scope: DataScope,
   local_puuid: String,
+  owner_profile_id: String,
   patch: Option(String),
   stage: String,
 ) -> #(List(String), List(sqlight.Value)) {
-  let clauses = ["m.source_scope = ?", demo.live_rows_only("m")]
+  let clauses = [
+    "m.source_scope = ?",
+    scoped_queries.visible_rows_sql("m"),
+    demo.live_rows_only("m"),
+  ]
   let params = [sqlight.text(domain.scope_to_string(scope))]
   // The personal ledger is keyed to the locally verified player.
   let #(c1, p1) = case scope {
     LocalPersonal -> #(
-      list.append(clauses, ["m.puuid = ?"]),
+      list.append(clauses, ["m.puuid = ?", "m.owner_profile_id = ?"]),
       list.append(params, [
         sqlight.text(local_puuid),
+        sqlight.text(owner_profile_id),
       ]),
     )
     _ -> #(clauses, params)

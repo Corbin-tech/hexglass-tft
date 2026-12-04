@@ -3,6 +3,7 @@ import gleam/bit_array
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import hexglass/domain.{GroupSynced}
@@ -55,8 +56,31 @@ pub fn anonymize_puuid(puuid: String, group_salt: String) -> String {
 /// Exports anonymized matches as newline-delimited JSON (NDJSON).
 pub fn export_ndjson(matches: List(AnonymizedMatch)) -> String {
   matches
-  |> list.map(fn(m) { encode_match(m) |> json.to_string })
+  |> list.map(fn(m) { encode_match(m, "anon_player_hash") |> json.to_string })
   |> string.join("\n")
+}
+
+/// T-133: v2 match lines, tagged with the sender's `member_id`.
+pub fn export_lines_v2(
+  matches: List(AnonymizedMatch),
+  member_id: String,
+) -> String {
+  matches
+  |> list.map(fn(m) {
+    encode_match(AnonymizedMatch(..m, anon_player_hash: member_id), "member_id")
+    |> json.to_string
+  })
+  |> string.join("\n")
+}
+
+/// T-133: parses v2 match lines (`member_id` key).
+pub fn parse_lines_v2(
+  lines: List(String),
+) -> Result(List(AnonymizedMatch), json.DecodeError) {
+  lines
+  |> list.map(string.trim)
+  |> list.filter(fn(line) { line != "" })
+  |> list.try_map(fn(line) { json.parse(line, match_decoder("member_id")) })
 }
 
 /// Parses an NDJSON study-group bundle into anonymized match records.
@@ -67,20 +91,37 @@ pub fn parse_ndjson(
   |> string.split("\n")
   |> list.map(string.trim)
   |> list.filter(fn(line) { line != "" })
-  |> list.try_map(fn(line) { json.parse(line, match_decoder()) })
+  |> list.try_map(fn(line) {
+    json.parse(line, match_decoder("anon_player_hash"))
+  })
 }
 
 /// Idempotently imports an NDJSON study-group bundle into SQLite under the
 /// `group_synced` scope. Duplicate (match_id, anon_player_hash) rows are skipped.
 /// Returns the count of newly inserted matches.
-pub fn import_ndjson(conn: Connection, raw: String) -> Result(Int, String) {
+/// T-133: the legacy (v1) import, recording which group the rows came from.
+pub fn import_ndjson_for_group(
+  conn: Connection,
+  raw: String,
+  group_id: Option(String),
+) -> Result(Int, String) {
   use matches <- result.try(
     parse_ndjson(raw)
     |> result.map_error(fn(_) { "Invalid NDJSON study-group bundle" }),
   )
 
+  insert_all(conn, matches, group_id)
+}
+
+/// Inserts matches into the `group_synced` scope (duplicates are skipped).
+/// Returns the count of new matches.
+pub fn insert_all(
+  conn: Connection,
+  matches: List(AnonymizedMatch),
+  group_id: Option(String),
+) -> Result(Int, String) {
   list.try_fold(matches, 0, fn(inserted, m) {
-    insert_synced_match(conn, m)
+    insert_synced_match(conn, m, group_id)
     |> result.map(fn(is_new) {
       case is_new {
         True -> inserted + 1
@@ -94,11 +135,12 @@ pub fn import_ndjson(conn: Connection, raw: String) -> Result(Int, String) {
 fn insert_synced_match(
   conn: Connection,
   m: AnonymizedMatch,
+  group_id: Option(String),
 ) -> Result(Bool, Error) {
   use conn <- transaction.write(conn)
   use inserted <- result.try(sqlight.query(
-    "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING match_id",
+    "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, group_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING match_id",
     on: conn,
     with: [
       sqlight.text(m.match_id),
@@ -108,6 +150,10 @@ fn insert_synced_match(
       sqlight.int(m.placement),
       sqlight.text(domain.scope_to_string(GroupSynced)),
       sqlight.int(m.played_at),
+      case group_id {
+        Some(g) -> sqlight.text(g)
+        None -> sqlight.null()
+      },
     ],
     expecting: decode.at([0], decode.string),
   ))
@@ -198,10 +244,10 @@ fn insert_board(conn: Connection, m: AnonymizedMatch) -> Result(Nil, Error) {
   })
 }
 
-fn encode_match(m: AnonymizedMatch) -> json.Json {
+fn encode_match(m: AnonymizedMatch, player_key: String) -> json.Json {
   json.object([
     #("match_id", json.string(m.match_id)),
-    #("anon_player_hash", json.string(m.anon_player_hash)),
+    #(player_key, json.string(m.anon_player_hash)),
     #("patch", json.string(m.patch)),
     #("rank_tier", json.int(m.rank_tier)),
     #("placement", json.int(m.placement)),
@@ -238,7 +284,7 @@ fn encode_match(m: AnonymizedMatch) -> json.Json {
   ])
 }
 
-fn match_decoder() -> decode.Decoder(AnonymizedMatch) {
+fn match_decoder(player_key: String) -> decode.Decoder(AnonymizedMatch) {
   let unit_dec = {
     use unit_id <- decode.field("unit_id", decode.string)
     use star_level <- decode.field("star_level", decode.int)
@@ -258,7 +304,7 @@ fn match_decoder() -> decode.Decoder(AnonymizedMatch) {
   }
 
   use match_id <- decode.field("match_id", decode.string)
-  use anon_player_hash <- decode.field("anon_player_hash", decode.string)
+  use anon_player_hash <- decode.field(player_key, decode.string)
   use patch <- decode.field("patch", decode.string)
   use rank_tier <- decode.field("rank_tier", decode.int)
   use placement <- decode.field("placement", decode.int)

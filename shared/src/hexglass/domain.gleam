@@ -29,6 +29,38 @@ pub type GameMode {
   RankedMode
   NormalMode
   DoubleUpMode
+  /// T-154: Hyper Roll (queue 1130).
+  HyperRollMode
+}
+
+/// T-154: every game mode in chip order.
+pub const game_modes = [
+  AllModes,
+  RankedMode,
+  NormalMode,
+  DoubleUpMode,
+  HyperRollMode,
+]
+
+pub fn game_mode_label(mode: GameMode) -> String {
+  case mode {
+    AllModes -> "ALL"
+    RankedMode -> "RANKED"
+    NormalMode -> "NORMAL"
+    DoubleUpMode -> "DOUBLE UP"
+    HyperRollMode -> "HYPER ROLL"
+  }
+}
+
+/// The mode of a stored match's Riot queue ID (unknown queues map to ALL).
+pub fn game_mode_from_queue_id(queue_id: Int) -> GameMode {
+  case queue_id {
+    1100 -> RankedMode
+    1090 -> NormalMode
+    1160 -> DoubleUpMode
+    1130 -> HyperRollMode
+    _ -> AllModes
+  }
 }
 
 pub fn game_mode_to_queue_id(mode: GameMode) -> Option(Int) {
@@ -37,6 +69,7 @@ pub fn game_mode_to_queue_id(mode: GameMode) -> Option(Int) {
     RankedMode -> option.Some(1100)
     NormalMode -> option.Some(1090)
     DoubleUpMode -> option.Some(1160)
+    HyperRollMode -> option.Some(1130)
   }
 }
 
@@ -46,6 +79,7 @@ pub fn game_mode_to_string(mode: GameMode) -> String {
     RankedMode -> "ranked"
     NormalMode -> "normal"
     DoubleUpMode -> "double_up"
+    HyperRollMode -> "hyper_roll"
   }
 }
 
@@ -54,6 +88,7 @@ pub fn game_mode_from_string(raw: String) -> GameMode {
     "ranked" | "1100" -> RankedMode
     "normal" | "1090" -> NormalMode
     "double_up" | "doubleup" | "1160" -> DoubleUpMode
+    "hyper_roll" | "hyperroll" | "turbo" | "1130" -> HyperRollMode
     _ -> AllModes
   }
 }
@@ -521,6 +556,9 @@ pub type MatchHistoryEntry {
     units: List(MatchHistoryUnit),
     traits: List(MatchHistoryTrait),
     augments: List(String),
+    /// T-154: Riot queue ID (1100 ranked, 1090 normal, 1160 Double Up,
+    /// 1130 Hyper Roll).
+    queue_id: Int,
   )
 }
 
@@ -674,3 +712,57 @@ pub type CompPositioning {
 /// T-146: the one region vocabulary for every region chip (Riot platform
 /// IDs). The server also accepts short aliases such as "NA" and "EUW".
 pub const platform_regions = ["NA1", "EUW1", "KR", "OC1"]
+
+// --- T-130: local profiles and connected accounts ---
+
+/// How a Riot account was connected to a local profile. Only LCU, dev-key
+/// and icon-challenge connections with a verified time unlock private
+/// (`local_personal`) data; a manual claim never does.
+pub type VerificationMethod {
+  VerifiedByLcu
+  VerifiedByDevKey
+  VerifiedByIconChallenge
+  ManualClaim
+}
+
+pub fn verification_method_to_string(m: VerificationMethod) -> String {
+  case m {
+    VerifiedByLcu -> "lcu"
+    VerifiedByDevKey -> "dev_key"
+    VerifiedByIconChallenge -> "icon_challenge"
+    ManualClaim -> "manual"
+  }
+}
+
+pub fn verification_method_from_string(
+  raw: String,
+) -> Result(VerificationMethod, Nil) {
+  case raw {
+    "lcu" -> Ok(VerifiedByLcu)
+    "dev_key" -> Ok(VerifiedByDevKey)
+    "icon_challenge" -> Ok(VerifiedByIconChallenge)
+    "manual" -> Ok(ManualClaim)
+    _ -> Error(Nil)
+  }
+}
+
+/// One connected Riot account as the client sees it. The PUUID stays on the
+/// server; the Riot ID is a display cache.
+pub type IdentityAccount {
+  IdentityAccount(
+    game_name: String,
+    tag_line: String,
+    platform: String,
+    verification_method: VerificationMethod,
+    unlocks_private: Bool,
+  )
+}
+
+/// The active local profile and its connected accounts (`GET /api/identity`).
+pub type LocalIdentity {
+  LocalIdentity(
+    profile_id: String,
+    display_name: String,
+    accounts: List(IdentityAccount),
+  )
+}

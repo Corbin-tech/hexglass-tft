@@ -42,6 +42,10 @@ pub type Config {
     /// Server-side HMAC secret (`HEXGLASS_GROUP_SYNC_SECRET`) used by
     /// `POST /api/group/verify-sync` instead of any caller-supplied secret.
     group_sync_secret: Option(String),
+    /// T-133: version of the current group secret
+    /// (`HEXGLASS_GROUP_SECRET_VERSION`, default 1). Rotating the secret
+    /// with a new version removes members who do not get the new one.
+    group_secret_version: Int,
   )
 }
 
@@ -70,6 +74,8 @@ pub const env_api_token = "HEXGLASS_API_TOKEN"
 
 pub const env_group_sync_secret = "HEXGLASS_GROUP_SYNC_SECRET"
 
+pub const env_group_secret_version = "HEXGLASS_GROUP_SECRET_VERSION"
+
 /// The strict local-first default used by tests and offline tooling.
 pub fn local() -> Config {
   Config(
@@ -81,6 +87,7 @@ pub fn local() -> Config {
     trusted_origins: [],
     api_token: None,
     group_sync_secret: None,
+    group_secret_version: 1,
   )
 }
 
@@ -160,6 +167,16 @@ pub fn from_lookup(lookup: Lookup) -> Config {
     trusted_origins:,
     api_token:,
     group_sync_secret:,
+    group_secret_version: case
+      optional_non_empty(lookup(env_group_secret_version))
+    {
+      Some(raw) ->
+        case int.parse(string.trim(raw)) {
+          Ok(v) if v > 0 -> v
+          _ -> 1
+        }
+      None -> 1
+    },
   )
 }
 

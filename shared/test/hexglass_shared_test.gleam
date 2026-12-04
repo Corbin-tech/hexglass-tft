@@ -396,6 +396,7 @@ pub fn player_review_climb_and_most_played_test() {
         domain.MatchHistoryUnit("TFT19_Yuumi", "Yuumi", 4, 2, ["Blue Buff"]),
       ],
       traits: [domain.MatchHistoryTrait("Arcade", 3)],
+      queue_id: 1100,
       augments: ["Pandora's Items"],
     ),
     domain.MatchHistoryEntry(
@@ -410,6 +411,7 @@ pub fn player_review_climb_and_most_played_test() {
         domain.MatchHistoryUnit("TFT19_Ahri", "Ahri", 4, 2, ["Blue Buff"]),
       ],
       traits: [domain.MatchHistoryTrait("Mecha", 4)],
+      queue_id: 1160,
       augments: ["Healing Orbs II"],
     ),
   ]
