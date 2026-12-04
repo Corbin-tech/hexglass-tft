@@ -669,3 +669,7 @@ pub type CompPositioning {
     provenance: PositioningProvenance,
   )
 }
+
+/// T-146: the one region vocabulary for every region chip (Riot platform
+/// IDs). The server also accepts short aliases such as "NA" and "EUW".
+pub const platform_regions = ["NA1", "EUW1", "KR", "OC1"]

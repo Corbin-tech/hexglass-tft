@@ -149,7 +149,7 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
                   attribute.attribute("role", "combobox"),
                   attribute.attribute(
                     "aria-label",
-                    "Search Set 19 comps, champions, players, or manual",
+                    "Search Set 19 comps, champions, players, or the Field Manual",
                   ),
                   attribute.attribute("aria-expanded", case has_results {
                     True -> "true"
@@ -214,7 +214,7 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
                               html.text(t.label),
                             ]),
                             html.span([attribute.class("num hg-muted")], [
-                              html.text("MANUAL"),
+                              html.text("FIELD MANUAL"),
                             ]),
                           ],
                         )

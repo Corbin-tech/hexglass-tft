@@ -26,6 +26,7 @@ History: `docs/history/` (`STATE_ARCHIVE.md`, `ROADMAP_ARCHIVE.md`, old audits i
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
+- **T-146** (DONE 2026-12-04): one axis count, one manual name, one region list (NA1/EUW1/KR/OC1).
 - **T-145** (DONE 2026-12-04): comps and comp guide errors use the shared strip with RETRY; stale rows dimmed.
 - **T-143** (DONE 2026-12-04): footer wraps, short delta label, taller collab picker, comps meta snapshot, phone topbar shows all tabs.
 - **T-142** (DONE 2026-12-04): comp and off-meta cards stack at ≤700px; toolbars wrap.

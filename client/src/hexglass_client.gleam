@@ -2710,6 +2710,7 @@ fn validate_region(raw: String) -> String {
   case string.uppercase(string.trim(raw)) {
     "EUW1" | "EUW" -> "EUW1"
     "KR" -> "KR"
+    "OC1" | "OCE" -> "OC1"
     _ -> "NA1"
   }
 }
@@ -2919,7 +2920,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
         PlayerProfile -> "HEXGLASS // PROFILE"
         StudyGroup -> "HEXGLASS // STUDY"
         NewsFeed -> "HEXGLASS // NEWS"
-        Fundamentals -> "HEXGLASS // MANUAL"
+        Fundamentals -> "HEXGLASS // FIELD MANUAL"
         ExplorerWorkspace -> "HEXGLASS // EXPLORER"
         CompactOverlayHud -> "HEXGLASS // HUD"
       }

@@ -1,6 +1,7 @@
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import hexglass/player_review
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -233,7 +234,11 @@ fn view_topbar(cfg: FundConfig(msg)) -> Element(msg) {
       html.div([attribute.class("hg-comp-actions")], [
         cta("fund-cta-comps", "COMPS", cfg.on_open_comps),
         cta("fund-cta-explorer", "EXPLORER", cfg.on_open_explorer),
-        cta("fund-cta-profile", "6-AXIS REVIEW", cfg.on_open_profile),
+        cta(
+          "fund-cta-profile",
+          player_review.axis_label() <> " REVIEW",
+          cfg.on_open_profile,
+        ),
       ]),
     ],
   )

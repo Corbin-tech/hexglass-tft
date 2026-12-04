@@ -542,7 +542,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         ],
         [
           html.span([attribute.class("hg-muted")], [html.text("REGION")]),
-          ..list.map(["ALL", "NA1", "EUW1", "KR", "OC1"], fn(reg) {
+          ..list.map(["ALL", ..domain.platform_regions], fn(reg) {
             html.button(
               [
                 attribute.class(case cfg.region == reg {

@@ -124,3 +124,15 @@ pub fn augments_fetch_failure_shows_strip_and_retry_test() {
   string.contains(html, "API OFFLINE") |> should.be_true
   string.contains(html, "panel-retry") |> should.be_true
 }
+
+// T-146: ladder region chips use the canonical platform IDs.
+pub fn ladder_region_chips_use_platform_ids_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.click(on: query.element(matching: query.test_id("nav-ladder")))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "region-na1") |> should.be_true
+  string.contains(html, "region-euw1") |> should.be_true
+  string.contains(html, ">NA</button>") |> should.be_false
+}
