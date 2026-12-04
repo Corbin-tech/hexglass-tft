@@ -3002,7 +3002,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    align-items: start;
+    align-items: stretch;
   }
 
   .hg-fund-section {
@@ -3076,6 +3076,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    margin-top: auto;
     padding-top: 6px;
     border-top: 1px solid var(--border-subtle);
   }
