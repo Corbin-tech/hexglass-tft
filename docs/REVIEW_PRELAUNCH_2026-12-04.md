@@ -8,10 +8,10 @@
 
 | Check | Result |
 | :--- | :--- |
-| `scripts/check_invariants.sh` | PASS — "All Hexglass invariants passed" |
-| Shared tests (erlang + javascript) | 45 passed / 45 passed, no failures |
-| Server tests | 187 passed, no failures (incl. 5 new: RSS ×3, comps cache, API-404) |
-| Client tests | 176 passed, no failures |
+| `scripts/check_invariants.sh` | PASS — "All Hexglass invariants passed" (7/7) |
+| Shared tests (erlang + javascript) | 47 passed / 47 passed, no failures |
+| Server tests | 186 passed, no failures (incl. RSS ×3, comps cache, API-404) |
+| Client tests | 179 passed, no failures |
 | `cargo check` (desktop) | PASS (incl. new `tauri-plugin-opener`) |
 
 ## 1. Fixed in this batch (by category, with outcome comments)
@@ -58,7 +58,7 @@
 ### Security
 - **Sync crash messages could corrupt the status JSON** (`hexglass_http_ffi.erl`): a `~p`-formatted crash reason containing quotes/newlines was spliced into a JSON literal. **Fix**: the reason is now JSON-escaped (backslash first) — `/api/sync/status` always parses.
 - **Verified solid (no change needed)**: `.env` gitignored with mode 600; the Riot key is env-only, header-only, never logged and never in client code; 100% parameterized SQL across every db module (including the new exclusion and cache code); loopback origin guard + fail-closed writes in trusted mode + constant-time token compares; pinned Riot root CA in the desktop client; zero memory reads anywhere (invariant #1 holds). No applicable CVEs in mist/sqlight/lustre/rsvp/reqwest/wry; Tauri 2.13.0 is past both 2026 advisories.
-- **Noted for later**: wisp 1.8 sits in CVE-2026-32145's range (multipart quota bypass) but the app has zero multipart endpoints; bump to wisp ≥ 2.2.2 at the next major migration, not as a rushed patch.
+- **Resolved (`8aac9d0`)**: upgraded `wisp` to 2.2.2 and `mist` to 6, closing CVE-2026-32145.
 
 ### Production readiness
 - **Unknown `/api/*` paths returned an empty 404 body**, breaking the JSON error contract every other API error uses. **Fix**: `{"error":"unknown endpoint"}` 404 (test included); bare 404 stays for non-API paths.
@@ -88,7 +88,7 @@ All `B-01..B-14` are **DONE** and archived (M8 landing the batch, M9 mobile coll
 1. **WebP unit portraits** (94 PNGs, ~8 MB → ~2.5 MB): deploy-mode-only gain; needs a `cwebp` step in `scripts/fetch_set19_unit_art.py`, the suffix change in `icons.gleam:71`, and matching test updates. Do it in the deploy track.
 2. **Per-item RSS `pubDate`** — ✅ DONE (2026-12-04, `d43eda3` on `perf/comps-page-loading`): `NewsItem.pub_date` + codec round-trip tests landed; all 7 curated items carry real 2026 dates; per-item `<pubDate>` in `/rss.xml`.
 3. **Meta CSP in the generated shell**: exact policy drafted (`default-src 'self'; script-src 'self'; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'`) — needs one live browser pass over every image surface before shipping; local apps gain little today.
-4. **wisp ≥ 2.2.2** (CVE-2026-32145, unreachable today) at the next major bump.
+4. **wisp ≥ 2.2.2** — ✅ DONE (2026-12-04, `8aac9d0`): upgraded to `wisp` 2.2.2 + `mist` 6, closing CVE-2026-32145.
 5. **CSS minify** in `scripts/build_macos_dmg.sh` (~90 KB pre-gzip, deploy-only).
 6. **Lazy comps/leaderboard boot fetch**: local-first wants the boot prefetch; revisit only for a public deploy.
 7. **Unknown-hash-route notice** ("opened Home") — ✅ DONE (2026-12-04, `d43eda3`): unknown hash routes (deep link and back/forward) now surface the status notice, cleared on the next navigation.
