@@ -4,7 +4,7 @@ import api/client.{
 }
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/collab_solver
 import hexglass/domain.{
@@ -35,6 +35,8 @@ pub type PickerConfig(msg) {
     on_select_category: fn(FilterCategory) -> msg,
     on_query_input: fn(String) -> msg,
     on_add_filter: fn(ExplorerFilter) -> msg,
+    on_add_holder_family: fn(domain.ItemFamily, Bool) -> msg,
+    holder: Option(String),
     on_close: msg,
   )
 }
@@ -170,11 +172,19 @@ fn view_picker_results(cfg: PickerConfig(msg)) -> Element(msg) {
     }
     CatItems -> {
       let matched = filter_items(cfg.catalog.items, cfg.query)
+      let key = string.lowercase(string.trim(cfg.query))
+      let families =
+        list.filter(set19_catalog.filter_families(), fn(family) {
+          string.contains(family_label(family) |> string.lowercase, key)
+        })
       #(
-        list.length(matched),
-        matched
-          |> list.take(8)
-          |> list.map(fn(i) { view_item_row(i, cfg.on_add_filter) }),
+        list.length(families) + list.length(matched),
+        list.append(
+          list.map(families, fn(family) { view_family_row(family, cfg) }),
+          matched
+            |> list.take(8 - list.length(families))
+            |> list.map(fn(i) { view_item_row(i, cfg.on_add_filter) }),
+        ),
       )
     }
     CatTraits -> {
@@ -358,6 +368,61 @@ fn view_unit_row(
         True,
         on_add(ExcludeUnit(u.api_name)),
       ),
+    ]),
+  ])
+}
+
+fn family_label(family: domain.ItemFamily) -> String {
+  case family {
+    domain.Artifact -> "Artifacts / Ornn"
+    domain.Radiant -> "Radiants"
+    domain.Emblem -> "Emblems"
+    domain.Support -> "Support"
+  }
+}
+
+fn view_family_row(
+  family: domain.ItemFamily,
+  cfg: PickerConfig(msg),
+) -> Element(msg) {
+  let key = set19_catalog.family_key(family)
+  html.div([attribute.class("hg-picker-row")], [
+    html.span([attribute.class("hg-picker-entity")], [
+      html.text(family_label(family)),
+    ]),
+    html.div([attribute.class("hg-picker-actions")], [
+      action_btn(
+        "+ BOARD",
+        "picker-family-inc-" <> key,
+        False,
+        cfg.on_add_filter(domain.ItemFamilyFilter(family, False)),
+      ),
+      action_btn(
+        "! BOARD",
+        "picker-family-excl-" <> key,
+        True,
+        cfg.on_add_filter(domain.ItemFamilyFilter(family, True)),
+      ),
+      case cfg.holder {
+        None -> element.none()
+        Some(_) ->
+          action_btn(
+            "+ HOLDER",
+            "picker-family-holder-inc-" <> key,
+            False,
+            cfg.on_add_holder_family(family, False),
+          )
+      },
+      case cfg.holder {
+        None -> element.none()
+        Some(_) ->
+          action_btn(
+            "! HOLDER",
+            "picker-family-holder-excl-" <> key,
+            True,
+            cfg.on_add_holder_family(family, True),
+          )
+      },
     ]),
   ])
 }

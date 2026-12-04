@@ -62,6 +62,13 @@ pub type IntBounds {
   IntBounds(min: Option(Int), max: Option(Int))
 }
 
+pub type ItemFamily {
+  Artifact
+  Radiant
+  Emblem
+  Support
+}
+
 /// Core Explorer Filter AST — mirrors & extends Tactics.tools Advanced Explorer
 pub type ExplorerFilter {
   HasUnit(
@@ -76,6 +83,8 @@ pub type ExplorerFilter {
   ExcludeTrait(trait_id: String)
   HasItem(item_id: String, holder_unit_id: Option(String))
   ExcludeItem(item_id: String)
+  ItemFamilyFilter(family: ItemFamily, excluded: Bool)
+  CleanSample(holder: Option(String))
   HasAugment(augment_id: String, stage: Option(AugmentStage))
   ExcludeAugment(augment_id: String)
 }

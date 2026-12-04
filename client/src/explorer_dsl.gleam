@@ -34,7 +34,12 @@ pub fn resolve(
       use filter <- result.try(parsed)
       case filter {
         HasUnit(id, stars, count, required, excluded) -> {
-          let resolve_item = fn(id) { resolve_id(id, items, ItemId) }
+          let resolve_item = fn(id) {
+            case set19_catalog.parse_family_ref(id) {
+              Ok(family) -> Ok(set19_catalog.family_ref(family))
+              Error(_) -> resolve_id(id, items, ItemId)
+            }
+          }
           use id <- result.try(resolve_id(id, units, UnitId))
           use required <- result.try(list.try_map(required, resolve_item))
           use excluded <- result.try(list.try_map(excluded, resolve_item))
@@ -52,6 +57,10 @@ pub fn resolve(
         }
         ExcludeItem(id) ->
           resolve_id(id, items, ItemId) |> result.map(ExcludeItem)
+        domain.ItemFamilyFilter(..) | domain.CleanSample(None) -> Ok(filter)
+        domain.CleanSample(Some(holder)) ->
+          resolve_id(holder, units, UnitId)
+          |> result.map(fn(id) { domain.CleanSample(Some(id)) })
         HasTrait(id, ..) ->
           resolve_id(id, traits, TraitId)
           |> result.map(fn(id) { HasTrait(..filter, trait_id: id) })

@@ -8,6 +8,7 @@ import hexglass/domain.{
   ExcludeUnit, HasAugment, HasItem, HasTrait, HasUnit, IntBounds, Stage21,
   Stage32, Stage42,
 }
+import hexglass/set19_catalog
 
 /// Parses keyboard-first Explorer commands:
 ///   "+ahri"            -> HasUnit("ahri")
@@ -109,6 +110,13 @@ pub fn format_filter(filter: ExplorerFilter) -> String {
     HasItem(id, Some(holder)) -> "item:" <> id <> "@" <> holder
     HasItem(id, None) -> "item:" <> id
     ExcludeItem(id) -> "!item:" <> id
+    domain.ItemFamilyFilter(family, excluded) ->
+      case excluded {
+        True -> "!" <> set19_catalog.family_ref(family)
+        False -> set19_catalog.family_ref(family)
+      }
+    domain.CleanSample(None) -> "clean:sample"
+    domain.CleanSample(Some(holder)) -> "clean:sample@" <> holder
     HasAugment(id, Some(stage)) ->
       "aug:" <> domain.stage_to_string(stage) <> ":" <> id
     HasAugment(id, None) -> "aug:" <> id
@@ -122,6 +130,18 @@ fn parse_single_token(token: String) -> Result(ExplorerFilter, Nil) {
     "+" <> rest -> parse_unit(rest)
     _ ->
       case string.lowercase(token) {
+        "family:" <> key ->
+          set19_catalog.parse_family(key)
+          |> result.map(fn(family) { domain.ItemFamilyFilter(family, False) })
+        "-" <> key ->
+          set19_catalog.parse_family(key)
+          |> result.map(fn(family) { domain.ItemFamilyFilter(family, True) })
+        "clean:sample" -> Ok(domain.CleanSample(None))
+        "clean:sample@" <> _ ->
+          case string.split(string.drop_start(token, 13), "@") {
+            [holder] if holder != "" -> Ok(domain.CleanSample(Some(holder)))
+            _ -> Error(Nil)
+          }
         "item:" <> _ -> parse_item(string.drop_start(token, 5))
         "trait:" <> _ -> parse_trait(string.drop_start(token, 6))
         "aug:" <> _ -> parse_augment(string.drop_start(token, 4))
@@ -132,6 +152,9 @@ fn parse_single_token(token: String) -> Result(ExplorerFilter, Nil) {
 
 fn parse_exclusion(rest: String) -> Result(ExplorerFilter, Nil) {
   case string.lowercase(rest) {
+    "family:" <> key ->
+      set19_catalog.parse_family(key)
+      |> result.map(fn(family) { domain.ItemFamilyFilter(family, True) })
     "item:" <> id if id != "" -> Ok(ExcludeItem(string.drop_start(rest, 5)))
     "trait:" <> id if id != "" -> Ok(ExcludeTrait(string.drop_start(rest, 6)))
     "aug:" <> id if id != "" -> Ok(ExcludeAugment(string.drop_start(rest, 4)))
@@ -204,13 +227,32 @@ fn parse_unit_items(raw: String) -> Result(#(List(String), List(String)), Nil) {
         let item = string.trim(token)
         case item, has_unit_delimiter(item) {
           "", _ | "-", _ | _, True -> Error(Nil)
-          "-" <> id, False -> Ok(#(required, [id, ..excluded]))
-          _, False -> Ok(#([item, ..required], excluded))
+          "-" <> id, False -> {
+            use id <- result.try(parse_unit_item(id, True))
+            Ok(#(required, [id, ..excluded]))
+          }
+          _, False -> {
+            use id <- result.try(parse_unit_item(item, False))
+            Ok(#([id, ..required], excluded))
+          }
         }
       })
       |> result.map(fn(items) {
         #(list.reverse(items.0), list.reverse(items.1))
       })
+  }
+}
+
+fn parse_unit_item(id: String, excluded: Bool) -> Result(String, Nil) {
+  case string.lowercase(id), excluded {
+    "family:" <> key, _ ->
+      set19_catalog.parse_family(key) |> result.map(set19_catalog.family_ref)
+    key, True ->
+      case set19_catalog.parse_family(key) {
+        Ok(family) -> Ok(set19_catalog.family_ref(family))
+        Error(_) -> Ok(id)
+      }
+    _, False -> Ok(id)
   }
 }
 

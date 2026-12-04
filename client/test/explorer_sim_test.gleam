@@ -424,6 +424,60 @@ pub fn items_pivot_labels_and_drills_into_the_single_holder_test() {
   |> should.equal(Ok(HasItem(item, None)))
 }
 
+pub fn clean_sample_and_guided_item_families_persist_test() {
+  with_storage(fn() {
+    let open =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.click(
+        on: query.element(matching: query.test_id("nav-explorer")),
+      )
+    let choose = fn(sim, id) {
+      simulate.click(sim, on: query.element(matching: query.test_id(id)))
+    }
+    let board = choose(open, "clean-sample")
+    simulate.model(board).query.filters
+    |> should.equal([domain.CleanSample(None)])
+    let off = choose(board, "clean-sample")
+    simulate.model(off).query.filters |> should.equal([])
+    let unit =
+      HasUnit(
+        "TFT19_Ezreal",
+        IntBounds(Some(2), Some(2)),
+        IntBounds(None, None),
+        ["TFT_Item_InfinityEdge", "TFT_Item_InfinityEdge"],
+        [],
+      )
+    let holder =
+      off
+      |> simulate.message(app_model.AddGuidedFilter(unit))
+      |> choose("clean-sample")
+    simulate.model(holder).query.filters
+    |> should.equal([unit, domain.CleanSample(Some("TFT19_Ezreal"))])
+    let #(reloaded, _) = hexglass_client.init(Nil)
+    reloaded.query.filters |> should.equal(simulate.model(holder).query.filters)
+    let picker =
+      holder
+      |> simulate.message(app_model.ToggleFilterPicker)
+      |> choose("picker-cat-items")
+      |> choose("picker-family-excl-radiant")
+    simulate.model(picker).query.filters
+    |> list.last
+    |> should.equal(Ok(domain.ItemFamilyFilter(domain.Radiant, True)))
+    let holder_family = choose(picker, "picker-family-holder-inc-emblem")
+    list.first(simulate.model(holder_family).query.filters)
+    |> should.equal(Ok(
+      HasUnit(..unit, required_items: [
+        "TFT_Item_InfinityEdge", "TFT_Item_InfinityEdge", "family:emblem",
+      ]),
+    ))
+    let cleaned = choose(holder_family, "clean-sample")
+    list.any(simulate.model(cleaned).query.filters, fn(filter) {
+      filter == domain.ItemFamilyFilter(domain.Radiant, True)
+    })
+    |> should.be_true
+  })
+}
+
 pub fn builds_tab_tracks_single_holder_and_roundtrips_test() {
   with_storage(fn() {
     let sim =

@@ -2,9 +2,10 @@ import app/model.{
   CompactOverlayHud, ExplorerLoaded, GlobalEscapePressed, SelectHudOpacity,
   ToggleHudExplorerDrawer, ToggleViewMode,
 } as app_model
+import gleam/option.{None}
 import gleeunit/should
 import hexglass/domain.{
-  ByCarryTrio, ByItem, ExplorerResponse, HasUnit, StatBucket,
+  ByCarryTrio, ByItem, CleanSample, ExplorerResponse, HasUnit, StatBucket,
 }
 import hexglass_client
 import lustre/dev/query
@@ -13,6 +14,24 @@ import views/hud_strip.{Opacity70, Opacity85}
 
 @external(javascript, "./tauri_shortcut_test_ffi.mjs", "simulate_native_shortcut")
 fn simulate_native_shortcut(initial: a, toggle: fn(a) -> a) -> #(a, a, a)
+
+pub fn hud_drawer_toggles_clean_sample_test() {
+  let open =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(ToggleViewMode)
+    |> simulate.message(ToggleHudExplorerDrawer)
+  let toggle = query.element(matching: query.test_id("hud-clean-sample"))
+  let enabled = simulate.click(open, on: toggle)
+  simulate.model(enabled).query.filters |> should.equal([CleanSample(None)])
+  query.has(
+    in: simulate.view(enabled),
+    matching: query.test_id("hud-clean-sample")
+      |> query.and(query.attribute("aria-pressed", "true")),
+  )
+  |> should.be_true
+  simulate.model(simulate.click(enabled, on: toggle)).query.filters
+  |> should.equal([])
+}
 
 pub fn hud_explorer_drawer_and_opacity_presets_test() {
   let resp =

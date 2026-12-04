@@ -3,6 +3,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import hexglass/collab_solver
+import hexglass/domain.{type ItemFamily, Artifact, Emblem, Radiant, Support}
 
 pub type ItemCategory {
   ComponentItem
@@ -10,6 +11,7 @@ pub type ItemCategory {
   ArtifactItem
   RadiantItem
   EmblemItem
+  SupportItem
 }
 
 pub type Set19Item {
@@ -40,6 +42,7 @@ pub fn item_category_to_string(cat: ItemCategory) -> String {
     ArtifactItem -> "artifact"
     RadiantItem -> "radiant"
     EmblemItem -> "emblem"
+    SupportItem -> "support"
   }
 }
 
@@ -47,19 +50,77 @@ pub fn classify_item(api_name: String, display_name: String) -> ItemCategory {
   let lower_id = string.lowercase(api_name)
   let lower_name = string.lowercase(display_name)
   case
-    string.contains(lower_id, "radiant")
+    matches_family_id(Radiant, lower_id)
     || string.starts_with(lower_name, "radiant ")
     || string.starts_with(lower_name, "prismatic "),
-    string.contains(lower_id, "artifact") || string.contains(lower_id, "ornn"),
-    string.contains(lower_id, "emblem") || string.contains(lower_name, "emblem"),
+    matches_family_id(Artifact, lower_id),
+    matches_family_id(Emblem, lower_id) || string.contains(lower_name, "emblem"),
+    matches_family_id(Support, lower_id),
     is_base_component(lower_id, lower_name)
   {
-    True, _, _, _ -> RadiantItem
-    _, True, _, _ -> ArtifactItem
-    _, _, True, _ -> EmblemItem
-    _, _, _, True -> ComponentItem
-    _, _, _, _ -> RegularItem
+    True, _, _, _, _ -> RadiantItem
+    _, True, _, _, _ -> ArtifactItem
+    _, _, True, _, _ -> EmblemItem
+    _, _, _, True, _ -> SupportItem
+    _, _, _, _, True -> ComponentItem
+    _, _, _, _, _ -> RegularItem
   }
+}
+
+pub fn filter_families() -> List(ItemFamily) {
+  [Artifact, Radiant, Emblem, Support]
+}
+
+pub fn clean_sample_exclusions() -> List(ItemFamily) {
+  [Artifact, Radiant, Emblem]
+}
+
+pub fn family_key(family: ItemFamily) -> String {
+  case family {
+    Artifact -> "artifact"
+    Radiant -> "radiant"
+    Emblem -> "emblem"
+    Support -> "support"
+  }
+}
+
+pub fn parse_family(key: String) -> Result(ItemFamily, Nil) {
+  case string.lowercase(key) {
+    "artifact" | "ornn" -> Ok(Artifact)
+    "radiant" -> Ok(Radiant)
+    "emblem" -> Ok(Emblem)
+    "support" -> Ok(Support)
+    _ -> Error(Nil)
+  }
+}
+
+pub fn parse_family_ref(token: String) -> Result(ItemFamily, Nil) {
+  case string.lowercase(token) {
+    "family:" <> key -> parse_family(key)
+    _ -> Error(Nil)
+  }
+}
+
+pub fn family_ref(family: ItemFamily) -> String {
+  "family:" <> family_key(family)
+}
+
+pub fn family_id_rules(family: ItemFamily) -> #(List(String), List(String)) {
+  case family {
+    Artifact -> #(["artifact", "ornn"], [])
+    Radiant -> #(["radiant"], [])
+    Emblem -> #(["emblem"], [])
+    Support -> #(
+      [],
+      list.map(support_items(), fn(item) { string.lowercase(item.api_name) }),
+    )
+  }
+}
+
+fn matches_family_id(family: ItemFamily, lower_id: String) -> Bool {
+  let #(parts, ids) = family_id_rules(family)
+  list.any(parts, fn(part) { string.contains(lower_id, part) })
+  || list.contains(ids, lower_id)
 }
 
 fn is_base_component(lower_id: String, lower_name: String) -> Bool {
@@ -277,14 +338,22 @@ pub fn emblem_items() -> List(Set19Item) {
 /// Spatula and Frying Pan craftables plus support items. They have no
 /// Radiant form, so they stay out of `regular_items()`.
 pub fn special_items() -> List(Set19Item) {
+  list.append(
+    [
+      Set19Item("TFT_Item_TacticiansRing", "Tactician's Cape", RegularItem),
+      Set19Item("TFT_Item_ForceOfNature", "Tactician's Crown", RegularItem),
+      Set19Item("TFT_Item_TacticiansScepter", "Tactician's Shield", RegularItem),
+    ],
+    support_items(),
+  )
+}
+
+fn support_items() -> List(Set19Item) {
   [
-    Set19Item("TFT_Item_TacticiansRing", "Tactician's Cape", RegularItem),
-    Set19Item("TFT_Item_ForceOfNature", "Tactician's Crown", RegularItem),
-    Set19Item("TFT_Item_TacticiansScepter", "Tactician's Shield", RegularItem),
-    Set19Item("TFT_Item_Chalice", "Chalice of Power", RegularItem),
-    Set19Item("TFT_Item_RanduinsOmen", "Randuin's Omen", RegularItem),
-    Set19Item("TFT_Item_ZekesHerald", "Zeke's Herald", RegularItem),
-    Set19Item("TFT_Item_ZZRotPortal", "Zz'Rot Portal", RegularItem),
+    Set19Item("TFT_Item_Chalice", "Chalice of Power", SupportItem),
+    Set19Item("TFT_Item_RanduinsOmen", "Randuin's Omen", SupportItem),
+    Set19Item("TFT_Item_ZekesHerald", "Zeke's Herald", SupportItem),
+    Set19Item("TFT_Item_ZZRotPortal", "Zz'Rot Portal", SupportItem),
   ]
 }
 
@@ -292,20 +361,16 @@ pub fn special_items() -> List(Set19Item) {
 /// that should never surface as equippable items in the Explorer ITEMS table.
 pub fn is_excluded_item(item_id: String) -> Bool {
   let lower = string.lowercase(string.trim(item_id))
-  string.contains(lower, "changeme")
-  || string.contains(lower, "dangerousitem")
-  || string.contains(lower, "heavenlyprayer")
-  || string.contains(lower, "uniqueitem")
-  || string.contains(lower, "prismaticquestitem")
-  || string.contains(lower, "heavenscale19_")
-  || string.contains(lower, "bard19_")
-  || string.contains(lower, "consumable")
-  || string.contains(lower, "greaterencore")
-  || string.contains(lower, "lesserencore")
-  || string.contains(lower, "luckyitemchest")
-  || string.contains(lower, "masterworkupgrade")
-  || string.contains(lower, "reforger")
-  || string.contains(lower, "scissorsalvager")
+  list.any(excluded_item_id_parts(), fn(part) { string.contains(lower, part) })
+}
+
+pub fn excluded_item_id_parts() -> List(String) {
+  [
+    "changeme", "dangerousitem", "heavenlyprayer", "uniqueitem",
+    "prismaticquestitem", "heavenscale19_", "bard19_", "consumable",
+    "greaterencore", "lesserencore", "luckyitemchest", "masterworkupgrade",
+    "reforger", "scissorsalvager",
+  ]
 }
 
 pub fn all_set19_items() -> List(Set19Item) {

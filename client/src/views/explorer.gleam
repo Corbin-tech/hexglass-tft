@@ -58,6 +58,8 @@ pub type ViewConfig(msg) {
     on_select_picker_category: fn(FilterCategory) -> msg,
     on_picker_query_input: fn(String) -> msg,
     on_add_guided_filter: fn(ExplorerFilter) -> msg,
+    on_add_guided_holder_family: fn(domain.ItemFamily, Bool) -> msg,
+    on_toggle_clean_sample: msg,
     on_select_scope: fn(DataScope) -> msg,
     game_mode: GameMode,
     on_select_mode: fn(GameMode) -> msg,
@@ -568,7 +570,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "dsl-input"),
             attribute.placeholder(
-              "Filter DSL: +ezreal[shojin,-guinsoo]#3  [Tab to complete · Enter]",
+              "Filter DSL: +ezreal[shojin,-radiant]#3  [Tab to complete · Enter]",
             ),
             attribute.value(cfg.command_input),
             event.on_input(cfg.on_command_input),
@@ -623,10 +625,17 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           on_select_category: cfg.on_select_picker_category,
           on_query_input: cfg.on_picker_query_input,
           on_add_filter: cfg.on_add_guided_filter,
+          on_add_holder_family: cfg.on_add_guided_holder_family,
+          holder: explorer_query.single_unit_filter_id(cfg.query.filters),
           on_close: cfg.on_toggle_picker,
         ))
       False -> element.none()
     },
+    primitives.clean_sample_chip(
+      cfg.query,
+      "clean-sample",
+      cfg.on_toggle_clean_sample,
+    ),
     case cfg.query.filters {
       [] -> view_dynamic_quick_start(cfg)
       filters ->
@@ -950,6 +959,7 @@ fn view_filter_pill(
   let is_exclude = case filter {
     ExcludeUnit(_) | ExcludeTrait(_) | ExcludeItem(_) | ExcludeAugment(_) ->
       True
+    domain.ItemFamilyFilter(_, excluded) -> excluded
     _ -> False
   }
   primitives.filter_pill(label, is_exclude, on_remove(idx))
@@ -1244,6 +1254,7 @@ fn view_sub_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       #("ARTIFACTS", "artifact"),
       #("RADIANT", "radiant"),
       #("EMBLEMS", "emblem"),
+      #("SUPPORT", "support"),
     ]
     ByTrait -> [
       #("ALL", "all"),

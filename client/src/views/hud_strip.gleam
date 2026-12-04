@@ -87,6 +87,7 @@ pub type HudConfig(msg) {
     on_command_input: fn(String) -> msg,
     on_submit_filters: msg,
     on_clear_filters: msg,
+    on_toggle_clean_sample: msg,
     on_select_pivot: fn(PivotDimension) -> msg,
     on_drill_down: fn(String) -> msg,
     on_recipe_query: fn(String) -> msg,
@@ -543,10 +544,15 @@ fn view_explorer_drawer(cfg: HudConfig(msg)) -> Element(msg) {
                 html.input([
                   attribute.class("hg-cmd-input hg-bookmark-input"),
                   attribute.attribute("data-test-id", "hud-explorer-input"),
-                  attribute.placeholder("Filter: +ezreal[shojin]#3"),
+                  attribute.placeholder("Filter: +ezreal[-radiant]#3"),
                   attribute.value(cfg.command_input),
                   event.on_input(cfg.on_command_input),
                 ]),
+                primitives.clean_sample_chip(
+                  cfg.query,
+                  "hud-clean-sample",
+                  cfg.on_toggle_clean_sample,
+                ),
                 case cfg.query.filters {
                   [] -> element.none()
                   _ ->

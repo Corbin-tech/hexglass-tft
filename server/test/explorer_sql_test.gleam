@@ -11,6 +11,7 @@ import hexglass/domain.{
   ExplorerQuery, HasItem, HasUnit, IntBounds, LocalPersonal, MasterPlus,
   SortByAvgPlace, SortByDelta,
 }
+import hexglass/query_parser
 import hexglass/stats
 import ingest/riot_match.{RiotMatchPayload, RiotParticipant, RiotUnit}
 import sqlight
@@ -113,6 +114,53 @@ pub fn holder_item_filter_requires_the_qualifying_unit_copy_test() {
     )
   empty.baseline_games |> should.equal(0)
   empty.rows |> should.equal([])
+}
+
+pub fn item_families_and_clean_sample_match_the_correct_scope_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let radiant = "TFT5_Item_SpearOfShojinRadiant"
+  let artifact = "TFT4_Item_OrnnMuramana"
+  ingest_ezreal_copies(conn, "clean-holder", 1, ["ie", "bt", "shojin"], [
+    radiant,
+  ])
+  ingest_ezreal_copies(conn, "radiant-holder", 2, ["ie", "bt", radiant], [
+    artifact,
+  ])
+  ingest_ezreal_copies(
+    conn,
+    "short-holder",
+    3,
+    ["shojin", "TFT_Consumable_Radiant"],
+    ["TFT_Item_Chalice"],
+  )
+  ingest_ezreal_copies(conn, "artifact-holder", 6, ["ie", artifact], [])
+  let run = fn(dsl) {
+    let #(filters, errors) = query_parser.parse_tokens_strict(dsl)
+    errors |> should.equal([])
+    let assert Ok(response) =
+      explorer_sql.execute(
+        conn,
+        ExplorerQuery(
+          None,
+          AllRanks,
+          LocalPersonal,
+          filters,
+          ByItem,
+          1,
+          SortByDelta,
+        ),
+      )
+    #(response.baseline_games, response.baseline_avg_place)
+  }
+  run("family:ornn") |> should.equal(#(2, 4.0))
+  run("-radiant") |> should.equal(#(2, 4.5))
+  run("+ezreal:2[family:radiant]") |> should.equal(#(1, 2.0))
+  run("+ezreal:2[-radiant]#3") |> should.equal(#(1, 1.0))
+  run("+ezreal:2 clean:sample@ezreal") |> should.equal(#(1, 1.0))
+  run("clean:sample") |> should.equal(#(1, 3.0))
+  run("family:support") |> should.equal(#(1, 3.0))
+  run("+ezreal:2[family:support]") |> should.equal(#(0, 4.5))
 }
 
 pub fn holder_items_stay_bound_with_teammate_and_repeated_holder_filters_test() {

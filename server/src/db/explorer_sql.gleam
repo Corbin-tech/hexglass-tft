@@ -88,7 +88,7 @@ pub fn compile_for_mode(
       fn(acc, filter) {
         let #(clauses, params) = acc
         let bound_to_unit = case filter {
-          HasItem(_, Some(holder)) ->
+          HasItem(_, Some(holder)) | domain.CleanSample(Some(holder)) ->
             list.contains(unit_filter_ids, string.lowercase(holder))
           _ -> False
         }
@@ -562,6 +562,10 @@ fn holder_item_source(
       }
     _ -> #([], [])
   }
+  let #(clean_clauses, clean_params) =
+    clean_holder_constraints(unit_id, filters)
+  let constraints = list.append(constraints, clean_clauses)
+  let params = list.append(params, clean_params)
   let unit_match = case constraints {
     [] -> ""
     _ -> " AND " <> string.join(constraints, " AND ")
@@ -596,31 +600,47 @@ fn unit_constraints(
   let #(req_clauses, req_params) =
     list.fold(list.unique(required_items), #([], []), fn(acc, item_id) {
       let #(cs, ps) = acc
-      let count = list.count(required_items, fn(item) { item == item_id })
-      #(
-        list.append(cs, [
-          "(SELECT COUNT(*) FROM match_unit_items i WHERE "
-          <> same_unit_instance
-          <> " AND LOWER(i.item_id) = ?) >= ?",
-        ]),
-        list.append(ps, [
-          sqlight.text(item_id),
-          sqlight.int(count),
-        ]),
-      )
+      case set19_catalog.parse_family_ref(item_id) {
+        Ok(family) -> {
+          let #(clause, params) =
+            family_clause(family, False, same_unit_instance)
+          #(list.append(cs, [clause]), list.append(ps, params))
+        }
+        Error(_) -> {
+          let count = list.count(required_items, fn(item) { item == item_id })
+          #(
+            list.append(cs, [
+              "(SELECT COUNT(*) FROM match_unit_items i WHERE "
+              <> same_unit_instance
+              <> " AND LOWER(i.item_id) = ?) >= ?",
+            ]),
+            list.append(ps, [
+              sqlight.text(item_id),
+              sqlight.int(count),
+            ]),
+          )
+        }
+      }
     })
 
   let #(exc_clauses, exc_params) =
     list.fold(excluded_items, #([], []), fn(acc, item_id) {
       let #(cs, ps) = acc
-      #(
-        list.append(cs, [
-          "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE "
-          <> same_unit_instance
-          <> " AND LOWER(i.item_id) = LOWER(?))",
-        ]),
-        list.append(ps, [sqlight.text(item_id)]),
-      )
+      case set19_catalog.parse_family_ref(item_id) {
+        Ok(family) -> {
+          let #(clause, params) =
+            family_clause(family, True, same_unit_instance)
+          #(list.append(cs, [clause]), list.append(ps, params))
+        }
+        Error(_) -> #(
+          list.append(cs, [
+            "NOT EXISTS (SELECT 1 FROM match_unit_items i WHERE "
+            <> same_unit_instance
+            <> " AND LOWER(i.item_id) = LOWER(?))",
+          ]),
+          list.append(ps, [sqlight.text(item_id)]),
+        )
+      }
     })
 
   let holder_clauses =
@@ -674,17 +694,19 @@ fn compile_filter(
           excluded_items,
           holder_items(unit_id, filters),
         )
+      let #(clean_clauses, clean_params) =
+        clean_holder_constraints(unit_id, filters)
       let conditions = [
         "u.match_id = m.match_id",
         "u.puuid = m.puuid",
         "LOWER(u.unit_id) = LOWER(?)",
-        ..constraints
+        ..list.append(constraints, clean_clauses)
       ]
       #(
         "EXISTS (SELECT 1 FROM match_units u WHERE "
           <> string.join(conditions, " AND ")
           <> ")",
-        [sqlight.text(unit_id), ..params],
+        [sqlight.text(unit_id), ..list.append(params, clean_params)],
       )
     }
 
@@ -733,6 +755,21 @@ fn compile_filter(
       [sqlight.text(item_id)],
     )
 
+    domain.ItemFamilyFilter(family, excluded) ->
+      family_clause(family, excluded, board_items)
+    domain.CleanSample(None) ->
+      clean_exclusions(board_items)
+      |> fn(result) { #(string.join(result.0, " AND "), result.1) }
+    domain.CleanSample(Some(holder)) -> {
+      let #(clauses, params) = clean_unit_items()
+      #(
+        "EXISTS (SELECT 1 FROM match_units u WHERE u.match_id = m.match_id AND u.puuid = m.puuid AND LOWER(u.unit_id) = LOWER(?) AND "
+          <> string.join(clauses, " AND ")
+          <> ")",
+        [sqlight.text(holder), ..params],
+      )
+    }
+
     HasAugment(aug_id, Some(stage)) -> #(
       "EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND LOWER(a.augment_id) = LOWER(?) AND a.stage = ? AND a.was_picked = 1)",
       [sqlight.text(aug_id), sqlight.text(domain.stage_to_string(stage))],
@@ -747,6 +784,71 @@ fn compile_filter(
       "NOT EXISTS (SELECT 1 FROM match_augments a WHERE a.match_id = m.match_id AND a.puuid = m.puuid AND LOWER(a.augment_id) = LOWER(?) AND a.was_picked = 1)",
       [sqlight.text(aug_id)],
     )
+  }
+}
+
+const board_items = "i.match_id = m.match_id AND i.puuid = m.puuid"
+
+fn family_clause(
+  family: domain.ItemFamily,
+  excluded: Bool,
+  correlation: String,
+) -> #(String, List(Value)) {
+  let #(parts, ids) = set19_catalog.family_id_rules(family)
+  let conditions =
+    list.append(
+      list.map(parts, fn(_) { "INSTR(LOWER(i.item_id), ?) > 0" }),
+      list.map(ids, fn(_) { "LOWER(i.item_id) = ?" }),
+    )
+  let negation = case excluded {
+    True -> "NOT "
+    False -> ""
+  }
+  let junk = set19_catalog.excluded_item_id_parts()
+  let equippable =
+    list.map(junk, fn(_) { "INSTR(LOWER(i.item_id), ?) = 0" })
+    |> string.join(" AND ")
+  #(
+    negation
+      <> "EXISTS (SELECT 1 FROM match_unit_items i WHERE "
+      <> correlation
+      <> " AND ("
+      <> string.join(conditions, " OR ")
+      <> ") AND "
+      <> equippable
+      <> ")",
+    list.map(list.flatten([parts, ids, junk]), sqlight.text),
+  )
+}
+
+fn clean_exclusions(correlation: String) -> #(List(String), List(Value)) {
+  list.map(set19_catalog.clean_sample_exclusions(), fn(family) {
+    family_clause(family, True, correlation)
+  })
+  |> list.unzip
+  |> fn(result) { #(result.0, list.flatten(result.1)) }
+}
+
+fn clean_unit_items() -> #(List(String), List(Value)) {
+  let #(exclusions, params) = clean_exclusions(same_unit_instance)
+  #(["u.item_count = 3", ..exclusions], params)
+}
+
+fn clean_holder_constraints(
+  unit_id: String,
+  filters: List(ExplorerFilter),
+) -> #(List(String), List(Value)) {
+  case
+    list.any(filters, fn(filter) {
+      case filter {
+        domain.CleanSample(Some(holder)) ->
+          string.lowercase(holder) == string.lowercase(unit_id)
+        _ -> False
+      }
+    })
+  {
+    True -> clean_unit_items()
+    False -> #([], [])
   }
 }
 
