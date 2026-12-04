@@ -946,7 +946,7 @@ fn preset_trait_btn(
   )
 }
 
-fn view_filter_pill(
+pub fn view_filter_pill(
   filter: ExplorerFilter,
   idx: Int,
   on_remove: fn(Int) -> msg,
