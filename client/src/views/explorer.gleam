@@ -229,14 +229,7 @@ fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
             ]),
             html.span([], [html.text("Follow live patch")]),
           ]),
-          html.button(
-            [
-              attribute.type_("submit"),
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "bookmark-save-btn"),
-            ],
-            [html.text("SAVE")],
-          ),
+          primitives.submit_button("SAVE", "bookmark-save-btn"),
         ]),
       ],
     ),
@@ -462,18 +455,7 @@ fn scope_btn(
   test_id: String,
   on_select: fn(DataScope) -> msg,
 ) -> Element(msg) {
-  let cls = case scope == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(scope)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, scope == active, test_id, on_select(scope))
 }
 
 fn rank_btn(
@@ -483,32 +465,15 @@ fn rank_btn(
   test_id: String,
   on_select: fn(RankTier) -> msg,
 ) -> Element(msg) {
-  let cls = case rank == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(rank)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, rank == active, test_id, on_select(rank))
 }
 
 fn sample_btn(n: Int, active: Int, on_select: fn(Int) -> msg) -> Element(msg) {
-  let cls = case n == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", "min-sample-" <> int.to_string(n)),
-      event.on_click(on_select(n)),
-    ],
-    [html.text("n>=" <> int.to_string(n))],
+  primitives.choice_button(
+    "n>=" <> int.to_string(n),
+    n == active,
+    "min-sample-" <> int.to_string(n),
+    on_select(n),
   )
 }
 
@@ -519,23 +484,7 @@ fn patch_btn(
   test_id: String,
   on_select: fn(Option(String)) -> msg,
 ) -> Element(msg) {
-  let is_active = case patch, active {
-    Some(p), Some(a) -> p == a
-    None, None -> True
-    _, _ -> False
-  }
-  let cls = case is_active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(patch)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, patch == active, test_id, on_select(patch))
 }
 
 fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
@@ -563,6 +512,14 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             attribute.class("hg-cmd-input"),
             attribute.attribute("data-test-id", "dsl-input"),
             attribute.attribute("aria-label", "Explorer query input"),
+            case cfg.dsl_error {
+              Some(_) -> attribute.attribute("aria-invalid", "true")
+              None -> attribute.none()
+            },
+            case cfg.dsl_error {
+              Some(_) -> attribute.attribute("aria-describedby", "dsl-error")
+              None -> attribute.none()
+            },
             attribute.placeholder(
               "Filter DSL: +ezreal[shojin,-radiant]#3  [Tab to complete · Enter]",
             ),
@@ -608,13 +565,11 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       case cfg.query.filters {
         [] -> element.none()
         _ ->
-          html.button(
-            [
-              attribute.class("hg-tab hg-tab--danger"),
-              attribute.attribute("data-test-id", "clear-filters-btn"),
-              event.on_click(cfg.on_clear_filters),
-            ],
-            [html.text("CLEAR")],
+          primitives.action_button(
+            "CLEAR",
+            primitives.DangerAction,
+            "clear-filters-btn",
+            cfg.on_clear_filters,
           )
       },
     ]),
@@ -625,6 +580,8 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             [
               attribute.class("num hg-status-pill hg-status-pill--err"),
               attribute.attribute("data-test-id", "dsl-error-pill"),
+              attribute.id("dsl-error"),
+              attribute.attribute("role", "alert"),
             ],
             [html.text(msg)],
           ),
@@ -1084,13 +1041,11 @@ fn preset_trait_btn(
   tier: Int,
   on_add: fn(ExplorerFilter) -> msg,
 ) -> Element(msg) {
-  html.button(
-    [
-      attribute.class("hg-tab"),
-      attribute.attribute("data-test-id", "preset-" <> trait_id),
-      event.on_click(on_add(domain.HasTrait(trait_id, tier, None))),
-    ],
-    [html.text("+" <> label)],
+  primitives.action_button(
+    "+" <> label,
+    primitives.QuietAction,
+    "preset-" <> trait_id,
+    on_add(domain.HasTrait(trait_id, tier, None)),
   )
 }
 
@@ -1282,13 +1237,11 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
               "NO ROWS IN THIS SUB-FILTER",
               "Switch back to ALL or broaden your filters to see matching entities.",
             ),
-            html.button(
-              [
-                attribute.class("hg-tab hg-tab--active"),
-                attribute.attribute("data-test-id", "subfilter-reset-btn"),
-                event.on_click(cfg.on_select_sub_filter("all")),
-              ],
-              [html.text("SHOW ALL")],
+            primitives.action_button(
+              "SHOW ALL",
+              primitives.PrimaryAction,
+              "subfilter-reset-btn",
+              cfg.on_select_sub_filter("all"),
             ),
           ])
         _ -> {
@@ -1374,21 +1327,17 @@ fn view_empty_cohort(cfg: ViewConfig(msg)) -> Element(msg) {
           "Per Riot policy, augment stats are only available in Local Personal or Group scopes.",
         ),
         html.div([attribute.class("hg-scope-group hg-segmented")], [
-          html.button(
-            [
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "empty-switch-units"),
-              event.on_click(cfg.on_select_pivot(ByUnit)),
-            ],
-            [html.text("VIEW PUBLIC UNITS")],
+          primitives.action_button(
+            "VIEW PUBLIC UNITS",
+            primitives.PrimaryAction,
+            "empty-switch-units",
+            cfg.on_select_pivot(ByUnit),
           ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "empty-switch-local"),
-              event.on_click(cfg.on_select_scope(LocalPersonal)),
-            ],
-            [html.text("SWITCH TO LOCAL PERSONAL")],
+          primitives.action_button(
+            "SWITCH TO LOCAL PERSONAL",
+            primitives.QuietAction,
+            "empty-switch-local",
+            cfg.on_select_scope(LocalPersonal),
           ),
         ]),
       ])
@@ -1404,12 +1353,11 @@ fn view_empty_cohort(cfg: ViewConfig(msg)) -> Element(msg) {
         case cfg.query.filters {
           [] -> element.none()
           _ ->
-            html.button(
-              [
-                attribute.class("hg-tab hg-tab--active"),
-                event.on_click(cfg.on_clear_filters),
-              ],
-              [html.text("RESET FILTERS")],
+            primitives.action_button(
+              "RESET FILTERS",
+              primitives.PrimaryAction,
+              "",
+              cfg.on_clear_filters,
             )
         },
       ])
@@ -1919,19 +1867,14 @@ fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
       sub_filter: cfg.sub_filter,
     ))
   let copy_btn = fn(label: String, text: String, test_id: String) {
-    html.button(
-      [
-        attribute.type_("button"),
-        attribute.class("hg-tab"),
-        attribute.attribute("data-test-id", test_id),
-        event.on_click(cfg.on_copy(text)),
-      ],
-      [
-        html.text(case cfg.last_copied == text && text != "" {
-          True -> "COPIED"
-          False -> label
-        }),
-      ],
+    primitives.action_button(
+      case cfg.last_copied == text && text != "" {
+        True -> "COPIED"
+        False -> label
+      },
+      primitives.QuietAction,
+      test_id,
+      cfg.on_copy(text),
     )
   }
   html.div(

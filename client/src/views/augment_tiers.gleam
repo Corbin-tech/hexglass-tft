@@ -9,7 +9,6 @@ import hexglass/domain.{
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
-import lustre/event
 import ui/icons
 import ui/mascot
 import ui/primitives
@@ -294,13 +293,11 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
           primitives.low_n_badge(row.offers_n),
         ]),
       ]),
-      html.button(
-        [
-          attribute.class("hg-tab"),
-          attribute.attribute("data-test-id", "augment-explorer-handoff"),
-          event.on_click(cfg.on_open_in_explorer(row.augment_id)),
-        ],
-        [html.text("OPEN IN EXPLORER")],
+      primitives.action_button(
+        "OPEN IN EXPLORER",
+        primitives.QuietAction,
+        "augment-explorer-handoff",
+        cfg.on_open_in_explorer(row.augment_id),
       ),
     ],
   )

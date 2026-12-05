@@ -207,16 +207,11 @@ pub fn view(cfg: LoggerConfig(msg)) -> Element(msg) {
                     ]),
                   ],
                 ),
-                html.button(
-                  [
-                    attribute.class("hg-tab"),
-                    attribute.attribute(
-                      "data-test-id",
-                      "logger-offer-" <> aug.api_name,
-                    ),
-                    event.on_click(cfg.on_add_unpicked(aug.api_name)),
-                  ],
-                  [html.text("+OFFER")],
+                primitives.action_button(
+                  "+OFFER",
+                  primitives.QuietAction,
+                  "logger-offer-" <> aug.api_name,
+                  cfg.on_add_unpicked(aug.api_name),
                 ),
               ])
             }),

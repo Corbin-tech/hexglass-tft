@@ -9,7 +9,6 @@ import hexglass/domain.{
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
-import lustre/event
 import ui/icons
 import ui/mascot.{LumenFocused, LumenSleeping}
 import ui/primitives
@@ -243,16 +242,11 @@ fn view_card(
             ])
         },
         html.div([attribute.class("hg-comp-actions")], [
-          html.button(
-            [
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute(
-                "data-test-id",
-                "cond-explore-" <> comp.comp_id,
-              ),
-              event.on_click(cfg.on_open_in_explorer(comp)),
-            ],
-            [html.text("EXPLORE")],
+          primitives.action_button(
+            "EXPLORE",
+            primitives.PrimaryAction,
+            "cond-explore-" <> comp.comp_id,
+            cfg.on_open_in_explorer(comp),
           ),
         ]),
       ]),
@@ -337,20 +331,7 @@ fn kind_btn(
   test_id: String,
   on_select: fn(Option(ConditionKind)) -> msg,
 ) -> Element(msg) {
-  let is_active = target == active
-  let cls = case is_active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(is_active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(target)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, target == active, test_id, on_select(target))
 }
 
 fn scope_btn(
@@ -360,24 +341,5 @@ fn scope_btn(
   test_id: String,
   on_select: fn(DataScope) -> msg,
 ) -> Element(msg) {
-  let cls = case scope == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(scope == active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(scope)),
-    ],
-    [html.text(label)],
-  )
-}
-
-fn bool_str(b: Bool) -> String {
-  case b {
-    True -> "true"
-    False -> "false"
-  }
+  primitives.choice_button(label, scope == active, test_id, on_select(scope))
 }

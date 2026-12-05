@@ -31,6 +31,20 @@ The browser and desktop UI share [tokens.css](../client/priv/static/tokens.css),
 
 Use short, interruptible transitions for intentional interactions; never animate width, height, or position properties. Use opacity or transform for entrances and result changes, not as feedback on each keystroke or scroll. Respect `prefers-reduced-motion`: leave status text and focus cues intact, suppress nonessential motion, and only pulse a loading dot when motion is allowed.
 
+## Shared controls
+
+Use the typed primitives in `client/src/ui/primitives.gleam` before writing a raw `html.button` or `html.input`.
+
+| Need | Primitive | Notes |
+| --- | --- | --- |
+| One option in a filter or view group | `choice_button` | Sets `aria-pressed`. Wrap the group in `hg-segmented` for a joined control. |
+| A button that does something | `action_button` with `QuietAction`, `PrimaryAction`, or `DangerAction` | Never style an action as a selected option. Use at most one primary action per row or card. |
+| A form's submit button | `submit_button` | Primary style; the form's `on_submit` handles it. |
+| A plain single-line input | `text_field` | The label is the accessible name. Inputs with their own keyboard handling (Explorer query, search, augment logger) stay local. |
+| A modal | `dialog` | Focus handling stays with the view that opens it. |
+
+CSS layers are `tokens, base, components, legacy`. `legacy` holds rules written before `components` existed and overrides it; move a rule into `components` when you next change it, and add nothing new to `legacy`.
+
 ## Request and action states
 
 | State | Pattern |

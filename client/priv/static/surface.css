@@ -741,6 +741,10 @@
     box-shadow: 0 0 0 2px var(--accent-brass-dim);
   }
 
+  .hg-cmd-input[aria-invalid="true"] {
+    border-color: var(--danger-border);
+  }
+
   .hg-pill-row {
     display: flex;
     flex-wrap: wrap;
@@ -1187,31 +1191,21 @@
     align-items: center;
   }
 
-  /* COMPS toolbar with the game-mode chip row (Scope | Mode | Tier | Patch |
-     Games) — Category 2 audit polish item 1. */
-  .hg-comps-toolbar--modes {
-    display: grid;
-    grid-template-columns: 1fr auto auto auto 1fr;
-    align-items: center;
-  }
-
   .hg-comps-toolbar--4col .hg-baseline-stats {
     justify-content: flex-end;
     min-width: 96px;
   }
 
-  /* Narrow windows: the Comps toolbars (4-col and mode-variant) wrap instead
-     of overflowing horizontally (audit item 2). */
+  /* Narrow windows: the 4-col Comps toolbar wraps instead of overflowing
+     horizontally (audit item 2). */
   @media (max-width: 1120px) {
-    .hg-comps-toolbar--4col,
-    .hg-comps-toolbar--modes {
+    .hg-comps-toolbar--4col {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
     }
 
-    .hg-comps-toolbar--4col .hg-baseline-stats,
-    .hg-comps-toolbar--modes .hg-baseline-stats {
+    .hg-comps-toolbar--4col .hg-baseline-stats {
       min-width: 0;
     }
   }
@@ -1235,14 +1229,6 @@
 
   .hg-comp-card:hover {
     border-color: var(--border-strong);
-  }
-
-  .hg-comp-row {
-    display: grid;
-    grid-template-columns: 200px 1fr auto auto;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 10px;
   }
 
   .hg-comp-identity {
@@ -1900,6 +1886,11 @@
     gap: 8px;
     flex: 1;
     max-width: 460px;
+  }
+
+  .hg-profile-connect-form .hg-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .hg-profile-id-input {
@@ -3428,6 +3419,10 @@
   }
 }
 
+/* Rules written before the components layer existed. They sit in a later
+   layer so they keep winning over components exactly as they did unlayered.
+   Move a rule into components when you next touch it. */
+@layer legacy {
 /* ── Augment Tier List (T-081) ─────────────────────────────────────────── */
   .hg-aug-tiers-wrap {
     display: flex;
@@ -4053,18 +4048,6 @@
   }
 }
 
-@media (max-width: 800px) {
-  .hg-comp-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .hg-comp-row .hg-comp-stats,
-  .hg-comp-row .hg-comp-actions {
-    flex-wrap: wrap;
-  }
-}
-
 /* ── T-142: Comp and off-meta cards below 700px ──────────────────────────
    `.hg-card-stack` rows stack: identity and units on top, then labeled
    stats and actions that wrap. Toolbars wrap instead of overflowing. */
@@ -4405,6 +4388,7 @@
 /* ── Meta Comps card ─────────────────────────────────────────────────────
    Header (identity · headline stat · actions) over a full-width, single-row
    roster. Type: 10 / 12 / 15 / 18px. Spacing: multiples of 4px. Radius: 2px. */
+}
 @layer components {
   .hg-mc-legend {
     display: flex;
@@ -4561,7 +4545,7 @@
     padding: 4px 8px;
   }
 
-  .hg-mc-action--primary {
+  .hg-tab--primary {
     border-color: var(--accent-brass);
     color: var(--accent-brass);
   }
@@ -4697,9 +4681,11 @@
   }
 }
 
+@layer legacy {
 /* ── Meta Comps toolbar: labelled segmented filters ──────────────────────
    Each group is one control with a caption. Brass is reserved for "where
    you are" (hub tab); a selected filter is a quiet raised segment. */
+}
 @layer components {
   .hg-mc-toolbar {
     display: flex;
@@ -4748,6 +4734,7 @@
   }
 }
 
+@layer legacy {
 @media (max-width: 700px) {
   .hg-mc-toolbar .hg-scope-group {
     flex-wrap: wrap;
@@ -4799,6 +4786,7 @@
    One lead (search) with the cohort numbers beside it, then two primary
    panels and two quieter ones. Rows are hairline-divided lists, not boxes
    in boxes. Type: 10 / 12 / 15 / 18px. Spacing: multiples of 4px. */
+}
 @layer components {
   .hg-home {
     gap: 12px;
@@ -5045,6 +5033,7 @@
   }
 }
 
+@layer legacy {
 /* Unlayered: these selectors' base rules sit outside the component layer. */
 .hg-hero-search {
   min-height: 40px;
@@ -5068,6 +5057,7 @@
    The query field leads; scope and filters are captioned segmented controls
    in the same quiet style as Meta Comps; the cohort numbers are one strip.
    Brass is left for the sorted column and focus. Rows stay 28px. */
+}
 @layer components {
   .hg-explorer-head .hg-baseline-bar {
     gap: 8px 24px;
@@ -5138,8 +5128,7 @@
     margin-left: auto;
   }
 
-  .hg-filter-bar > .hg-tab,
-  .hg-filter-bar > .hg-chip {
+  .hg-filter-bar > .hg-tab {
     align-self: flex-start;
   }
 
@@ -5158,6 +5147,7 @@
   }
 }
 
+@layer legacy {
 /* Unlayered base rule for the sub-filter row sets its own margins. */
 .hg-filter-bar [data-test-id="explorer-sub-filters"] {
   margin: 0;
@@ -5167,6 +5157,7 @@
    One joined set of mutually exclusive filter options (ui/primitives
    `segmented`, or `hg-segmented` on a button group). The selected option is
    a quiet raised fill; brass is reserved for location, sort and focus. */
+}
 @layer components {
   .hg-segmented {
     gap: 0;

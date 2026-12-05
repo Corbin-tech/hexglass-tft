@@ -50,13 +50,11 @@ pub fn view(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           ]),
         ]),
         html.div([attribute.class("hg-scope-group")], [
-          html.button(
-            [
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "study-open-group-explorer"),
-              event.on_click(cfg.on_explore_group_scope),
-            ],
-            [html.text("OPEN GROUP LEDGER IN EXPLORER")],
+          primitives.action_button(
+            "OPEN GROUP LEDGER IN EXPLORER",
+            primitives.PrimaryAction,
+            "study-open-group-explorer",
+            cfg.on_explore_group_scope,
           ),
         ]),
       ]),
@@ -183,30 +181,27 @@ fn view_match_review_card(
           event.on_submit(fn(_) { cfg.on_add_stage_note(rev.id) }),
         ],
         [
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "review-stage-input"),
-            attribute.attribute("aria-label", "Review stage (e.g. 3-2, 4-2)"),
-            attribute.placeholder("Stage (e.g. 3-2, 4-2, 5-1)"),
-            attribute.value(cfg.review_stage_input),
-            event.on_input(cfg.on_review_stage_input),
-          ]),
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "review-comment-input"),
-            attribute.attribute("aria-label", "Review note"),
-            attribute.placeholder("Add stage-annotated review note..."),
-            attribute.value(cfg.review_comment_input),
-            event.on_input(cfg.on_review_comment_input),
-          ]),
-          html.button(
-            [
-              attribute.type_("submit"),
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "review-note-submit"),
-            ],
-            [html.text("ADD NOTE")],
+          primitives.text_field(
+            primitives.TextField(
+              label: "Review stage (e.g. 3-2, 4-2)",
+              test_id: "review-stage-input",
+              placeholder: "Stage (e.g. 3-2, 4-2, 5-1)",
+              value: cfg.review_stage_input,
+              on_input: cfg.on_review_stage_input,
+            ),
+            "hg-bookmark-input",
           ),
+          primitives.text_field(
+            primitives.TextField(
+              label: "Review note",
+              test_id: "review-comment-input",
+              placeholder: "Add stage-annotated review note...",
+              value: cfg.review_comment_input,
+              on_input: cfg.on_review_comment_input,
+            ),
+            "hg-bookmark-input",
+          ),
+          primitives.submit_button("ADD NOTE", "review-note-submit"),
         ],
       ),
     ],
@@ -358,30 +353,27 @@ fn view_playbooks_section(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           event.on_submit(fn(_) { cfg.on_publish_playbook }),
         ],
         [
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "playbook-title-input"),
-            attribute.attribute("aria-label", "New playbook title"),
-            attribute.placeholder("New playbook title (e.g. Fast 8 Mecha Ahri)"),
-            attribute.value(cfg.title_input),
-            event.on_input(cfg.on_title_input),
-          ]),
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "playbook-notes-input"),
-            attribute.attribute("aria-label", "Playbook tempo notes"),
-            attribute.placeholder("Key tempo notes, openers, item priority..."),
-            attribute.value(cfg.notes_input),
-            event.on_input(cfg.on_notes_input),
-          ]),
-          html.button(
-            [
-              attribute.type_("submit"),
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "playbook-publish-btn"),
-            ],
-            [html.text("PUBLISH")],
+          primitives.text_field(
+            primitives.TextField(
+              label: "New playbook title",
+              test_id: "playbook-title-input",
+              placeholder: "New playbook title (e.g. Fast 8 Mecha Ahri)",
+              value: cfg.title_input,
+              on_input: cfg.on_title_input,
+            ),
+            "hg-bookmark-input",
           ),
+          primitives.text_field(
+            primitives.TextField(
+              label: "Playbook tempo notes",
+              test_id: "playbook-notes-input",
+              placeholder: "Key tempo notes, openers, item priority...",
+              value: cfg.notes_input,
+              on_input: cfg.on_notes_input,
+            ),
+            "hg-bookmark-input",
+          ),
+          primitives.submit_button("PUBLISH", "playbook-publish-btn"),
         ],
       ),
       html.div(
@@ -414,13 +406,11 @@ fn view_playbook_row(
             html.text("by " <> pb.author),
           ]),
         ]),
-        html.button(
-          [
-            attribute.class("hg-tab"),
-            attribute.attribute("data-test-id", "playbook-explore-" <> pb.id),
-            event.on_click(on_explore_unit(pb.comp_tag)),
-          ],
-          [html.text("EXPLORE LINE")],
+        primitives.action_button(
+          "EXPLORE LINE",
+          primitives.QuietAction,
+          "playbook-explore-" <> pb.id,
+          on_explore_unit(pb.comp_tag),
         ),
       ]),
       html.div([attribute.class("hg-cond-note")], [html.text(pb.notes)]),

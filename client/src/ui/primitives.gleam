@@ -156,18 +156,108 @@ pub fn low_n_badge(sample_size: Int) -> Element(msg) {
 }
 
 pub fn pivot_tab(label: String, active: Bool, on_click: msg) -> Element(msg) {
+  choice_button(label, active, "", on_click)
+}
+
+/// One option in a filter or view group. Announces its selected state; pass
+/// "" for `test_id` when the button needs no test hook.
+pub fn choice_button(
+  label: String,
+  active: Bool,
+  test_id: String,
+  on_click: msg,
+) -> Element(msg) {
   let cls = case active {
     True -> "hg-tab hg-tab--active"
     False -> "hg-tab"
   }
   html.button(
-    [
+    with_test_id(test_id, [
+      attribute.type_("button"),
       attribute.class(cls),
       attribute.attribute("aria-pressed", bool_str(active)),
       event.on_click(on_click),
-    ],
+    ]),
     [html.text(label)],
   )
+}
+
+pub type ActionTone {
+  QuietAction
+  PrimaryAction
+  DangerAction
+}
+
+/// A button that does something rather than selecting an option.
+pub fn action_button(
+  label: String,
+  tone: ActionTone,
+  test_id: String,
+  on_click: msg,
+) -> Element(msg) {
+  let cls = case tone {
+    QuietAction -> "hg-tab"
+    PrimaryAction -> "hg-tab hg-tab--primary"
+    DangerAction -> "hg-tab hg-tab--danger"
+  }
+  html.button(
+    with_test_id(test_id, [
+      attribute.type_("button"),
+      attribute.class(cls),
+      event.on_click(on_click),
+    ]),
+    [html.text(label)],
+  )
+}
+
+/// A single-line text input. `label` is its accessible name; `modifier` adds
+/// a layout class ("" for none). Inputs with their own keyboard handling
+/// (Explorer query, search dialog, augment logger) stay local.
+pub type TextField(msg) {
+  TextField(
+    label: String,
+    test_id: String,
+    placeholder: String,
+    value: String,
+    on_input: fn(String) -> msg,
+  )
+}
+
+pub fn text_field(field: TextField(msg), modifier: String) -> Element(msg) {
+  let class = case modifier {
+    "" -> "hg-cmd-input"
+    m -> "hg-cmd-input " <> m
+  }
+  html.input(
+    with_test_id(field.test_id, [
+      attribute.class(class),
+      attribute.attribute("aria-label", field.label),
+      attribute.placeholder(field.placeholder),
+      attribute.value(field.value),
+      event.on_input(field.on_input),
+    ]),
+  )
+}
+
+/// The submit button of a form; the form's `on_submit` handles the action.
+pub fn submit_button(label: String, test_id: String) -> Element(msg) {
+  html.button(
+    with_test_id(test_id, [
+      attribute.type_("submit"),
+      attribute.class("hg-tab hg-tab--primary"),
+    ]),
+    [html.text(label)],
+  )
+}
+
+fn with_test_id(
+  test_id: String,
+  attrs: List(attribute.Attribute(msg)),
+) -> List(attribute.Attribute(msg)) {
+  case test_id {
+    "" -> attrs
+    id -> [attribute.attribute("data-test-id", id), ..attrs]
+  }
 }
 
 fn bool_str(b: Bool) -> String {

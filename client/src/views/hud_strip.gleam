@@ -199,23 +199,17 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
           ),
         ]),
         html.div([attribute.class("hg-scope-group")], [
-          html.button(
-            [
-              attribute.type_("button"),
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "hud-omnibox-btn"),
-              event.on_click(cfg.on_open_omnibox),
-            ],
-            [html.text(search_kbd)],
+          primitives.action_button(
+            search_kbd,
+            primitives.QuietAction,
+            "hud-omnibox-btn",
+            cfg.on_open_omnibox,
           ),
-          html.button(
-            [
-              attribute.type_("button"),
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "hud-expand-btn"),
-              event.on_click(cfg.on_expand_explorer),
-            ],
-            [html.text("FULL")],
+          primitives.action_button(
+            "FULL",
+            primitives.QuietAction,
+            "hud-expand-btn",
+            cfg.on_expand_explorer,
           ),
         ]),
       ]),
@@ -379,14 +373,16 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
                 html.text("ITEM RECIPES"),
               ]),
             ]),
-            html.input([
-              attribute.class("hg-cmd-input hg-bookmark-input"),
-              attribute.attribute("data-test-id", "hud-recipe-input"),
-              attribute.attribute("aria-label", "Item lookup"),
-              attribute.placeholder("Lookup item or component..."),
-              attribute.value(cfg.recipe_query),
-              event.on_input(cfg.on_recipe_query),
-            ]),
+            primitives.text_field(
+              primitives.TextField(
+                label: "Item lookup",
+                test_id: "hud-recipe-input",
+                placeholder: "Lookup item or component...",
+                value: cfg.recipe_query,
+                on_input: cfg.on_recipe_query,
+              ),
+              "hg-bookmark-input",
+            ),
             html.ul(
               [attribute.class("hg-hud-list")],
               list.map(list.take(filtered_recipes, 4), fn(r) {
@@ -760,13 +756,11 @@ fn view_drawer_filters(cfg: HudConfig(msg)) -> Element(msg) {
         ]),
         case explorer.autocomplete_suggestion(cfg.command_input, cfg.catalog) {
           Some(completed) ->
-            html.button(
-              [
-                attribute.type_("button"),
-                attribute.class("hg-tab"),
-                event.on_click(cfg.on_command_input(completed)),
-              ],
-              [html.text("COMPLETE")],
+            primitives.action_button(
+              "COMPLETE",
+              primitives.QuietAction,
+              "",
+              cfg.on_command_input(completed),
             )
           None -> element.none()
         },
@@ -791,14 +785,11 @@ fn view_drawer_filters(cfg: HudConfig(msg)) -> Element(msg) {
               explorer.view_filter_pill(filter, index, cfg.on_remove_filter)
             }),
             [
-              html.button(
-                [
-                  attribute.type_("button"),
-                  attribute.class("hg-tab hg-tab--danger"),
-                  attribute.attribute("data-test-id", "hud-explorer-clear"),
-                  event.on_click(cfg.on_clear_filters),
-                ],
-                [html.text("CLEAR")],
+              primitives.action_button(
+                "CLEAR",
+                primitives.DangerAction,
+                "hud-explorer-clear",
+                cfg.on_clear_filters,
               ),
             ],
           ),

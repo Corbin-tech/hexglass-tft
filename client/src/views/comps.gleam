@@ -239,24 +239,7 @@ fn patch_btn(
   test_id: String,
   on_select: fn(Option(String)) -> msg,
 ) -> Element(msg) {
-  let is_active = case patch, active {
-    Some(p), Some(a) -> p == a
-    None, None -> True
-    _, _ -> False
-  }
-  let cls = case is_active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(is_active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(patch)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, patch == active, test_id, on_select(patch))
 }
 
 fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
@@ -580,16 +563,11 @@ fn view_comp_card(
             sample_stat_pair(comp.sample_size),
           ]),
           html.div([attribute.class("hg-comp-actions")], [
-            html.button(
-              [
-                attribute.class("hg-tab hg-mc-action--primary"),
-                attribute.attribute(
-                  "data-test-id",
-                  "comp-guide-" <> comp.comp_id,
-                ),
-                event.on_click(cfg.on_open_guide(comp)),
-              ],
-              [html.text("GUIDE")],
+            primitives.action_button(
+              "GUIDE",
+              primitives.PrimaryAction,
+              "comp-guide-" <> comp.comp_id,
+              cfg.on_open_guide(comp),
             ),
             html.button(
               [
@@ -609,16 +587,11 @@ fn view_comp_card(
                 }),
               ],
             ),
-            html.button(
-              [
-                attribute.class("hg-tab"),
-                attribute.attribute(
-                  "data-test-id",
-                  "comp-explore-" <> comp.comp_id,
-                ),
-                event.on_click(cfg.on_open_in_explorer(comp)),
-              ],
-              [html.text("EXPLORE")],
+            primitives.action_button(
+              "EXPLORE",
+              primitives.QuietAction,
+              "comp-explore-" <> comp.comp_id,
+              cfg.on_open_in_explorer(comp),
             ),
           ]),
         ]),
@@ -961,19 +934,7 @@ fn scope_btn(
   test_id: String,
   on_select: fn(DataScope) -> msg,
 ) -> Element(msg) {
-  let cls = case scope == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(scope == active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(scope)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, scope == active, test_id, on_select(scope))
 }
 
 fn tier_filter_btn(
@@ -984,19 +945,11 @@ fn tier_filter_btn(
   test_id: String,
   on_select: fn(Option(CompTier)) -> msg,
 ) -> Element(msg) {
-  let is_active = !x_tier_only && target == active
-  let cls = case is_active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(is_active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(target)),
-    ],
-    [html.text(label)],
+  primitives.choice_button(
+    label,
+    !x_tier_only && target == active,
+    test_id,
+    on_select(target),
   )
 }
 

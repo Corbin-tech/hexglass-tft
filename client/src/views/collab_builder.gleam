@@ -152,31 +152,24 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
           case cfg.selected_ids {
             [] -> element.none()
             _ ->
-              html.button(
-                [
-                  attribute.class("hg-tab hg-tab--danger"),
-                  attribute.attribute("data-test-id", "collab-clear-btn"),
-                  event.on_click(cfg.on_clear_units),
-                ],
-                [html.text("CLEAR")],
+              primitives.action_button(
+                "CLEAR",
+                primitives.DangerAction,
+                "collab-clear-btn",
+                cfg.on_clear_units,
               )
           },
           case cfg.selected_ids {
             [] -> element.none()
             _ ->
-              html.button(
-                [
-                  attribute.type_("button"),
-                  attribute.class("hg-tab"),
-                  attribute.attribute("data-test-id", "collab-copy-share"),
-                  event.on_click(cfg.on_copy(cfg.share_url)),
-                ],
-                [
-                  html.text(case cfg.last_copied == cfg.share_url {
-                    True -> "COPIED"
-                    False -> "COPY SHARE LINK"
-                  }),
-                ],
+              primitives.action_button(
+                case cfg.last_copied == cfg.share_url {
+                  True -> "COPIED"
+                  False -> "COPY SHARE LINK"
+                },
+                primitives.QuietAction,
+                "collab-copy-share",
+                cfg.on_copy(cfg.share_url),
               )
           },
           case cfg.notice {
@@ -206,29 +199,23 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
             ],
             [html.text(int.to_string(cfg.inspirations) <> "/20")],
           ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "sona-inc-1"),
-              event.on_click(cfg.on_adjust_inspirations(1)),
-            ],
-            [html.text("+1")],
+          primitives.action_button(
+            "+1",
+            primitives.QuietAction,
+            "sona-inc-1",
+            cfg.on_adjust_inspirations(1),
           ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "sona-inc-5"),
-              event.on_click(cfg.on_adjust_inspirations(5)),
-            ],
-            [html.text("+5")],
+          primitives.action_button(
+            "+5",
+            primitives.QuietAction,
+            "sona-inc-5",
+            cfg.on_adjust_inspirations(5),
           ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "sona-reset"),
-              event.on_click(cfg.on_adjust_inspirations(-100)),
-            ],
-            [html.text("RESET")],
+          primitives.action_button(
+            "RESET",
+            primitives.QuietAction,
+            "sona-reset",
+            cfg.on_adjust_inspirations(-100),
           ),
         ]),
       ]),
@@ -290,19 +277,16 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
                 })
               ])
           },
-          html.input([
-            attribute.class("hg-cmd-input"),
-            attribute.attribute("data-test-id", "collab-search-input"),
-            attribute.attribute(
-              "aria-label",
-              "Filter collab champions by name or trait",
+          primitives.text_field(
+            primitives.TextField(
+              label: "Filter collab champions by name or trait",
+              test_id: "collab-search-input",
+              placeholder: "Filter Set 19 champions by name or trait (e.g. Ezreal, Syndra, Rock)...",
+              value: cfg.search_query,
+              on_input: cfg.on_search_input,
             ),
-            attribute.placeholder(
-              "Filter Set 19 champions by name or trait (e.g. Ezreal, Syndra, Rock)...",
-            ),
-            attribute.value(cfg.search_query),
-            event.on_input(cfg.on_search_input),
-          ]),
+            "",
+          ),
           html.div(
             [attribute.class("hg-collab-picker-grid")],
             list.map(visible_pool, fn(u) {
@@ -568,13 +552,11 @@ fn view_generated_comp(
           ]),
           html.span([attribute.class("hg-comp-name")], [html.text(comp.name)]),
         ]),
-        html.button(
-          [
-            attribute.class("hg-tab hg-tab--active"),
-            attribute.attribute("data-test-id", "collab-explore-" <> comp.id),
-            event.on_click(cfg.on_open_in_explorer(comp)),
-          ],
-          [html.text("EXPLORE CARRY")],
+        primitives.action_button(
+          "EXPLORE CARRY",
+          primitives.PrimaryAction,
+          "collab-explore-" <> comp.id,
+          cfg.on_open_in_explorer(comp),
         ),
       ]),
       html.div([attribute.class("hg-collab-comp-body")], [

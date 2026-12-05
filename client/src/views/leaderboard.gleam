@@ -240,19 +240,16 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
         cfg.on_select_queue(QueueRanked),
       ),
     ]),
-    html.input([
-      attribute.class("hg-cmd-input hg-ladder-search"),
-      attribute.attribute("data-test-id", "ladder-search-input"),
-      attribute.attribute(
-        "aria-label",
-        "Search ladder by comp, champion, or player",
+    primitives.text_field(
+      primitives.TextField(
+        label: "Search ladder by comp, champion, or player",
+        test_id: "ladder-search-input",
+        placeholder: "Search comp, champion, or player (e.g. Heartsteel, Ahri)...",
+        value: cfg.search_query,
+        on_input: cfg.on_search_input,
       ),
-      attribute.placeholder(
-        "Search comp, champion, or player (e.g. Heartsteel, Ahri)...",
-      ),
-      attribute.value(cfg.search_query),
-      event.on_input(cfg.on_search_input),
-    ]),
+      "hg-ladder-search",
+    ),
     html.div([attribute.class("hg-scope-group hg-segmented")], [
       region_btn("ALL", cfg.region, "region-all", cfg.on_select_region),
       ..list.map(domain.platform_regions, fn(reg) {
@@ -489,19 +486,7 @@ fn region_btn(
   test_id: String,
   on_select: fn(String) -> msg,
 ) -> Element(msg) {
-  let cls = case label == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("data-test-id", test_id),
-      attribute.attribute("aria-pressed", bool_str(label == active)),
-      event.on_click(on_select(label)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, label == active, test_id, on_select(label))
 }
 
 /// T-121 cluster follow-up: toggle buttons announce their state; `true`

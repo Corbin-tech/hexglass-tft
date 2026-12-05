@@ -67,23 +67,18 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             html.span([attribute.class("num hg-section-label")], [
               html.text("RIOT ACCOUNT"),
             ]),
-            html.input([
-              attribute.class("hg-cmd-input hg-profile-id-input"),
-              attribute.attribute("data-test-id", "profile-riot-id-input"),
-              attribute.attribute("aria-label", "Riot ID"),
-              attribute.placeholder("GameName#TAG (e.g. HexPlayer#NA1)"),
-              attribute.value(cfg.riot_id_input),
-              event.on_input(cfg.on_riot_id_input),
-            ]),
-            html.button(
-              [
-                attribute.type_("submit"),
-                attribute.class("hg-tab hg-tab--active"),
-                attribute.attribute("data-test-id", "profile-connect-btn"),
-              ],
-              // Looking a player up is never a login (T-130/T-131).
-              [html.text("LOOK UP")],
+            primitives.text_field(
+              primitives.TextField(
+                label: "Riot ID",
+                test_id: "profile-riot-id-input",
+                placeholder: "GameName#TAG (e.g. HexPlayer#NA1)",
+                value: cfg.riot_id_input,
+                on_input: cfg.on_riot_id_input,
+              ),
+              "hg-profile-id-input",
             ),
+            // Looking a player up is never a login (T-130/T-131).
+            primitives.submit_button("LOOK UP", "profile-connect-btn"),
             html.button(
               [
                 attribute.type_("button"),
@@ -597,16 +592,11 @@ fn view_match_card(
             html.span([attribute.class("num hg-muted")], [
               html.text(m.match_id),
             ]),
-            html.button(
-              [
-                attribute.class("hg-tab"),
-                attribute.attribute(
-                  "data-test-id",
-                  "review-match-" <> m.match_id,
-                ),
-                event.on_click(on_review_match(m)),
-              ],
-              [html.text("REVIEW ->")],
+            primitives.action_button(
+              "REVIEW ->",
+              primitives.QuietAction,
+              "review-match-" <> m.match_id,
+              on_review_match(m),
             ),
           ]),
         ]),
@@ -802,22 +792,17 @@ fn view_accounts_card(cfg: ProfileConfig(msg)) -> Element(msg) {
                 <> tag
                 <> " on your League client.",
               ),
-              html.button(
-                [
-                  attribute.type_("button"),
-                  attribute.class("hg-tab hg-tab--active"),
-                  attribute.attribute("data-test-id", "lcu-offer-connect"),
-                  event.on_click(cfg.on_accept_lcu),
-                ],
-                [html.text("CONNECT")],
+              primitives.action_button(
+                "CONNECT",
+                primitives.PrimaryAction,
+                "lcu-offer-connect",
+                cfg.on_accept_lcu,
               ),
-              html.button(
-                [
-                  attribute.type_("button"),
-                  attribute.class("hg-tab"),
-                  event.on_click(cfg.on_dismiss_lcu),
-                ],
-                [html.text("NOT NOW")],
+              primitives.action_button(
+                "NOT NOW",
+                primitives.QuietAction,
+                "",
+                cfg.on_dismiss_lcu,
               ),
             ],
           )
