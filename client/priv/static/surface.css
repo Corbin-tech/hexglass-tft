@@ -1885,6 +1885,7 @@
     align-items: center;
     gap: 8px;
     flex: 1;
+    flex-wrap: wrap;
     max-width: 460px;
   }
 
@@ -1894,6 +1895,8 @@
   }
 
   .hg-profile-id-input {
+    flex: 1 1 160px;
+    min-width: min(100%, 160px);
     max-width: 240px;
     padding: 4px 8px;
     font-size: 11px;
