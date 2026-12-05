@@ -23,6 +23,9 @@ export function simulate_native_shortcut(initial, toggle) {
       () => {},
       () => { state = toggle(state); },
       () => {},
+      () => {},
+      () => {},
+      () => {},
       () => { shortcuts.push("/"); },
       (digit) => { shortcuts.push(digit); },
     );

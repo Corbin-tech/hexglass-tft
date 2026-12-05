@@ -12,7 +12,9 @@ import hexglass/domain.{
   type DataScope, type GameMode, type MetaComp, AllModes, GroupSynced,
   LocalPersonal, PublicRiotApi, TierA, TierB, TierC, TierS,
 }
+import hexglass/ratings
 import hexglass/set19_catalog
+import hexglass/stats
 import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
@@ -424,6 +426,30 @@ fn view_comp_card(
                 ],
                 [html.text(comp_archetype_label(comp))],
               ),
+              case
+                ratings.is_contested_disagreement(
+                  comp.avg_place,
+                  comp.play_rate,
+                  comp.top4_rate,
+                )
+              {
+                True ->
+                  html.span(
+                    [
+                      attribute.class("num hg-low-n-badge"),
+                      attribute.attribute(
+                        "data-test-id",
+                        "comp-contested-" <> comp.comp_id,
+                      ),
+                      attribute.attribute(
+                        "title",
+                        "Contested: Top-4 Share outperforms raw avg placement due to mirror drag",
+                      ),
+                    ],
+                    [html.text("CONTESTED")],
+                  )
+                False -> element.none()
+              },
             ]),
             html.div(
               [attribute.class("hg-comp-traits")],
@@ -455,6 +481,14 @@ fn view_comp_card(
           stat_pair("AVG", primitives.format_2dp(comp.avg_place)),
           stat_pair("ADJUSTED", primitives.format_2dp(comp.shrunk_place)),
           stat_pair("TOP4", primitives.format_2dp(comp.top4_rate) <> "%"),
+          stat_pair(
+            "T4 SHARE",
+            primitives.format_2dp(ratings.top4_share_pct(
+              comp.play_rate,
+              comp.top4_rate,
+            ))
+              <> "%",
+          ),
           stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
           stat_pair("PLAY", primitives.format_2dp(comp.play_rate) <> "%"),
           sample_stat_pair(comp.sample_size),
@@ -690,6 +724,20 @@ fn view_bis_item_row(item: BisItemStat) -> Element(msg) {
       html.div([attribute.class("hg-bis-name")], [
         icons.item_icon(item.display_name, item.icon_path),
         html.span([], [html.text(item.display_name)]),
+        case stats.item_substitution_class(item.item_id) {
+          Some(cls) ->
+            html.span(
+              [
+                attribute.class("num hg-muted"),
+                attribute.attribute(
+                  "title",
+                  "Substitutable item class: " <> cls,
+                ),
+              ],
+              [html.text("· " <> cls)],
+            )
+          None -> element.none()
+        },
       ]),
       html.div([attribute.class("hg-bis-metrics")], [
         html.span([attribute.class("num")], [

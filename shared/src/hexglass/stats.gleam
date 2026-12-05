@@ -1,7 +1,9 @@
 import gleam/float
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
 import hexglass/domain.{
   type CompTier, type StatBucket, TierA, TierB, TierC, TierS,
 }
@@ -315,4 +317,323 @@ pub fn bh_significant_buckets(
     #(r.entity_id, delta_p_value(r.delta, r.ci95, r.sample_size))
   })
   |> benjamini_hochberg(q)
+}
+
+// --- T-136: Item Intelligence 2.0 (Log-Gamma, Fisher Exact, Pair Lift, Necessity, Shapley) ---
+
+/// Minimum sample size for exact-trio display gating (T-136).
+pub const trio_support_gate = 50
+
+/// Minimum per-arm sample size for within-carry Necessity deltas (T-136).
+pub const necessity_min_sample = 20
+
+/// Lanczos approximation (g = 7, 9 coefficients) to `ln(Gamma(z))` for `z > 0`.
+/// Pure Gleam across Erlang and JavaScript targets (accuracy ~1e-13).
+pub fn log_gamma(z: Float) -> Float {
+  let coeffs = [
+    0.99999999999980993,
+    676.5203681218851,
+    -1259.1392167224028,
+    771.32342877765313,
+    -176.61502916214059,
+    12.507343278686905,
+    -0.13857109526572012,
+    9.9843695780195716e-6,
+    1.5056327351493116e-7,
+  ]
+  let z_safe = float.max(z, 1.0e-12)
+  let zm1 = z_safe -. 1.0
+  let x = case coeffs {
+    [c0, ..rest] ->
+      list.index_fold(rest, c0, fn(acc, c, idx) {
+        acc +. c /. { zm1 +. int.to_float(idx + 1) }
+      })
+    [] -> 1.0
+  }
+  let t = zm1 +. 7.5
+  let half_ln_2pi = 0.9189385332046727
+  let ln_t = result.unwrap(float.logarithm(t), 0.0)
+  let ln_x = result.unwrap(float.logarithm(float.max(x, 1.0e-300)), 0.0)
+  half_ln_2pi +. { zm1 +. 0.5 } *. ln_t -. t +. ln_x
+}
+
+/// Log binomial coefficient `ln(C(n, k))`.
+pub fn log_choose(n: Int, k: Int) -> Float {
+  case k < 0 || k > n {
+    True -> -1.0e300
+    False ->
+      log_gamma(int.to_float(n + 1))
+      -. log_gamma(int.to_float(k + 1))
+      -. log_gamma(int.to_float(n - k + 1))
+  }
+}
+
+/// Exact hypergeometric probability of a 2x2 contingency table `[[a, b], [c, d]]`.
+pub fn hypergeom_pmf(a: Int, b: Int, c: Int, d: Int) -> Float {
+  let r1 = a + b
+  let r2 = c + d
+  let c1 = a + c
+  let n = r1 + r2
+  case n <= 0 || a < 0 || b < 0 || c < 0 || d < 0 {
+    True -> 0.0
+    False ->
+      float.exponential(
+        log_choose(r1, a) +. log_choose(r2, c) -. log_choose(n, c1),
+      )
+  }
+}
+
+/// Two-sided Fisher's exact test p-value for a 2x2 contingency table `[[a, b], [c, d]]`.
+pub fn fisher_exact_p(a: Int, b: Int, c: Int, d: Int) -> Float {
+  let r1 = a + b
+  let r2 = c + d
+  let c1 = a + c
+  let n = r1 + r2
+  case n <= 0 || a < 0 || b < 0 || c < 0 || d < 0 {
+    True -> 1.0
+    False -> {
+      let p_obs = hypergeom_pmf(a, b, c, d)
+      let x_min = int.max(0, r1 + c1 - n)
+      let x_max = int.min(r1, c1)
+      let p_sum =
+        int.range(from: x_min, to: x_max + 1, with: 0.0, run: fn(acc, x) {
+          let p = hypergeom_pmf(x, r1 - x, c1 - x, r2 - c1 + x)
+          case p <=. p_obs *. 1.000000001 {
+            True -> acc +. p
+            False -> acc
+          }
+        })
+      float.clamp(p_sum, min: 0.0, max: 1.0)
+    }
+  }
+}
+
+/// Pair co-occurrence lift: `P(A & B) / (P(A) * P(B)) = (n_ab * N) / (n_a * n_b)`.
+/// Verified: `n_ab=30, n_a=60, n_b=60, N=200 -> 1.667`.
+pub fn pair_lift(n_ab: Int, n_a: Int, n_b: Int, total_n: Int) -> Float {
+  case n_a <= 0 || n_b <= 0 || total_n <= 0 {
+    True -> 0.0
+    False ->
+      int.to_float(n_ab * total_n) /. { int.to_float(n_a) *. int.to_float(n_b) }
+  }
+}
+
+/// Directional confidence `P(B | A) = n_ab / n_a`.
+pub fn pair_confidence(n_ab: Int, n_a: Int) -> Float {
+  case n_a <= 0 {
+    True -> 0.0
+    False -> int.to_float(n_ab) /. int.to_float(n_a)
+  }
+}
+
+/// Pair co-occurrence summary combining lift, directional confidence, and
+/// two-sided Fisher exact p-value.
+pub type PairSynergy {
+  PairSynergy(
+    item_a: String,
+    item_b: String,
+    n_ab: Int,
+    lift: Float,
+    confidence_a_to_b: Float,
+    confidence_b_to_a: Float,
+    fisher_p: Float,
+  )
+}
+
+pub fn compute_pair_synergy(
+  item_a: String,
+  item_b: String,
+  n_ab: Int,
+  n_a: Int,
+  n_b: Int,
+  total_n: Int,
+) -> PairSynergy {
+  let b = int.max(0, n_a - n_ab)
+  let c = int.max(0, n_b - n_ab)
+  let d = int.max(0, total_n - n_ab - b - c)
+  PairSynergy(
+    item_a:,
+    item_b:,
+    n_ab:,
+    lift: pair_lift(n_ab, n_a, n_b, total_n),
+    confidence_a_to_b: pair_confidence(n_ab, n_a),
+    confidence_b_to_a: pair_confidence(n_ab, n_b),
+    fisher_p: fisher_exact_p(n_ab, b, c, d),
+  )
+}
+
+/// Within-carry conditional Necessity delta (T-136):
+/// `avg_place(carry games WITHOUT item) - avg_place(carry games WITH item)`
+/// paired with the 95% Wilson lower-bound Top-4 delta.
+pub type NecessityStat {
+  NecessityStat(
+    item_id: String,
+    with_n: Int,
+    without_n: Int,
+    necessity_delta: Float,
+    top4_wilson_lb_delta: Float,
+    meets_sample_gate: Bool,
+  )
+}
+
+pub fn compute_necessity_stat(
+  item_id: String,
+  with_sum_place: Int,
+  with_top4: Int,
+  with_n: Int,
+  without_sum_place: Int,
+  without_top4: Int,
+  without_n: Int,
+) -> NecessityStat {
+  let with_avg = case with_n > 0 {
+    True -> int.to_float(with_sum_place) /. int.to_float(with_n)
+    False -> lobby_prior_mean
+  }
+  let without_avg = case without_n > 0 {
+    True -> int.to_float(without_sum_place) /. int.to_float(without_n)
+    False -> lobby_prior_mean
+  }
+  let with_lb = wilson_interval(with_top4, with_n).0 *. 100.0
+  let without_lb = wilson_interval(without_top4, without_n).0 *. 100.0
+  NecessityStat(
+    item_id:,
+    with_n:,
+    without_n:,
+    necessity_delta: without_avg -. with_avg,
+    top4_wilson_lb_delta: with_lb -. without_lb,
+    meets_sample_gate: with_n >= necessity_min_sample
+      && without_n >= necessity_min_sample,
+  )
+}
+
+/// Shapley value decomposition for item trio (exact for `m <= 3`, deterministic
+/// 16-permutation sampling for `m > 3`).
+pub fn shapley_values(
+  items: List(String),
+  value_fn: fn(List(String)) -> Float,
+) -> List(#(String, Float)) {
+  let n = list.length(items)
+  case n {
+    0 -> []
+    1 ->
+      case items {
+        [only] -> [#(only, value_fn([only]) -. value_fn([]))]
+        _ -> []
+      }
+    _ -> {
+      let perms = case n <= 3 {
+        True -> all_permutations(items)
+        False -> sample_16_permutations(items)
+      }
+      let p_count = int.to_float(int.max(1, list.length(perms)))
+      let totals =
+        list.fold(perms, [], fn(acc, perm) {
+          let contribs = permutation_marginals(perm, [], value_fn([]), value_fn)
+          accumulate_contribs(acc, contribs)
+        })
+      list.map(items, fn(id) {
+        let sum = list.key_find(totals, id) |> result.unwrap(0.0)
+        #(id, sum /. p_count)
+      })
+    }
+  }
+}
+
+fn permutation_marginals(
+  remaining: List(String),
+  prefix: List(String),
+  prev_val: Float,
+  value_fn: fn(List(String)) -> Float,
+) -> List(#(String, Float)) {
+  case remaining {
+    [] -> []
+    [head, ..tail] -> {
+      let next_prefix = list.append(prefix, [head])
+      let next_val = value_fn(next_prefix)
+      let marginal = next_val -. prev_val
+      [
+        #(head, marginal),
+        ..permutation_marginals(tail, next_prefix, next_val, value_fn)
+      ]
+    }
+  }
+}
+
+fn accumulate_contribs(
+  acc: List(#(String, Float)),
+  contribs: List(#(String, Float)),
+) -> List(#(String, Float)) {
+  list.fold(contribs, acc, fn(a, pair) {
+    let #(id, delta) = pair
+    let prev = list.key_find(a, id) |> result.unwrap(0.0)
+    list.key_set(a, id, prev +. delta)
+  })
+}
+
+fn all_permutations(xs: List(String)) -> List(List(String)) {
+  case xs {
+    [] -> [[]]
+    _ ->
+      list.flat_map(xs, fn(x) {
+        let rest = list.filter(xs, fn(y) { y != x })
+        list.map(all_permutations(rest), fn(p) { [x, ..p] })
+      })
+  }
+}
+
+fn sample_16_permutations(xs: List(String)) -> List(List(String)) {
+  int.range(from: 0, to: 16, with: [], run: fn(acc, seed) {
+    [deterministic_shuffle(xs, seed + 1), ..acc]
+  })
+}
+
+fn deterministic_shuffle(xs: List(String), seed: Int) -> List(String) {
+  let keyed =
+    list.index_map(xs, fn(x, idx) {
+      let h =
+        { { idx + 1 } * 2_654_435_761 + seed * 1_103_515_245 } % 2_147_483_647
+      #(h, x)
+    })
+  keyed
+  |> list.sort(fn(a, b) { int.compare(a.0, b.0) })
+  |> list.map(fn(pair) { pair.1 })
+}
+
+/// Substitutable item functional class label (T-136) so players can see when
+/// two BiS items fill the same role (e.g. Mana Gen: Shojin / Blue Buff / Helm).
+pub fn item_substitution_class(item_id: String) -> Option(String) {
+  let lower = string.lowercase(item_id)
+  case lower {
+    "tft_item_spearofshojin"
+    | "tft_item_bluebuff"
+    | "tft_item_adaptivehelm"
+    | "tft_item_leviathan" -> Some("Mana Gen")
+    "tft_item_jeweledgauntlet"
+    | "tft_item_rabadonsdeathcap"
+    | "tft_item_archangelsstaff" -> Some("AP Burst")
+    "tft_item_infinityedge"
+    | "tft_item_deathblade"
+    | "tft_item_madredsbloodrazor"
+    | "tft_item_powergauntlet" -> Some("AD / Crit")
+    "tft_item_guinsoosrageblade"
+    | "tft_item_runaanshurricane"
+    | "tft_item_rapidfirecannon" -> Some("Attack Speed")
+    "tft_item_bloodthirster"
+    | "tft_item_hextechgunblade"
+    | "tft_item_titansresolve"
+    | "tft_item_steraksgage" -> Some("Bruiser / Sustain")
+    "tft_item_morellonomicon" | "tft_item_redbuff" -> Some("Anti-Heal")
+    "tft_item_statikkshiv"
+    | "tft_item_ionicspark"
+    | "tft_item_lastwhisper"
+    | "tft_item_spectralgauntlet" -> Some("Shred / Sunder")
+    "tft_item_warmogsarmor"
+    | "tft_item_gargoylestoneplate"
+    | "tft_item_bramblevest"
+    | "tft_item_dragonsclaw"
+    | "tft_item_redemption"
+    | "tft_item_nightharvester"
+    | "tft_item_crownguard" -> Some("Frontline Tank")
+    _ -> None
+  }
 }

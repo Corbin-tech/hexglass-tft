@@ -189,6 +189,10 @@ pub fn view(cfg: HudConfig(msg)) -> Element(msg) {
               attribute.type_("button"),
               attribute.class(lock_cls),
               attribute.attribute("data-test-id", "hud-lock-indicator"),
+              attribute.attribute("title", case cfg.is_tauri {
+                True -> "Desktop app only (Alt+X toggles click-through)"
+                False -> "Toggle interactive / locked HUD state"
+              }),
               event.on_click(cfg.on_toggle_click_through),
             ],
             [html.text(lock_label)],

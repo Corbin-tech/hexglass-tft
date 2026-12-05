@@ -2,7 +2,7 @@
 """Fetch official Set 19 TFT unit shop-card art into client/assets/img/units/.
 
 Source of truth: Riot's TFT Unreal Data Dragon export (per the Dec 2026 TFT
-Data Dragon changes — see docs/research/SET19_UNIT_ART.md):
+Data Dragon changes — see docs/research/SET19_UNIT_ART.md in git history):
 
   data  https://ddragon.leagueoflegends.com/cdn/<ver>/data/en_US/tft-champion.json
   art   https://ddragon.leagueoflegends.com/cdn/<ver>/img/tft-champion/<ID>_Splash.png
