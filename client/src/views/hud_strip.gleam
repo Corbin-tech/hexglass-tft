@@ -87,6 +87,7 @@ pub type HudConfig(msg) {
     response_is_current: Bool,
     loading: Bool,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
     session_picks: List(StagedAugmentPick),
     bookmarks: List(SavedBookmark),
     recipe_query: String,
@@ -847,7 +848,9 @@ fn view_drawer_results(cfg: HudConfig(msg)) -> Element(msg) {
         "Augments are available in Explorer. Choose a carry or switch views here.",
       ),
     ]
-    _, Some(error), _, _, _ -> [primitives.error_strip(error, cfg.on_retry)]
+    _, Some(error), _, _, _ -> [
+      primitives.error_strip(error, cfg.on_retry, cfg.error_controls),
+    ]
     _, _, True, _, _ -> [
       drawer_status(
         "hud-explorer-choose-carry",

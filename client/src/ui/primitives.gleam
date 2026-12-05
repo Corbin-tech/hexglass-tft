@@ -1,7 +1,7 @@
 import gleam/float
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import hexglass/domain.{
@@ -289,7 +289,7 @@ pub fn shrunk_stat_cell(
   let tip =
     "Raw: "
     <> format_2dp(raw_place)
-    <> " | Shrunk (n="
+    <> " | Adjusted (n="
     <> int.to_string(sample_size)
     <> "): "
     <> format_2dp(shrunk_place)
@@ -376,26 +376,96 @@ pub fn lumen_empty_state(
   )
 }
 
-/// T-108: a failed fetch message with a RETRY button.
-pub fn error_strip(message: String, on_retry: msg) -> Element(msg) {
-  html.div(
+pub fn refresh_indicator() -> Element(msg) {
+  html.span(
     [
-      attribute.class("hg-error-strip"),
-      attribute.attribute("role", "alert"),
-      attribute.attribute("data-test-id", "panel-error"),
+      attribute.class("num hg-refresh-indicator"),
+      attribute.attribute("role", "status"),
+      attribute.attribute("data-test-id", "refresh-indicator"),
     ],
     [
-      html.span([attribute.class("num")], [html.text(message)]),
-      html.button(
+      html.span(
         [
-          attribute.class("hg-error-retry"),
-          attribute.attribute("data-test-id", "panel-retry"),
-          event.on_click(on_retry),
+          attribute.class("hg-refresh-dot"),
+          attribute.attribute("aria-hidden", "true"),
         ],
-        [html.text("RETRY")],
+        [],
       ),
+      html.text("SYNCING…"),
     ],
   )
+}
+
+pub fn result_skeleton(label: String, rows: Int, columns: Int) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-skel-grid"),
+      attribute.attribute("role", "status"),
+      attribute.attribute("aria-label", label),
+      attribute.attribute("data-test-id", "result-skeleton"),
+    ],
+    list.repeat(
+      html.div(
+        [
+          attribute.class("hg-skel-row"),
+          attribute.attribute("aria-hidden", "true"),
+        ],
+        [
+          html.span([attribute.class("hg-skel")], []),
+          ..list.repeat(
+            html.span([attribute.class("num hg-skel")], []),
+            columns,
+          )
+        ],
+      ),
+      rows,
+    ),
+  )
+}
+
+pub type ErrorControls(msg) {
+  ErrorControls(hidden: Option(String), on_dismiss: fn(String) -> msg)
+}
+
+/// T-108: a failed fetch message with a RETRY button.
+pub fn error_strip(
+  message: String,
+  on_retry: msg,
+  controls: ErrorControls(msg),
+) -> Element(msg) {
+  case controls.hidden {
+    Some(hidden) if hidden == message -> element.none()
+    _ ->
+      html.div(
+        [
+          attribute.class("hg-error-strip"),
+          attribute.attribute("role", "alert"),
+          attribute.attribute("data-test-id", "panel-error"),
+        ],
+        [
+          html.span([attribute.class("num")], [html.text(message)]),
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-error-retry"),
+              attribute.attribute("data-test-id", "panel-retry"),
+              event.on_click(on_retry),
+            ],
+            [html.text("RETRY")],
+          ),
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-pill-close"),
+              attribute.attribute("aria-label", "Dismiss error"),
+              attribute.attribute("data-test-id", "panel-dismiss"),
+              event.on_click(controls.on_dismiss(message)),
+            ],
+            [html.text("×")],
+          ),
+        ],
+      )
+  }
 }
 
 /// Short label for a unit's comp role (T-125). The parent column sets the

@@ -1,10 +1,11 @@
 // Global keyboard shortcuts for Hexglass (T-144):
 // - Cmd+K / Ctrl+K: Open Omnibox
-// - Alt+T (Option+T on macOS): Toggle HUD / Full workspace view
+// - Alt+T (Option+T on macOS): Toggle HUD / Full workspace view (browser)
 // - Alt+E (Option+E on macOS): Toggle In-Overlay Explorer Drawer (browser)
 // - Alt+A (Option+A on macOS): Open Augment Logger (browser)
 // - Alt+Shift+A: Open Augment Popup (browser)
-// - / (outside text inputs): Focus Explorer DSL input
+// - / (outside input fields): Focus Explorer DSL input when present, otherwise open Omnibox
+// - 1–6 (outside input fields): Navigate primary routes
 // - Escape: Close active modal, filter picker, or HUD drawer
 // - Tab inside [data-test-id="dsl-input"]: prevent focus from leaving input (UX-4)
 // Safe in headless/Node test environments where `window` is undefined.
@@ -18,20 +19,10 @@ export const BOUND_BROWSER_HOTKEYS = [
   "Alt+A",
   "Alt+Shift+A",
   "/",
+  "1-6",
   "Escape",
   "Tab",
 ];
-
-function isTypingTarget(target) {
-  if (!target || !target.tagName) return false;
-  const tag = target.tagName.toUpperCase();
-  return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    Boolean(target.isContentEditable)
-  );
-}
 
 export function register_global_keys(
   onOpenOmnibox,
@@ -40,6 +31,8 @@ export function register_global_keys(
   onOpenAugmentLogger,
   onOpenAugmentPopup,
   onEscape,
+  onSlash,
+  onDigit,
 ) {
   if (registered || typeof window === "undefined") {
     return;
@@ -107,25 +100,42 @@ export function register_global_keys(
         event.preventDefault();
         onOpenAugmentPopup();
       }
+    } else if (key === "escape") {
+      onEscape();
     } else if (
+      !event.defaultPrevented &&
+      !event.repeat &&
+      !event.isComposing &&
       !event.altKey &&
       !event.ctrlKey &&
       !event.metaKey &&
-      event.key === "/" &&
-      !isTypingTarget(event.target)
+      !is_editing(event.target) &&
+      !is_editing(window.document?.activeElement)
     ) {
-      const dsl =
-        typeof document !== "undefined"
-          ? document.querySelector('[data-test-id="dsl-input"]')
-          : null;
-      if (dsl && typeof dsl.focus === "function") {
+      if (key === "/") {
+        const dsl =
+          typeof document !== "undefined"
+            ? document.querySelector('[data-test-id="dsl-input"]')
+            : null;
         event.preventDefault();
-        dsl.focus();
+        if (dsl && typeof dsl.focus === "function") {
+          dsl.focus();
+        } else {
+          onSlash();
+        }
+      } else if (/^[1-6]$/.test(key)) {
+        event.preventDefault();
+        onDigit(Number(key));
       }
-    } else if (key === "escape") {
-      onEscape();
     }
   });
+}
+
+function is_editing(target) {
+  return (
+    target?.isContentEditable ||
+    !!target?.closest?.("input, textarea, select, [role='textbox']")
+  );
 }
 
 export function focus_test_id(testId) {
@@ -146,4 +156,37 @@ export function focus_test_id(testId) {
   } catch {
     // Ignore in headless test environments.
   }
+}
+
+export function explorer_row_focus() {
+  let priorRow;
+  return [
+    () => {
+      const active = globalThis.document?.activeElement;
+      priorRow = active?.matches(".hg-table tr.hg-row--clickable")
+        ? active
+        : null;
+    },
+    () => {
+      if (
+        !priorRow ||
+        priorRow.isConnected ||
+        document.activeElement !== document.body
+      ) {
+        return;
+      }
+      const replacement = document.querySelector(
+        `.hg-table tr.hg-row--clickable[data-test-id="${CSS.escape(priorRow.dataset.testId)}"]`,
+      );
+      replacement?.focus({ preventScroll: true });
+    },
+  ];
+}
+
+export function scroll_omnibox_option() {
+  const input = globalThis.document?.activeElement;
+  if (input?.getAttribute("data-test-id") !== "omnibox-input") return;
+  document
+    .getElementById(input.getAttribute("aria-activedescendant"))
+    ?.scrollIntoView({ block: "nearest" });
 }

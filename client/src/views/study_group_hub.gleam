@@ -65,6 +65,11 @@ pub fn view(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           view_group_ladder(ladder),
           view_pooled_augments(cfg.group.pooled_augments),
         ]),
+        html.p([attribute.class("hg-muted")], [
+          html.text(
+            "New playbooks and review notes appear in this session only. Your latest draft for each stays on this device.",
+          ),
+        ]),
         html.div([attribute.class("hg-review-grid")], [
           view_match_reviews_section(cfg),
         ]),
@@ -88,7 +93,7 @@ fn view_match_reviews_section(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           html.text("COLLABORATIVE MATCH REVIEW & BOARD COMPARE"),
         ]),
         html.span([attribute.class("num hg-stage-pill hg-stage-pill--done")], [
-          html.text("HMAC-SHA256 SIGNED SYNC"),
+          html.text("SIGNED GROUP SYNC"),
         ]),
       ]),
       html.div(
@@ -130,7 +135,7 @@ fn view_match_review_card(
           ],
           [
             html.text(case rev.signature_verified {
-              True -> "SIGNED NDJSON VERIFIED"
+              True -> "GROUP SYNC · VERIFIED"
               False -> "UNSIGNED"
             }),
           ],

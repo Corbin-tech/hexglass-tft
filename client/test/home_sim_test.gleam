@@ -33,6 +33,13 @@ pub fn home_landing_renders_hero_and_nav_test() {
   |> should.be_true
   query.has(in: view, matching: query.class("hg-hero-word-glass"))
   |> should.be_true
+  query.has(
+    in: view,
+    matching: query.text(
+      "Compare TFT comps and items. See what worked in your matches.",
+    ),
+  )
+  |> should.be_true
   query.has(in: view, matching: query.class("hg-trust-line"))
   |> should.be_true
   query.has(in: view, matching: query.test_id("home-kpi-strip"))
@@ -191,6 +198,9 @@ pub fn patch_selector_updates_query_and_comps_in_lockstep_test() {
     |> simulate.message(CompsLoaded(Ok(CompsResponse(0, []))))
     |> simulate.click(
       on: query.element(matching: query.test_id("nav-explorer")),
+    )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("explorer-more-filters")),
     )
     |> simulate.click(on: query.element(matching: query.test_id("patch-live")))
 
@@ -369,7 +379,10 @@ pub fn home_ladder_card_branches_loading_empty_error_test() {
   |> should.be_true
   query.has(in: errored_view, matching: query.test_id("panel-retry"))
   |> should.be_true
-  query.has(in: errored_view, matching: query.text("API OFFLINE"))
+  query.has(
+    in: errored_view,
+    matching: query.text("Couldn't reach the local server — is it running?"),
+  )
   |> should.be_true
   query.has(in: errored_view, matching: query.test_id("home-ladder-empty"))
   |> should.be_false
@@ -419,7 +432,7 @@ pub fn home_card_headings_and_accessible_names_test() {
 
   query.has(
     in: view,
-    matching: query.attribute("aria-label", "Top comps and telemetry trends"),
+    matching: query.attribute("aria-label", "Top comps and match trends"),
   )
   |> should.be_true
   query.has(
@@ -429,7 +442,7 @@ pub fn home_card_headings_and_accessible_names_test() {
   |> should.be_true
   query.has(
     in: view,
-    matching: query.attribute("aria-label", "Telemetry summary metrics"),
+    matching: query.attribute("aria-label", "Match statistics summary"),
   )
   |> should.be_true
 }

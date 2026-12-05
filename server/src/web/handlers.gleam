@@ -375,6 +375,15 @@ pub fn handle_rss(req: Request) -> Response {
 }
 
 pub fn handle_player_profile(req: Request, ctx: Context) -> Response {
+  player_profile_with(req, ctx, resolve_player_puuid, ranked_standing)
+}
+
+pub fn player_profile_with(
+  req: Request,
+  ctx: Context,
+  resolve: fn(String, String, String) -> Result(String, riot_http.RiotHttpError),
+  rank: player_profile_sql.RankLookup,
+) -> Response {
   let params = wisp.get_query(req)
   let riot_id = case list.key_find(params, "riot_id") {
     Ok(v) -> v
@@ -384,20 +393,25 @@ pub fn handle_player_profile(req: Request, ctx: Context) -> Response {
     Ok(r) -> r
     Error(_) -> "NA1"
   }
-  case
-    player_profile_sql.fetch_player_profile(
-      ctx.conn,
-      riot_id,
-      region,
-      resolve_puuid,
-      ranked_standing,
-    )
-  {
-    Ok(resp) ->
-      codec.encode_player_profile_response(resp)
-      |> json.to_string
-      |> wisp.json_response(200)
-    Error(_) -> error_json("Player profile query failed", 500)
+  let #(name, tag, platform) = player_profile_sql.lookup_key(riot_id, region)
+  case resolve(name, tag, platform) {
+    Error(riot_http.NotFound) -> error_json("Riot ID not found", 404)
+    resolved ->
+      case
+        player_profile_sql.fetch_player_profile(
+          ctx.conn,
+          riot_id,
+          region,
+          fn(_, _, _) { result.replace_error(resolved, Nil) },
+          rank,
+        )
+      {
+        Ok(resp) ->
+          codec.encode_player_profile_response(resp)
+          |> json.to_string
+          |> wisp.json_response(200)
+        Error(_) -> error_json("Player profile query failed", 500)
+      }
   }
 }
 
@@ -823,12 +837,24 @@ fn resolve_puuid(
   tag_line: String,
   region: String,
 ) -> Result(String, Nil) {
+  resolve_player_puuid(game_name, tag_line, region)
+  |> result.replace_error(Nil)
+}
+
+fn resolve_player_puuid(
+  game_name: String,
+  tag_line: String,
+  region: String,
+) -> Result(String, riot_http.RiotHttpError) {
   let platform = riot_http.platform_from_string(region)
   case riot_http.fetch_account_by_riot_id(platform, game_name, tag_line) {
     Ok(body) ->
       json.parse(body, decode.at(["puuid"], decode.string))
-      |> result.replace_error(Nil)
-    Error(_) -> Error(Nil)
+      |> result.replace_error(riot_http.HttpError(
+        200,
+        "Invalid account response",
+      ))
+    Error(error) -> Error(error)
   }
 }
 

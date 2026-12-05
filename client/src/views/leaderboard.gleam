@@ -31,6 +31,8 @@ pub type LeaderboardConfig(msg) {
     queue: LeaderboardQueue,
     visible_count: Int,
     loading: Bool,
+    has_prior_response: Bool,
+    has_error: Bool,
     response: LeaderboardResponse,
     on_select_region: fn(String) -> msg,
     on_search_input: fn(String) -> msg,
@@ -77,6 +79,7 @@ pub fn filter_and_sort(
 }
 
 pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
+  let refreshing = cfg.loading && cfg.has_prior_response
   let all_matching =
     filter_and_sort(
       cfg.response.entries,
@@ -97,99 +100,112 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
     ],
     [
       view_toolbar(cfg),
-      html.div([attribute.class("hg-ladder-scroll")], [
-        // While a fetch is pending show the loading state — never the
-        // empty-state copy, and never another region's stale rows.
-        case cfg.loading, shown {
-          True, _ ->
-            primitives.lumen_empty_state(
-              LumenFocused,
-              "LOADING REGIONAL LADDER",
-              "Fetching Set 19 standings for " <> cfg.region <> "...",
-            )
-          False, [] ->
-            case cfg.response.entries {
-              [] ->
-                primitives.lumen_empty_state(
-                  LumenSleeping,
-                  "LADDER IS EMPTY",
-                  "Riot has no Master+ players in this region yet (the apex ladder resets at set launch).",
-                )
-              _ ->
-                primitives.lumen_empty_state(
-                  LumenSleeping,
-                  "NO MATCHING PLAYERS",
-                  "No players match that comp, champion, player, or region filter.",
-                )
-            }
-          _, _ ->
-            element.fragment([
-              html.div(
-                [
-                  attribute.class("hg-podium-grid"),
-                  attribute.attribute("data-test-id", "leaderboard-podium"),
-                ],
-                list.map(podium, fn(e) {
-                  view_podium_card(e, cfg.sort_by, cfg.on_open_player)
-                }),
-              ),
-              case rest {
-                [] -> element.none()
-                rows ->
-                  html.div(
-                    [
-                      attribute.class("hg-ladder-rows"),
-                      attribute.attribute("data-test-id", "leaderboard-rows"),
-                    ],
-                    list.map(rows, fn(e) {
-                      view_row_card(e, cfg.sort_by, cfg.on_open_player)
-                    }),
+      html.div(
+        [
+          attribute.classes([
+            #("hg-ladder-scroll", True),
+            #("hg-stale", refreshing),
+          ]),
+          attribute.aria_busy(cfg.loading),
+        ],
+        [
+          case cfg.loading && !cfg.has_prior_response, shown {
+            True, _ ->
+              primitives.lumen_empty_state(
+                LumenFocused,
+                "LOADING REGIONAL LADDER",
+                "Fetching Set 19 standings for " <> cfg.region <> "...",
+              )
+            False, [] if cfg.has_error && !cfg.has_prior_response ->
+              element.none()
+            False, [] ->
+              case cfg.response.entries {
+                [] ->
+                  primitives.lumen_empty_state(
+                    LumenSleeping,
+                    "LADDER IS EMPTY",
+                    "Riot has no Master+ players in this region yet (the apex ladder resets at set launch).",
                   )
-              },
-              case total_matching > shown_count {
-                True ->
-                  html.div([attribute.class("hg-empty-action-wrap")], [
-                    html.button(
+                _ ->
+                  primitives.lumen_empty_state(
+                    LumenSleeping,
+                    "NO MATCHING PLAYERS",
+                    "No players match that comp, champion, player, or region filter.",
+                  )
+              }
+            _, _ ->
+              element.fragment([
+                html.div(
+                  [
+                    attribute.class("hg-podium-grid"),
+                    attribute.attribute("data-test-id", "leaderboard-podium"),
+                  ],
+                  list.map(podium, fn(e) {
+                    view_podium_card(e, cfg.sort_by, cfg.on_open_player)
+                  }),
+                ),
+                case rest {
+                  [] -> element.none()
+                  rows ->
+                    html.div(
                       [
-                        // Action button, not a tab: pagination must not read
-                        // as a selected view to assistive tech.
-                        attribute.class("hg-action-btn"),
-                        attribute.attribute(
-                          "data-test-id",
-                          "ladder-load-more-btn",
-                        ),
-                        attribute.attribute(
-                          "aria-label",
-                          "Load more ladder rows ("
+                        attribute.class("hg-ladder-rows"),
+                        attribute.attribute("data-test-id", "leaderboard-rows"),
+                      ],
+                      list.map(rows, fn(e) {
+                        view_row_card(e, cfg.sort_by, cfg.on_open_player)
+                      }),
+                    )
+                },
+                case total_matching > shown_count {
+                  True ->
+                    html.div([attribute.class("hg-empty-action-wrap")], [
+                      html.button(
+                        [
+                          // Action button, not a tab: pagination must not read
+                          // as a selected view to assistive tech.
+                          attribute.class("hg-action-btn"),
+                          attribute.attribute(
+                            "data-test-id",
+                            "ladder-load-more-btn",
+                          ),
+                          attribute.attribute(
+                            "aria-label",
+                            "Load more ladder rows ("
+                              <> int.to_string(shown_count)
+                              <> " of "
+                              <> int.to_string(total_matching)
+                              <> " shown)",
+                          ),
+                          event.on_click(cfg.on_load_more),
+                        ],
+                        [
+                          html.text(
+                            "LOAD MORE ("
                             <> int.to_string(shown_count)
-                            <> " of "
+                            <> " / "
                             <> int.to_string(total_matching)
-                            <> " shown)",
-                        ),
-                        event.on_click(cfg.on_load_more),
-                      ],
-                      [
-                        html.text(
-                          "LOAD MORE ("
-                          <> int.to_string(shown_count)
-                          <> " / "
-                          <> int.to_string(total_matching)
-                          <> ")",
-                        ),
-                      ],
-                    ),
-                  ])
-                False -> element.none()
-              },
-            ])
-        },
-      ]),
+                            <> ")",
+                          ),
+                        ],
+                      ),
+                    ])
+                  False -> element.none()
+                },
+              ])
+          },
+        ],
+      ),
     ],
   )
 }
 
 fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
   html.div([attribute.class("hg-comps-toolbar hg-ladder-toolbar")], [
+    case cfg.loading && cfg.has_prior_response {
+      True -> primitives.refresh_indicator()
+      False -> element.none()
+    },
     case cfg.response.source {
       "demo" ->
         html.span(

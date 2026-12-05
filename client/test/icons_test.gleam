@@ -159,7 +159,7 @@ pub fn placement_bar_and_shrunk_tooltip_test() {
   let cell_html =
     primitives.shrunk_stat_cell(3.2, 3.85, 18, 0.42, 4.06)
     |> element.to_string
-  string.contains(cell_html, "Raw: 3.20 | Shrunk (n=18): 3.85")
+  string.contains(cell_html, "Raw: 3.20 | Adjusted (n=18): 3.85")
   |> should.be_true
   // Category 2 audit polish item 4: CI + worst-case surfaced on the tooltip.
   string.contains(cell_html, "95% CI ±0.42 | Worst-case 4.06")

@@ -20,7 +20,9 @@ pub type ConditionalConfig(msg) {
     response: ConditionalCompsResponse,
     kind_filter: Option(ConditionKind),
     loading: Bool,
+    has_prior_response: Bool,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
     on_select_scope: fn(DataScope) -> msg,
     on_select_kind: fn(Option(ConditionKind)) -> msg,
     on_open_in_explorer: fn(ConditionalComp) -> msg,
@@ -28,9 +30,10 @@ pub type ConditionalConfig(msg) {
 }
 
 pub fn view(cfg: ConditionalConfig(msg)) -> Element(msg) {
-  let visible = case cfg.kind_filter {
-    None -> cfg.response.comps
-    Some(target) ->
+  let visible = case cfg.has_prior_response, cfg.kind_filter {
+    False, _ -> []
+    True, None -> cfg.response.comps
+    True, Some(target) ->
       list.filter(cfg.response.comps, fn(c) { c.condition_kind == target })
   }
 
@@ -40,13 +43,17 @@ pub fn view(cfg: ConditionalConfig(msg)) -> Element(msg) {
   // scope chips use), so it also clears the error on success.
   let error_strip = case cfg.error {
     Some(err) -> [
-      primitives.error_strip(err, cfg.on_select_scope(cfg.scope)),
+      primitives.error_strip(
+        err,
+        cfg.on_select_scope(cfg.scope),
+        cfg.error_controls,
+      ),
     ]
     None -> []
   }
 
-  let body = case cfg.loading, visible {
-    True, [] -> [
+  let body = case cfg.loading && !cfg.has_prior_response, visible {
+    True, _ -> [
       primitives.lumen_empty_state(
         LumenFocused,
         "SCANNING OFF-META TRIGGERS",
@@ -68,7 +75,13 @@ pub fn view(cfg: ConditionalConfig(msg)) -> Element(msg) {
       }
     _, comps -> [
       html.div(
-        [attribute.class("hg-comps-list")],
+        [
+          attribute.classes([
+            #("hg-comps-list", True),
+            #("hg-refreshing", cfg.loading),
+          ]),
+          attribute.aria_busy(cfg.loading),
+        ],
         list.map(comps, fn(c) { view_card(c, cfg) }),
       ),
     ]
@@ -79,12 +92,16 @@ pub fn view(cfg: ConditionalConfig(msg)) -> Element(msg) {
       attribute.class("hg-comps-wrap"),
       attribute.attribute("data-test-id", "conditional-comps-view"),
     ],
-    [view_toolbar(cfg), ..list.flatten([error_strip, body])],
+    [view_toolbar(cfg), ..list.append(error_strip, body)],
   )
 }
 
 fn view_toolbar(cfg: ConditionalConfig(msg)) -> Element(msg) {
   html.div([attribute.class("hg-comps-toolbar")], [
+    case cfg.loading && cfg.has_prior_response {
+      True -> primitives.refresh_indicator()
+      False -> element.none()
+    },
     html.div([attribute.class("hg-scope-group")], [
       kind_btn("ALL", None, cfg.kind_filter, "cond-all", cfg.on_select_kind),
       kind_btn(
