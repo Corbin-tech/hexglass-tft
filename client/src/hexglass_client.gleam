@@ -50,7 +50,7 @@ import app/model.{
   ToggleNavMore, ToggleOcrOptIn, ToggleViewMode, TrustView,
 }
 import explorer_dsl
-import gleam/dict
+import gleam/dict.{type Dict}
 import gleam/int
 import gleam/json
 import gleam/list
@@ -139,6 +139,9 @@ fn load_pref(key: String, fallback: String) -> String
 
 @external(javascript, "./storage_ffi.mjs", "save_pref")
 fn save_pref(key: String, value: String) -> Nil
+
+@external(javascript, "./storage_ffi.mjs", "save_draft")
+fn save_draft(key: String, value: String) -> Bool
 
 @external(javascript, "./route_hash_ffi.mjs", "current_route_hash")
 fn current_route_hash() -> String
@@ -425,7 +428,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       omnibox_query: "",
       omnibox_active_index: 0,
       bookmarks: [],
-      bookmark_deletions: dict.new(),
+      bookmark_deletions: load_pending_bookmark_deletes(),
       bookmark_delete_token: 0,
       bookmark_label_input: "",
       bookmark_follow_live: True,
@@ -1787,15 +1790,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         True, Error(_) -> {
           let token = model.bookmark_delete_token + 1
           #(
-            Model(
-              ..model,
-              bookmark_delete_token: token,
-              bookmark_deletions: dict.insert(
+            Model(..model, bookmark_delete_token: token)
+              |> set_bookmark_deletions(dict.insert(
                 model.bookmark_deletions,
                 id,
                 bookmarks.UndoWindow(token),
-              ),
-            ),
+              )),
             delayed(5000, model.CommitBookmarkDelete(id, token)),
           )
         }
@@ -1806,9 +1806,9 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     model.UndoBookmarkDelete(id) ->
       case dict.get(model.bookmark_deletions, id) {
         Ok(bookmarks.UndoWindow(_)) -> #(
-          Model(
-            ..model,
-            bookmark_deletions: dict.delete(model.bookmark_deletions, id),
+          set_bookmark_deletions(
+            model,
+            dict.delete(model.bookmark_deletions, id),
           ),
           effect.none(),
         )
@@ -2027,15 +2027,17 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
 
-    PlaybookTitleChanged(val) -> {
-      save_text_draft(drafts.playbook_key, val, model.playbook_notes_input)
-      #(Model(..model, playbook_title_input: val), effect.none())
-    }
+    PlaybookTitleChanged(val) -> #(
+      Model(..model, playbook_title_input: val)
+        |> save_text_draft(drafts.playbook_key, val, model.playbook_notes_input),
+      effect.none(),
+    )
 
-    PlaybookNotesChanged(val) -> {
-      save_text_draft(drafts.playbook_key, model.playbook_title_input, val)
-      #(Model(..model, playbook_notes_input: val), effect.none())
-    }
+    PlaybookNotesChanged(val) -> #(
+      Model(..model, playbook_notes_input: val)
+        |> save_text_draft(drafts.playbook_key, model.playbook_title_input, val),
+      effect.none(),
+    )
 
     PublishPlaybook -> {
       let updated =
@@ -2062,18 +2064,25 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     ReviewStageChanged(val) -> {
       let #(_, saved_comment) = load_text_draft(drafts.review_key, #("", ""))
-      case model.review_comment_input == "" && saved_comment != "" {
-        True -> Nil
+      let next = Model(..model, review_stage_input: val)
+      let next = case model.review_comment_input == "" && saved_comment != "" {
+        True -> next
         False ->
-          save_text_draft(drafts.review_key, val, model.review_comment_input)
+          save_text_draft(
+            next,
+            drafts.review_key,
+            val,
+            model.review_comment_input,
+          )
       }
-      #(Model(..model, review_stage_input: val), effect.none())
+      #(next, effect.none())
     }
 
-    ReviewCommentChanged(val) -> {
-      save_text_draft(drafts.review_key, model.review_stage_input, val)
-      #(Model(..model, review_comment_input: val), effect.none())
-    }
+    ReviewCommentChanged(val) -> #(
+      Model(..model, review_comment_input: val)
+        |> save_text_draft(drafts.review_key, model.review_stage_input, val),
+      effect.none(),
+    )
 
     AddMatchStageNote(review_id) -> {
       let updated =
@@ -2559,10 +2568,8 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         list.filter(model.bookmarks, fn(bookmark) {
           !list.any(items, fn(item) { item.id == bookmark.id })
         })
-      #(
-        Model(..model, bookmarks: list.append(optimistic, items)),
-        effect.none(),
-      )
+      Model(..model, bookmarks: list.append(optimistic, items))
+      |> resume_interrupted_bookmark_deletes
     }
 
     BookmarksLoaded(Error(_)) -> #(
@@ -2646,18 +2653,14 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           Model(
             ..model,
             bookmarks: list.filter(model.bookmarks, fn(b) { b.id != id }),
-            bookmark_deletions: dict.delete(model.bookmark_deletions, id),
-          ),
+          )
+            |> set_bookmark_deletions(dict.delete(model.bookmark_deletions, id)),
           effect.none(),
         )
         Ok(bookmarks.Deleting), Error(_) -> #(
-          Model(
-            ..model,
-            bookmark_deletions: dict.insert(
-              model.bookmark_deletions,
-              id,
-              bookmarks.DeleteFailed,
-            ),
+          set_bookmark_deletions(
+            model,
+            dict.insert(model.bookmark_deletions, id, bookmarks.DeleteFailed),
           ),
           effect.none(),
         )
@@ -2706,8 +2709,25 @@ fn load_text_draft(
   |> result.unwrap(fallback)
 }
 
-fn save_text_draft(key: String, first: String, second: String) -> Nil {
-  save_pref(key, drafts.encode_text(first, second))
+fn save_text_draft(
+  model: Model,
+  key: String,
+  first: String,
+  second: String,
+) -> Model {
+  save_draft(key, drafts.encode_text(first, second))
+  |> note_draft_saved(model, _)
+}
+
+/// A draft that cannot be written would leave an older copy to come back on
+/// reload, so say so instead of failing silently.
+fn note_draft_saved(model: Model, saved: Bool) -> Model {
+  case saved, model.action_notice {
+    False, _ -> Model(..model, action_notice: Some(draft_not_saved_notice_text))
+    True, Some(notice) if notice == draft_not_saved_notice_text ->
+      Model(..model, action_notice: None)
+    True, _ -> model
+  }
 }
 
 fn logger_draft(model: Model) -> drafts.LoggerDraft {
@@ -2719,26 +2739,86 @@ fn logger_draft(model: Model) -> drafts.LoggerDraft {
 }
 
 fn save_logger_draft(model: Model) -> Model {
-  save_pref(drafts.logger_key, drafts.encode_logger(logger_draft(model)))
-  Model(
-    ..model,
-    logger_has_draft: True,
-    logger_draft_revision: model.logger_draft_revision + 1,
+  save_draft(drafts.logger_key, drafts.encode_logger(logger_draft(model)))
+  |> note_draft_saved(
+    Model(
+      ..model,
+      logger_has_draft: True,
+      logger_draft_revision: model.logger_draft_revision + 1,
+    ),
+    _,
   )
 }
 
 fn send_bookmark_delete(model: Model, id: String) -> #(Model, Effect(Msg)) {
   #(
-    Model(
-      ..model,
-      bookmark_deletions: dict.insert(
-        model.bookmark_deletions,
-        id,
-        bookmarks.Deleting,
-      ),
+    set_bookmark_deletions(
+      model,
+      dict.insert(model.bookmark_deletions, id, bookmarks.Deleting),
     ),
     api.delete_bookmark(id, BookmarkDeleted(id, _)),
   )
+}
+
+const pending_bookmark_deletes_key = "hexglass_bookmark_deletes"
+
+/// Stores every deletion the server has not confirmed yet, so closing the page
+/// during the undo window (or mid-request) still deletes the bookmark on the
+/// next start instead of losing the deletion.
+fn set_bookmark_deletions(
+  model: Model,
+  deletions: Dict(String, bookmarks.Deletion),
+) -> Model {
+  dict.to_list(deletions)
+  |> list.filter_map(fn(entry) {
+    case entry {
+      #(_, bookmarks.DeleteFailed) -> Error(Nil)
+      #(id, _) -> Ok(id)
+    }
+  })
+  |> list.sort(string.compare)
+  |> string.join(" ")
+  |> save_pref(pending_bookmark_deletes_key, _)
+  Model(..model, bookmark_deletions: deletions)
+}
+
+fn load_pending_bookmark_deletes() -> Dict(String, bookmarks.Deletion) {
+  load_pref(pending_bookmark_deletes_key, "")
+  |> string.split(" ")
+  |> list.filter(fn(id) { id != "" })
+  |> list.map(fn(id) { #(id, bookmarks.Interrupted) })
+  |> dict.from_list
+}
+
+/// Sends each restored deletion once the bookmark list is known; ids the server
+/// no longer has were already deleted and are dropped.
+fn resume_interrupted_bookmark_deletes(model: Model) -> #(Model, Effect(Msg)) {
+  let interrupted =
+    dict.to_list(model.bookmark_deletions)
+    |> list.filter_map(fn(entry) {
+      case entry {
+        #(id, bookmarks.Interrupted) -> Ok(id)
+        _ -> Error(Nil)
+      }
+    })
+  let #(model, effects) =
+    list.fold(interrupted, #(model, []), fn(acc, id) {
+      let #(model, effects) = acc
+      case list.any(model.bookmarks, fn(b) { b.id == id }) {
+        True -> {
+          let #(model, request) = send_bookmark_delete(model, id)
+          #(model, [request, ..effects])
+        }
+        False -> #(
+          set_bookmark_deletions(
+            model,
+            dict.delete(model.bookmark_deletions, id),
+          ),
+          effects,
+        )
+      }
+    })
+  #(model, effect.batch(effects))
 }
 
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
@@ -3716,6 +3796,9 @@ pub fn parse_hash_section(raw: String) -> Option(String) {
 /// One-shot status copy shown when a hash route matches no known view and
 /// the app falls back to Home.
 pub const unknown_route_notice_text = "Unknown route — opened Home"
+
+pub const draft_not_saved_notice_text =
+  "This draft is too long to keep after a reload. Shorten it to save it locally."
 
 /// True when `raw` names a view Hexglass ships: an empty hash, or a first
 /// segment that round-trips through the slug table. Unknown slugs (`#/nope`)

@@ -5,10 +5,21 @@
 // 2. Input sanitization & per-key length caps, control chars stripped.
 // 3. Safe try/catch + SSR/Node test environment guard.
 
+// Drafts are JSON-encoded, so quotes and newlines take extra characters. The
+// caps must sit well above anything a person types, or the newest edits are
+// never written and a reload restores an older draft. Together they stay far
+// below the ~5 MB per-origin localStorage quota (UTF-16, so ~2 bytes a char).
 const DRAFT_LIMITS = new Map([
-  ["hexglass_logger_draft", 4096],
-  ["hexglass_playbook_draft", 32768],
-  ["hexglass_review_draft", 32768],
+  ["hexglass_logger_draft", 16384],
+  ["hexglass_playbook_draft", 262144],
+  ["hexglass_review_draft", 262144],
+]);
+
+const KEY_LIMITS = new Map([
+  ...DRAFT_LIMITS,
+  ["hexglass_explorer_filters", 2048],
+  // Space-separated ids of bookmark deletions not yet confirmed by the server.
+  ["hexglass_bookmark_deletes", 4096],
 ]);
 
 const ALLOWED_KEYS = new Set([
@@ -24,11 +35,11 @@ const ALLOWED_KEYS = new Set([
   "hexglass_explorer_patch",
   "hexglass_explorer_filters",
   "hexglass_explorer_mode",
-  ...DRAFT_LIMITS.keys(),
+  ...KEY_LIMITS.keys(),
 ]);
 
 function maxLenFor(key) {
-  return DRAFT_LIMITS.get(key) ?? (key === "hexglass_explorer_filters" ? 2048 : 64);
+  return KEY_LIMITS.get(key) ?? 64;
 }
 
 function hasStorage() {
@@ -57,8 +68,19 @@ export function load_pref(key, fallback) {
 }
 
 export function save_pref(key, value) {
+  write_pref(key, value);
+  return undefined;
+}
+
+// Writes a draft and reports whether it landed, so the client can tell the
+// user instead of silently keeping an older copy.
+export function save_draft(key, value) {
+  return DRAFT_LIMITS.has(key) && write_pref(key, value);
+}
+
+function write_pref(key, value) {
   if (!ALLOWED_KEYS.has(key) || !hasStorage()) {
-    return undefined;
+    return false;
   }
   try {
     const limit = maxLenFor(key);
@@ -66,7 +88,7 @@ export function save_pref(key, value) {
       .replace(/[\u0000-\u001F\u007F]/g, "")
       .trim();
     if (DRAFT_LIMITS.has(key) && sanitized.length > limit) {
-      return undefined;
+      return false;
     }
     const clean =
       key === "hexglass_explorer_filters" && sanitized.length > limit
@@ -77,8 +99,9 @@ export function save_pref(key, value) {
     } else {
       window.localStorage.removeItem(key);
     }
+    return true;
   } catch {
-    // Ignore quota or privacy-mode storage errors cleanly.
+    // Quota or privacy-mode storage errors: the value was not written.
+    return false;
   }
-  return undefined;
 }

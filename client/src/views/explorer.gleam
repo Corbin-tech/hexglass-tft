@@ -1,5 +1,7 @@
 import api/client.{type CatalogMetadata}
-import app/bookmarks.{type Deletion, DeleteFailed, Deleting, UndoWindow}
+import app/bookmarks.{
+  type Deletion, DeleteFailed, Deleting, Interrupted, UndoWindow,
+}
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/float
@@ -248,7 +250,7 @@ fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
 fn view_bookmark_item(bm: SavedBookmark, cfg: ViewConfig(msg)) -> Element(msg) {
   let deletion = dict.get(cfg.bookmark_deletions, bm.id)
   let pending = case deletion {
-    Ok(UndoWindow(_)) | Ok(Deleting) -> True
+    Ok(UndoWindow(_)) | Ok(Deleting) | Ok(Interrupted) -> True
     _ -> False
   }
   html.div(

@@ -1,6 +1,7 @@
 import app/drafts
 import app/model
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain
@@ -207,13 +208,16 @@ pub fn only_named_drafts_roundtrip_under_their_caps_test() {
   let draft = "{\"notes\":\"" <> string.repeat("n", 120) <> "\\nnext line\"}"
   list.each(
     [
-      "hexglass_logger_draft",
-      "hexglass_playbook_draft",
-      "hexglass_review_draft",
+      #("hexglass_logger_draft", 16_384),
+      #("hexglass_playbook_draft", 262_144),
+      #("hexglass_review_draft", 262_144),
     ],
-    fn(key) {
+    fn(entry) {
+      let #(key, cap) = entry
       roundtrip_pref(key, draft) |> should.equal(draft)
-      roundtrip_pref(key, string.repeat("x", 32_769)) |> should.equal("")
+      let at_cap = string.repeat("x", cap)
+      roundtrip_pref(key, at_cap) |> should.equal(at_cap)
+      roundtrip_pref(key, string.repeat("x", cap + 1)) |> should.equal("")
     },
   )
   roundtrip_pref("hexglass_dev_key", "not stored") |> should.equal("")
@@ -244,4 +248,42 @@ pub fn three_full_build_filters_survive_the_old_storage_limit_test() {
 
 fn build_filter_token() -> String {
   "+TFT19_Champion123[TFT_Item_InfinityEdge,TFT_Item_InfinityEdge,TFT_Item_SpearOfShojin]#3"
+}
+
+pub fn long_study_and_review_drafts_come_back_after_reload_test() {
+  with_storage(fn() {
+    let notes = string.repeat("Scout the lobby, then \"roll\" at 4-1.\n", 1500)
+    let comment = string.repeat("Held econ too long. ", 2000)
+    let sim =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.message(model.PlaybookTitleChanged("Long notes"))
+      |> simulate.message(model.PlaybookNotesChanged(notes))
+      |> simulate.message(model.ReviewStageChanged("4-1"))
+      |> simulate.message(model.ReviewCommentChanged(comment))
+    simulate.model(sim).action_notice |> should.equal(None)
+
+    let reloaded = simulate.start(hexglass_client.app(), Nil) |> simulate.model
+    reloaded.playbook_title_input |> should.equal("Long notes")
+    reloaded.playbook_notes_input |> should.equal(notes)
+    reloaded.review_stage_input |> should.equal("4-1")
+    reloaded.review_comment_input |> should.equal(comment)
+  })
+}
+
+pub fn a_draft_too_long_to_store_is_reported_not_silently_dropped_test() {
+  with_storage(fn() {
+    let sim =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.message(model.PlaybookNotesChanged("kept"))
+      |> simulate.message(
+        model.PlaybookNotesChanged(string.repeat("x", 262_145)),
+      )
+    simulate.model(sim).action_notice
+    |> should.equal(Some(hexglass_client.draft_not_saved_notice_text))
+    let shortened =
+      sim |> simulate.message(model.PlaybookNotesChanged("short again"))
+    simulate.model(shortened).action_notice |> should.equal(None)
+    let reloaded = simulate.start(hexglass_client.app(), Nil) |> simulate.model
+    reloaded.playbook_notes_input |> should.equal("short again")
+  })
 }
