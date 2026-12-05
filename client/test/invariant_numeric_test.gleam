@@ -129,6 +129,8 @@ fn ladder_view_html() -> String {
       queue: leaderboard_view.QueueRanked,
       visible_count: 25,
       loading: False,
+      has_prior_response: True,
+      has_error: False,
       response: domain.LeaderboardResponse(
         region: "NA1",
         entries: [

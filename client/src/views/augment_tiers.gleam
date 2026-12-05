@@ -18,7 +18,9 @@ pub type TiersConfig(msg) {
   TiersConfig(
     response: AugmentTiersResponse,
     loading: Bool,
+    has_prior_response: Bool,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
     rarity_segment: String,
     stage_filter: String,
     scope: DataScope,
@@ -34,13 +36,18 @@ pub type TiersConfig(msg) {
 /// Wilson lower bound, offer-conditional placement delta). Reference page
 /// only — the in-game popup stays curated + own-history (Riot TOS).
 pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
+  let refreshing = cfg.loading && cfg.has_prior_response
+  let current_rows = case cfg.has_prior_response {
+    True -> cfg.response.rows
+    False -> []
+  }
   let rows =
-    cfg.response.rows
+    current_rows
     |> list.filter(fn(r) {
       string.lowercase(r.rarity) == string.lowercase(cfg.rarity_segment)
     })
   let scope_has_ledger =
-    cfg.response.rows
+    current_rows
     |> list.any(fn(r) { r.offers_n > 0 })
 
   html.section(
@@ -122,14 +129,22 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
             ),
           ],
         ),
-        html.span([attribute.class("num hg-patch-badge")], [
-          html.text(
-            "PATCH " <> cfg.response.patch <> " · SCOPE " <> cfg.response.scope,
-          ),
-        ]),
+        case cfg.has_prior_response {
+          True ->
+            html.span([attribute.class("num hg-patch-badge")], [
+              html.text(
+                "PATCH "
+                <> cfg.response.patch
+                <> " · SCOPE "
+                <> cfg.response.scope,
+              ),
+            ])
+          False -> element.none()
+        },
       ]),
-      case cfg.loading {
-        True ->
+      case cfg.loading, cfg.has_prior_response {
+        True, True -> primitives.refresh_indicator()
+        True, False ->
           html.div(
             [attribute.attribute("data-test-id", "augment-tiers-loading")],
             [
@@ -140,7 +155,7 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
               ),
             ],
           )
-        False ->
+        False, _ ->
           case cfg.error {
             option.Some(err) ->
               // T-108 pattern: failed fetch gets an alert strip with a RETRY
@@ -148,11 +163,12 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
               primitives.error_strip(
                 "Augment tiers failed to load: " <> err,
                 cfg.on_select_scope(cfg.scope),
+                cfg.error_controls,
               )
             option.None -> element.none()
           }
       },
-      case cfg.loading, cfg.error, scope_has_ledger {
+      case cfg.loading && !cfg.has_prior_response, cfg.error, scope_has_ledger {
         False, option.None, False ->
           // Cold start: no ledger rows in this scope yet. Curated tiers
           // still render below; this banner explains where stats come from.
@@ -165,7 +181,13 @@ pub fn view(cfg: TiersConfig(msg)) -> Element(msg) {
         _, _, _ -> element.none()
       },
       html.div(
-        [attribute.class("hg-aug-tiers-sections")],
+        [
+          attribute.classes([
+            #("hg-aug-tiers-sections", True),
+            #("hg-refreshing", refreshing),
+          ]),
+          attribute.aria_busy(cfg.loading),
+        ],
         list.flat_map(["S", "A", "B", "C"], fn(tier) {
           tier_section(cfg, rows, tier)
         }),

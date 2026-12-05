@@ -68,7 +68,7 @@ pub fn view(cfg: FooterConfig(msg)) -> Element(msg) {
           }),
         ),
         html.span([attribute.class("num hg-footer-fresh")], [
-          html.text("RIOT API ONLY · NO MEMORY READS · 127.0.0.1"),
+          html.text("RIOT API ONLY · NO MEMORY READS · LOCAL ONLY"),
         ]),
       ]),
       // Full boilerplate stays hover-readable via the title tooltip when the

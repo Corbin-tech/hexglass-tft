@@ -346,7 +346,7 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
       of: query.element(matching: query.test_id("row-pandoras")),
       matching: query.attribute(
         "title",
-        "Raw: 3.50 | Shrunk (n=18): 3.85 | 95% CI ±0.42 | Worst-case 4.06",
+        "Raw: 3.50 | Adjusted (n=18): 3.85 | 95% CI ±0.42 | Worst-case 4.06",
       ),
     ),
   )
@@ -818,7 +818,10 @@ pub fn bookmark_save_and_follow_live_patch_test() {
   simulate.model(loaded).query.patch |> should.equal(Some("19.2"))
   simulate.model(loaded).selected_patch |> should.equal(Some("19.2"))
   query.has(
-    in: simulate.view(loaded),
+    in: simulate.view(simulate.message(
+      loaded,
+      app_model.ToggleExplorerMoreFilters,
+    )),
     matching: query.test_id("patch-live")
       |> query.and(query.class("hg-tab--active")),
   )
@@ -836,6 +839,72 @@ pub fn bookmark_save_and_follow_live_patch_test() {
     )
   simulate.model(pinned).query.patch |> should.equal(Some("18.6"))
   simulate.model(pinned).selected_patch |> should.equal(Some("18.6"))
+}
+
+pub fn bookmark_delete_waits_for_undo_and_restores_on_failure_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.ExplorerWorkspace))
+    |> simulate.message(app_model.BookmarkLabelChanged("Saved query"))
+    |> simulate.message(app_model.SaveCurrentBookmark)
+  let assert [saved] = simulate.model(sim).bookmarks
+  let pending = simulate.message(sim, app_model.DeleteBookmark(saved.id))
+  let first_timer = simulate.model(pending).bookmark_delete_token
+  simulate.model(pending).bookmarks |> should.equal([saved])
+  let undone =
+    simulate.click(
+      pending,
+      on: query.element(matching: query.test_id("bookmark-undo-" <> saved.id)),
+    )
+  let again = simulate.message(undone, app_model.DeleteBookmark(saved.id))
+  let expired =
+    simulate.message(
+      again,
+      app_model.CommitBookmarkDelete(saved.id, first_timer),
+    )
+  query.has(
+    in: simulate.view(expired),
+    matching: query.test_id("bookmark-undo-" <> saved.id),
+  )
+  |> should.be_true
+
+  let deleting =
+    simulate.message(
+      expired,
+      app_model.CommitBookmarkDelete(
+        saved.id,
+        simulate.model(again).bookmark_delete_token,
+      ),
+    )
+  query.has(
+    in: simulate.view(deleting),
+    matching: query.test_id("bookmark-undo-" <> saved.id),
+  )
+  |> should.be_false
+  let failed =
+    simulate.message(
+      deleting,
+      app_model.BookmarkDeleted(saved.id, Error(rsvp.NetworkError)),
+    )
+  simulate.model(failed).bookmarks |> should.equal([saved])
+  query.has(
+    in: simulate.view(failed),
+    matching: query.class("hg-bookmark-item--pending"),
+  )
+  |> should.be_false
+  let done =
+    simulate.click(
+      failed,
+      on: query.element(matching: query.test_id("bookmark-retry-" <> saved.id)),
+    )
+    |> simulate.message(app_model.BookmarkDeleted(saved.id, Ok(saved.id)))
+  simulate.model(done).bookmarks |> should.equal([])
+  let re_saved =
+    done
+    |> simulate.message(app_model.BookmarkLabelChanged(saved.label))
+    |> simulate.message(app_model.SaveCurrentBookmark)
+  let assert [fresh] = simulate.model(re_saved).bookmarks
+  fresh.id |> should.not_equal(saved.id)
 }
 
 pub fn fresh_explorer_follows_status_without_overriding_patch_choice_test() {
@@ -1216,6 +1285,20 @@ pub fn explorer_region_trends_and_share_code_test() {
       on: query.element(matching: query.test_id("nav-explorer")),
     )
     |> simulate.message(ExplorerLoaded(Ok(sample_resp)))
+  let trigger = query.test_id("explorer-more-filters")
+  query.has(
+    in: simulate.view(sim),
+    matching: trigger
+      |> query.and(query.attribute("aria-expanded", "false")),
+  )
+  |> should.be_true
+  query.has(in: simulate.view(sim), matching: query.test_id("exp-region-oc1"))
+  |> should.be_false
+  query.has(in: simulate.view(sim), matching: query.test_id("min-sample-20"))
+  |> should.be_true
+  let sim =
+    sim
+    |> simulate.click(on: query.element(matching: trigger))
     |> simulate.click(
       on: query.element(matching: query.test_id("exp-region-oc1")),
     )
@@ -1227,9 +1310,29 @@ pub fn explorer_region_trends_and_share_code_test() {
   simulate.model(sim).explorer_show_trends |> should.be_true
   query.has(
     in: simulate.view(sim),
+    matching: query.attribute("id", "hg-explorer-more-filters")
+      |> query.and(query.attribute("role", "group")),
+  )
+  |> should.be_true
+  query.has(
+    in: simulate.view(sim),
     matching: query.test_id("explorer-trends-strip"),
   )
   |> should.be_true
+  query.has(
+    in: simulate.view(sim),
+    matching: trigger
+      |> query.and(query.attribute("aria-expanded", "true")),
+  )
+  |> should.be_true
+  let closed = simulate.message(sim, app_model.GlobalEscapePressed)
+  query.has(
+    in: simulate.view(closed),
+    matching: query.test_id("exp-region-oc1"),
+  )
+  |> should.be_false
+  simulate.model(closed).explorer_region |> should.equal("OC1")
+  simulate.model(closed).explorer_show_trends |> should.be_true
 
   // Load a share code and verify query + region restore cleanly
   let loaded =
@@ -1308,9 +1411,7 @@ pub fn ux1_invalid_dsl_share_code_picker_escape_and_stale_seq_test() {
   simulate.model(after_stale).response.baseline_games |> should.equal(0)
 }
 
-/// Boot-time loading (no explorer response received yet) keeps showing the
-/// full "QUERYING SET 19 LEDGER" mascot state.
-pub fn initial_boot_loading_shows_querying_mascot_test() {
+pub fn initial_boot_loading_shows_result_skeleton_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.click(
@@ -1321,7 +1422,7 @@ pub fn initial_boot_loading_shows_querying_mascot_test() {
   simulate.model(sim).explorer_has_response |> should.be_false
   query.find(
     in: simulate.view(sim),
-    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+    matching: query.element(matching: query.test_id("result-skeleton")),
   )
   |> should.be_ok
 }
@@ -1381,11 +1482,80 @@ pub fn explorer_refresh_tracks_only_the_applied_response_test() {
   simulate.model(failed).explorer_response_revision |> should.equal(revision)
 }
 
+pub fn bookmarked_explorer_query_hydrates_before_applying_fresh_response_test() {
+  let #(model, _) = hexglass_client.init(Nil)
+  let #(model, _) =
+    hexglass_client.update(
+      model,
+      app_model.StatusLoaded(Ok(api.StatusInfo("19.2", False, False, False))),
+    )
+  let bookmark = SavedBookmark("swr", "Cached", False, model.query)
+  let cached = ExplorerResponse(12, 4.2, 50.0, 12.5, [])
+  let newer = ExplorerResponse(99, 4.1, 51.0, 13.5, [])
+  let other = ExplorerResponse(32, 4.3, 52.0, 14.5, [])
+  let first_seq = model.explorer_request_seq
+  let #(model, _) =
+    hexglass_client.update(
+      model,
+      app_model.ExplorerLoadedWithSeq(first_seq, Ok(cached)),
+    )
+  let #(second, _) =
+    hexglass_client.update(model, app_model.SelectMinSample(50))
+  let #(second, _) =
+    hexglass_client.update(
+      second,
+      app_model.ExplorerLoadedWithSeq(second.explorer_request_seq, Ok(other)),
+    )
+  let #(pending, _) = hexglass_client.update(second, LoadBookmark(bookmark))
+  pending.response |> should.equal(cached)
+  pending.loaded_explorer_query
+  |> should.equal(Some(#(pending.query, pending.game_mode)))
+  pending.loading |> should.be_true
+  pending.explorer_response_revision
+  |> should.equal(second.explorer_response_revision)
+  explorer_request_for(second, LoadBookmark(bookmark))
+  |> should.equal(json.to_string(codec.encode_explorer_query(bookmark.query)))
+
+  let #(stale, _) =
+    hexglass_client.update(
+      pending,
+      app_model.ExplorerLoadedWithSeq(first_seq, Ok(other)),
+    )
+  stale |> should.equal(pending)
+
+  let #(fresh, _) =
+    hexglass_client.update(
+      stale,
+      app_model.ExplorerLoadedWithSeq(pending.explorer_request_seq, Ok(newer)),
+    )
+  fresh.loading |> should.be_false
+  fresh.response |> should.equal(newer)
+  fresh.explorer_response_revision
+  |> should.equal(pending.explorer_response_revision + 1)
+
+  let #(switched_mode, _) =
+    hexglass_client.update(fresh, app_model.SelectGameMode(DoubleUpMode))
+  let #(switched_mode, _) =
+    hexglass_client.update(
+      switched_mode,
+      app_model.ExplorerLoadedWithSeq(
+        switched_mode.explorer_request_seq,
+        Ok(other),
+      ),
+    )
+  let #(back, _) =
+    hexglass_client.update(
+      switched_mode,
+      app_model.SelectGameMode(fresh.game_mode),
+    )
+  back.response |> should.equal(newer)
+}
+
 /// Screen-flash fix: re-querying from an EMPTY prior cohort (e.g. DIAMOND+ /
 /// MASTER+ with 0 rows) must keep the previous honest empty state on screen
 /// while loading instead of swapping the whole workspace to the boot-time
-/// "QUERYING" mascot and back. RANK and MIN buttons share the loading path.
-pub fn refetch_from_empty_cohort_does_not_flash_loading_mascot_test() {
+/// skeleton and back. RANK and MIN buttons share the loading path.
+pub fn refetch_from_empty_cohort_does_not_flash_skeleton_test() {
   let empty_resp = ExplorerResponse(0, 0.0, 0.0, 0.0, [])
 
   let sim =
@@ -1409,10 +1579,10 @@ pub fn refetch_from_empty_cohort_does_not_flash_loading_mascot_test() {
     sim
     |> simulate.click(on: query.element(matching: query.test_id("rank-master")))
   simulate.model(rank_switched).loading |> should.be_true
-  // ...and the workspace must NOT swap to the boot mascot while loading.
+  // ...and the workspace must NOT swap to the boot skeleton while loading.
   query.find(
     in: simulate.view(rank_switched),
-    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+    matching: query.element(matching: query.test_id("result-skeleton")),
   )
   |> should.be_error
   query.find(
@@ -1430,7 +1600,7 @@ pub fn refetch_from_empty_cohort_does_not_flash_loading_mascot_test() {
   simulate.model(min_switched).loading |> should.be_true
   query.find(
     in: simulate.view(min_switched),
-    matching: query.element(matching: query.text("QUERYING SET 19 LEDGER")),
+    matching: query.element(matching: query.test_id("result-skeleton")),
   )
   |> should.be_error
   query.find(

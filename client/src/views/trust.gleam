@@ -36,7 +36,7 @@ pub fn view() -> Element(msg) {
       ]),
       card("HOW THE NUMBERS WORK", "trust-method", [
         bullets([
-          "AVG is the mean placement. SHRUNK pulls small samples toward the baseline (Empirical-Bayes shrinkage), so a 3-game 1.00 does not outrank a 300-game 3.50.",
+          "AVG is the mean placement. ADJUSTED moves results from smaller samples toward the overall baseline, so a 3-game 1.00 does not outrank a 300-game 3.50.",
           "Rows with fewer than 50 games carry a LOW badge. Comps with fewer than 20 games cannot rank above B tier.",
           "Every stat cell shows its own sample size (n). A dash means there is no data, never a guess.",
           "Comp roles come from what each unit builds. Match-recap leaks are tagged RULE (exact) or HEURISTIC (an estimate).",

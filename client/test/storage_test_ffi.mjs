@@ -8,6 +8,13 @@ export function roundtrip_filters(filters) {
   });
 }
 
+export function roundtrip_pref(key, value) {
+  return with_storage(() => {
+    save_pref(key, value);
+    return load_pref(key, "");
+  });
+}
+
 export function with_storage(run) {
   const originalWindow = globalThis.window;
   const stored = new Map();

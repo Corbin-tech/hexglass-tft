@@ -20,7 +20,7 @@ import lustre/element/html
 import lustre/element/keyed
 import lustre/event
 import ui/icons
-import ui/mascot.{LumenFocused, LumenSleeping}
+import ui/mascot.{LumenSleeping}
 import ui/primitives
 
 pub type CompsConfig(msg) {
@@ -35,6 +35,7 @@ pub type CompsConfig(msg) {
     loading: Bool,
     response_revision: Int,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
     /// T-150: a deep-linked comp that is not in the list.
     notice: Option(String),
     selected_patch: Option(String),
@@ -105,7 +106,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
           ]),
           html.span([attribute.class("hg-muted")], [
             html.text(
-              "Ranked by shrunk placement — evaluate each line's contest, item fit, and HP conditions before committing.",
+              "Ranked by adjusted placement. A comp's value depends on how contested it is, your items, and your health.",
             ),
           ]),
         ],
@@ -118,14 +119,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
   let revision = int.to_string(cfg.response_revision)
   let comp_cards = case cfg.loading && !refreshing, shown_comps {
     True, [] -> [
-      #(
-        "loading",
-        primitives.lumen_empty_state(
-          LumenFocused,
-          "CALIBRATING META LINES",
-          "Clustering Set 19 boards and BiS items...",
-        ),
-      ),
+      #("loading", primitives.result_skeleton("Loading meta comps", 6, 4)),
     ]
     False, [] if cfg.game_mode != AllModes && cfg.response.total_games == 0 -> [
       #("empty", primitives.queue_empty_state(cfg.game_mode)),
@@ -204,6 +198,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
       primitives.error_strip(
         "Comps failed to load: " <> err,
         cfg.on_select_scope(cfg.scope),
+        cfg.error_controls,
       )
     None -> element.none()
   }
@@ -458,7 +453,7 @@ fn view_comp_card(
         ),
         html.div([attribute.class("hg-comp-stats")], [
           stat_pair("AVG", primitives.format_2dp(comp.avg_place)),
-          stat_pair("SHRUNK", primitives.format_2dp(comp.shrunk_place)),
+          stat_pair("ADJUSTED", primitives.format_2dp(comp.shrunk_place)),
           stat_pair("TOP4", primitives.format_2dp(comp.top4_rate) <> "%"),
           stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
           stat_pair("PLAY", primitives.format_2dp(comp.play_rate) <> "%"),
@@ -676,7 +671,7 @@ fn view_bis_drawer(comp: MetaComp) -> Element(msg) {
     case sections {
       [] -> [
         html.span([attribute.class("hg-muted")], [
-          html.text("No item telemetry recorded for this comp yet."),
+          html.text("No item data for this comp yet."),
         ]),
       ]
       groups -> groups
@@ -913,7 +908,7 @@ fn view_meta_snapshot(
   visible: List(MetaComp),
 ) -> Element(msg) {
   let count = list.length(visible)
-  case cfg.loading || count == 0 || count >= 6 {
+  case count == 0 || count >= 6 {
     True -> element.none()
     False -> {
       let most_played =

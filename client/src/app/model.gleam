@@ -3,6 +3,9 @@
 //// them with no import cycle. `hexglass_client` keeps init/update/view.
 
 import api/client.{type AugmentOption, type CatalogMetadata} as api
+import app/bookmarks.{type Deletion}
+import app/drafts.{type LoggerDraft}
+import gleam/dict.{type Dict}
 import gleam/option.{type Option}
 import hexglass/collab_solver.{type CustomCollabComp}
 import hexglass/domain.{
@@ -59,6 +62,7 @@ pub type Model {
     explorer_sidebar_open: Bool,
     /// T-147: the topbar MORE menu (secondary routes) is open.
     nav_more_open: Bool,
+    filters_more_open: Bool,
     /// T-149: the text most recently copied to the clipboard.
     last_copied: String,
     /// T-150: a `#/comps?comp=<id>` link waiting for the comps list.
@@ -92,10 +96,11 @@ pub type Model {
     explorer_share_error: Option(String),
     explorer_request_seq: Int,
     explorer_response_revision: Int,
+    explorer_cache: Dict(String, ExplorerResponse),
     /// True once any explorer response has been received this session. A
     /// re-query (RANK / MIN / pivot switch...) then keeps the prior table or
     /// empty state on screen while loading instead of flashing the boot-time
-    /// "QUERYING SET 19 LEDGER" mascot.
+    /// loading skeleton.
     explorer_has_response: Bool,
     response: ExplorerResponse,
     catalog: CatalogMetadata,
@@ -117,6 +122,7 @@ pub type Model {
     conditional_response: ConditionalCompsResponse,
     conditional_kind_filter: Option(ConditionKind),
     conditional_loading: Bool,
+    conditional_fetched_scope: Option(DataScope),
     collab_selected_ids: List(String),
     collab_inspirations: Int,
     collab_search_query: String,
@@ -128,13 +134,16 @@ pub type Model {
     leaderboard_queue: LeaderboardQueue,
     leaderboard_visible_count: Int,
     leaderboard_loading: Bool,
+    leaderboard_fetched: Bool,
     leaderboard_error: Option(String),
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
     /// T-148: a news fetch is in flight (drives the Lumen loading state).
     news_loading: Bool,
+    news_fetched: Bool,
     augment_tiers: AugmentTiersResponse,
     augment_tiers_loading: Bool,
+    augment_tiers_fetched_for: Option(#(DataScope, Option(String), String)),
     augment_tiers_error: Option(String),
     augment_tiers_rarity: String,
     augment_tiers_stage: String,
@@ -144,9 +153,13 @@ pub type Model {
     player_profile: Option(PlayerProfileResponse),
     selected_match_review: Option(domain.MatchHistoryEntry),
     player_loading: Bool,
+    player_lookup_enabled: Bool,
     omnibox_open: Bool,
     omnibox_query: String,
+    omnibox_active_index: Int,
     bookmarks: List(SavedBookmark),
+    bookmark_deletions: Dict(String, Deletion),
+    bookmark_delete_token: Int,
     bookmark_label_input: String,
     bookmark_follow_live: Bool,
     hud_opacity: HudOpacity,
@@ -159,6 +172,7 @@ pub type Model {
     hud_chrome_open: Bool,
     ocr_opt_in: Bool,
     augment_popup_open: Bool,
+    augment_popup_stage: AugmentStage,
     augment_popup_offers: List(String),
     study_group: StudyGroupState,
     playbook_title_input: String,
@@ -171,6 +185,8 @@ pub type Model {
     logger_stage: AugmentStage,
     logger_query: String,
     logger_unpicked: List(String),
+    logger_has_draft: Bool,
+    logger_draft_revision: Int,
     session_id: String,
     session_picks: List(StagedAugmentPick),
     fundamentals_section: Option(String),
@@ -186,7 +202,9 @@ pub type Model {
     /// polish item 1) kept in lockstep across EXPLORER + COMPS.
     game_mode: domain.GameMode,
     loading: Bool,
+    explorer_waiting_long: Bool,
     error: Option(String),
+    dismissed_error: Option(String),
   )
 }
 
@@ -218,6 +236,9 @@ pub type Msg {
   ToggleExplorerTrends
   ToggleExplorerSidebar
   ToggleNavMore
+  ToggleExplorerMoreFilters
+  RouteShortcut(Int)
+  OmniboxShortcut
   CopyText(String)
   SelectProfileQueue(domain.GameMode)
   IdentityLoaded(Result(domain.LocalIdentity, rsvp.Error))
@@ -237,7 +258,17 @@ pub type Msg {
   ExplorerShareInputChanged(String)
   LoadExplorerShareCode
   RetryExplorer
+  ExplorerStillWorking(Int)
+  DismissError(String)
   ExplorerLoadedWithSeq(Int, Result(ExplorerResponse, rsvp.Error))
+  ConditionalCompsLoadedForScope(
+    DataScope,
+    Result(ConditionalCompsResponse, rsvp.Error),
+  )
+  AugmentTiersLoadedForQuery(
+    #(DataScope, Option(String), String),
+    Result(AugmentTiersResponse, rsvp.Error),
+  )
   LeaderboardLoadedForRegion(String, Result(LeaderboardResponse, rsvp.Error))
   TauriOverlayConfig(Int, Bool, Bool)
   TauriClickThroughSynced(Bool)
@@ -288,12 +319,16 @@ pub type Msg {
   CloseOmnibox
   GlobalEscapePressed
   OmniboxQueryChanged(String)
+  OmniboxMove(Int)
+  OmniboxTab(Bool)
   OmniboxJumpUnit(String)
   BookmarkLabelChanged(String)
   ToggleBookmarkFollowLive(Bool)
   SaveCurrentBookmark
   LoadBookmark(SavedBookmark)
   DeleteBookmark(String)
+  UndoBookmarkDelete(String)
+  CommitBookmarkDelete(String, Int)
   SelectHudOpacity(HudOpacity)
   ToggleHudModule(HudModuleToggle)
   ToggleHudExplorerDrawer
@@ -322,6 +357,7 @@ pub type Msg {
   LoggerKeyDown(String)
   LoggerSelectStage(AugmentStage)
   LoggerAddUnpicked(String)
+  LoggerRemoveUnpicked(String)
   LoggerCommitPick(String)
   ExplorerLoaded(Result(ExplorerResponse, rsvp.Error))
   CompsLoaded(Result(CompsResponse, rsvp.Error))
@@ -339,6 +375,12 @@ pub type Msg {
   BookmarksLoaded(Result(List(SavedBookmark), rsvp.Error))
   CatalogLoaded(Result(CatalogMetadata, rsvp.Error))
   AugmentStaged(Result(String, rsvp.Error))
+  LoggerPickStaged(
+    Int,
+    StagedAugmentPick,
+    LoggerDraft,
+    Result(String, rsvp.Error),
+  )
   BookmarkSaved(Result(SavedBookmark, rsvp.Error))
-  BookmarkDeleted(Result(String, rsvp.Error))
+  BookmarkDeleted(String, Result(String, rsvp.Error))
 }

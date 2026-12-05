@@ -33,11 +33,7 @@ pub fn fetch_player_profile(
   resolve: Resolver,
   rank_of: RankLookup,
 ) -> Result(PlayerProfileResponse, sqlight.Error) {
-  let #(game_name, tag_line) = split_riot_id(riot_id)
-  let clean_region = case string.trim(region) {
-    "" -> "NA1"
-    r -> string.uppercase(r)
-  }
+  let #(game_name, tag_line, clean_region) = lookup_key(riot_id, region)
   let empty = fn(rank_label, lp) {
     PlayerProfileResponse(
       summary: PlayerSummary(
@@ -231,6 +227,18 @@ fn units_of(
   })
   |> list.reverse
   |> list.map(fn(entry) { entry.1 })
+}
+
+pub fn lookup_key(
+  riot_id: String,
+  region: String,
+) -> #(String, String, String) {
+  let #(name, tag) = split_riot_id(riot_id)
+  let region = case string.trim(region) {
+    "" -> "NA1"
+    r -> string.uppercase(r)
+  }
+  #(name, tag, region)
 }
 
 fn split_riot_id(raw: String) -> #(String, String) {
