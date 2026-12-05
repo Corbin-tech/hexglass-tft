@@ -1,11 +1,11 @@
 # Hexglass State Ledger
 
-Updated: 2026-12-04 · Active milestone: **Phase 17 + Stats Backlog (`T-134`..`T-138`, `T-144`) DONE** (`docs/ROADMAP.md`; latest review: `docs/REVIEW_PRELAUNCH_2026-12-04.md`)
+Updated: 2026-12-04 · Active milestone: **Phase 17 + Stats Backlog (`T-134`..`T-138`, `T-144`) DONE** (finished `docs/ROADMAP.md` and `docs/REVIEW_PRELAUNCH_2026-12-04.md` pruned; see git history)
 History: use `git log`. The repo keeps no archive files.
 
 ## Rules for this file
 - Keep it short. Each finished task adds **≤ 3 lines** under "Recent". When Recent has more than 8 entries, delete the oldest.
-- The queue below is the execution order. Read only the task's block in `docs/ROADMAP.md` (`grep -n "#### T-1NN" docs/ROADMAP.md`).
+- The queue below is the execution order. All roadmap tasks are DONE and `docs/ROADMAP.md` was pruned; spec any new task here (or in a fresh `docs/ROADMAP.md`) before starting it.
 - Do not record running dev servers here: they do not outlive a session.
 
 ## Queue (execution order)
@@ -27,6 +27,6 @@ History: use `git log`. The repo keeps no archive files.
 - **T-136 & T-137 Item Intelligence 2.0 + Board Review / Pool Math** (DONE 2026-12-04): added log-gamma, Fisher exact, pair lift, Necessity deltas (`n>=20`), Shapley trios, and substitutable item class tags (`stats.gleam`, `comps.gleam`, `server/test/item_stats_test.gleam`); added Cap Score, Comp Difficulty Index, and Contest/Pool Roll Math (`board_review.gleam`, `comp_detail.gleam`, `shared/test/board_review_test.gleam`).
 - **T-135 Plackett-Luce Ratings + EB 2.0 + TierScore** (DONE 2026-12-04): added Hunter MM Plackett-Luce + Elo scaling, EB 2.0 (`k̂₀`, weighted μ̂, beta-binomial shrinkage, power-prior), TierScore, and Top-4 Share + contested flag (`ratings.gleam`, `ratings_store.gleam`, `comps_sql.gleam`, `comps.gleam`, `ratings_test.gleam`).
 - **T-134 Honesty Engine** (DONE 2026-12-04): added Benjamini-Hochberg FDR (`q=0.05`) `"✓ above noise"` chips, Wilson lower-bound rate ranking/tooltips, and MDE-aware sample labels (`stats.gleam`, `explorer_sql.gleam`, `primitives.gleam`, `explorer.gleam`).
-- **Pre-launch review fixes & dev-key removal** (DONE 2026-12-04): hardened ETS comps cache owner/cap (`hexglass_cache_ffi.erl`), made RSS date parsing total (`rss.gleam`), reconciled `REVIEW_PRELAUNCH_2026-12-04.md`, and removed pasted dev key / icon challenge (`0f3a313`).
+- **Pre-launch review fixes & dev-key removal** (DONE 2026-12-04): hardened ETS comps cache owner/cap (`hexglass_cache_ffi.erl`), made RSS date parsing total (`rss.gleam`), reconciled `REVIEW_PRELAUNCH_2026-12-04.md` (now in git history), and removed pasted dev key / icon challenge (`0f3a313`).
 - **Brand system refresh** (DONE 2026-12-04): current [identity](docs/BRAND_IDENTITY.md), [research](docs/BRAND_RESEARCH.md), and [design system](docs/DESIGN_SYSTEM.md) replace the pruned versions; Home and metadata now describe player tasks in plain language.
 - **Gate at last update** (2026-12-04): `bash scripts/check_invariants.sh && make test && make fmt-check` PASS — invariants 7/7, shared 56+56, server 190, client 199.
