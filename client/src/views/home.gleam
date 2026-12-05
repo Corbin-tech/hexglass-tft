@@ -244,11 +244,11 @@ fn hero_cta(
 fn view_kpi_strip(cfg: HomeConfig(msg)) -> Element(msg) {
   let comps_indexed = list.length(cfg.comps_response.comps)
   let games_unavailable =
-    cfg.explorer_error != None
-    || { cfg.loading && cfg.response.baseline_games == 0 }
+    { cfg.explorer_error != None || cfg.loading }
+    && cfg.response.baseline_games == 0
   let empty_cohort = games_unavailable || cfg.response.baseline_games == 0
   let comps_unavailable =
-    cfg.comps_error != None || { cfg.comps_loading && comps_indexed == 0 }
+    { cfg.comps_error != None || cfg.comps_loading } && comps_indexed == 0
   html.section(
     [
       attribute.class("hg-kpi-strip"),
@@ -331,13 +331,13 @@ fn view_top_comps_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.comps_error, cfg.comps_loading, top_comps {
-        Some(_), _, _ -> snapshot_message("Comps couldn’t be loaded.")
+        Some(_), _, [] -> snapshot_message("Comps couldn’t be loaded.")
         None, True, [] -> snapshot_message("Loading comps…")
         None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No comps indexed yet — Lumen is listening."),
           ])
-        None, _, comps ->
+        _, _, comps ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(comps, fn(comp) {
@@ -430,14 +430,14 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.explorer_error, cfg.loading, trending {
-        Some(_), _, _ ->
+        Some(_), _, [] ->
           snapshot_message("Games and trends couldn’t be loaded.")
         None, True, [] -> snapshot_message("Loading trends…")
         None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No match data to show yet."),
           ])
-        None, _, rows ->
+        _, _, rows ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(row) {
@@ -548,7 +548,7 @@ fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.leaderboard_error, cfg.leaderboard_loading, leaders {
-        Some(_), _, _ -> snapshot_message("Ladder couldn’t be loaded.")
+        Some(_), _, [] -> snapshot_message("Ladder couldn’t be loaded.")
         None, True, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("Loading regional Challenger standings..."),
@@ -643,13 +643,13 @@ fn view_news_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.news_error, cfg.news_loading, items {
-        Some(_), _, _ -> snapshot_message("News couldn’t be loaded.")
+        Some(_), _, [] -> snapshot_message("News couldn’t be loaded.")
         None, True, [] -> snapshot_message("Loading news…")
         None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No patch updates loaded yet."),
           ])
-        None, _, rows ->
+        _, _, rows ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(item) { home_news_row(item, cfg.on_open_news) }),

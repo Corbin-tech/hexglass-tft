@@ -637,3 +637,35 @@ pub fn theme_toggle_accessible_name_test() {
   string.contains(html, "aria-label=\"Change color theme (current: BRASS)\"")
   |> should.be_true
 }
+
+/// A refresh that fails after a successful load keeps the last standings on
+/// screen; the error strip above says what failed.
+pub fn home_ladder_keeps_last_standings_when_refresh_fails_test() {
+  let entry =
+    domain.LeaderboardEntry(
+      rank: 1,
+      game_name: "Stale Player",
+      tag_line: "EUW",
+      region: "EUW1",
+      lp: 1200,
+      tier_label: "CHALLENGER",
+      games: 0,
+      avg_place: 0.0,
+      top4_rate: 0.0,
+      win_rate: 0.0,
+      top_units: [],
+    )
+  let view =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(
+      LeaderboardLoaded(Ok(LeaderboardResponse("ALL", [entry], "riot"))),
+    )
+    |> simulate.message(LeaderboardLoaded(Error(rsvp.NetworkError)))
+    |> simulate.view
+  query.has(in: view, matching: query.text("Stale Player"))
+  |> should.be_true
+  query.has(in: view, matching: query.test_id("panel-retry"))
+  |> should.be_true
+  query.has(in: view, matching: query.text("Ladder couldn’t be loaded."))
+  |> should.be_false
+}
