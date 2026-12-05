@@ -1,5 +1,4 @@
 import db/demo
-import db/ratings_store
 import db/scoped_queries
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
@@ -302,36 +301,6 @@ pub fn list_comps_for_mode(
             primary_carry: pick_primary_carry(m_units),
           )
         })
-
-      // T-135: fit same-lobby Plackett-Luce ratings when multi-participant
-      // matches are present, persisting per-patch converged pi/Elo.
-      let lobbies =
-        match_rows
-        |> list.group(fn(r) {
-          case string.split_once(r.match_key, "|") {
-            Ok(#(mid, _)) -> mid
-            Error(_) -> r.match_key
-          }
-        })
-        |> dict.values
-        |> list.filter_map(fn(lobby_rows) {
-          case list.length(lobby_rows) >= 2 {
-            False -> Error(Nil)
-            True ->
-              lobby_rows
-              |> list.sort(fn(a, b) { int.compare(a.placement, b.placement) })
-              |> list.map(fn(r) { r.primary_trait <> "::" <> r.primary_carry })
-              |> Ok
-          }
-        })
-      case patch, lobbies {
-        Some(p), [_, ..] -> {
-          let pl = ratings.fit_plackett_luce(lobbies, 60)
-          let _ = ratings_store.save_pl_ratings(conn, p, pl)
-          Nil
-        }
-        _, _ -> Nil
-      }
 
       let grouped =
         list.group(match_rows, fn(r) {
