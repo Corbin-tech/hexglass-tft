@@ -7,7 +7,6 @@
 // - / (outside input fields): Focus Explorer DSL input when present, otherwise open Omnibox
 // - 1–6 (outside input fields): Navigate primary routes
 // - Escape: Close active modal, filter picker, or HUD drawer
-// - Tab inside [data-test-id="dsl-input"]: prevent focus from leaving input (UX-4)
 // Safe in headless/Node test environments where `window` is undefined.
 let registered = false;
 
@@ -21,7 +20,6 @@ export const BOUND_BROWSER_HOTKEYS = [
   "/",
   "1-6",
   "Escape",
-  "Tab",
 ];
 
 export function register_global_keys(
@@ -42,16 +40,6 @@ export function register_global_keys(
     const key = (event.key || "").toLowerCase();
     const code = event.code || "";
     const inTauri = typeof window.__TAURI__?.event?.listen === "function";
-
-    if (
-      key === "tab" &&
-      event.target &&
-      event.target.getAttribute &&
-      event.target.getAttribute("data-test-id") === "dsl-input"
-    ) {
-      event.preventDefault();
-      return;
-    }
 
     if ((event.metaKey || event.ctrlKey) && (key === "k" || code === "KeyK")) {
       event.preventDefault();
@@ -156,6 +144,23 @@ export function focus_test_id(testId) {
   } catch {
     // Ignore in headless test environments.
   }
+}
+
+export function omnibox_return_focus(fallbackId, useActive) {
+  const doc = globalThis.document;
+  const active = useActive ? doc?.activeElement : null;
+  return () => {
+    if (
+      active?.isConnected &&
+      active !== doc.body &&
+      active !== doc.documentElement &&
+      typeof active.focus === "function"
+    ) {
+      active.focus({ preventScroll: true });
+      if (doc.activeElement === active) return;
+    }
+    focus_test_id(fallbackId);
+  };
 }
 
 export function explorer_row_focus() {

@@ -3,11 +3,28 @@
 //// dispatches a live state transition in the Lustre application.
 
 import app/model as app_model
+import gleam/option.{Some}
 import gleam/string
 import gleeunit/should
 import hexglass_client
 import lustre/dev/simulate
 import lustre/element
+
+@external(javascript, "./hotkeys_test_ffi.mjs", "simulate_omnibox_return_focus")
+fn simulate_omnibox_return_focus(
+  capture: fn() -> fn() -> Nil,
+) -> #(String, String, String)
+
+pub fn omnibox_shortcut_remembers_original_focus_test() {
+  simulate_omnibox_return_focus(fn() {
+    let sim =
+      simulate.start(hexglass_client.app(), Nil)
+      |> simulate.message(app_model.OpenOmnibox)
+    let assert Some(restore) = simulate.model(sim).omnibox_return_focus
+    restore
+  })
+  |> should.equal(#("query", "search", "search"))
+}
 
 pub fn browser_hotkeys_dispatch_live_transitions_test() {
   // Alt+T -> ToggleViewMode switches between workspace and HUD.

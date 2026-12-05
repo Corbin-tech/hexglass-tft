@@ -4053,6 +4053,18 @@
   }
 }
 
+@media (max-width: 800px) {
+  .hg-comp-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .hg-comp-row .hg-comp-stats,
+  .hg-comp-row .hg-comp-actions {
+    flex-wrap: wrap;
+  }
+}
+
 /* ── T-142: Comp and off-meta cards below 700px ──────────────────────────
    `.hg-card-stack` rows stack: identity and units on top, then labeled
    stats and actions that wrap. Toolbars wrap instead of overflowing. */
