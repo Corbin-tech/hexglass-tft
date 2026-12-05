@@ -1,6 +1,6 @@
 # Hexglass State Ledger
 
-Updated: 2026-12-04 · Active milestone: **Phase 17 done (T-144 on hold); Backlog next** (`docs/ROADMAP.md`; latest review: `docs/REVIEW_PRELAUNCH_2026-12-04.md`)
+Updated: 2026-12-04 · Active milestone: **Phase 17 + Stats Backlog (`T-134`..`T-138`, `T-144`) DONE** (`docs/ROADMAP.md`; latest review: `docs/REVIEW_PRELAUNCH_2026-12-04.md`)
 History: use `git log`. The repo keeps no archive files.
 
 ## Rules for this file
@@ -9,10 +9,10 @@ History: use `git log`. The repo keeps no archive files.
 - Do not record running dev servers here: they do not outlive a session.
 
 ## Queue (execution order)
-1. Phase 17 is DONE except T-144 (on hold). Backlog: T-130..T-133 DONE. T-134 PARTIAL: Wilson intervals landed (Phase 16 `a8112ca` + trust page `08e2028`); remaining BH chips + MDE-aware labels, then T-135..T-138. Read only the task's block.
+1. Phase 17 (`T-140`..`T-154`, including `T-144`) and Statistics Engine Backlog (`T-130`..`T-138`) are all DONE. Remaining tracks are optional Deploy-Mode (`M7`, only when going public) and unspecced Phase-17 backlog candidates (`M8`).
 
 ## Blocked (needs the user)
-- **T-144** (hotkeys): on hold by the user's request (2026-12-04). Do not start it.
+- None.
 
 ## Environment facts
 - Desktop: `HEXGLASS_LOCKFILE` overrides the League lockfile path (default Windows/macOS install).
@@ -22,12 +22,11 @@ History: use `git log`. The repo keeps no archive files.
 - The local dev DB `server/hexglass.db` holds demo seed rows plus live `public_riot` rows (209 matches on 2026-12-03). It is git-ignored.
 
 ## Recent
-- **Pasted dev key + icon challenge removed** (DONE 2026-12-04): the profile page no longer takes a Riot dev key (no keychain, no `keyring`, no `dev_key` field on `/api/identity/connect`); `/api/identity/verify-icon` is gone. Connect uses only `HEXGLASS_RIOT_KEY`. Migration v7 relabels icon-verified accounts as `dev_key` and drops `icon_challenges`.
-- **wisp 2.2.2 + mist 6 + stdlib <2.0** (DONE 2026-12-04): closes CVE-2026-32145 (wisp multipart size-limit DoS, fixed in 2.2.2); server now matches the client's stdlib 1.x. JSON responses take `String` (`json.to_string`); tests use `server/test/http_testing.gleam` (wisp 1.x `testing` signatures on `wisp/simulate`, no default `host` header). Finished roadmap blocks, the copied Blitz article and the release body's CHANGELOG reference removed.
-- **Instruction-set ablation prune** (DONE 2026-12-04): 3 conditions × 3 blinded replicates scored equal (all 7/7 objective; craft medians A=3.0/B=2.5/C=3.0) → minimal root `AGENTS.md` applied per pre-registered rule; 4 package `AGENTS.md` deleted; 9 never-opened instruction docs removed. Follow-up prune: `docs/history/`, the superseded 2026-12-03 audit and 3 unreferenced research docs removed (git keeps them).
-- **News pub dates + unknown-route notice** (DONE 2026-12-04): `NewsItem.pub_date` (ISO, backward-compatible codec decode) → real 2026 curated dates → per-item RFC-822 `<pubDate>` in `/rss.xml`; unknown hash routes now show "Unknown route — opened Home" via the existing status notice, cleared on next navigation.
-- **Pre-launch production audit** (DONE 2026-12-04, branch `perf/comps-page-loading`): 10-category audit (SEO/OG/RSS/perf/mobile/a11y/links/security/cleanup/prod) fixed in one batch — `/api/comps` ETS memoization, `/rss.xml` feed, API-404 JSON, pre-LIMIT item exclusion, keyboard/a11y + mobile CSS pass, Tauri opener for news links, dead code + shell cleanup. Consolidated review: `docs/REVIEW_PRELAUNCH_2026-12-04.md`.
-- **T-131/T-133 follow-ups** (DONE 2026-12-04): dev key saved in the OS keychain (desktop, `keyring`); group rows and local aggregates scoped to the active profile (`profile_groups`, migration v6).
-- **T-133** (DONE 2026-12-04): study-group privacy: keyed per-group member ids, v2 bundles without identities, secret versions, chain + replay checks, retirement.
-- **T-132** (DONE 2026-12-04): SQLite hardening: checksummed migration ladder, per-connection pragmas, cache.db split, integrity gate, pre-migration + weekly backups.
-- **Gate at last update** (2026-12-04, dev key + icon challenge removal): `make check` PASS — invariants 7/7, shared 48+48, server 186, client 179, cargo check.
+- **T-144 Browser Hotkeys** (DONE 2026-12-04): bound `Alt+T` (HUD toggle), `Alt+A` (Augment Logger), `Alt+Shift+A` (Augment Popup), and `/` (focus Explorer DSL) in `client/src/keyboard_ffi.mjs` + `hexglass_client.gleam`; added desktop-only tooltip on `Alt+X` and hotkey parity tests (`client/test/hotkeys_test.gleam`).
+- **T-138 Research Track** (DONE 2026-12-04): added `shared/src/hexglass/board_model.gleam` (L2-regularized IRLS conditional-logit Bradley-Terry board scorer + stage/bundle-stratified EB-shrunk augment offer estimators) and `shared/test/board_model_test.gleam`.
+- **T-136 & T-137 Item Intelligence 2.0 + Board Review / Pool Math** (DONE 2026-12-04): added log-gamma, Fisher exact, pair lift, Necessity deltas (`n>=20`), Shapley trios, and substitutable item class tags (`stats.gleam`, `comps.gleam`, `server/test/item_stats_test.gleam`); added Cap Score, Comp Difficulty Index, and Contest/Pool Roll Math (`board_review.gleam`, `comp_detail.gleam`, `shared/test/board_review_test.gleam`).
+- **T-135 Plackett-Luce Ratings + EB 2.0 + TierScore** (DONE 2026-12-04): added Hunter MM Plackett-Luce + Elo scaling, EB 2.0 (`k̂₀`, weighted μ̂, beta-binomial shrinkage, power-prior), TierScore, and Top-4 Share + contested flag (`ratings.gleam`, `ratings_store.gleam`, `comps_sql.gleam`, `comps.gleam`, `ratings_test.gleam`).
+- **T-134 Honesty Engine** (DONE 2026-12-04): added Benjamini-Hochberg FDR (`q=0.05`) `"✓ above noise"` chips, Wilson lower-bound rate ranking/tooltips, and MDE-aware sample labels (`stats.gleam`, `explorer_sql.gleam`, `primitives.gleam`, `explorer.gleam`).
+- **Pre-launch review fixes & dev-key removal** (DONE 2026-12-04): hardened ETS comps cache owner/cap (`hexglass_cache_ffi.erl`), made RSS date parsing total (`rss.gleam`), reconciled `REVIEW_PRELAUNCH_2026-12-04.md`, and removed pasted dev key / icon challenge (`0f3a313`).
+- **wisp 2.2.2 + mist 6 + stdlib <2.0** (DONE 2026-12-04): closes CVE-2026-32145; server matches client stdlib 1.x.
+- **Gate at last update** (2026-12-04): `bash scripts/check_invariants.sh && make test && make fmt-check` PASS — invariants 7/7, shared 56+56, server 189, client 180.

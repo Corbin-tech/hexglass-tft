@@ -105,6 +105,9 @@ import views/trust
 fn register_global_keys(
   on_open_omnibox: fn() -> Nil,
   on_toggle_hud_explorer: fn() -> Nil,
+  on_toggle_view_mode: fn() -> Nil,
+  on_open_augment_logger: fn() -> Nil,
+  on_open_augment_popup: fn() -> Nil,
   on_escape: fn() -> Nil,
 ) -> Nil
 
@@ -183,6 +186,9 @@ fn global_keys_effect() -> Effect(Msg) {
     register_global_keys(
       fn() { dispatch(OpenOmnibox) },
       fn() { dispatch(ToggleHudExplorerDrawer) },
+      fn() { dispatch(ToggleViewMode) },
+      fn() { dispatch(OpenAugmentLogger) },
+      fn() { dispatch(OpenAugmentPopup([])) },
       fn() { dispatch(GlobalEscapePressed) },
     )
   })

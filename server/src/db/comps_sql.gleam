@@ -1,4 +1,5 @@
 import db/demo
+import db/ratings_store
 import db/scoped_queries
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
@@ -16,6 +17,7 @@ import hexglass/domain.{
   type DataScope, type ItemInsight, type MetaComp, type RankTier, BisItemStat,
   CompTrait, CompUnit, CompsResponse, ItemInsight, MetaComp,
 }
+import hexglass/ratings
 import hexglass/set19_catalog
 import hexglass/stats
 import ingest/cdragon.{type Catalog}
@@ -301,6 +303,36 @@ pub fn list_comps_for_mode(
           )
         })
 
+      // T-135: fit same-lobby Plackett-Luce ratings when multi-participant
+      // matches are present, persisting per-patch converged pi/Elo.
+      let lobbies =
+        match_rows
+        |> list.group(fn(r) {
+          case string.split_once(r.match_key, "|") {
+            Ok(#(mid, _)) -> mid
+            Error(_) -> r.match_key
+          }
+        })
+        |> dict.values
+        |> list.filter_map(fn(lobby_rows) {
+          case list.length(lobby_rows) >= 2 {
+            False -> Error(Nil)
+            True ->
+              lobby_rows
+              |> list.sort(fn(a, b) { int.compare(a.placement, b.placement) })
+              |> list.map(fn(r) { r.primary_trait <> "::" <> r.primary_carry })
+              |> Ok
+          }
+        })
+      case patch, lobbies {
+        Some(p), [_, ..] -> {
+          let pl = ratings.fit_plackett_luce(lobbies, 60)
+          let _ = ratings_store.save_pl_ratings(conn, p, pl)
+          Nil
+        }
+        _, _ -> Nil
+      }
+
       let grouped =
         list.group(match_rows, fn(r) {
           r.primary_trait <> "::" <> r.primary_carry
@@ -506,6 +538,7 @@ fn build_meta_comp(
   }
   let force_conditions =
     derive_force_conditions(
+      avg_place,
       play_rate,
       top4_rate,
       primary_carry_cost,
@@ -545,15 +578,21 @@ fn build_meta_comp(
 }
 
 fn derive_force_conditions(
+  avg_place: Float,
   play_rate: Float,
   top4_rate: Float,
   carry_cost: Int,
   has_full_bis: Bool,
 ) -> List(String) {
-  let contest_tag = case play_rate <. 12.0, play_rate >=. 22.0 {
-    True, _ -> ["UNCONTESTED"]
-    _, True -> ["CONTESTED · SCOUT"]
-    _, _ -> ["MODERATE CONTEST"]
+  let contest_tag = case
+    ratings.is_contested_disagreement(avg_place, play_rate, top4_rate),
+    play_rate <. 12.0,
+    play_rate >=. 22.0
+  {
+    True, _, _ -> ["CONTESTED · T4 SHARE"]
+    False, True, _ -> ["UNCONTESTED"]
+    False, False, True -> ["CONTESTED · SCOUT"]
+    False, False, False -> ["MODERATE CONTEST"]
   }
   let timing_tag = case carry_cost {
     c if c <= 3 -> ["REROLL HIT"]

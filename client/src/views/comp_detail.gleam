@@ -1,6 +1,7 @@
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import hexglass/board_review
 import hexglass/comp_roles
 import hexglass/domain.{
   type CompGuide, type CompPositioning, type ItemInsight, type MetaComp,
@@ -384,6 +385,7 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
           },
         ]),
         view_game_plan(comp_roles.game_plan(comp.units, comp.primary_trait_id)),
+        view_contest_and_pool_card(comp),
         html.div([attribute.class("hg-detail-card hg-detail-card--wide")], [
           html.div([attribute.class("hg-hud-card-head")], [
             html.h3([attribute.class("num hg-section-label")], [
@@ -807,6 +809,83 @@ fn view_thiefs_gloves(insight: Option(ItemInsight)) -> Element(msg) {
 /// The local fallback guide is a stand-in, never measured telemetry: cards
 /// it feeds carry this badge so generic defaults are never mistaken for
 /// data (honest-sample discipline, applied to prose).
+/// T-137: Contest & Shared-Pool Roll Math card showing expected lobby
+/// contesters `Binomial(7, pick_share)` and expected gold per carry copy.
+fn view_contest_and_pool_card(comp: MetaComp) -> Element(msg) {
+  let carry_cost = case
+    list.find(comp.units, fn(u) { u.unit_id == comp.primary_carry_id })
+  {
+    Ok(u) -> u.cost
+    Error(_) -> 4
+  }
+  let pool = board_review.pool_size_for_cost(carry_cost)
+  let pick_share = comp.play_rate /. 100.0
+  let exp_contesters = board_review.expected_contesters(pick_share)
+  let p_contested =
+    board_review.prob_at_least_one_contester(pick_share) *. 100.0
+  let #(distinct, tier_odds, level_label) = case carry_cost {
+    1 -> #(14, 0.45, "L5")
+    2 -> #(13, 0.4, "L6")
+    3 -> #(13, 0.4, "L7")
+    4 -> #(13, 0.2667, "L8")
+    _ -> #(8, 0.15, "L9")
+  }
+  let gold_open =
+    board_review.expected_gold_per_copy(pool, distinct, tier_odds, 0, 0)
+  let gold_contested =
+    board_review.expected_gold_per_copy(pool, distinct, tier_odds, 4, 2)
+  html.div(
+    [
+      attribute.class("hg-detail-card hg-detail-card--wide"),
+      attribute.attribute("data-test-id", "comp-pool-contest-card"),
+    ],
+    [
+      html.div([attribute.class("hg-hud-card-head")], [
+        html.h3([attribute.class("num hg-section-label")], [
+          html.text("CONTEST & SHARED-POOL ROLL MATH"),
+        ]),
+        html.span([attribute.class("num hg-muted")], [
+          html.text(
+            int.to_string(carry_cost)
+            <> "-COST POOL ("
+            <> int.to_string(pool)
+            <> " COPIES) @ "
+            <> level_label,
+          ),
+        ]),
+      ]),
+      html.div([attribute.class("hg-comp-stats")], [
+        html.div([attribute.class("hg-comp-stat")], [
+          html.span([attribute.class("hg-muted")], [html.text("EXP CONTESTERS")]),
+          html.span([attribute.class("num")], [
+            html.text(primitives.format_2dp(exp_contesters)),
+          ]),
+        ]),
+        html.div([attribute.class("hg-comp-stat")], [
+          html.span([attribute.class("hg-muted")], [html.text("P(>=1 CONTEST)")]),
+          html.span([attribute.class("num")], [
+            html.text(primitives.format_2dp(p_contested) <> "%"),
+          ]),
+        ]),
+        html.div([attribute.class("hg-comp-stat")], [
+          html.span([attribute.class("hg-muted")], [html.text("OPEN GOLD/COPY")]),
+          html.span([attribute.class("num")], [
+            html.text(primitives.format_2dp(gold_open) <> "g"),
+          ]),
+        ]),
+        html.div([attribute.class("hg-comp-stat")], [
+          html.span([attribute.class("hg-muted")], [
+            html.text("4 TAKEN GOLD/COPY"),
+          ]),
+          html.span([attribute.class("num")], [
+            html.text(primitives.format_2dp(gold_contested) <> "g"),
+          ]),
+        ]),
+      ]),
+    ],
+  )
+}
+
 fn provisional_badge(test_id: String) -> Element(msg) {
   html.span(
     [
