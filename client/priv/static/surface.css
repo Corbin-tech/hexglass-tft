@@ -4389,3 +4389,298 @@
     height: 3px;
   }
 }
+
+/* ── Meta Comps card ─────────────────────────────────────────────────────
+   Header (identity · headline stat · actions) over a full-width, single-row
+   roster. Type: 10 / 12 / 15 / 18px. Spacing: multiples of 4px. Radius: 2px. */
+@layer components {
+  .hg-mc-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 0 12px 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+  }
+
+  .hg-mc-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .hg-mc-legend .hg-star-target {
+    position: static;
+  }
+
+  .hg-comps-list {
+    gap: 8px;
+  }
+
+  .hg-mc-card {
+    container: mc / inline-size;
+    contain-intrinsic-size: auto 152px;
+  }
+
+  /* Wide cards: identity, roster, stats and actions share one row, and the
+     fixed identity column keeps rosters aligned from card to card. */
+  @container mc (min-width: 1360px) {
+    .hg-mc-body {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr) auto auto;
+      align-items: center;
+      column-gap: 16px;
+      padding: 12px 16px;
+    }
+
+    .hg-mc-body .hg-mc-head {
+      display: contents;
+    }
+
+    .hg-mc-body .hg-mc-identity {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .hg-mc-body .hg-mc-roster {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 0;
+    }
+
+    .hg-mc-body .hg-mc-stats {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .hg-mc-body .hg-comp-actions {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+
+  .hg-mc-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    padding: 12px 16px 8px;
+  }
+
+  .hg-mc-identity {
+    flex: 1 1 280px;
+    gap: 12px;
+  }
+
+  .hg-mc-identity .hg-tier-crest {
+    width: 32px;
+    height: 34px;
+  }
+
+  .hg-mc-identity .hg-tier-crest-label {
+    font-size: 15px;
+  }
+
+  .hg-mc-card .hg-comp-name {
+    margin: 0;
+    font-size: 15px;
+    line-height: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .hg-mc-card .hg-cond-title-line {
+    gap: 8px;
+  }
+
+  .hg-mc-card .hg-arch-badge {
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--ink-secondary);
+    letter-spacing: 0.04em;
+  }
+
+  .hg-mc-stats {
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .hg-mc-stats .hg-comp-stat {
+    gap: 0;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .hg-mc-stats .hg-comp-stat .hg-muted,
+  .hg-mc-secondary .hg-comp-stat .hg-muted {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 12px;
+    letter-spacing: 0.06em;
+  }
+
+  .hg-mc-stats .hg-comp-stat .num {
+    color: var(--ink-secondary);
+  }
+
+  .hg-mc-stats .hg-mc-stat--hero {
+    padding-right: 16px;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .hg-mc-stats .hg-mc-stat--hero .num {
+    font-size: 18px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .hg-mc-card .hg-low-n-badge {
+    font-size: 10px;
+    line-height: 12px;
+    padding: 0 4px;
+  }
+
+  .hg-mc-card .hg-comp-actions .hg-tab {
+    min-height: 24px;
+    padding: 4px 8px;
+  }
+
+  .hg-mc-action--primary {
+    border-color: var(--accent-brass);
+    color: var(--accent-brass);
+  }
+
+  .hg-mc-roster {
+    --comp-col: 64px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0 16px 12px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .hg-mc-roster:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: -2px;
+  }
+
+  .hg-mc-roster .hg-mc-unit {
+    flex: 0 0 var(--comp-col);
+    gap: 4px;
+    padding-top: 0;
+    border-top: none;
+    border-radius: 0;
+  }
+
+  /* A hairline gap separates the core (role) units from the flex slots. */
+  .hg-mc-unit--core + .hg-mc-unit:not(.hg-mc-unit--core) {
+    margin-left: 8px;
+  }
+
+  .hg-mc-unit-role {
+    display: flex;
+    align-items: flex-end;
+    height: 16px;
+    border-bottom: 2px solid transparent;
+  }
+
+  .hg-mc-unit--core .hg-mc-unit-role {
+    border-bottom-color: var(--role-color);
+  }
+
+  .hg-role-heading {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 12px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    color: var(--role-color);
+  }
+
+  .hg-mc-roster .hg-unit-frame {
+    height: 40px;
+  }
+
+  .hg-mc-unit:not(.hg-mc-unit--core) .hg-unit-frame {
+    opacity: 0.86;
+  }
+
+  .hg-mc-unit-name {
+    font-size: 10px;
+    line-height: 12px;
+    color: var(--ink-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hg-mc-unit--core .hg-mc-unit-name {
+    color: var(--ink-primary);
+  }
+
+  .hg-star-target {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    z-index: 3;
+    padding: 0 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    background: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hg-star-target--max {
+    border-color: var(--accent-brass);
+    background: var(--accent-brass);
+    color: var(--bg-canvas);
+  }
+
+  .hg-mc-secondary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-inset);
+  }
+
+  .hg-mc-secondary .hg-comp-stat {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .hg-mc-card .hg-comp-drawer {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+
+  @media (max-width: 700px) {
+    .hg-mc-head {
+      padding: 12px 12px 8px;
+    }
+
+    .hg-mc-roster {
+      padding: 0 12px 12px;
+    }
+
+    .hg-mc-card .hg-comp-actions {
+      flex-wrap: wrap;
+    }
+  }
+}

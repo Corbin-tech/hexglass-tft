@@ -497,6 +497,22 @@ pub fn role_tag(role: String) -> Element(msg) {
   }
 }
 
+/// Column heading for a core unit in a lineup: the role spelled out, colored by
+/// the surrounding `hg-role--*` class. Units without a role render nothing.
+pub fn role_heading(role: String) -> Element(msg) {
+  let label = case role {
+    "ad_carry" -> "AD CARRY"
+    "ap_carry" -> "AP CARRY"
+    "tank" -> "TANK"
+    "util" -> "UTILITY"
+    _ -> ""
+  }
+  case label {
+    "" -> element.none()
+    _ -> html.span([attribute.class("hg-role-heading")], [html.text(label)])
+  }
+}
+
 fn role_title(role: String) -> String {
   case role {
     "ad_carry" -> "AD carry"
