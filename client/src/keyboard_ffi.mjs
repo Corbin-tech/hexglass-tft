@@ -146,6 +146,23 @@ export function focus_test_id(testId) {
   }
 }
 
+export function omnibox_return_focus(fallbackId, useActive) {
+  const doc = globalThis.document;
+  const active = useActive ? doc?.activeElement : null;
+  return () => {
+    if (
+      active?.isConnected &&
+      active !== doc.body &&
+      active !== doc.documentElement &&
+      typeof active.focus === "function"
+    ) {
+      active.focus({ preventScroll: true });
+      if (doc.activeElement === active) return;
+    }
+    focus_test_id(fallbackId);
+  };
+}
+
 export function explorer_row_focus() {
   let priorRow;
   return [

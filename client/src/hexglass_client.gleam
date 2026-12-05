@@ -123,6 +123,9 @@ fn register_global_keys(
 @external(javascript, "./keyboard_ffi.mjs", "focus_test_id")
 fn focus_test_id(test_id: String) -> Nil
 
+@external(javascript, "./keyboard_ffi.mjs", "omnibox_return_focus")
+fn omnibox_return_focus(fallback_id: String, use_active: Bool) -> fn() -> Nil
+
 @external(javascript, "./keyboard_ffi.mjs", "scroll_omnibox_option")
 fn scroll_omnibox_option() -> Nil
 
@@ -417,7 +420,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       player_loading: profile_pref != "",
       player_lookup_enabled: profile_pref != "",
       omnibox_open: False,
-      omnibox_opener: "open-omnibox-btn",
+      omnibox_return_focus: None,
       omnibox_query: "",
       omnibox_active_index: 0,
       bookmarks: [],
@@ -643,6 +646,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           mode: Fundamentals,
           omnibox_open: False,
+          omnibox_return_focus: None,
           omnibox_query: "",
           fundamentals_section: Some(sec),
           fundamentals_mode: "topics",
@@ -1151,6 +1155,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ..model,
         mode: MetaComps,
         omnibox_open: False,
+        omnibox_return_focus: None,
         omnibox_query: "",
         selected_comp: Some(comp),
         selected_comp_guide: None,
@@ -1520,32 +1525,25 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    OpenOmnibox ->
-      update(
-        model,
-        model.OpenOmniboxFrom(case model.mode {
-          CompactOverlayHud -> "hud-omnibox-btn"
-          _ -> "open-omnibox-btn"
-        }),
+    OpenOmnibox -> open_omnibox(model, None)
+
+    model.OpenOmniboxFrom(opener) -> open_omnibox(model, Some(opener))
+
+    CloseOmnibox -> {
+      let restore = case model.omnibox_return_focus {
+        Some(restore) -> effect.before_paint(fn(_, _) { restore() })
+        None -> effect.none()
+      }
+      #(
+        Model(
+          ..model,
+          omnibox_open: False,
+          omnibox_query: "",
+          omnibox_return_focus: None,
+        ),
+        restore,
       )
-
-    model.OpenOmniboxFrom(_) if model.omnibox_open -> #(model, effect.none())
-
-    model.OpenOmniboxFrom(opener) -> #(
-      Model(
-        ..model,
-        omnibox_open: True,
-        omnibox_opener: opener,
-        omnibox_query: "",
-        omnibox_active_index: 0,
-      ),
-      focus_effect("omnibox-input"),
-    )
-
-    CloseOmnibox -> #(
-      Model(..model, omnibox_open: False, omnibox_query: ""),
-      focus_effect(model.omnibox_opener),
-    )
+    }
 
     GlobalEscapePressed ->
       case
@@ -1625,6 +1623,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           ..model,
           mode: ExplorerWorkspace,
           omnibox_open: False,
+          omnibox_return_focus: None,
           omnibox_query: "",
           query: next_query,
         ),
@@ -2594,6 +2593,31 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   }
 }
 
+fn open_omnibox(model: Model, opener: Option(String)) -> #(Model, Effect(Msg)) {
+  case model.omnibox_open {
+    True -> #(model, effect.none())
+    False -> {
+      let fallback = case model.mode {
+        CompactOverlayHud -> "hud-omnibox-btn"
+        _ -> "open-omnibox-btn"
+      }
+      #(
+        Model(
+          ..model,
+          omnibox_open: True,
+          omnibox_return_focus: Some(omnibox_return_focus(
+            option.unwrap(opener, fallback),
+            opener == None,
+          )),
+          omnibox_query: "",
+          omnibox_active_index: 0,
+        ),
+        focus_effect("omnibox-input"),
+      )
+    }
+  }
+}
+
 fn preserve_explorer_row_focus() -> Effect(Msg) {
   let #(capture, restore) = explorer_row_focus()
   effect.batch([
@@ -3402,7 +3426,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_toggle_explorer_drawer: ToggleHudExplorerDrawer,
         on_toggle_ocr: ToggleOcrOptIn,
         on_open_augment_popup: OpenAugmentPopup([]),
-        on_open_omnibox: OpenOmnibox,
+        on_open_omnibox: model.OpenOmniboxFrom("hud-omnibox-btn"),
         on_command_input: CommandInputChanged,
         on_submit_filters: SubmitCommandFilters,
         on_clear_filters: ClearAllFilters,
@@ -4187,7 +4211,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
             [
               attribute.class("hg-tab hg-tab--glyph"),
               attribute.attribute("data-test-id", "open-omnibox-btn"),
-              event.on_click(OpenOmnibox),
+              event.on_click(model.OpenOmniboxFrom("open-omnibox-btn")),
             ],
             [
               glyphs.icon(GlyphSearch),

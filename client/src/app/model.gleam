@@ -150,7 +150,7 @@ pub type Model {
     player_loading: Bool,
     player_lookup_enabled: Bool,
     omnibox_open: Bool,
-    omnibox_opener: String,
+    omnibox_return_focus: Option(fn() -> Nil),
     omnibox_query: String,
     omnibox_active_index: Int,
     bookmarks: List(SavedBookmark),
