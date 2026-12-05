@@ -91,6 +91,7 @@ pub type Model {
     explorer_dsl_error: Option(String),
     explorer_share_error: Option(String),
     explorer_request_seq: Int,
+    explorer_response_revision: Int,
     /// True once any explorer response has been received this session. A
     /// re-query (RANK / MIN / pivot switch...) then keeps the prior table or
     /// empty state on screen while loading instead of flashing the boot-time
@@ -102,6 +103,7 @@ pub type Model {
     picker_category: FilterCategory,
     picker_query: String,
     comps_response: CompsResponse,
+    comps_response_revision: Int,
     comps_tier_filter: Option(CompTier),
     comps_x_tier: Bool,
     comps_force_list: Bool,

@@ -70,6 +70,7 @@ import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/element/keyed
 import lustre/event
 import ui/glyphs.{
   type Glyph, GlyphCollab, GlyphComps, GlyphExplorer, GlyphFundamentals,
@@ -111,6 +112,9 @@ fn register_global_keys(
 
 @external(javascript, "./keyboard_ffi.mjs", "focus_test_id")
 fn focus_test_id(test_id: String) -> Nil
+
+@external(javascript, "./keyboard_ffi.mjs", "explorer_row_focus")
+fn explorer_row_focus() -> #(fn() -> Nil, fn() -> Nil)
 
 @external(javascript, "./storage_ffi.mjs", "load_pref")
 fn load_pref(key: String, fallback: String) -> String
@@ -327,6 +331,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_dsl_error: None,
       explorer_share_error: None,
       explorer_request_seq: 1,
+      explorer_response_revision: 0,
       explorer_has_response: False,
       response: empty_resp,
       catalog: fallback,
@@ -334,6 +339,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       picker_category: CatUnits,
       picker_query: "",
       comps_response: empty_comps,
+      comps_response_revision: 0,
       comps_tier_filter: None,
       comps_x_tier: False,
       comps_force_list: False,
@@ -500,6 +506,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           nav_more_open: False,
           comps_notice: None,
           action_notice: None,
+          comps_loading: model.comps_loading || next_mode == MetaComps,
           news_loading: case next_mode {
             NewsFeed -> True
             _ -> model.news_loading
@@ -2069,11 +2076,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         loaded_pivot: model.query.pivot,
         loaded_explorer_query: Some(#(model.query, model.game_mode)),
         response: resp,
+        explorer_response_revision: model.explorer_response_revision + 1,
         explorer_has_response: True,
         loading: False,
         error: None,
       ),
-      effect.none(),
+      preserve_explorer_row_focus(),
     )
 
     ExplorerLoaded(Error(err)) -> #(
@@ -2090,25 +2098,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     ExplorerLoadedWithSeq(seq, res) ->
       case seq == model.explorer_request_seq {
         False -> #(model, effect.none())
-        True ->
-          case res {
-            Ok(resp) -> #(
-              Model(
-                ..model,
-                loaded_pivot: model.query.pivot,
-                loaded_explorer_query: Some(#(model.query, model.game_mode)),
-                response: resp,
-                explorer_has_response: True,
-                loading: False,
-                error: None,
-              ),
-              effect.none(),
-            )
-            Error(err) -> #(
-              Model(..model, loading: False, error: Some(api.error_label(err))),
-              effect.none(),
-            )
-          }
+        True -> update(model, ExplorerLoaded(res))
       }
 
     TauriOverlayConfig(port, click_through, ocr_enabled) -> {
@@ -2135,7 +2125,13 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     CompsLoaded(Ok(resp)) ->
       open_pending_comp(
-        Model(..model, comps_response: resp, comps_loading: False, error: None),
+        Model(
+          ..model,
+          comps_response: resp,
+          comps_response_revision: model.comps_response_revision + 1,
+          comps_loading: False,
+          error: None,
+        ),
       )
 
     CompsLoaded(Error(err)) -> #(
@@ -2437,6 +2433,14 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       )
     }
   }
+}
+
+fn preserve_explorer_row_focus() -> Effect(Msg) {
+  let #(capture, restore) = explorer_row_focus()
+  effect.batch([
+    effect.from(fn(_) { capture() }),
+    effect.before_paint(fn(_, _) { restore() }),
+  ])
 }
 
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
@@ -2752,6 +2756,7 @@ pub fn view(model: Model) -> Element(Msg) {
             visible_count: model.comps_visible_count,
             expanded_comp_id: model.expanded_comp_id,
             loading: model.comps_loading,
+            response_revision: model.comps_response_revision,
             error: model.error,
             notice: model.comps_notice,
             selected_patch: model.selected_patch,
@@ -2908,6 +2913,7 @@ pub fn view(model: Model) -> Element(Msg) {
         bookmark_follow_live: model.bookmark_follow_live,
         loading: model.loading,
         has_prior_response: model.explorer_has_response,
+        response_revision: model.explorer_response_revision,
         error: model.error,
         dsl_error: model.explorer_dsl_error,
         share_error: model.explorer_share_error,
@@ -3079,16 +3085,27 @@ pub fn view(model: Model) -> Element(Msg) {
     ],
     [
       view_topbar(model),
-      html.main([attribute.class("hg-shell-body")], [
+      keyed.element("main", [attribute.class("hg-shell-body")], [
         // One h1 names the active route for screen readers and the document
         // outline; visually hidden so the design stays untouched.
-        html.h1([attribute.class("hg-sr-only")], [
-          html.text(route_heading(model.mode)),
-        ]),
-        view_hub_subnav(model),
-        view_panel_error(model),
-        view_action_notice(model),
-        body,
+        #(
+          "heading",
+          html.h1([attribute.class("hg-sr-only")], [
+            html.text(route_heading(model.mode)),
+          ]),
+        ),
+        #("subnav", view_hub_subnav(model)),
+        #("error", view_panel_error(model)),
+        #("notice", view_action_notice(model)),
+        #(
+          route_to_slug(model.mode),
+          html.div(
+            [
+              attribute.class("hg-view-frame"),
+            ],
+            [body],
+          ),
+        ),
       ]),
       footer_el,
       modal,

@@ -1326,6 +1326,61 @@ pub fn initial_boot_loading_shows_querying_mascot_test() {
   |> should.be_ok
 }
 
+pub fn explorer_refresh_tracks_only_the_applied_response_test() {
+  let initial =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.ExplorerWorkspace))
+  let indicator = query.test_id("refresh-indicator")
+  let busy_table =
+    query.class("hg-table-wrap")
+    |> query.and(query.class("hg-refreshing"))
+    |> query.and(query.attribute("aria-busy", "true"))
+  query.has(in: simulate.view(initial), matching: indicator)
+  |> should.be_false
+
+  let response = ExplorerResponse(12, 4.5, 50.0, 12.5, [])
+  let ready = simulate.message(initial, ExplorerLoaded(Ok(response)))
+  query.has(in: simulate.view(ready), matching: indicator)
+  |> should.be_false
+
+  let revision = simulate.model(ready).explorer_response_revision
+  let pending = simulate.message(ready, app_model.RetryExplorer)
+  let seq = simulate.model(pending).explorer_request_seq
+  let late =
+    simulate.message(
+      pending,
+      app_model.ExplorerLoadedWithSeq(seq - 1, Ok(response)),
+    )
+  let late_view = simulate.view(late)
+  query.has(
+    in: late_view,
+    matching: indicator |> query.and(query.attribute("role", "status")),
+  )
+  |> should.be_true
+  query.has(in: late_view, matching: busy_table) |> should.be_true
+  simulate.model(late).explorer_response_revision |> should.equal(revision)
+
+  let success =
+    simulate.message(late, app_model.ExplorerLoadedWithSeq(seq, Ok(response)))
+  query.has(in: simulate.view(success), matching: indicator)
+  |> should.be_false
+  query.has(in: simulate.view(success), matching: busy_table)
+  |> should.be_false
+  simulate.model(success).explorer_response_revision
+  |> should.equal(revision + 1)
+
+  let failed =
+    simulate.message(
+      late,
+      app_model.ExplorerLoadedWithSeq(seq, Error(rsvp.NetworkError)),
+    )
+  query.has(in: simulate.view(failed), matching: indicator)
+  |> should.be_false
+  query.has(in: simulate.view(failed), matching: query.test_id("panel-error"))
+  |> should.be_true
+  simulate.model(failed).explorer_response_revision |> should.equal(revision)
+}
+
 /// Screen-flash fix: re-querying from an EMPTY prior cohort (e.g. DIAMOND+ /
 /// MASTER+ with 0 rows) must keep the previous honest empty state on screen
 /// while loading instead of swapping the whole workspace to the boot-time

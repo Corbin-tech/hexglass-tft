@@ -334,6 +334,26 @@ pub fn lumen_empty_state(
   )
 }
 
+pub fn refresh_indicator() -> Element(msg) {
+  html.span(
+    [
+      attribute.class("num hg-refresh-indicator"),
+      attribute.attribute("role", "status"),
+      attribute.attribute("data-test-id", "refresh-indicator"),
+    ],
+    [
+      html.span(
+        [
+          attribute.class("hg-refresh-dot"),
+          attribute.attribute("aria-hidden", "true"),
+        ],
+        [],
+      ),
+      html.text("SYNCING…"),
+    ],
+  )
+}
+
 /// T-108: a failed fetch message with a RETRY button.
 pub fn error_strip(message: String, on_retry: msg) -> Element(msg) {
   html.div(
