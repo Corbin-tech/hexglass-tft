@@ -653,9 +653,14 @@ fn view_comp_unit(
       cost,
       unit.star_target,
     ),
-    html.span([attribute.class("hg-mc-unit-name")], [
-      html.text(unit.display_name),
-    ]),
+    html.span(
+      [
+        attribute.class("hg-mc-unit-name"),
+        // Long names ellipsize in the 64px column; hover reveals the rest.
+        attribute.title(unit.display_name),
+      ],
+      [html.text(unit.display_name)],
+    ),
     case bis_pairs != [] {
       True -> icons.bis_item_strip(bis_pairs)
       False -> element.none()
