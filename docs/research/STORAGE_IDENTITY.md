@@ -9,6 +9,15 @@ For Hexglass the right model is: **local `profiles` + `connected_accounts` (veri
 
 For storage: keep **one WAL-mode SQLite DB for user data**, split the volatile `cdragon_meta` cache into a separate attached DB (ATTACH + WAL has a documented cross-DB atomicity caveat — acceptable precisely because the cache is derived data), run **`PRAGMA user_version` versioned migrations in-transaction**, back up with **`VACUUM INTO`**, and graduate hot analytical queries to **DuckDB via the `sqlite_scanner` extension** (read the same file, or export to Parquet) when scan-shaped queries outgrow SQLite — behind an adapter so `make check` stays green throughout.
 
+## Implementation status (reconciled 2026-12-04)
+
+- **E.0–E.2 (Versioned migrations, local profiles, owner scoping — DONE):** `server/src/db/migrate.gleam` runs a `PRAGMA user_version` ladder (`v1`–`v7`) in transactions with checksum verification (`schema_migrations`) and downgrade refusal. `profiles`, `connected_accounts`, `scoped_queries.gleam`, `bookmarks_store.gleam`, `augment_store.gleam`, `player_profile_sql.gleam`, and match-ownership triggers enforce profile isolation across all private reads/writes.
+- **E.3 (Riot identity plumbing — DONE, revised in `0f3a313`):** LCU lockfile auto-detection (`desktop/src-tauri/src/lib.rs` → `POST /api/identity/connect {source: "lcu"}`) and server-configured `HEXGLASS_RIOT_KEY` connect flows are live, with a 30-day Riot ID display-cache refresh triggered by `GET /api/identity` and run in a background process (`account-v1 by-puuid`; the response never waits on Riot) and GDPR `rtbf(...)` auto-forget wired in `identity_store.gleam`, `riot_account.gleam`, and `handlers.gleam`. Pasted BYO dev keys, OS keychain storage, and the profile-icon challenge were intentionally removed in commit `0f3a313` (v7 dropped `icon_challenges`) to simplify local UX and avoid handling user-pasted 24h keys.
+- **E.4 (Cache split, connection PRAGMAs, backups — DONE):** `hexglass-cache.db` is attached as `cache` with `cdragon_meta` moved there (v4); `migrate.configure` applies per-connection WAL tuning including `PRAGMA synchronous = NORMAL`; startup runs `quick_check` + `foreign_key_check`; pre-migration and weekly `VACUUM main INTO` snapshots keep the 4 newest backups.
+- **E.5 (Study-group privacy — DONE):** HKDF + HMAC-SHA256 per-group `member_id`, v2 `BundleHeader` (`secret_version`, `prev_bundle_hash` chain), raw identity field rejection, `retired_member_ids`, `profile_groups` visibility scoping, and config-only group secrets are implemented in `group_store.gleam` and `signed_sync.gleam`.
+- **E.6 (DuckDB analytics adapter — OPTIONAL/DEFERRED):** `server/src/db/duckdb_adapter.gleam` holds the `AnalyticsBackend` interface with SQLite as the active default; DuckDB remains opt-in until scan queries outgrow SQLite.
+- **Client identity decoupling — DONE:** `PublishPlaybook` and `AddMatchStageNote` use the verified `local_profile_name` rather than the last publicly looked-up `player_riot_id` (`hexglass_profile_id` remains purely a last-searched input convenience).
+
 ---
 
 ## (A) Per-product evidence: public lookup vs. private data

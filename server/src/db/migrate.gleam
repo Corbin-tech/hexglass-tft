@@ -313,7 +313,8 @@ pub fn verify_checksums(conn: Connection) -> Result(List(Int), Error) {
 /// Per-connection settings (STORAGE_IDENTITY §C.2). Run on every connection.
 pub fn configure(conn: Connection) -> Result(Nil, Error) {
   sqlight.exec(
-    "PRAGMA foreign_keys = ON;
+    "PRAGMA synchronous = NORMAL;
+     PRAGMA foreign_keys = ON;
      PRAGMA busy_timeout = 5000;
      PRAGMA cache_size = -65536;
      PRAGMA temp_store = MEMORY;

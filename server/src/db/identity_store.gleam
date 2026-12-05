@@ -42,6 +42,16 @@ pub fn unlocks_private(account: ConnectedAccount) -> Bool {
   && option.is_some(account.verified_at)
 }
 
+/// Riot GDPR guidance: re-resolve cached Riot IDs at least once every 30 days.
+pub const display_cache_ttl_seconds = 2_592_000
+
+/// True when Riot replaced a deleted player's gameName with an `rtbf(...)`
+/// right-to-be-forgotten marker. Callers must drop all associations via
+/// `forget_puuid` and never store or display the marker.
+pub fn is_rtbf_name(game_name: String) -> Bool {
+  string.starts_with(string.lowercase(string.trim(game_name)), "rtbf(")
+}
+
 /// True when the cached Riot ID is older than `ttl_seconds` (or was never
 /// resolved), so it should be refreshed through account-v1.
 pub fn display_cache_stale(
@@ -258,6 +268,75 @@ pub fn forget_puuid(conn: Connection, puuid: String) -> Result(Nil, Error) {
     expecting: decode.dynamic,
   )
   |> result.replace(Nil)
+}
+
+/// Updates only the cached Riot ID display name and resolve timestamp,
+/// keeping the account's verification method and timestamp intact.
+pub fn update_display_name(
+  conn: Connection,
+  profile_id: String,
+  puuid: String,
+  game_name: String,
+  tag_line: String,
+  resolved_at: Int,
+) -> Result(Nil, Error) {
+  sqlight.query(
+    "UPDATE connected_accounts
+     SET game_name = ?, tag_line = ?, last_resolved_at = ?
+     WHERE profile_id = ? AND puuid = ?",
+    on: conn,
+    with: [
+      sqlight.text(game_name),
+      sqlight.text(tag_line),
+      sqlight.int(resolved_at),
+      sqlight.text(profile_id),
+      sqlight.text(puuid),
+    ],
+    expecting: decode.dynamic,
+  )
+  |> result.replace(Nil)
+}
+
+/// Refreshes any connected accounts on the active profile whose cached Riot ID
+/// is older than `ttl_seconds`. Returns the number of accounts updated or
+/// forgotten (`rtbf(...)`). Lookup failures leave cached names untouched so
+/// offline or rate-limited views never fail.
+pub fn refresh_stale_accounts(
+  conn: Connection,
+  now: Int,
+  ttl_seconds: Int,
+  lookup_by_puuid: fn(String, String) -> Result(#(String, String), Nil),
+) -> Result(Int, Error) {
+  use profile <- result.try(active_profile(conn))
+  use accts <- result.try(accounts(conn, profile.id))
+  let stale =
+    list.filter(accts, fn(a) { display_cache_stale(a, now, ttl_seconds) })
+  list.try_fold(stale, 0, fn(updated, a) {
+    case lookup_by_puuid(a.platform, a.puuid) {
+      Error(Nil) -> Ok(updated)
+      Ok(#(game_name, tag_line)) ->
+        case is_rtbf_name(game_name) {
+          True -> forget_puuid(conn, a.puuid) |> result.replace(updated + 1)
+          False ->
+            case string.trim(game_name) {
+              "" -> Ok(updated)
+              clean_name ->
+                update_display_name(
+                  conn,
+                  a.profile_id,
+                  a.puuid,
+                  clean_name,
+                  case string.trim(tag_line) {
+                    "" -> a.tag_line
+                    clean_tag -> clean_tag
+                  },
+                  now,
+                )
+                |> result.replace(updated + 1)
+            }
+        }
+    }
+  })
 }
 
 /// The active profile and its accounts, for `GET /api/identity`. PUUIDs

@@ -62,8 +62,9 @@ pub fn stage_pick(
   Ok(pick.session_id)
 }
 
-/// Finds open (unreconciled) local augment sessions for a player whose start
-/// timestamp falls inside [match_end_unix - 3600, match_end_unix - 300].
+/// Finds open (unreconciled) local augment sessions for a player belonging
+/// to the active profile whose start timestamp falls inside
+/// [match_end_unix - 3600, match_end_unix - 300].
 pub fn find_matching_open_sessions(
   conn: Connection,
   puuid: String,
@@ -82,6 +83,7 @@ pub fn find_matching_open_sessions(
     "SELECT session_id, puuid, started_at
      FROM local_augment_sessions
      WHERE puuid = ? AND matched_match_id IS NULL AND started_at BETWEEN ? AND ?
+       AND owner_profile_id = (SELECT id FROM profiles WHERE is_active = 1)
      ORDER BY started_at DESC",
     on: conn,
     with: [
@@ -94,7 +96,7 @@ pub fn find_matching_open_sessions(
 }
 
 /// Idempotently copies staged augment picks into match_augments and marks the
-/// session reconciled to match_id.
+/// session reconciled to match_id, scoped to the active profile.
 pub fn reconcile_session(
   conn: Connection,
   session_id: String,
@@ -105,7 +107,8 @@ pub fn reconcile_session(
     "INSERT OR IGNORE INTO match_augments (match_id, puuid, stage, augment_id, was_picked)
      SELECT ?, ?, stage, augment_id, was_picked
      FROM staged_augment_picks
-     WHERE session_id = ?",
+     WHERE session_id = ?
+       AND owner_profile_id = (SELECT id FROM profiles WHERE is_active = 1)",
     on: conn,
     with: [
       sqlight.text(match_id),
@@ -116,7 +119,9 @@ pub fn reconcile_session(
   ))
 
   use _ <- result.try(sqlight.query(
-    "UPDATE local_augment_sessions SET matched_match_id = ? WHERE session_id = ?",
+    "UPDATE local_augment_sessions SET matched_match_id = ?
+     WHERE session_id = ?
+       AND owner_profile_id = (SELECT id FROM profiles WHERE is_active = 1)",
     on: conn,
     with: [sqlight.text(match_id), sqlight.text(session_id)],
     expecting: decode.dynamic,

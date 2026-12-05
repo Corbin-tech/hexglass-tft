@@ -1,7 +1,7 @@
 //// T-153: public trust page (`#/trust`): how Hexglass stays inside Riot's
 //// rules, how its numbers are computed, and a factual, dated feature
-//// comparison. Content source:
-//// `docs/research/COMPETITOR_LANDSCAPE.md` (research date 2026-12-02).
+//// comparison. Content source: the 2026-12-02 competitor research
+//// (`docs/research/COMPETITOR_LANDSCAPE.md`, now in git history).
 
 import gleam/list
 import lustre/attribute

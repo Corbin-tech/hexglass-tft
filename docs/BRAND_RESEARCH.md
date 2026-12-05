@@ -1,6 +1,6 @@
 # Hexglass brand research
 
-This is design rationale, not a roadmap or policy document. [AGENTS.md](../AGENTS.md) defines the product boundaries. The [competitive landscape](research/COMPETITOR_LANDSCAPE.md) is a dated Set 19 snapshot, not a live feature or policy matrix.
+This is design rationale, not a roadmap or policy document. [AGENTS.md](../AGENTS.md) defines the product boundaries. The dated Set 19 competitive landscape snapshot (`docs/research/COMPETITOR_LANDSCAPE.md`) now lives in git history; the trust page's comparison table carries its 2026-12-02 date.
 
 ## What Hexglass can own
 

@@ -37,3 +37,15 @@ pub fn resolve(
   parse_account(body)
   |> result.replace_error(riot_http.HttpError(200, "unreadable account"))
 }
+
+/// PUUID → current Riot ID through account-v1, for refreshing stale display
+/// caches and detecting GDPR `rtbf(...)` markers.
+pub fn resolve_by_puuid(
+  platform_s: String,
+  puuid: String,
+) -> Result(ResolvedAccount, RiotHttpError) {
+  let platform = riot_http.platform_from_string(platform_s)
+  use body <- result.try(riot_http.fetch_account_by_puuid(platform, puuid))
+  parse_account(body)
+  |> result.replace_error(riot_http.HttpError(200, "unreadable account"))
+}

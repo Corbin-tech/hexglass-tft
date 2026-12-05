@@ -16,6 +16,7 @@ import db/local_profile
 import db/player_profile_sql
 import db/scoped_queries
 import gleam/dynamic/decode
+import gleam/erlang/process
 import gleam/http/request
 import gleam/int
 import gleam/json
@@ -761,8 +762,31 @@ fn reject_unknown_region(
 }
 
 /// T-130: `GET /api/identity`: the active local profile and its connected
-/// accounts (no PUUIDs).
+/// accounts (no PUUIDs). When a Riot key is configured, display-name caches
+/// older than 30 days are refreshed via account-v1 (forgetting `rtbf(...)`
+/// rows) in a background process: each lookup can take up to the 10 s HTTP
+/// timeout and failures are retried on the next view, so the response always
+/// serves the cached names immediately and the next view shows the refresh.
 pub fn handle_identity(ctx: Context) -> Response {
+  case riot_http.is_api_key_configured() {
+    True -> {
+      let conn = ctx.conn
+      process.spawn_unlinked(fn() {
+        identity_store.refresh_stale_accounts(
+          conn,
+          now_unix(),
+          identity_store.display_cache_ttl_seconds,
+          fn(platform, puuid) {
+            riot_account.resolve_by_puuid(platform, puuid)
+            |> result.map(fn(a) { #(a.game_name, a.tag_line) })
+            |> result.replace_error(Nil)
+          },
+        )
+      })
+      Nil
+    }
+    False -> Nil
+  }
   case identity_store.local_identity(ctx.conn) {
     Ok(identity) ->
       codec.encode_local_identity(identity)
@@ -997,29 +1021,50 @@ pub fn identity_connect(
             _ ->
               case resolve(platform, name, tag) {
                 Error(err) -> riot_error_reply(err)
-                Ok(acct) -> {
-                  let #(method, verified_at) = case source {
-                    "manual" -> #(domain.ManualClaim, None)
-                    _ -> #(domain.VerifiedByDevKey, Some(now))
+                Ok(acct) ->
+                  case identity_store.is_rtbf_name(acct.game_name) {
+                    True -> {
+                      let _ = identity_store.forget_puuid(conn, acct.puuid)
+                      #(
+                        404,
+                        json.object([
+                          #(
+                            "error",
+                            json.string("Riot account is anonymized (RTBF)"),
+                          ),
+                        ]),
+                      )
+                    }
+                    False -> {
+                      let #(method, verified_at) = case source {
+                        "manual" -> #(domain.ManualClaim, None)
+                        _ -> #(domain.VerifiedByDevKey, Some(now))
+                      }
+                      let game_name = case acct.game_name {
+                        "" -> name
+                        g -> g
+                      }
+                      let tag_line = case acct.tag_line {
+                        "" -> tag
+                        t -> t
+                      }
+                      case
+                        store(
+                          acct.puuid,
+                          game_name,
+                          tag_line,
+                          method,
+                          verified_at,
+                        )
+                      {
+                        Ok(Nil) -> identity_reply(conn)
+                        Error(_) -> #(
+                          500,
+                          json.object([#("error", json.string("save failed"))]),
+                        )
+                      }
+                    }
                   }
-                  let game_name = case acct.game_name {
-                    "" -> name
-                    g -> g
-                  }
-                  let tag_line = case acct.tag_line {
-                    "" -> tag
-                    t -> t
-                  }
-                  case
-                    store(acct.puuid, game_name, tag_line, method, verified_at)
-                  {
-                    Ok(Nil) -> identity_reply(conn)
-                    Error(_) -> #(
-                      500,
-                      json.object([#("error", json.string("save failed"))]),
-                    )
-                  }
-                }
               }
           }
         }
