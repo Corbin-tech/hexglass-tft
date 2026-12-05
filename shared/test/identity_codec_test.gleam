@@ -27,9 +27,9 @@ pub fn local_identity_round_trips_test() {
   |> json.to_string
   |> json.parse(codec.local_identity_decoder())
   |> should.equal(Ok(identity))
-  ["lcu", "dev_key", "icon_challenge", "manual"]
+  ["lcu", "dev_key", "manual"]
   |> list_map_round_trip
-  |> should.equal(["lcu", "dev_key", "icon_challenge", "manual"])
+  |> should.equal(["lcu", "dev_key", "manual"])
 }
 
 fn list_map_round_trip(names: List(String)) -> List(String) {

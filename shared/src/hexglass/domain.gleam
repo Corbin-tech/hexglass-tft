@@ -702,13 +702,12 @@ pub const platform_regions = ["NA1", "EUW1", "KR", "OC1"]
 
 // --- T-130: local profiles and connected accounts ---
 
-/// How a Riot account was connected to a local profile. Only LCU, dev-key
-/// and icon-challenge connections with a verified time unlock private
+/// How a Riot account was connected to a local profile. Only LCU and
+/// Riot-resolved (`dev_key`) connections with a verified time unlock private
 /// (`local_personal`) data; a manual claim never does.
 pub type VerificationMethod {
   VerifiedByLcu
   VerifiedByDevKey
-  VerifiedByIconChallenge
   ManualClaim
 }
 
@@ -716,7 +715,6 @@ pub fn verification_method_to_string(m: VerificationMethod) -> String {
   case m {
     VerifiedByLcu -> "lcu"
     VerifiedByDevKey -> "dev_key"
-    VerifiedByIconChallenge -> "icon_challenge"
     ManualClaim -> "manual"
   }
 }
@@ -727,7 +725,6 @@ pub fn verification_method_from_string(
   case raw {
     "lcu" -> Ok(VerifiedByLcu)
     "dev_key" -> Ok(VerifiedByDevKey)
-    "icon_challenge" -> Ok(VerifiedByIconChallenge)
     "manual" -> Ok(ManualClaim)
     _ -> Error(Nil)
   }

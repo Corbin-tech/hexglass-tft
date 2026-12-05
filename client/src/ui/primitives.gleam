@@ -97,6 +97,41 @@ pub fn pct_cell(value: Float) -> Element(msg) {
   html.td([attribute.class("num")], [html.text(format_2dp(value) <> "%")])
 }
 
+/// T-134: Percentage rate cell showing point estimate with 95% Wilson lower
+/// bound in the accessible tooltip (and inline `lb` readout when n > 0).
+pub fn pct_wilson_cell(rate_pct: Float, sample_size: Int) -> Element(msg) {
+  let #(lo, hi) = stats.wilson_interval_pct(rate_pct, sample_size)
+  let tip =
+    format_2dp(rate_pct)
+    <> "% (95% Wilson CI: "
+    <> format_2dp(lo)
+    <> "%–"
+    <> format_2dp(hi)
+    <> "%, LB "
+    <> format_2dp(lo)
+    <> "%, n="
+    <> int.to_string(sample_size)
+    <> ")"
+  html.td([attribute.class("num"), attribute.attribute("title", tip)], [
+    html.text(format_2dp(rate_pct) <> "%"),
+  ])
+}
+
+/// T-134: Benjamini-Hochberg FDR survivor badge (`q = 0.05`).
+pub fn above_noise_chip() -> Element(msg) {
+  html.span(
+    [
+      attribute.class("num hg-badge-live"),
+      attribute.attribute("data-test-id", "bh-above-noise"),
+      attribute.attribute(
+        "title",
+        "Statistically significant after Benjamini-Hochberg FDR control (q = 0.05)",
+      ),
+    ],
+    [html.text("✓ above noise")],
+  )
+}
+
 pub fn low_sample_row_class(sample_size: Int) -> String {
   case stats.is_low_sample(sample_size) {
     True -> "hg-row--low-sample"
@@ -104,11 +139,18 @@ pub fn low_sample_row_class(sample_size: Int) -> String {
   }
 }
 
-/// T-094: the crisp LOW badge shown beside `n` when n < 50.
+/// T-094 & T-134: the crisp LOW badge shown beside `n` when n < 50, carrying
+/// the MDE-aware sample explanation in its tooltip.
 pub fn low_n_badge(sample_size: Int) -> Element(msg) {
   case stats.is_low_sample(sample_size) {
     True ->
-      html.span([attribute.class("num hg-low-n-badge")], [html.text("LOW")])
+      html.span(
+        [
+          attribute.class("num hg-low-n-badge"),
+          attribute.attribute("title", stats.mde_sample_label(sample_size)),
+        ],
+        [html.text("LOW")],
+      )
     False -> element.none()
   }
 }

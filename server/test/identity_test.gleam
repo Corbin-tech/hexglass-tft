@@ -92,6 +92,31 @@ pub fn v0_database_upgrades_and_backfills_owners_test() {
   |> should.equal(1)
 }
 
+// v7 drops the icon challenge. An icon-verified account from v6 stays
+// verified as a Riot-resolved account.
+pub fn v7_keeps_icon_verified_accounts_verified_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "PRAGMA user_version = 6;
+       CREATE TABLE icon_challenges (profile_id TEXT, puuid TEXT);
+       INSERT INTO connected_accounts (profile_id, puuid, route, platform,
+         verification_method, verified_at)
+         VALUES ('local', 'p-icon', 'americas', 'NA1', 'icon_challenge', 5);",
+      conn,
+    )
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok([a]) = identity_store.accounts(conn, "local")
+  a.verification_method |> should.equal(domain.VerifiedByDevKey)
+  identity_store.unlocks_private(a) |> should.be_true
+  count(
+    conn,
+    "SELECT COUNT(*) FROM sqlite_master WHERE name = 'icon_challenges'",
+  )
+  |> should.equal(0)
+}
+
 pub fn newer_database_is_refused_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)

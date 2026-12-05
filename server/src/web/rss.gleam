@@ -60,19 +60,24 @@ pub fn escape(raw: String) -> String {
 
 /// Renders an ISO `YYYY-MM-DD` date as RFC 822 (`Thu, 03 Dec 2026 00:00:00
 /// GMT`), the format RSS 2.0 expects. Weekday via Sakamoto's algorithm.
+/// Total on malformed inputs (falls back to the Unix epoch instead of crashing).
 pub fn rfc822_date(iso_date: String) -> String {
-  let assert [year, month, day] = string.split(iso_date, "-")
-  let assert Ok(y) = int.parse(year)
-  let assert Ok(m) = int.parse(month)
-  let assert Ok(d) = int.parse(day)
-  weekday_name(y, m, d)
-  <> ", "
-  <> two_digits(d)
-  <> " "
-  <> month_name(m)
-  <> " "
-  <> int.to_string(y)
-  <> " 00:00:00 GMT"
+  case string.split(iso_date, "-") {
+    [year, month, day] ->
+      case int.parse(year), int.parse(month), int.parse(day) {
+        Ok(y), Ok(m), Ok(d) if m >= 1 && m <= 12 && d >= 1 && d <= 31 ->
+          weekday_name(y, m, d)
+          <> ", "
+          <> two_digits(d)
+          <> " "
+          <> month_name(m)
+          <> " "
+          <> int.to_string(y)
+          <> " 00:00:00 GMT"
+        _, _, _ -> "Thu, 01 Jan 1970 00:00:00 GMT"
+      }
+    _ -> "Thu, 01 Jan 1970 00:00:00 GMT"
+  }
 }
 
 /// RFC 822 requires a two-digit day (`03`, not `3`).
