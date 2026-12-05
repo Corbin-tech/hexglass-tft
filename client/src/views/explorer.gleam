@@ -1,4 +1,6 @@
 import api/client.{type CatalogMetadata}
+import app/bookmarks.{type Deletion, DeleteFailed, Deleting, UndoWindow}
+import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/float
 import gleam/int
@@ -22,9 +24,10 @@ import hexglass/unit_intel
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/element/keyed
 import lustre/event
 import ui/icons.{GoldBadge, PrismaticBadge, SilverBadge}
-import ui/mascot.{LumenFocused, LumenObservant, LumenSleeping}
+import ui/mascot.{LumenObservant, LumenSleeping}
 import ui/primitives
 import views/filter_picker.{type FilterCategory}
 
@@ -47,7 +50,10 @@ pub type ViewConfig(msg) {
     /// keep the prior table/empty state on screen instead of flashing the
     /// boot-time "QUERYING" mascot while the fetch is in flight.
     has_prior_response: Bool,
+    response_revision: Int,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
+    waiting_long: Bool,
     dsl_error: Option(String),
     share_error: Option(String),
     on_retry: msg,
@@ -72,6 +78,8 @@ pub type ViewConfig(msg) {
     on_select_region: fn(String) -> msg,
     show_trends: Bool,
     on_toggle_trends: msg,
+    filters_more_open: Bool,
+    on_toggle_more_filters: msg,
     /// T-141: at ≤980px the bookmarks sidebar is a drawer above the results.
     sidebar_open: Bool,
     on_toggle_sidebar: msg,
@@ -95,22 +103,41 @@ pub type ViewConfig(msg) {
     on_save_bookmark: msg,
     on_load_bookmark: fn(SavedBookmark) -> msg,
     on_delete_bookmark: fn(String) -> msg,
+    bookmark_deletions: Dict(String, Deletion),
+    on_undo_delete_bookmark: fn(String) -> msg,
   )
 }
 
 pub fn view(cfg: ViewConfig(msg)) -> Element(msg) {
   html.div([attribute.class("hg-workspace")], [
     view_bookmarks_sidebar(cfg),
-    html.main([attribute.class("hg-main")], [
-      view_baseline_bar(cfg),
-      view_filter_bar(cfg),
-      html.div([attribute.class("hg-explorer-scroll")], [
-        view_trends_strip(cfg),
-        view_unit_intel_card(cfg),
-        view_items_caption(cfg),
-        view_explorer_table(cfg),
-      ]),
-    ]),
+    html.main(
+      [
+        attribute.classes([
+          #("hg-main", True),
+          #("hg-explorer--filters-open", cfg.filters_more_open),
+        ]),
+      ],
+      [
+        view_baseline_bar(cfg),
+        view_filter_bar(cfg),
+        html.div([attribute.class("hg-explorer-scroll")], [
+          view_trends_strip(cfg),
+          view_unit_intel_card(cfg),
+          view_items_caption(cfg),
+          html.div(
+            [
+              attribute.classes([
+                #("hg-table-wrap", True),
+                #("hg-refreshing", cfg.loading && cfg.has_prior_response),
+              ]),
+              attribute.aria_busy(cfg.loading && cfg.has_prior_response),
+            ],
+            [view_explorer_table(cfg)],
+          ),
+        ]),
+      ],
+    ),
   ])
 }
 
@@ -220,32 +247,87 @@ fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
 }
 
 fn view_bookmark_item(bm: SavedBookmark, cfg: ViewConfig(msg)) -> Element(msg) {
-  html.div([attribute.class("hg-bookmark-item")], [
+  let deletion = dict.get(cfg.bookmark_deletions, bm.id)
+  let pending = case deletion {
+    Ok(UndoWindow(_)) | Ok(Deleting) -> True
+    _ -> False
+  }
+  html.div(
+    [
+      attribute.classes([
+        #("hg-bookmark-item", True),
+        #("hg-bookmark-item--pending", pending),
+      ]),
+    ],
+    [
+      html.button(
+        [
+          attribute.class("hg-bookmark-load"),
+          attribute.attribute("data-test-id", "bookmark-load-" <> bm.id),
+          attribute.disabled(pending),
+          event.on_click(cfg.on_load_bookmark(bm)),
+        ],
+        [
+          html.span([attribute.class("hg-bookmark-name")], [html.text(bm.label)]),
+          case bm.follow_live_patch {
+            True ->
+              html.span([attribute.class("num hg-badge-live")], [
+                html.text("LIVE"),
+              ])
+            False -> element.none()
+          },
+        ],
+      ),
+      html.button(
+        [
+          attribute.class("hg-pill-close"),
+          attribute.attribute("data-test-id", "bookmark-delete-" <> bm.id),
+          attribute.attribute("aria-label", "Delete " <> bm.label),
+          attribute.disabled(pending),
+          event.on_click(cfg.on_delete_bookmark(bm.id)),
+        ],
+        [html.text("x")],
+      ),
+      case deletion {
+        Ok(UndoWindow(_)) ->
+          bookmark_delete_notice(
+            "status",
+            bm.label <> " will be deleted.",
+            "Undo",
+            "bookmark-undo-" <> bm.id,
+            cfg.on_undo_delete_bookmark(bm.id),
+          )
+        Ok(DeleteFailed) ->
+          bookmark_delete_notice(
+            "alert",
+            "Couldn't delete " <> bm.label <> ".",
+            "Retry",
+            "bookmark-retry-" <> bm.id,
+            cfg.on_delete_bookmark(bm.id),
+          )
+        _ -> element.none()
+      },
+    ],
+  )
+}
+
+fn bookmark_delete_notice(
+  role: String,
+  message: String,
+  action: String,
+  test_id: String,
+  on_action: msg,
+) -> Element(msg) {
+  html.div([attribute.class("hg-undo-toast")], [
+    html.span([attribute.attribute("role", role)], [html.text(message)]),
     html.button(
       [
-        attribute.class("hg-bookmark-load"),
-        attribute.attribute("data-test-id", "bookmark-load-" <> bm.id),
-        event.on_click(cfg.on_load_bookmark(bm)),
+        attribute.type_("button"),
+        attribute.class("hg-action-btn"),
+        attribute.attribute("data-test-id", test_id),
+        event.on_click(on_action),
       ],
-      [
-        html.span([attribute.class("hg-bookmark-name")], [html.text(bm.label)]),
-        case bm.follow_live_patch {
-          True ->
-            html.span([attribute.class("num hg-badge-live")], [
-              html.text("LIVE"),
-            ])
-          False -> element.none()
-        },
-      ],
-    ),
-    html.button(
-      [
-        attribute.class("hg-pill-close"),
-        attribute.attribute("data-test-id", "bookmark-delete-" <> bm.id),
-        attribute.attribute("aria-label", "Delete " <> bm.label),
-        event.on_click(cfg.on_delete_bookmark(bm.id)),
-      ],
-      [html.text("x")],
+      [html.text(action)],
     ),
   ])
 }
@@ -313,8 +395,21 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       ),
     ]),
     case cfg.error {
-      Some(err) -> primitives.error_strip(err, cfg.on_retry)
+      Some(err) -> primitives.error_strip(err, cfg.on_retry, cfg.error_controls)
       None -> element.none()
+    },
+    case cfg.loading, cfg.waiting_long, cfg.has_prior_response {
+      True, True, _ ->
+        html.span(
+          [
+            attribute.class("num hg-refresh-indicator"),
+            attribute.attribute("role", "status"),
+            attribute.attribute("data-test-id", "refresh-indicator"),
+          ],
+          [html.text("Still working…")],
+        )
+      True, False, True -> primitives.refresh_indicator()
+      _, _, _ -> element.none()
     },
     html.div(
       [
@@ -482,60 +577,9 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         sample_btn(20, cfg.query.min_sample, cfg.on_select_min_sample),
         sample_btn(50, cfg.query.min_sample, cfg.on_select_min_sample),
       ]),
-      html.div([attribute.class("hg-scope-group")], [
-        html.span([attribute.class("hg-muted")], [html.text("PATCH")]),
-        patch_btn(
-          "LIVE " <> cfg.active_patch,
-          Some(cfg.active_patch),
-          cfg.selected_patch,
-          "patch-live",
-          cfg.on_select_patch,
-        ),
-        patch_btn(
-          "ALL",
-          None,
-          cfg.selected_patch,
-          "patch-all",
-          cfg.on_select_patch,
-        ),
-      ]),
-      html.div(
-        [
-          attribute.class("hg-scope-group"),
-          attribute.attribute("data-test-id", "explorer-region-group"),
-        ],
-        [
-          html.span([attribute.class("hg-muted")], [html.text("REGION")]),
-          ..list.map(["ALL", ..domain.platform_regions], fn(reg) {
-            html.button(
-              [
-                attribute.class(case cfg.region == reg {
-                  True -> "hg-tab hg-tab--active"
-                  False -> "hg-tab"
-                }),
-                attribute.attribute(
-                  "data-test-id",
-                  "exp-region-" <> string.lowercase(reg),
-                ),
-                event.on_click(cfg.on_select_region(reg)),
-              ],
-              [html.text(reg)],
-            )
-          })
-        ],
-      ),
-      html.button(
-        [
-          attribute.class(case cfg.show_trends {
-            True -> "hg-tab hg-tab--active"
-            False -> "hg-tab"
-          }),
-          attribute.attribute("data-test-id", "explorer-trends-toggle"),
-          event.on_click(cfg.on_toggle_trends),
-        ],
-        [html.text("TRENDS")],
-      ),
+      view_more_filters_toggle(cfg),
     ]),
+    view_more_filters(cfg),
     view_sub_filter_bar(cfg),
     html.div([attribute.class("hg-dsl-row")], [
       html.button(
@@ -638,6 +682,96 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         )
     },
   ])
+}
+
+fn view_more_filters_toggle(cfg: ViewConfig(msg)) -> Element(msg) {
+  html.button(
+    [
+      attribute.type_("button"),
+      attribute.classes([
+        #("hg-tab hg-explorer-more", True),
+        #("hg-tab--active", cfg.filters_more_open),
+      ]),
+      attribute.attribute("aria-expanded", case cfg.filters_more_open {
+        True -> "true"
+        False -> "false"
+      }),
+      attribute.attribute("aria-controls", "hg-explorer-more-filters"),
+      attribute.attribute("data-test-id", "explorer-more-filters"),
+      event.on_click(cfg.on_toggle_more_filters),
+    ],
+    [html.text("MORE FILTERS ▾")],
+  )
+}
+
+fn view_more_filters(cfg: ViewConfig(msg)) -> Element(msg) {
+  case cfg.filters_more_open {
+    False -> element.none()
+    True ->
+      html.div(
+        [
+          attribute.id("hg-explorer-more-filters"),
+          attribute.class("hg-explorer-more-panel"),
+          attribute.attribute("role", "group"),
+          attribute.attribute("aria-label", "More Explorer filters"),
+        ],
+        [
+          html.div([attribute.class("hg-scope-group")], [
+            html.span([attribute.class("hg-muted")], [html.text("PATCH")]),
+            patch_btn(
+              "LIVE " <> cfg.active_patch,
+              Some(cfg.active_patch),
+              cfg.selected_patch,
+              "patch-live",
+              cfg.on_select_patch,
+            ),
+            patch_btn(
+              "ALL",
+              None,
+              cfg.selected_patch,
+              "patch-all",
+              cfg.on_select_patch,
+            ),
+          ]),
+          html.div(
+            [
+              attribute.class("hg-scope-group"),
+              attribute.attribute("data-test-id", "explorer-region-group"),
+            ],
+            [
+              html.span([attribute.class("hg-muted")], [html.text("REGION")]),
+              ..list.map(["ALL", ..domain.platform_regions], fn(reg) {
+                html.button(
+                  [
+                    attribute.class(case cfg.region == reg {
+                      True -> "hg-tab hg-tab--active"
+                      False -> "hg-tab"
+                    }),
+                    attribute.attribute(
+                      "data-test-id",
+                      "exp-region-" <> string.lowercase(reg),
+                    ),
+                    event.on_click(cfg.on_select_region(reg)),
+                  ],
+                  [html.text(reg)],
+                )
+              })
+            ],
+          ),
+          html.button(
+            [
+              attribute.class(case cfg.show_trends {
+                True -> "hg-tab hg-tab--active"
+                False -> "hg-tab"
+              }),
+              attribute.attribute("data-test-id", "explorer-trends-toggle"),
+              event.on_click(cfg.on_toggle_trends),
+            ],
+            [html.text("TRENDS")],
+          ),
+        ],
+      )
+  }
 }
 
 /// Dynamically builds Quick Start buttons from top-performing units and traits
@@ -1094,15 +1228,18 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
   case cfg.loading, cfg.response.rows {
     // Screen-flash fix: a re-query (RANK / MIN / pivot switch) from an empty
     // prior cohort keeps the previous honest empty state on screen; only the
-    // initial boot (no response yet) shows the full QUERYING mascot.
+    // initial boot (no response yet) shows the skeleton.
     True, [] ->
       case cfg.has_prior_response {
         True -> view_empty_cohort(cfg)
         False ->
-          primitives.lumen_empty_state(
-            LumenFocused,
-            "QUERYING SET 19 LEDGER",
-            "Computing Bayesian placement deltas and cohort statistics...",
+          primitives.result_skeleton(
+            case cfg.waiting_long {
+              True -> "Still working…"
+              False -> "Loading Explorer results"
+            },
+            8,
+            8,
           )
       }
     False, [] -> view_empty_cohort(cfg)
@@ -1134,8 +1271,9 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
         _ -> {
           let bh_survivors =
             stats.bh_significant_buckets(rows, stats.default_bh_q)
-          html.div([attribute.class("hg-table-wrap")], [
-            html.table([attribute.class("hg-table")], [
+          keyed.element("table", [attribute.class("hg-table")], [
+            #(
+              "header",
               html.thead([], [
                 html.tr([], [
                   html.th([], [html.text("Entity (click row to drill down)")]),
@@ -1151,7 +1289,7 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
                     cfg.query.sort_by,
                     cfg.on_select_sort,
                   ),
-                  html.th([], [html.text("Shrunk")]),
+                  html.th([], [html.text("Adjusted")]),
                   sort_header(
                     "Top 4",
                     SortByTop4Rate,
@@ -1174,17 +1312,24 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
                   html.th([], [html.text("Pick %")]),
                 ]),
               ]),
-              html.tbody(
+            ),
+            #(
+              int.to_string(cfg.response_revision),
+              keyed.element(
+                "tbody",
                 [],
                 list.map(rows, fn(row) {
-                  view_stat_row(
-                    row,
-                    list.contains(bh_survivors, row.entity_id),
-                    cfg,
+                  #(
+                    row.entity_id,
+                    view_stat_row(
+                      row,
+                      list.contains(bh_survivors, row.entity_id),
+                      cfg,
+                    ),
                   )
                 }),
               ),
-            ]),
+            ),
           ])
         }
       }
@@ -1422,8 +1567,8 @@ fn view_stat_row(
   cfg: ViewConfig(msg),
 ) -> Element(msg) {
   let base_cls = case primitives.low_sample_row_class(row.sample_size) {
-    "" -> "hg-row--clickable"
-    low -> "hg-row--clickable " <> low
+    "" -> "hg-row--clickable hg-rise"
+    low -> "hg-row--clickable hg-rise " <> low
   }
   let dash_cell = html.td([attribute.class("num hg-muted")], [html.text("—")])
   let metric_cells = case row.sample_size == 0 {
@@ -1437,7 +1582,7 @@ fn view_stat_row(
     ]
     False -> [
       primitives.stat_cell(row.avg_place),
-      html.td([], [primitives.delta_badge(row.delta)]),
+      html.td([attribute.class("num")], [primitives.delta_badge(row.delta)]),
       primitives.shrunk_stat_cell(
         row.avg_place,
         row.shrunk_place,
@@ -1447,7 +1592,9 @@ fn view_stat_row(
       ),
       primitives.pct_wilson_cell(row.top4_rate, row.sample_size),
       primitives.pct_wilson_cell(row.win_rate, row.sample_size),
-      html.td([], [primitives.placement_bar(row.top4_rate, row.win_rate)]),
+      html.td([attribute.class("num")], [
+        primitives.placement_bar(row.top4_rate, row.win_rate),
+      ]),
     ]
   }
   html.tr(
@@ -1811,7 +1958,11 @@ fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
       case cfg.share_error {
         Some(err) ->
           html.div([attribute.attribute("data-test-id", "share-code-error")], [
-            primitives.error_strip(err, cfg.on_load_share_code),
+            primitives.error_strip(
+              err,
+              cfg.on_load_share_code,
+              cfg.error_controls,
+            ),
           ])
         None -> element.none()
       },

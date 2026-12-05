@@ -1,5 +1,8 @@
 import api/client.{type UnitOption}
+import gleam/dynamic/decode
+import gleam/int
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/string
 import hexglass/domain.{type LeaderboardEntry, type MetaComp}
 import lustre/attribute
@@ -17,12 +20,24 @@ pub type OmniboxConfig(msg) {
     comps: List(MetaComp),
     units: List(UnitOption),
     players: List(LeaderboardEntry),
+    active_index: Int,
+    on_move: fn(Int) -> msg,
+    on_tab: fn(Bool) -> msg,
     on_query_input: fn(String) -> msg,
     on_close: msg,
     on_jump_comp: fn(MetaComp) -> msg,
     on_jump_unit: fn(String) -> msg,
     on_jump_player: fn(String, String, String) -> msg,
     on_jump_manual: fn(String) -> msg,
+  )
+}
+
+type SearchOption(msg) {
+  SearchOption(
+    test_id: String,
+    action: msg,
+    content: Element(msg),
+    badge: String,
   )
 }
 
@@ -74,24 +89,84 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
     })
     |> list.take(4)
 
-  let first_enter_msg = case
-    matched_comps,
-    matched_units,
-    matched_players,
-    matched_manual
-  {
-    [c, ..], _, _, _ -> cfg.on_jump_comp(c)
-    [], [u, ..], _, _ -> cfg.on_jump_unit(u.api_name)
-    [], [], [p, ..], _ -> cfg.on_jump_player(p.game_name, p.tag_line, p.region)
-    [], [], [], [t, ..] -> cfg.on_jump_manual(t.index)
-    [], [], [], [] -> cfg.on_close
+  let groups = [
+    #(
+      "FIELD MANUAL",
+      list.map(matched_manual, fn(t) {
+        SearchOption(
+          "omni-manual-" <> t.index,
+          cfg.on_jump_manual(t.index),
+          html.span([attribute.class("hg-entity-cell")], [
+            html.span([attribute.class("num hg-fund-index")], [
+              html.text(t.index),
+            ]),
+            html.text(t.label),
+          ]),
+          "FIELD MANUAL",
+        )
+      }),
+    ),
+    #(
+      "COMPS",
+      list.map(matched_comps, fn(c) {
+        SearchOption(
+          "omni-comp-" <> c.comp_id,
+          cfg.on_jump_comp(c),
+          html.span([attribute.class("hg-entity-cell")], [
+            icons.tier_badge(c.tier),
+            html.text(c.name),
+          ]),
+          "GUIDE",
+        )
+      }),
+    ),
+    #(
+      "SET 19 CHAMPIONS",
+      list.map(matched_units, fn(u) {
+        SearchOption(
+          "omni-unit-" <> u.api_name,
+          cfg.on_jump_unit(u.api_name),
+          html.span([attribute.class("hg-entity-cell")], [
+            html.span([attribute.attribute("aria-hidden", "true")], [
+              icons.unit_portrait(u.name, u.icon, u.cost, 1),
+            ]),
+            html.text(u.name),
+          ]),
+          "EXPLORER",
+        )
+      }),
+    ),
+    #(
+      "CHALLENGER LADDER",
+      list.map(matched_players, fn(p) {
+        SearchOption(
+          "omni-player-" <> p.game_name <> "-" <> p.tag_line,
+          cfg.on_jump_player(p.game_name, p.tag_line, p.region),
+          html.span([], [
+            html.text(
+              p.game_name <> "#" <> p.tag_line <> " (" <> p.region <> ")",
+            ),
+          ]),
+          "PROFILE",
+        )
+      }),
+    ),
+  ]
+  let indexed_groups = index_groups(groups, 0)
+  let options = indexed_groups |> list.flat_map(fn(group) { group.1 })
+  let count = list.length(options)
+  let active_index = int.max(0, int.min(cfg.active_index, count - 1))
+  let active = case list.drop(options, active_index) {
+    [#(index, item), ..] -> Some(#(index, item))
+    [] -> None
   }
-
-  let has_results =
-    matched_comps != []
-    || matched_units != []
-    || matched_players != []
-    || matched_manual != []
+  let #(active_attrs, submit) = case active {
+    Some(#(index, item)) -> #(
+      [attribute.attribute("aria-activedescendant", option_id(index))],
+      item.action,
+    )
+    None -> #([], cfg.on_close)
+  }
 
   html.div(
     [
@@ -126,12 +201,30 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
             ]),
             html.div([attribute.class("hg-toolbar")], [
               primitives.kbd_hint("⌘K"),
+              primitives.kbd_hint("↑/↓"),
+              primitives.kbd_hint("Enter"),
               html.button(
                 [
                   attribute.type_("button"),
                   attribute.class("hg-tab"),
                   attribute.attribute("data-test-id", "omnibox-close-btn"),
                   event.on_click(cfg.on_close),
+                  event.advanced("keydown", {
+                    use key <- decode.field("key", decode.string)
+                    case key {
+                      "Tab" ->
+                        decode.success(event.handler(
+                          cfg.on_tab(False),
+                          True,
+                          True,
+                        ))
+                      _ ->
+                        decode.failure(
+                          event.handler(cfg.on_close, False, False),
+                          "Tab",
+                        )
+                    }
+                  }),
                 ],
                 [html.text("ESC")],
               ),
@@ -141,7 +234,7 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
             html.form(
               [
                 attribute.attribute("data-test-id", "omnibox-form"),
-                event.on_submit(fn(_) { first_enter_msg }),
+                event.on_submit(fn(_) { submit }),
               ],
               [
                 html.input([
@@ -151,17 +244,20 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
                     "aria-label",
                     "Search Set 19 comps, champions, players, or the Field Manual",
                   ),
-                  attribute.attribute("aria-expanded", case has_results {
+                  attribute.attribute("aria-expanded", case count > 0 {
                     True -> "true"
                     False -> "false"
                   }),
                   attribute.attribute("aria-controls", "hg-omnibox-listbox"),
+                  attribute.attribute("aria-autocomplete", "list"),
                   attribute.attribute("data-test-id", "omnibox-input"),
                   attribute.placeholder(
                     "Search Set 19 comps, champions, manual, or Challenger players...",
                   ),
                   attribute.value(cfg.query),
                   event.on_input(cfg.on_query_input),
+                  search_keys(cfg, active_index, count),
+                  ..active_attrs
                 ]),
               ],
             ),
@@ -173,166 +269,44 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
                 attribute.class("hg-logger-results"),
               ],
               [
-                case
-                  matched_comps,
-                  matched_units,
-                  matched_players,
-                  matched_manual
-                {
-                  [], [], [], [] ->
+                case options {
+                  [] ->
                     primitives.lumen_empty_state(
                       LumenObservant,
                       "NO MATCHES",
                       "Try a Set 19 champion (Ahri, Ezreal, Sona), comp, manual topic, or Challenger tag.",
                     )
-                  _, _, _, _ -> element.none()
-                },
-                case matched_manual {
-                  [] -> element.none()
-                  ts ->
-                    element.fragment([
-                      html.span([attribute.class("num hg-muted")], [
-                        html.text("FIELD MANUAL"),
-                      ]),
-                      ..list.map(ts, fn(t) {
-                        html.button(
-                          [
-                            attribute.type_("button"),
-                            attribute.attribute("role", "option"),
-                            attribute.class("hg-logger-row hg-logger-pick-btn"),
-                            attribute.attribute(
-                              "data-test-id",
-                              "omni-manual-" <> t.index,
-                            ),
-                            event.on_click(cfg.on_jump_manual(t.index)),
-                          ],
-                          [
-                            html.span([attribute.class("hg-entity-cell")], [
-                              html.span([attribute.class("num hg-fund-index")], [
-                                html.text(t.index),
-                              ]),
-                              html.text(t.label),
-                            ]),
-                            html.span([attribute.class("num hg-muted")], [
-                              html.text("FIELD MANUAL"),
-                            ]),
-                          ],
-                        )
-                      })
-                    ])
-                },
-                case matched_comps {
-                  [] -> element.none()
-                  cs ->
-                    element.fragment([
-                      html.span([attribute.class("num hg-muted")], [
-                        html.text("COMPS"),
-                      ]),
-                      ..list.map(cs, fn(c) {
-                        html.button(
-                          [
-                            attribute.type_("button"),
-                            attribute.attribute("role", "option"),
-                            attribute.class("hg-logger-row hg-logger-pick-btn"),
-                            attribute.attribute(
-                              "data-test-id",
-                              "omni-comp-" <> c.comp_id,
-                            ),
-                            event.on_click(cfg.on_jump_comp(c)),
-                          ],
-                          [
-                            html.span([attribute.class("hg-entity-cell")], [
-                              icons.tier_badge(c.tier),
-                              html.text(c.name),
-                            ]),
-                            html.span([attribute.class("num hg-muted")], [
-                              html.text("GUIDE"),
-                            ]),
-                          ],
-                        )
-                      })
-                    ])
-                },
-                case matched_units {
-                  [] -> element.none()
-                  us ->
-                    element.fragment([
-                      html.span([attribute.class("num hg-muted")], [
-                        html.text("SET 19 CHAMPIONS"),
-                      ]),
-                      ..list.map(us, fn(u) {
-                        html.button(
-                          [
-                            attribute.type_("button"),
-                            attribute.attribute("role", "option"),
-                            attribute.class("hg-logger-row hg-logger-pick-btn"),
-                            attribute.attribute(
-                              "data-test-id",
-                              "omni-unit-" <> u.api_name,
-                            ),
-                            event.on_click(cfg.on_jump_unit(u.api_name)),
-                          ],
-                          [
-                            html.span([attribute.class("hg-entity-cell")], [
-                              // Decorative beside the adjacent name text: hide
-                              // the portrait's duplicated alt (audit R4-6).
-                              html.span(
-                                [attribute.attribute("aria-hidden", "true")],
+                  _ ->
+                    element.fragment(
+                      list.filter_map(indexed_groups, fn(group) {
+                        let #(label, items) = group
+                        case items {
+                          [] -> Error(Nil)
+                          _ ->
+                            Ok(
+                              html.div(
                                 [
-                                  icons.unit_portrait(u.name, u.icon, u.cost, 1),
+                                  attribute.attribute("role", "group"),
+                                  attribute.attribute("aria-label", label),
+                                  attribute.class("hg-logger-results"),
+                                ],
+                                [
+                                  html.span(
+                                    [
+                                      attribute.class("num hg-muted"),
+                                      attribute.attribute("aria-hidden", "true"),
+                                    ],
+                                    [html.text(label)],
+                                  ),
+                                  ..list.map(items, fn(entry) {
+                                    view_option(entry.1, entry.0, active_index)
+                                  })
                                 ],
                               ),
-                              html.text(u.name),
-                            ]),
-                            html.span([attribute.class("num hg-muted")], [
-                              html.text("EXPLORER"),
-                            ]),
-                          ],
-                        )
-                      })
-                    ])
-                },
-                case matched_players {
-                  [] -> element.none()
-                  ps ->
-                    element.fragment([
-                      html.span([attribute.class("num hg-muted")], [
-                        html.text("CHALLENGER LADDER"),
-                      ]),
-                      ..list.map(ps, fn(p) {
-                        html.button(
-                          [
-                            attribute.type_("button"),
-                            attribute.attribute("role", "option"),
-                            attribute.class("hg-logger-row hg-logger-pick-btn"),
-                            attribute.attribute(
-                              "data-test-id",
-                              "omni-player-" <> p.game_name <> "-" <> p.tag_line,
-                            ),
-                            event.on_click(cfg.on_jump_player(
-                              p.game_name,
-                              p.tag_line,
-                              p.region,
-                            )),
-                          ],
-                          [
-                            html.span([], [
-                              html.text(
-                                p.game_name
-                                <> "#"
-                                <> p.tag_line
-                                <> " ("
-                                <> p.region
-                                <> ")",
-                              ),
-                            ]),
-                            html.span([attribute.class("num hg-muted")], [
-                              html.text("PROFILE"),
-                            ]),
-                          ],
-                        )
-                      })
-                    ])
+                            )
+                        }
+                      }),
+                    )
                 },
               ],
             ),
@@ -341,4 +315,81 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
       ),
     ],
   )
+}
+
+fn index_groups(
+  groups: List(#(String, List(a))),
+  start: Int,
+) -> List(#(String, List(#(Int, a)))) {
+  case groups {
+    [] -> []
+    [#(label, items), ..rest] -> [
+      #(
+        label,
+        list.index_map(items, fn(item, index) { #(start + index, item) }),
+      ),
+      ..index_groups(rest, start + list.length(items))
+    ]
+  }
+}
+
+fn option_id(index: Int) -> String {
+  "hg-omnibox-option-" <> int.to_string(index)
+}
+
+fn view_option(
+  item: SearchOption(msg),
+  index: Int,
+  active: Int,
+) -> Element(msg) {
+  let selected = index == active
+  html.button(
+    [
+      attribute.type_("button"),
+      attribute.tabindex(-1),
+      attribute.id(option_id(index)),
+      attribute.attribute("role", "option"),
+      attribute.attribute("aria-selected", case selected {
+        True -> "true"
+        False -> "false"
+      }),
+      attribute.classes([
+        #("hg-logger-row hg-logger-pick-btn", True),
+        #("hg-omnibox-option--active", selected),
+      ]),
+      attribute.attribute("data-test-id", item.test_id),
+      event.on_click(item.action),
+    ],
+    [
+      item.content,
+      html.span([attribute.class("num hg-muted")], [html.text(item.badge)]),
+    ],
+  )
+}
+
+fn search_keys(
+  cfg: OmniboxConfig(msg),
+  active: Int,
+  count: Int,
+) -> attribute.Attribute(msg) {
+  event.advanced("keydown", {
+    use key <- decode.field("key", decode.string)
+    case key, count {
+      "Tab", _ -> decode.success(event.handler(cfg.on_tab(True), True, True))
+      "ArrowDown", n if n > 0 ->
+        decode.success(event.handler(
+          cfg.on_move(int.min(active + 1, n - 1)),
+          True,
+          True,
+        ))
+      "ArrowUp", n if n > 0 ->
+        decode.success(event.handler(
+          cfg.on_move(int.max(active - 1, 0)),
+          True,
+          True,
+        ))
+      _, _ ->
+        decode.failure(event.handler(cfg.on_close, False, False), "search key")
+    }
+  })
 }

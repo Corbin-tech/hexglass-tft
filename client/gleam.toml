@@ -5,6 +5,7 @@ target = "javascript"
 [dependencies]
 gleam_stdlib = ">= 0.60.0 and < 2.0.0"
 gleam_json = ">= 3.0.0 and < 4.0.0"
+gleam_http = ">= 4.0.0 and < 5.0.0"
 lustre = ">= 5.6.0 and < 6.0.0"
 rsvp = ">= 1.0.0 and < 2.0.0"
 hexglass_shared = { path = "../shared" }
@@ -14,17 +15,17 @@ lustre_dev_tools = ">= 2.0.0 and < 3.0.0"
 gleeunit = ">= 1.0.0 and < 2.0.0"
 
 [tools.lustre.html]
-title = "Hexglass — Precision TFT telemetry, zero bloat"
+title = "Hexglass — TFT comp stats and match review"
 stylesheets = [
   { href = "/tokens.css" },
   { href = "/surface.css" },
 ]
 meta = [
-  { name = "description", content = "Local-first Teamfight Tactics companion: honest Bayesian-shrunk comp stats, augment tier lists, and a queryable post-game explorer." },
-  { property = "og:title", content = "Hexglass — Precision TFT telemetry, zero bloat" },
+  { name = "description", content = "Compare Teamfight Tactics comps and items, browse augment tiers, and review your matches with a local-first companion." },
+  { property = "og:title", content = "Hexglass — TFT comp stats and match review" },
   { property = "og:site_name", content = "Hexglass" },
   { property = "og:type", content = "website" },
-  { property = "og:description", content = "Local-first Teamfight Tactics companion: honest Bayesian-shrunk comp stats, augment tier lists, and a queryable post-game explorer." },
+  { property = "og:description", content = "Compare Teamfight Tactics comps and items, browse augment tiers, and review your matches with a local-first companion." },
   { name = "twitter:card", content = "summary" },
 ]
 links = [

@@ -18,10 +18,13 @@ export function simulate_native_shortcut(initial, toggle) {
   };
   try {
     let state = initial;
+    const shortcuts = [];
     register_global_keys(
       () => {},
       () => { state = toggle(state); },
       () => {},
+      () => { shortcuts.push("/"); },
+      (digit) => { shortcuts.push(digit); },
     );
     register_tauri_overlay_events(
       () => { state = toggle(state); },
@@ -42,7 +45,34 @@ export function simulate_native_shortcut(initial, toggle) {
     });
     const afterKeydown = state;
     native({ payload: true });
-    return [opened, afterKeydown, state];
+    const press = (key, options = {}) => {
+      let prevented = false;
+      keys.get("keydown")({
+        key,
+        preventDefault() { prevented = true; },
+        ...options,
+      });
+      return prevented;
+    };
+    const bare = ["/", "1", "2", "3", "4", "5", "6"].every((key) => press(key));
+    const shifted = press("/", { code: "Digit7", shiftKey: true }) &&
+      press("1", { code: "Digit1", shiftKey: true }) &&
+      !press("!", { code: "Digit1", shiftKey: true });
+    const blocked = [
+      { target: { closest: () => ({}) } },
+      { target: { isContentEditable: true } },
+      { ctrlKey: true },
+      { altKey: true },
+      { metaKey: true },
+      { repeat: true },
+      { isComposing: true },
+      { defaultPrevented: true },
+    ].every((options) => !press("/", options) && !press("1", options));
+    window.document = { activeElement: { closest: () => ({}) } };
+    const activeInput = !press("/") && !press("1");
+    const guardWorked = bare && shifted && blocked && activeInput &&
+      !press("7") && shortcuts.join(",") === "/,1,2,3,4,5,6,/,1";
+    return [opened, afterKeydown, state, guardWorked];
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;

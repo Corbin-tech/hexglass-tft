@@ -35,3 +35,49 @@ export function set_configured_api_port(port) {
     // Ignore in headless/non-DOM test environments.
   }
 }
+
+export function fetch_with_timeout(
+  url, method, body, onResponse, onNetworkError, onBadBody, onBadUrl,
+) {
+  const controller = new AbortController();
+  let request;
+  try {
+    request = new Request(new URL(url, globalThis.location?.href).href, {
+      method,
+      signal: controller.signal,
+      ...(method === "GET" ? {} : {
+        headers: { "content-type": "application/json" },
+        body,
+      }),
+    });
+  } catch {
+    onBadUrl();
+    return;
+  }
+  let finished = false;
+  const finish = (callback, ...args) => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    callback(...args);
+  };
+  const timer = setTimeout(() => {
+    controller.abort();
+    finish(onNetworkError);
+  }, 10_000);
+  timer?.unref?.();
+  try {
+    Promise.resolve(fetch(request)).then(
+      (response) => {
+        if (finished) return;
+        response.text().then(
+          (text) => finish(onResponse, response.status, response.headers.get("content-type") ?? "", text),
+          () => finish(onBadBody),
+        );
+      },
+      () => finish(onNetworkError),
+    );
+  } catch {
+    finish(onNetworkError);
+  }
+}

@@ -9,8 +9,10 @@ import hexglass/domain.{
   HasTrait, HasUnit, MetaComp, TierA, TierS,
 }
 import hexglass_client
+import lustre/dev/query
 import lustre/dev/simulate
 import lustre/element
+import rsvp
 
 fn sample_comps() -> CompsResponse {
   CompsResponse(total_games: 12, comps: [
@@ -90,6 +92,55 @@ fn sample_comps() -> CompsResponse {
       force_conditions: ["CONTESTED · SCOUT"],
     ),
   ])
+}
+
+pub fn comps_refresh_keeps_prior_cards_and_empty_results_test() {
+  let initial =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+  let indicator = query.test_id("refresh-indicator")
+  let cold = query.test_id("result-skeleton")
+  let card = query.test_id("comp-card-TFT18_Arcanist::TFT18_Ahri")
+  let busy =
+    query.class("hg-comps-list")
+    |> query.and(query.class("hg-refreshing"))
+    |> query.and(query.attribute("aria-busy", "true"))
+
+  query.has(in: simulate.view(initial), matching: cold) |> should.be_true
+  query.has(in: simulate.view(initial), matching: indicator) |> should.be_false
+
+  let loaded =
+    simulate.message(initial, app_model.CompsLoaded(Ok(sample_comps())))
+  let revision = simulate.model(loaded).comps_response_revision
+  let refreshing =
+    simulate.message(loaded, app_model.SelectViewMode(app_model.MetaComps))
+  let view = simulate.view(refreshing)
+  query.has(in: view, matching: card) |> should.be_true
+  query.has(in: view, matching: indicator) |> should.be_true
+  query.has(in: view, matching: busy) |> should.be_true
+  simulate.model(refreshing).comps_response_revision |> should.equal(revision)
+
+  let failed =
+    simulate.message(
+      refreshing,
+      app_model.CompsLoaded(Error(rsvp.NetworkError)),
+    )
+  query.has(in: simulate.view(failed), matching: indicator) |> should.be_false
+  query.has(in: simulate.view(failed), matching: card) |> should.be_true
+  simulate.model(failed).comps_response_revision |> should.equal(revision)
+
+  let empty =
+    simulate.message(
+      refreshing,
+      app_model.CompsLoaded(Ok(CompsResponse(0, []))),
+    )
+  query.has(in: simulate.view(empty), matching: indicator) |> should.be_false
+  simulate.model(empty).comps_response_revision |> should.equal(revision + 1)
+  let empty_refresh =
+    simulate.message(empty, app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.view
+  query.has(in: empty_refresh, matching: indicator) |> should.be_true
+  query.has(in: empty_refresh, matching: cold) |> should.be_false
 }
 
 pub fn comps_view_tier_filter_and_bis_drawer_test() {

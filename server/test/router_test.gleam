@@ -13,6 +13,7 @@ import hexglass/domain.{
 }
 import http_testing as testing
 import ingest/news_feed
+import ingest/riot_http
 import sqlight
 import sync/signed_sync
 import web/handlers.{type Context, Context}
@@ -65,6 +66,25 @@ pub fn health_endpoint_test() {
   let req = testing.get("/api/health", [])
   let resp = router.handle_request(req, ctx)
   resp.status |> should.equal(200)
+}
+
+pub fn player_returns_404_only_for_confirmed_riot_account_not_found_test() {
+  let ctx = test_ctx()
+  let req = testing.get("/api/player?riot_id=Nobody%23TAG&region=euw1", [])
+  let request = fn(outcome) {
+    handlers.player_profile_with(
+      req,
+      ctx,
+      fn(name, tag, region) {
+        #(name, tag, region) |> should.equal(#("Nobody", "TAG", "EUW1"))
+        outcome
+      },
+      fn(_, _) { Error(Nil) },
+    )
+  }
+  request(Error(riot_http.NotFound)).status |> should.equal(404)
+  request(Error(riot_http.MissingApiKey)).status |> should.equal(200)
+  request(Ok("valid_account_without_matches")).status |> should.equal(200)
 }
 
 // --- Loopback origin enforcement (security audit F-1) ---

@@ -4,7 +4,9 @@ import gleam/list
 import gleam/order
 import gleam/string
 import hexglass/augment_tiers
-import hexglass/domain.{type AugmentStage, Stage21, Stage32, Stage42}
+import hexglass/domain.{
+  type AugmentStage, type StagedAugmentPick, Stage21, Stage32, Stage42,
+}
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -22,6 +24,7 @@ pub type LoggerConfig(msg) {
     on_select_stage: fn(AugmentStage) -> msg,
     on_pick_augment: fn(String) -> msg,
     on_add_unpicked: fn(String) -> msg,
+    on_remove_unpicked: fn(String) -> msg,
     on_close: msg,
   )
 }
@@ -33,13 +36,13 @@ pub fn fallback_augments() -> List(AugmentOption) {
   })
 }
 
-/// Auto-advances stage 2-1 -> 3-2 -> 4-2 based on how many picks exist in session.
-pub fn next_stage_for_count(logged_count: Int) -> AugmentStage {
-  case logged_count {
-    0 -> Stage21
-    1 -> Stage32
-    _ -> Stage42
-  }
+pub fn next_stage(picks: List(StagedAugmentPick)) -> AugmentStage {
+  list.fold(picks, Stage21, fn(next, pick) {
+    case next, pick.stage {
+      Stage42, _ | _, Stage32 | _, Stage42 -> Stage42
+      _, Stage21 -> Stage32
+    }
+  })
 }
 
 /// Ranked fuzzy matcher for 1.5s keyboard augment entry ("pan" -> Pandora's Items).
@@ -169,6 +172,22 @@ pub fn view(cfg: LoggerConfig(msg)) -> Element(msg) {
                   list.map(offers, fn(offer_id) {
                     html.span([attribute.class("hg-pill hg-pill--exclude")], [
                       html.text("unpicked:" <> offer_id),
+                      html.button(
+                        [
+                          attribute.type_("button"),
+                          attribute.class("hg-pill-close"),
+                          attribute.attribute(
+                            "aria-label",
+                            "Remove unpicked offer " <> offer_id,
+                          ),
+                          attribute.attribute(
+                            "data-test-id",
+                            "logger-remove-unpicked-" <> offer_id,
+                          ),
+                          event.on_click(cfg.on_remove_unpicked(offer_id)),
+                        ],
+                        [html.text("×")],
+                      ),
                     ])
                   }),
                 )
