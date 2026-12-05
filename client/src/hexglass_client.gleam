@@ -1924,11 +1924,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     PublishPlaybook -> {
+      let author = option.unwrap(model.local_profile_name, "Local Player")
       let updated =
         study_group.add_playbook(
           model.study_group,
           model.playbook_title_input,
-          model.player_riot_id,
+          author,
           "TFT19_Ezreal",
           model.playbook_notes_input,
         )
@@ -1969,12 +1970,13 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     AddMatchStageNote(review_id) -> {
+      let author = option.unwrap(model.local_profile_name, "Local Player")
       let updated =
         study_group.add_stage_note(
           model.study_group,
           review_id,
           model.review_stage_input,
-          model.player_riot_id,
+          author,
           model.review_comment_input,
         )
       case updated == model.study_group {

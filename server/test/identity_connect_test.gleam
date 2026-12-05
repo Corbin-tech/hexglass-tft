@@ -3,6 +3,7 @@
 import db/identity_store
 import db/migrate
 import gleam/json
+import gleam/option
 import gleam/string
 import gleeunit/should
 import hexglass/domain
@@ -90,5 +91,40 @@ pub fn rejected_server_key_stores_nothing_test() {
     handlers.identity_connect(conn, "{\"riot_id\":\"Hex#NA1\"}", rejected, 100)
   status |> should.equal(401)
   string.contains(json.to_string(body), "HEXGLASS_RIOT_KEY") |> should.be_true
+  identity_store.accounts(conn, "local") |> should.equal(Ok([]))
+}
+
+pub fn rtbf_account_is_forgotten_and_rejected_test() {
+  let conn = db()
+  let assert Ok(Nil) =
+    identity_store.connect_account(
+      conn,
+      identity_store.ConnectedAccount(
+        profile_id: "local",
+        puuid: "gone-puuid",
+        route: "americas",
+        platform: "NA1",
+        game_name: "OldName",
+        tag_line: "NA1",
+        last_resolved_at: option.Some(10),
+        verification_method: domain.VerifiedByDevKey,
+        verified_at: option.Some(10),
+      ),
+    )
+  let rtbf_resolver = fn(_, _, _) {
+    Ok(ResolvedAccount(
+      puuid: "gone-puuid",
+      game_name: "rtbf(999)",
+      tag_line: "NA1",
+    ))
+  }
+  let #(status, _) =
+    handlers.identity_connect(
+      conn,
+      "{\"riot_id\":\"OldName#NA1\"}",
+      rtbf_resolver,
+      200,
+    )
+  status |> should.equal(404)
   identity_store.accounts(conn, "local") |> should.equal(Ok([]))
 }

@@ -45,6 +45,7 @@ fn one_int(conn, sql: String) -> Int {
 pub fn connection_settings_are_applied_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.configure(conn)
+  one_int(conn, "PRAGMA synchronous") |> should.equal(1)
   one_int(conn, "PRAGMA busy_timeout") |> should.equal(5000)
   one_int(conn, "PRAGMA cache_size") |> should.equal(-65_536)
   one_int(conn, "PRAGMA foreign_keys") |> should.equal(1)

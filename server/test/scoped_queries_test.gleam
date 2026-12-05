@@ -1,5 +1,6 @@
 //// T-130: scope-leak regression tests. A public lookup is never a login.
 
+import db/augment_store
 import db/bookmarks_store
 import db/identity_store.{ConnectedAccount}
 import db/migrate
@@ -139,4 +140,30 @@ pub fn second_profile_is_isolated_test() {
   let assert Ok([mine]) = bookmarks_store.list_bookmarks(conn, back)
   mine.label |> should.equal("Mine")
   lookup_ids(conn) |> should.equal(["LOCAL1", "PUB1"])
+}
+
+pub fn augment_sessions_are_isolated_by_active_profile_test() {
+  let conn = db()
+  let pick =
+    domain.StagedAugmentPick(
+      session_id: "sess-local",
+      stage: domain.Stage21,
+      picked_augment_id: "TFT19_Augment_A",
+      offered_augment_ids: ["TFT19_Augment_A", "TFT19_Augment_B"],
+      captured_at_unix: 1000,
+    )
+  let assert Ok(_) = augment_store.stage_pick(conn, "p1", pick)
+
+  // A second profile cannot see or reconcile the first profile's open session.
+  let assert Ok(Nil) =
+    identity_store.create_profile(conn, "second", "Second", 2)
+  let assert Ok(Nil) = identity_store.activate(conn, "second")
+  augment_store.find_matching_open_sessions(conn, "p1", 2000)
+  |> should.equal(Ok([]))
+
+  // Switching back restores visibility of the first profile's open session.
+  let assert Ok(Nil) = identity_store.activate(conn, "local")
+  let assert Ok([open]) =
+    augment_store.find_matching_open_sessions(conn, "p1", 2000)
+  open.session_id |> should.equal("sess-local")
 }

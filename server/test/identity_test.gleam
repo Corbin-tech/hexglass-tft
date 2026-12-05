@@ -194,6 +194,89 @@ pub fn riot_id_display_cache_has_a_ttl_test() {
   |> should.be_true
 }
 
+pub fn rtbf_name_detection_test() {
+  identity_store.is_rtbf_name("rtbf(12345)") |> should.be_true
+  identity_store.is_rtbf_name("  RTBF(abc) ") |> should.be_true
+  identity_store.is_rtbf_name("HexPlayer") |> should.be_false
+}
+
+pub fn refresh_stale_accounts_updates_renamed_and_skips_fresh_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  // Stale account (last_resolved_at = 100) and fresh account (last_resolved_at = 5000).
+  let stale = account("local", "p-stale", domain.VerifiedByLcu, Some(50))
+  let fresh =
+    ConnectedAccount(
+      ..account("local", "p-fresh", domain.VerifiedByDevKey, Some(5000)),
+      last_resolved_at: Some(5000),
+    )
+  let assert Ok(Nil) = identity_store.connect_account(conn, stale)
+  let assert Ok(Nil) = identity_store.connect_account(conn, fresh)
+
+  let lookup = fn(_platform, puuid) {
+    case puuid {
+      "p-stale" -> Ok(#("NewName", "TAG2"))
+      _ -> panic as "fresh account should not be refreshed"
+    }
+  }
+  let assert Ok(1) =
+    identity_store.refresh_stale_accounts(conn, 5200, 1000, lookup)
+
+  let assert Ok(accts) = identity_store.accounts(conn, "local")
+  let assert Ok(updated) = list.find(accts, fn(a) { a.puuid == "p-stale" })
+  updated.game_name |> should.equal("NewName")
+  updated.tag_line |> should.equal("TAG2")
+  updated.last_resolved_at |> should.equal(Some(5200))
+  // Verification metadata is preserved.
+  updated.verification_method |> should.equal(domain.VerifiedByLcu)
+  updated.verified_at |> should.equal(Some(50))
+}
+
+pub fn refresh_stale_accounts_forgets_rtbf_and_keeps_cache_on_error_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    identity_store.connect_account(
+      conn,
+      account("local", "p-rtbf", domain.VerifiedByDevKey, Some(10)),
+    )
+  let assert Ok(Nil) =
+    identity_store.connect_account(
+      conn,
+      account("local", "p-offline", domain.VerifiedByDevKey, Some(10)),
+    )
+
+  let lookup = fn(_platform, puuid) {
+    case puuid {
+      "p-rtbf" -> Ok(#("rtbf(42)", "NA1"))
+      _ -> Error(Nil)
+    }
+  }
+  let assert Ok(1) =
+    identity_store.refresh_stale_accounts(conn, 5000, 100, lookup)
+
+  let assert Ok([remaining]) = identity_store.accounts(conn, "local")
+  remaining.puuid |> should.equal("p-offline")
+  remaining.game_name |> should.equal("Name")
+}
+
+pub fn refresh_stale_accounts_keeps_cached_tag_when_riot_omits_it_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    identity_store.connect_account(
+      conn,
+      account("local", "p-notag", domain.VerifiedByDevKey, Some(10)),
+    )
+  let assert Ok(1) =
+    identity_store.refresh_stale_accounts(conn, 5000, 100, fn(_, _) {
+      Ok(#("Renamed", "  "))
+    })
+  let assert Ok([acct]) = identity_store.accounts(conn, "local")
+  acct.game_name |> should.equal("Renamed")
+  acct.tag_line |> should.equal("NA1")
+}
+
 pub fn identity_payload_hides_puuids_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
