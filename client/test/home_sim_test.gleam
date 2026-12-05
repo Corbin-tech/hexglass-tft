@@ -669,3 +669,23 @@ pub fn home_ladder_keeps_last_standings_when_refresh_fails_test() {
   query.has(in: view, matching: query.text("Ladder couldn’t be loaded."))
   |> should.be_false
 }
+
+/// Dismissing an error shared by every failed panel keeps a Retry on Home.
+pub fn home_keeps_retry_after_dismissing_a_shared_error_test() {
+  let failed =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(LeaderboardLoaded(Error(rsvp.NetworkError)))
+    |> simulate.message(app_model.NewsLoaded(Error(rsvp.NetworkError)))
+  query.has(in: simulate.view(failed), matching: query.test_id("home-retry"))
+  |> should.be_false
+  let view =
+    failed
+    |> simulate.message(app_model.DismissError(
+      "Couldn't reach the local server — is it running?",
+    ))
+    |> simulate.view
+  query.has(in: view, matching: query.test_id("panel-retry"))
+  |> should.be_false
+  query.has(in: view, matching: query.test_id("home-retry"))
+  |> should.be_true
+}

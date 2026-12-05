@@ -111,6 +111,17 @@ fn view_fetch_error(cfg: HomeConfig(msg)) -> Element(msg) {
           ),
         ]),
         primitives.error_strip(message, cfg.on_retry, cfg.error_controls),
+        // Every failure shares the dismissed message: keep a way to retry.
+        case shown {
+          Ok(_) -> element.none()
+          Error(Nil) ->
+            primitives.action_button(
+              "RETRY",
+              primitives.QuietAction,
+              "home-retry",
+              cfg.on_retry,
+            )
+        },
       ])
     }
   }
