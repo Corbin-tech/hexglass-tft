@@ -33,6 +33,13 @@ pub fn home_landing_renders_hero_and_nav_test() {
   |> should.be_true
   query.has(in: view, matching: query.class("hg-hero-word-glass"))
   |> should.be_true
+  query.has(
+    in: view,
+    matching: query.text(
+      "Compare TFT comps and items. See what worked in your matches.",
+    ),
+  )
+  |> should.be_true
   query.has(in: view, matching: query.class("hg-trust-line"))
   |> should.be_true
   query.has(in: view, matching: query.test_id("home-kpi-strip"))
