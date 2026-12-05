@@ -354,6 +354,33 @@ pub fn refresh_indicator() -> Element(msg) {
   )
 }
 
+pub fn result_skeleton(label: String, rows: Int, columns: Int) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-skel-grid"),
+      attribute.attribute("role", "status"),
+      attribute.attribute("aria-label", label),
+      attribute.attribute("data-test-id", "result-skeleton"),
+    ],
+    list.repeat(
+      html.div(
+        [
+          attribute.class("hg-skel-row"),
+          attribute.attribute("aria-hidden", "true"),
+        ],
+        [
+          html.span([attribute.class("hg-skel")], []),
+          ..list.repeat(
+            html.span([attribute.class("num hg-skel")], []),
+            columns,
+          )
+        ],
+      ),
+      rows,
+    ),
+  )
+}
+
 /// T-108: a failed fetch message with a RETRY button.
 pub fn error_strip(message: String, on_retry: msg) -> Element(msg) {
   html.div(

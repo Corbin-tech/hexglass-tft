@@ -4147,6 +4147,40 @@
   opacity: 0.82;
 }
 
+.hg-skel-grid {
+  display: grid;
+  gap: 1px;
+}
+
+.hg-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--row-height);
+  padding-inline: 8px;
+}
+
+.hg-skel {
+  flex: 1;
+  height: 50%;
+  background-color: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+}
+
+.hg-skel:first-child {
+  flex-grow: 3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hg-skel {
+    animation: hg-skel-shimmer 1.4s var(--ease-in-out) infinite alternate;
+  }
+
+  @keyframes hg-skel-shimmer {
+    to { background-color: var(--border-subtle); }
+  }
+}
+
 /* T-145: rows from the last good fetch, shown under an error strip. */
 .hg-stale {
   opacity: 0.5;

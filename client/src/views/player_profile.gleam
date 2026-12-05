@@ -165,7 +165,7 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
             let resp = domain.PlayerProfileResponse(..full, matches: matches)
             let chips =
               primitives.game_mode_chips(cfg.queue, cfg.on_select_queue)
-            case cfg.queue != domain.AllModes && matches == [] {
+            let results = case cfg.queue != domain.AllModes && matches == [] {
               True ->
                 element.fragment([
                   chips,
@@ -221,6 +221,19 @@ pub fn view(cfg: ProfileConfig(msg)) -> Element(msg) {
                   },
                 ])
             }
+            element.fragment([
+              case cfg.loading {
+                True -> primitives.refresh_indicator()
+                False -> element.none()
+              },
+              html.div(
+                [
+                  attribute.classes([#("hg-refreshing", cfg.loading)]),
+                  attribute.aria_busy(cfg.loading),
+                ],
+                [results],
+              ),
+            ])
           }
         },
       ]),

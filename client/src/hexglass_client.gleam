@@ -2,27 +2,29 @@ import api/client as api
 import app/model.{
   type Model, type Msg, type Theme, type ViewMode, AcceptLcuOffer,
   AddGuidedFilter, AddGuidedHolderFamily, AddMatchStageNote,
-  AdjustCollabInspirations, AugmentStaged, AugmentTiersLoaded, AugmentsView,
-  BookmarkDeleted, BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded,
-  CatalogLoaded, CheckIconChallenge, ClearAllFilters, ClearCollabUnits,
-  CloseAugmentLogger, CloseAugmentPopup, CloseCompGuide, CloseMatchReview,
-  CloseOmnibox, CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
+  AdjustCollabInspirations, AugmentStaged, AugmentTiersLoaded,
+  AugmentTiersLoadedForQuery, AugmentsView, BookmarkDeleted,
+  BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded, CatalogLoaded,
+  CheckIconChallenge, ClearAllFilters, ClearCollabUnits, CloseAugmentLogger,
+  CloseAugmentPopup, CloseCompGuide, CloseMatchReview, CloseOmnibox,
+  CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
   CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
   CompactOverlayHud, CompsLoaded, CompsPatchReturned, ConditionalComps,
-  ConditionalCompsLoaded, ConnectPlayer, CopyText, CycleTheme, DeleteBookmark,
-  DevKeyForgotten, DevKeyLoaded, DevKeyRemembered, DismissLcuOffer, DrillDownRow,
-  ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
-  ExplorerWorkspace, ForgetDevKey, Fundamentals, FundamentalsQueryChanged,
-  GlobalEscapePressed, HomeExploreTrend, HomeView, HudBackspace,
-  HudCarrySearchChanged, HudDrillDown, HudFocusResult, HudHighlightCarry,
-  HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot, IconStepDone,
-  IdentityConnected, IdentityDevKeyChanged, IdentityLoaded, LcuSummonerFound,
-  Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
-  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode, LoadMoreComps,
-  LoadMoreLeaderboard, LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown,
-  LoggerQueryChanged, LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded,
-  OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
-  OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
+  ConditionalCompsLoaded, ConditionalCompsLoadedForScope, ConnectPlayer,
+  CopyText, CycleTheme, DeleteBookmark, DevKeyForgotten, DevKeyLoaded,
+  DevKeyRemembered, DismissLcuOffer, DrillDownRow, ExplorerLoaded,
+  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
+  ForgetDevKey, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
+  HomeExploreTrend, HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown,
+  HudFocusResult, HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry,
+  HudSelectPivot, IconStepDone, IdentityConnected, IdentityDevKeyChanged,
+  IdentityLoaded, LcuSummonerFound, Leaderboard, LeaderboardLoaded,
+  LeaderboardLoadedForRegion, LeaderboardSearchChanged, LoadBookmark,
+  LoadExplorerShareCode, LoadMoreComps, LoadMoreLeaderboard, LoggerAddUnpicked,
+  LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged, LoggerSelectStage,
+  MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit, OmniboxQueryChanged,
+  OpenAugmentInExplorer, OpenAugmentLogger, OpenAugmentPopup,
+  OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
   OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
   OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
   PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
@@ -46,12 +48,15 @@ import app/model.{
   ToggleNavMore, ToggleOcrOptIn, ToggleViewMode, TrustView,
 }
 import explorer_dsl
+import gleam/dict
 import gleam/int
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import gleam/uri
+import hexglass/codec
 import hexglass/domain.{
   type ExplorerFilter, type ExplorerQuery, type MetaComp, type PivotDimension,
   AllRanks, ArtifactDependent, ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait,
@@ -332,6 +337,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       explorer_share_error: None,
       explorer_request_seq: 1,
       explorer_response_revision: 0,
+      explorer_cache: dict.new(),
       explorer_has_response: False,
       response: empty_resp,
       catalog: fallback,
@@ -353,6 +359,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       conditional_response: empty_cond,
       conditional_kind_filter: None,
       conditional_loading: True,
+      conditional_fetched_scope: None,
       collab_selected_ids: [],
       collab_inspirations: 0,
       collab_search_query: "",
@@ -364,16 +371,19 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       leaderboard_queue: QueueRanked,
       leaderboard_visible_count: 20,
       leaderboard_loading: True,
+      leaderboard_fetched: False,
       leaderboard_error: None,
       leaderboard_response: LeaderboardResponse("ALL", [], "riot"),
       news_response: NewsResponse([], ""),
       news_loading: True,
+      news_fetched: False,
       augment_tiers: domain.AugmentTiersResponse(
         scope: "personal",
         patch: domain.set19_active_patch,
         rows: [],
       ),
       augment_tiers_loading: True,
+      augment_tiers_fetched_for: None,
       augment_tiers_error: None,
       augment_tiers_rarity: "silver",
       augment_tiers_stage: "all",
@@ -462,18 +472,13 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       api.fetch_status(StatusLoaded),
       fetch_current_explorer(model),
       fetch_current_comps(model),
-      api.fetch_conditional_comps(initial_query.scope, ConditionalCompsLoaded),
+      fetch_current_conditionals(model),
       api.fetch_leaderboard("ALL", fn(res) {
         LeaderboardLoadedForRegion("ALL", res)
       }),
       api.fetch_news(NewsLoaded),
       api.fetch_identity(IdentityLoaded),
-      api.fetch_augment_tiers(
-        LocalPersonal,
-        initial_query.patch,
-        "all",
-        AugmentTiersLoaded,
-      ),
+      fetch_current_augment_tiers(model),
       api.fetch_player_profile(saved_riot_id, saved_region, PlayerProfileLoaded),
       api.fetch_bookmarks(BookmarksLoaded),
       api.fetch_catalog_metadata(CatalogLoaded),
@@ -507,10 +512,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           comps_notice: None,
           action_notice: None,
           comps_loading: model.comps_loading || next_mode == MetaComps,
-          news_loading: case next_mode {
-            NewsFeed -> True
-            _ -> model.news_loading
-          },
+          news_loading: model.news_loading || next_mode == NewsFeed,
+          conditional_loading: model.conditional_loading
+            || next_mode == ConditionalComps,
+          augment_tiers_loading: model.augment_tiers_loading
+            || next_mode == AugmentsView,
+          player_loading: model.player_loading || next_mode == PlayerProfile,
         )
       let next_fund_section = case next_mode {
         Fundamentals -> model.fundamentals_section
@@ -539,11 +546,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ),
         case next_mode {
           MetaComps -> fetch_current_comps(model)
-          ConditionalComps ->
-            api.fetch_conditional_comps(
-              model.query.scope,
-              ConditionalCompsLoaded,
-            )
+          ConditionalComps -> fetch_current_conditionals(model)
           Leaderboard -> {
             let region = model.leaderboard_region
             api.fetch_leaderboard(region, fn(res) {
@@ -551,13 +554,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             })
           }
           NewsFeed -> api.fetch_news(NewsLoaded)
-          AugmentsView ->
-            api.fetch_augment_tiers(
-              model.augment_tiers_scope,
-              model.selected_patch,
-              model.augment_tiers_stage,
-              AugmentTiersLoaded,
-            )
+          AugmentsView -> fetch_current_augment_tiers(model)
           PlayerProfile ->
             api.fetch_player_profile(
               model.player_riot_id,
@@ -904,47 +901,41 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectScope(scope) -> {
       let next_query = ExplorerQuery(..model.query, scope: scope)
-      let next_seq = model.explorer_request_seq + 1
       let next_model =
         Model(
           ..model,
           query: next_query,
-          explorer_request_seq: next_seq,
           comps_visible_count: 25,
-          loading: True,
           comps_loading: True,
           conditional_loading: True,
-          error: None,
         )
       save_explorer_query(next_model)
+      let #(next_model, request) = revalidate_explorer(next_model)
       #(
         next_model,
         effect.batch([
-          fetch_current_explorer(next_model),
+          request,
           fetch_current_comps(next_model),
-          api.fetch_conditional_comps(scope, ConditionalCompsLoaded),
+          fetch_current_conditionals(next_model),
         ]),
       )
     }
 
     SelectRankFloor(rank) -> {
       let next_query = ExplorerQuery(..model.query, rank_floor: rank)
-      let next_seq = model.explorer_request_seq + 1
       let next_model =
         Model(
           ..model,
           query: next_query,
-          explorer_request_seq: next_seq,
           comps_visible_count: 25,
-          loading: True,
           comps_loading: True,
-          error: None,
         )
       save_explorer_query(next_model)
+      let #(next_model, request) = revalidate_explorer(next_model)
       #(
         next_model,
         effect.batch([
-          fetch_current_explorer(next_model),
+          request,
           fetch_current_comps(next_model),
         ]),
       )
@@ -1273,6 +1264,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         leaderboard_region: reg,
         leaderboard_visible_count: 20,
         leaderboard_loading: True,
+        leaderboard_fetched: model.leaderboard_fetched
+          && reg == model.leaderboard_region,
+        leaderboard_response: case reg == model.leaderboard_region {
+          True -> model.leaderboard_response
+          False -> LeaderboardResponse(reg, [], "riot")
+        },
         leaderboard_error: None,
       ),
       api.fetch_leaderboard(reg, fn(res) {
@@ -2072,12 +2069,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     ExplorerLoaded(Ok(resp)) -> #(
       Model(
-        ..model,
-        loaded_pivot: model.query.pivot,
-        loaded_explorer_query: Some(#(model.query, model.game_mode)),
-        response: resp,
+        ..apply_explorer_response(model, resp),
         explorer_response_revision: model.explorer_response_revision + 1,
-        explorer_has_response: True,
         loading: False,
         error: None,
       ),
@@ -2096,9 +2089,21 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
 
     ExplorerLoadedWithSeq(seq, res) ->
-      case seq == model.explorer_request_seq {
-        False -> #(model, effect.none())
-        True -> update(model, ExplorerLoaded(res))
+      case seq == model.explorer_request_seq, res {
+        False, _ -> #(model, effect.none())
+        True, Error(_) -> update(model, ExplorerLoaded(res))
+        True, Ok(resp) ->
+          update(
+            Model(
+              ..model,
+              explorer_cache: dict.insert(
+                model.explorer_cache,
+                explorer_cache_key(model),
+                resp,
+              ),
+            ),
+            ExplorerLoaded(res),
+          )
       }
 
     TauriOverlayConfig(port, click_through, ocr_enabled) -> {
@@ -2171,11 +2176,18 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
+    ConditionalCompsLoadedForScope(scope, res) ->
+      case scope == model.query.scope {
+        True -> update(model, ConditionalCompsLoaded(res))
+        False -> #(model, effect.none())
+      }
+
     ConditionalCompsLoaded(Ok(resp)) -> #(
       Model(
         ..model,
         conditional_response: resp,
         conditional_loading: False,
+        conditional_fetched_scope: Some(model.query.scope),
         error: None,
       ),
       effect.none(),
@@ -2195,6 +2207,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ..model,
         leaderboard_response: resp,
         leaderboard_loading: False,
+        leaderboard_fetched: True,
         leaderboard_error: None,
       ),
       effect.none(),
@@ -2216,34 +2229,16 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     LeaderboardLoadedForRegion(req_region, res) ->
       case req_region == model.leaderboard_region {
         False -> #(model, effect.none())
-        True ->
-          case res {
-            Ok(resp) -> #(
-              Model(
-                ..model,
-                leaderboard_response: resp,
-                leaderboard_loading: False,
-                leaderboard_error: None,
-              ),
-              effect.none(),
-            )
-            Error(err) -> {
-              let msg = api.error_label(err)
-              #(
-                Model(
-                  ..model,
-                  leaderboard_loading: False,
-                  leaderboard_error: Some(msg),
-                  error: Some(msg),
-                ),
-                effect.none(),
-              )
-            }
-          }
+        True -> update(model, LeaderboardLoaded(res))
       }
 
     NewsLoaded(Ok(resp)) -> #(
-      Model(..model, news_response: resp, news_loading: False),
+      Model(
+        ..model,
+        news_response: resp,
+        news_loading: False,
+        news_fetched: True,
+      ),
       effect.none(),
     )
 
@@ -2252,11 +2247,18 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
+    AugmentTiersLoadedForQuery(query, res) ->
+      case query == augment_tiers_key(model) {
+        True -> update(model, AugmentTiersLoaded(res))
+        False -> #(model, effect.none())
+      }
+
     AugmentTiersLoaded(Ok(resp)) -> #(
       Model(
         ..model,
         augment_tiers: resp,
         augment_tiers_loading: False,
+        augment_tiers_fetched_for: Some(augment_tiers_key(model)),
         augment_tiers_error: None,
       ),
       effect.none(),
@@ -2276,25 +2278,27 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    SelectAugmentsStage(stage) -> #(
-      Model(..model, augment_tiers_stage: stage, augment_tiers_loading: True),
-      api.fetch_augment_tiers(
-        model.augment_tiers_scope,
-        model.selected_patch,
-        stage,
-        AugmentTiersLoaded,
-      ),
-    )
+    SelectAugmentsStage(stage) -> {
+      let model =
+        Model(
+          ..model,
+          augment_tiers_stage: stage,
+          augment_tiers_loading: True,
+          augment_tiers_error: None,
+        )
+      #(model, fetch_current_augment_tiers(model))
+    }
 
-    SelectAugmentsScope(scope) -> #(
-      Model(..model, augment_tiers_scope: scope, augment_tiers_loading: True),
-      api.fetch_augment_tiers(
-        scope,
-        model.selected_patch,
-        model.augment_tiers_stage,
-        AugmentTiersLoaded,
-      ),
-    )
+    SelectAugmentsScope(scope) -> {
+      let model =
+        Model(
+          ..model,
+          augment_tiers_scope: scope,
+          augment_tiers_loading: True,
+          augment_tiers_error: None,
+        )
+      #(model, fetch_current_augment_tiers(model))
+    }
 
     OpenAugmentInExplorer(augment_id) -> {
       // Explorer handoff (existing HasAugment filter): pivot on augments in
@@ -2413,21 +2417,19 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     SelectGameMode(mode) -> {
       save_pref("hexglass_explorer_mode", domain.game_mode_to_string(mode))
-      let next_seq = model.explorer_request_seq + 1
-      let next_model =
-        Model(
-          ..model,
-          game_mode: mode,
-          explorer_request_seq: next_seq,
-          comps_visible_count: 25,
-          loading: True,
-          comps_loading: True,
-          error: None,
+      let #(next_model, request) =
+        revalidate_explorer(
+          Model(
+            ..model,
+            game_mode: mode,
+            comps_visible_count: 25,
+            comps_loading: True,
+          ),
         )
       #(
         next_model,
         effect.batch([
-          fetch_current_explorer(next_model),
+          request,
           fetch_current_comps(next_model),
         ]),
       )
@@ -2451,16 +2453,44 @@ fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
     Some(#(_, refined)) if refined == query.filters -> model.hud_build_undo
     _ -> None
   }
+  let model = Model(..model, query:, hud_build_undo: undo)
+  save_route(model.mode)
+  save_explorer_query(model)
+  revalidate_explorer(model)
+}
+
+fn revalidate_explorer(model: Model) -> #(Model, Effect(Msg)) {
+  let model = case dict.get(model.explorer_cache, explorer_cache_key(model)) {
+    Ok(response) -> apply_explorer_response(model, response)
+    Error(Nil) -> model
+  }
   let model =
     Model(
       ..model,
-      query:,
       explorer_request_seq: model.explorer_request_seq + 1,
-      hud_build_undo: undo,
+      loading: True,
+      error: None,
     )
-  save_route(model.mode)
-  save_explorer_query(model)
-  #(Model(..model, loading: True, error: None), fetch_current_explorer(model))
+  #(model, fetch_current_explorer(model))
+}
+
+fn apply_explorer_response(
+  model: Model,
+  response: domain.ExplorerResponse,
+) -> Model {
+  Model(
+    ..model,
+    loaded_pivot: model.query.pivot,
+    loaded_explorer_query: Some(#(model.query, model.game_mode)),
+    response:,
+    explorer_has_response: True,
+  )
+}
+
+fn explorer_cache_key(model: Model) -> String {
+  json.to_string(codec.encode_explorer_query(model.query))
+  <> ":"
+  <> domain.game_mode_to_string(model.game_mode)
 }
 
 fn close_hud_drawer(model: Model) -> #(Model, Effect(Msg)) {
@@ -2554,7 +2584,14 @@ fn run_patch_query(model: Model) -> #(Model, Effect(Msg)) {
     run_explorer_query(
       Model(..model, comps_loading: True, comps_visible_count: 25),
     )
-  #(model, effect.batch([explorer, fetch_current_comps(model)]))
+  let #(model, augments) = case model.mode {
+    AugmentsView -> {
+      let model = Model(..model, augment_tiers_loading: True)
+      #(model, fetch_current_augment_tiers(model))
+    }
+    _ -> #(model, effect.none())
+  }
+  #(model, effect.batch([explorer, fetch_current_comps(model), augments]))
 }
 
 fn fetch_current_explorer(model: Model) -> Effect(Msg) {
@@ -2566,6 +2603,25 @@ fn fetch_current_explorer(model: Model) -> Effect(Msg) {
         _,
       ))
   }
+}
+
+fn fetch_current_conditionals(model: Model) -> Effect(Msg) {
+  let scope = model.query.scope
+  api.fetch_conditional_comps(scope, ConditionalCompsLoadedForScope(scope, _))
+}
+
+fn augment_tiers_key(
+  model: Model,
+) -> #(domain.DataScope, Option(String), String) {
+  #(model.augment_tiers_scope, model.selected_patch, model.augment_tiers_stage)
+}
+
+fn fetch_current_augment_tiers(model: Model) -> Effect(Msg) {
+  let #(scope, patch, stage) as query = augment_tiers_key(model)
+  api.fetch_augment_tiers(scope, patch, stage, AugmentTiersLoadedForQuery(
+    query,
+    _,
+  ))
 }
 
 fn fetch_current_comps(model: Model) -> Effect(Msg) {
@@ -2697,7 +2753,8 @@ pub fn view(model: Model) -> Element(Msg) {
         active_patch: model.active_patch,
         demo_data: model.demo_data,
         loading: model.loading,
-        leaderboard_loading: model.leaderboard_loading,
+        leaderboard_loading: model.leaderboard_loading
+          && !model.leaderboard_fetched,
         leaderboard_error: model.leaderboard_error,
         catalog: model.catalog,
         loaded_pivot: model.loaded_pivot,
@@ -2721,6 +2778,8 @@ pub fn view(model: Model) -> Element(Msg) {
       augment_tiers.view(augment_tiers.TiersConfig(
         response: model.augment_tiers,
         loading: model.augment_tiers_loading,
+        has_prior_response: model.augment_tiers_fetched_for
+          == Some(augment_tiers_key(model)),
         error: model.augment_tiers_error,
         rarity_segment: model.augment_tiers_rarity,
         stage_filter: model.augment_tiers_stage,
@@ -2781,6 +2840,8 @@ pub fn view(model: Model) -> Element(Msg) {
         response: model.conditional_response,
         kind_filter: model.conditional_kind_filter,
         loading: model.conditional_loading,
+        has_prior_response: model.conditional_fetched_scope
+          == Some(model.query.scope),
         error: model.error,
         on_select_scope: SelectScope,
         on_select_kind: SelectConditionalKind,
@@ -2813,6 +2874,8 @@ pub fn view(model: Model) -> Element(Msg) {
         queue: model.leaderboard_queue,
         visible_count: model.leaderboard_visible_count,
         loading: model.leaderboard_loading,
+        has_prior_response: model.leaderboard_fetched,
+        has_error: option.is_some(model.leaderboard_error),
         response: model.leaderboard_response,
         on_select_region: SelectLeaderboardRegion,
         on_search_input: LeaderboardSearchChanged,
@@ -2821,7 +2884,12 @@ pub fn view(model: Model) -> Element(Msg) {
         on_load_more: LoadMoreLeaderboard,
         on_open_player: OpenLeaderboardPlayer,
       ))
-    NewsFeed -> news_feed.view(model.news_response, model.news_loading)
+    NewsFeed ->
+      news_feed.view(
+        model.news_response,
+        model.news_loading,
+        model.news_fetched,
+      )
     Fundamentals ->
       fundamentals.view(fundamentals.FundConfig(
         active_patch: model.active_patch,

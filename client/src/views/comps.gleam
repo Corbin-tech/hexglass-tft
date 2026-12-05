@@ -20,7 +20,7 @@ import lustre/element/html
 import lustre/element/keyed
 import lustre/event
 import ui/icons
-import ui/mascot.{LumenFocused, LumenSleeping}
+import ui/mascot.{LumenSleeping}
 import ui/primitives
 
 pub type CompsConfig(msg) {
@@ -118,14 +118,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
   let revision = int.to_string(cfg.response_revision)
   let comp_cards = case cfg.loading && !refreshing, shown_comps {
     True, [] -> [
-      #(
-        "loading",
-        primitives.lumen_empty_state(
-          LumenFocused,
-          "CALIBRATING META LINES",
-          "Clustering Set 19 boards and BiS items...",
-        ),
-      ),
+      #("loading", primitives.result_skeleton("Loading meta comps", 6, 4)),
     ]
     False, [] if cfg.game_mode != AllModes && cfg.response.total_games == 0 -> [
       #("empty", primitives.queue_empty_state(cfg.game_mode)),
@@ -913,7 +906,7 @@ fn view_meta_snapshot(
   visible: List(MetaComp),
 ) -> Element(msg) {
   let count = list.length(visible)
-  case cfg.loading || count == 0 || count >= 6 {
+  case count == 0 || count >= 6 {
     True -> element.none()
     False -> {
       let most_played =
