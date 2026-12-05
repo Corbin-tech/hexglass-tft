@@ -264,7 +264,8 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
   html.div(
     [
       attribute.class("hg-comps-toolbar hg-mc-toolbar"),
-      attribute.attribute("role", "toolbar"),
+      // A plain group: every filter stays its own Tab stop.
+      attribute.attribute("role", "group"),
       attribute.attribute("aria-label", "Comp filters"),
     ],
     [
