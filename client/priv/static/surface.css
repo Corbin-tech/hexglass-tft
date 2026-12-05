@@ -5103,7 +5103,12 @@
   }
 
   .hg-filter-bar .hg-dsl-row {
+    flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .hg-filter-bar .hg-dsl-form {
+    min-width: min(100%, 200px);
   }
 
   .hg-filter-bar .hg-dsl-row > .hg-tab {
