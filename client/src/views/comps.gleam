@@ -409,6 +409,8 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
               [
                 attribute.class("hg-baseline-metric"),
                 attribute.attribute("data-test-id", "comps-result-count"),
+                // Announce the new count when a filter changes it.
+                attribute.attribute("role", "status"),
               ],
               [
                 html.span([attribute.class("num")], [
