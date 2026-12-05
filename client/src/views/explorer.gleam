@@ -540,49 +540,6 @@ fn patch_btn(
 
 fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
   html.section([attribute.class("hg-filter-bar")], [
-    html.div([attribute.class("hg-controls-bar")], [
-      html.div([attribute.class("hg-scope-group")], [
-        html.span([attribute.class("hg-muted")], [html.text("RANK")]),
-        rank_btn(
-          "ALL",
-          AllRanks,
-          cfg.query.rank_floor,
-          "rank-all",
-          cfg.on_select_rank_floor,
-        ),
-        rank_btn(
-          "EMERALD+",
-          EmeraldPlus,
-          cfg.query.rank_floor,
-          "rank-emerald",
-          cfg.on_select_rank_floor,
-        ),
-        rank_btn(
-          "DIAMOND+",
-          DiamondPlus,
-          cfg.query.rank_floor,
-          "rank-diamond",
-          cfg.on_select_rank_floor,
-        ),
-        rank_btn(
-          "MASTER+",
-          MasterPlus,
-          cfg.query.rank_floor,
-          "rank-master",
-          cfg.on_select_rank_floor,
-        ),
-      ]),
-      html.div([attribute.class("hg-scope-group")], [
-        html.span([attribute.class("hg-muted")], [html.text("MIN")]),
-        sample_btn(1, cfg.query.min_sample, cfg.on_select_min_sample),
-        sample_btn(5, cfg.query.min_sample, cfg.on_select_min_sample),
-        sample_btn(20, cfg.query.min_sample, cfg.on_select_min_sample),
-        sample_btn(50, cfg.query.min_sample, cfg.on_select_min_sample),
-      ]),
-      view_more_filters_toggle(cfg),
-    ]),
-    view_more_filters(cfg),
-    view_sub_filter_bar(cfg),
     html.div([attribute.class("hg-dsl-row")], [
       html.button(
         [
@@ -689,6 +646,49 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         ))
       False -> element.none()
     },
+    html.div([attribute.class("hg-controls-bar")], [
+      html.div([attribute.class("hg-scope-group")], [
+        html.span([attribute.class("hg-muted")], [html.text("RANK")]),
+        rank_btn(
+          "ALL",
+          AllRanks,
+          cfg.query.rank_floor,
+          "rank-all",
+          cfg.on_select_rank_floor,
+        ),
+        rank_btn(
+          "EMERALD+",
+          EmeraldPlus,
+          cfg.query.rank_floor,
+          "rank-emerald",
+          cfg.on_select_rank_floor,
+        ),
+        rank_btn(
+          "DIAMOND+",
+          DiamondPlus,
+          cfg.query.rank_floor,
+          "rank-diamond",
+          cfg.on_select_rank_floor,
+        ),
+        rank_btn(
+          "MASTER+",
+          MasterPlus,
+          cfg.query.rank_floor,
+          "rank-master",
+          cfg.on_select_rank_floor,
+        ),
+      ]),
+      html.div([attribute.class("hg-scope-group")], [
+        html.span([attribute.class("hg-muted")], [html.text("MIN")]),
+        sample_btn(1, cfg.query.min_sample, cfg.on_select_min_sample),
+        sample_btn(5, cfg.query.min_sample, cfg.on_select_min_sample),
+        sample_btn(20, cfg.query.min_sample, cfg.on_select_min_sample),
+        sample_btn(50, cfg.query.min_sample, cfg.on_select_min_sample),
+      ]),
+      view_more_filters_toggle(cfg),
+    ]),
+    view_more_filters(cfg),
+    view_sub_filter_bar(cfg),
     primitives.clean_sample_chip(
       cfg.query,
       "clean-sample",
