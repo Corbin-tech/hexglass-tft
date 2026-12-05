@@ -90,7 +90,18 @@ fn view_fetch_error(cfg: HomeConfig(msg)) -> Element(msg) {
     })
   case failures {
     [] -> element.none()
-    [#(_, first_error), ..] ->
+    _ -> {
+      // Show the first error the user has not dismissed, so dismissing one
+      // failure does not take Retry away from the others.
+      let shown =
+        list.find(failures, fn(failure) {
+          Some(failure.1) != cfg.error_controls.hidden
+        })
+      let message = case shown, failures {
+        Ok(#(_, error)), _ -> error
+        Error(Nil), [#(_, error), ..] -> error
+        Error(Nil), [] -> ""
+      }
       html.div([], [
         html.p([attribute.class("hg-home-empty")], [
           html.text(
@@ -99,8 +110,9 @@ fn view_fetch_error(cfg: HomeConfig(msg)) -> Element(msg) {
             <> ".",
           ),
         ]),
-        primitives.error_strip(first_error, cfg.on_retry, cfg.error_controls),
+        primitives.error_strip(message, cfg.on_retry, cfg.error_controls),
       ])
+    }
   }
 }
 
