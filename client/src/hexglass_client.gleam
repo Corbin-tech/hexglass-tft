@@ -1091,7 +1091,9 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let pivot = model.loaded_pivot
       case pivot {
         ByHolder(_)
-          if model.loading || model.error != None || model.query.pivot != pivot
+          if model.loading
+          || model.explorer_fetch_error != None
+          || model.query.pivot != pivot
         -> #(model, effect.none())
         _ -> {
           let query = case pivot {
