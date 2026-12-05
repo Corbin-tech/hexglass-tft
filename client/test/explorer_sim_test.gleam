@@ -346,7 +346,7 @@ pub fn pivot_scope_drilldown_and_low_sample_test() {
       of: query.element(matching: query.test_id("row-pandoras")),
       matching: query.attribute(
         "title",
-        "Raw: 3.50 | Shrunk (n=18): 3.85 | 95% CI ±0.42 | Worst-case 4.06",
+        "Raw: 3.50 | Adjusted (n=18): 3.85 | 95% CI ±0.42 | Worst-case 4.06",
       ),
     ),
   )
@@ -836,6 +836,72 @@ pub fn bookmark_save_and_follow_live_patch_test() {
     )
   simulate.model(pinned).query.patch |> should.equal(Some("18.6"))
   simulate.model(pinned).selected_patch |> should.equal(Some("18.6"))
+}
+
+pub fn bookmark_delete_waits_for_undo_and_restores_on_failure_test() {
+  let sim =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.ExplorerWorkspace))
+    |> simulate.message(app_model.BookmarkLabelChanged("Saved query"))
+    |> simulate.message(app_model.SaveCurrentBookmark)
+  let assert [saved] = simulate.model(sim).bookmarks
+  let pending = simulate.message(sim, app_model.DeleteBookmark(saved.id))
+  let first_timer = simulate.model(pending).bookmark_delete_token
+  simulate.model(pending).bookmarks |> should.equal([saved])
+  let undone =
+    simulate.click(
+      pending,
+      on: query.element(matching: query.test_id("bookmark-undo-" <> saved.id)),
+    )
+  let again = simulate.message(undone, app_model.DeleteBookmark(saved.id))
+  let expired =
+    simulate.message(
+      again,
+      app_model.CommitBookmarkDelete(saved.id, first_timer),
+    )
+  query.has(
+    in: simulate.view(expired),
+    matching: query.test_id("bookmark-undo-" <> saved.id),
+  )
+  |> should.be_true
+
+  let deleting =
+    simulate.message(
+      expired,
+      app_model.CommitBookmarkDelete(
+        saved.id,
+        simulate.model(again).bookmark_delete_token,
+      ),
+    )
+  query.has(
+    in: simulate.view(deleting),
+    matching: query.test_id("bookmark-undo-" <> saved.id),
+  )
+  |> should.be_false
+  let failed =
+    simulate.message(
+      deleting,
+      app_model.BookmarkDeleted(saved.id, Error(rsvp.NetworkError)),
+    )
+  simulate.model(failed).bookmarks |> should.equal([saved])
+  query.has(
+    in: simulate.view(failed),
+    matching: query.class("hg-bookmark-item--pending"),
+  )
+  |> should.be_false
+  let done =
+    simulate.click(
+      failed,
+      on: query.element(matching: query.test_id("bookmark-retry-" <> saved.id)),
+    )
+    |> simulate.message(app_model.BookmarkDeleted(saved.id, Ok(saved.id)))
+  simulate.model(done).bookmarks |> should.equal([])
+  let re_saved =
+    done
+    |> simulate.message(app_model.BookmarkLabelChanged(saved.label))
+    |> simulate.message(app_model.SaveCurrentBookmark)
+  let assert [fresh] = simulate.model(re_saved).bookmarks
+  fresh.id |> should.not_equal(saved.id)
 }
 
 pub fn fresh_explorer_follows_status_without_overriding_patch_choice_test() {

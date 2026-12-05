@@ -22,6 +22,7 @@ pub type ConditionalConfig(msg) {
     loading: Bool,
     has_prior_response: Bool,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
     on_select_scope: fn(DataScope) -> msg,
     on_select_kind: fn(Option(ConditionKind)) -> msg,
     on_open_in_explorer: fn(ConditionalComp) -> msg,
@@ -42,7 +43,11 @@ pub fn view(cfg: ConditionalConfig(msg)) -> Element(msg) {
   // scope chips use), so it also clears the error on success.
   let error_strip = case cfg.error {
     Some(err) -> [
-      primitives.error_strip(err, cfg.on_select_scope(cfg.scope)),
+      primitives.error_strip(
+        err,
+        cfg.on_select_scope(cfg.scope),
+        cfg.error_controls,
+      ),
     ]
     None -> []
   }

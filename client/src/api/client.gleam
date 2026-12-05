@@ -1,3 +1,4 @@
+import api/transport
 import gleam/dynamic/decode
 import gleam/int
 import gleam/json
@@ -51,6 +52,26 @@ pub fn error_label(err: rsvp.Error) -> String {
     rsvp.BadBody | rsvp.JsonError(_) | rsvp.UnhandledResponse(_) ->
       "BAD RESPONSE"
     rsvp.BadUrl(_) -> "BAD REQUEST URL"
+  }
+}
+
+pub type ErrorContext {
+  GeneralRequest
+  PlayerLookup(String)
+}
+
+pub fn friendly_error(context: ErrorContext, err: rsvp.Error) -> String {
+  case context, err {
+    _, rsvp.NetworkError -> "Couldn't reach the local server — is it running?"
+    PlayerLookup(region), rsvp.HttpError(resp) if resp.status == 404 ->
+      "We couldn't find that Riot ID in "
+      <> region
+      <> " — check the name and tag."
+    _, rsvp.HttpError(resp) if resp.status >= 500 ->
+      "The local server couldn't finish the request. Try again."
+    _, rsvp.HttpError(_) | _, rsvp.BadUrl(_) ->
+      "That request couldn't be completed. Check your choices and try again."
+    _, _ -> "The local server sent a response we couldn't read. Try again."
   }
 }
 
@@ -122,7 +143,10 @@ pub fn fetch_status(
       demo_data:,
     ))
   }
-  rsvp.get(api_base() <> "/api/status", rsvp.expect_json(dec, on_response))
+  transport.get(
+    api_base() <> "/api/status",
+    transport.expect_json(dec, on_response),
+  )
 }
 
 pub fn fetch_comps(
@@ -154,7 +178,10 @@ pub fn fetch_comps(
     <> patch_param
     <> "&mode="
     <> domain.game_mode_to_string(mode)
-  rsvp.get(url, rsvp.expect_json(codec.comps_response_decoder(), on_response))
+  transport.get(
+    url,
+    transport.expect_json(codec.comps_response_decoder(), on_response),
+  )
 }
 
 pub fn fetch_comp_guide(
@@ -162,7 +189,10 @@ pub fn fetch_comp_guide(
   on_response: fn(Result(CompGuide, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   let url = api_base() <> "/api/comps/guide?comp_id=" <> query_value(comp_id)
-  rsvp.get(url, rsvp.expect_json(codec.comp_guide_decoder(), on_response))
+  transport.get(
+    url,
+    transport.expect_json(codec.comp_guide_decoder(), on_response),
+  )
 }
 
 pub fn fetch_comp_positioning(
@@ -179,7 +209,10 @@ pub fn fetch_comp_positioning(
     <> "/api/comps/positioning?comp_id="
     <> query_value(comp_id)
     <> patch_param
-  rsvp.get(url, rsvp.expect_json(codec.comp_positioning_decoder(), on_response))
+  transport.get(
+    url,
+    transport.expect_json(codec.comp_positioning_decoder(), on_response),
+  )
 }
 
 pub fn fetch_conditional_comps(
@@ -190,9 +223,12 @@ pub fn fetch_conditional_comps(
     api_base()
     <> "/api/comps/conditional?scope="
     <> domain.scope_to_string(scope)
-  rsvp.get(
+  transport.get(
     url,
-    rsvp.expect_json(codec.conditional_comps_response_decoder(), on_response),
+    transport.expect_json(
+      codec.conditional_comps_response_decoder(),
+      on_response,
+    ),
   )
 }
 
@@ -201,18 +237,18 @@ pub fn fetch_leaderboard(
   on_response: fn(Result(LeaderboardResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   let url = api_base() <> "/api/leaderboard?region=" <> query_value(region)
-  rsvp.get(
+  transport.get(
     url,
-    rsvp.expect_json(codec.leaderboard_response_decoder(), on_response),
+    transport.expect_json(codec.leaderboard_response_decoder(), on_response),
   )
 }
 
 pub fn fetch_news(
   on_response: fn(Result(NewsResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  rsvp.get(
+  transport.get(
     api_base() <> "/api/news",
-    rsvp.expect_json(codec.news_response_decoder(), on_response),
+    transport.expect_json(codec.news_response_decoder(), on_response),
   )
 }
 
@@ -240,9 +276,9 @@ pub fn fetch_augment_tiers(
     <> patch_param
     <> "&stage="
     <> query_value(stage)
-  rsvp.get(
+  transport.get(
     url,
-    rsvp.expect_json(codec.augment_tiers_response_decoder(), on_response),
+    transport.expect_json(codec.augment_tiers_response_decoder(), on_response),
   )
 }
 
@@ -257,9 +293,9 @@ pub fn fetch_player_profile(
     <> query_value(riot_id)
     <> "&region="
     <> query_value(region)
-  rsvp.get(
+  transport.get(
     url,
-    rsvp.expect_json(codec.player_profile_response_decoder(), on_response),
+    transport.expect_json(codec.player_profile_response_decoder(), on_response),
   )
 }
 
@@ -268,19 +304,19 @@ pub fn fetch_explorer(
   mode: GameMode,
   on_response: fn(Result(ExplorerResponse, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  rsvp.post(
+  transport.post(
     api_base() <> "/api/explorer?mode=" <> domain.game_mode_to_string(mode),
     codec.encode_explorer_query(query),
-    rsvp.expect_json(codec.explorer_response_decoder(), on_response),
+    transport.expect_json(codec.explorer_response_decoder(), on_response),
   )
 }
 
 pub fn fetch_bookmarks(
   on_response: fn(Result(List(SavedBookmark), rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  rsvp.get(
+  transport.get(
     api_base() <> "/api/bookmarks",
-    rsvp.expect_json(decode.list(codec.bookmark_decoder()), on_response),
+    transport.expect_json(decode.list(codec.bookmark_decoder()), on_response),
   )
 }
 
@@ -288,10 +324,10 @@ pub fn save_bookmark(
   bookmark: SavedBookmark,
   on_response: fn(Result(SavedBookmark, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  rsvp.post(
+  transport.post(
     api_base() <> "/api/bookmarks",
     codec.encode_bookmark(bookmark),
-    rsvp.expect_json(codec.bookmark_decoder(), on_response),
+    transport.expect_json(codec.bookmark_decoder(), on_response),
   )
 }
 
@@ -300,10 +336,10 @@ pub fn delete_bookmark(
   on_response: fn(Result(String, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   let deleted_decoder = decode.at(["deleted"], decode.string)
-  rsvp.delete(
+  transport.delete(
     api_base() <> "/api/bookmarks/" <> query_value(id),
     json.object([]),
-    rsvp.expect_json(deleted_decoder, on_response),
+    transport.expect_json(deleted_decoder, on_response),
   )
 }
 
@@ -360,9 +396,9 @@ pub fn fetch_catalog_metadata(
     use augments <- decode.field("augments", decode.list(aug_dec))
     decode.success(CatalogMetadata(units:, traits:, items:, augments:))
   }
-  rsvp.get(
+  transport.get(
     api_base() <> "/api/metadata",
-    rsvp.expect_json(catalog_dec, on_response),
+    transport.expect_json(catalog_dec, on_response),
   )
 }
 
@@ -371,10 +407,10 @@ pub fn stage_augment_pick(
   on_response: fn(Result(String, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
   let session_dec = decode.at(["session_id"], decode.string)
-  rsvp.post(
+  transport.post(
     api_base() <> "/api/augments/stage",
     codec.encode_staged_augment_pick(pick),
-    rsvp.expect_json(session_dec, on_response),
+    transport.expect_json(session_dec, on_response),
   )
 }
 
@@ -391,9 +427,9 @@ pub type IconStep {
 pub fn fetch_identity(
   on_response: fn(Result(domain.LocalIdentity, rsvp.Error)) -> msg,
 ) -> Effect(msg) {
-  rsvp.get(
+  transport.get(
     api_base() <> "/api/identity",
-    rsvp.expect_json(codec.local_identity_decoder(), on_response),
+    transport.expect_json(codec.local_identity_decoder(), on_response),
   )
 }
 
@@ -418,10 +454,10 @@ pub fn connect_identity(
       #("source", json.string(source)),
       #("puuid", json.string(puuid)),
     ])
-  rsvp.post(
+  transport.post(
     api_base() <> "/api/identity/connect",
     body,
-    rsvp.expect_json(
+    transport.expect_json(
       decode.at(["identity"], codec.local_identity_decoder()),
       on_response,
     ),
@@ -451,10 +487,10 @@ pub fn verify_icon(
         |> decode.map(IconVerified),
       ],
     )
-  rsvp.post(
+  transport.post(
     api_base() <> "/api/identity/verify-icon",
     body,
-    rsvp.expect_json(dec, on_response),
+    transport.expect_json(dec, on_response),
   )
 }
 
@@ -463,8 +499,8 @@ pub fn verify_icon(
 pub fn identity_error_message(err: rsvp.Error) -> String {
   case err {
     rsvp.HttpError(resp) ->
-      identity_error_from_body(resp.body, error_label(err))
-    _ -> error_label(err)
+      identity_error_from_body(resp.body, friendly_error(GeneralRequest, err))
+    _ -> friendly_error(GeneralRequest, err)
   }
 }
 

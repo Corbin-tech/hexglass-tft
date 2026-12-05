@@ -2,6 +2,7 @@
 
 import api/client
 import app/model.{LeaderboardLoaded, NewsLoaded} as app_model
+import gleam/http/response
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -17,13 +18,70 @@ pub fn error_label_maps_rsvp_errors_test() {
   client.error_label(rsvp.BadBody) |> should.equal("BAD RESPONSE")
 }
 
+pub fn first_run_skips_profile_failure_and_explicit_lookup_gets_friendly_404_test() {
+  let initial = simulate.start(hexglass_client.app(), Nil)
+  simulate.model(initial).player_loading |> should.be_false
+  let missing =
+    app_model.PlayerProfileLoaded(
+      Error(rsvp.HttpError(response.new(404) |> response.set_body(""))),
+    )
+  let boot = simulate.message(initial, missing)
+  query.has(in: simulate.view(boot), matching: query.test_id("panel-error"))
+  |> should.be_false
+  let failed =
+    boot
+    |> simulate.message(app_model.SelectViewMode(app_model.PlayerProfile))
+    |> simulate.message(app_model.ConnectPlayer)
+    |> simulate.message(missing)
+  query.has(
+    in: simulate.view(failed),
+    matching: query.text(
+      "We couldn't find that Riot ID in NA1 — check the name and tag.",
+    ),
+  )
+  |> should.be_true
+  let dismissed =
+    simulate.click(
+      failed,
+      on: query.element(matching: query.test_id("panel-dismiss")),
+    )
+  query.has(
+    in: simulate.view(dismissed),
+    matching: query.test_id("panel-error"),
+  )
+  |> should.be_false
+}
+
+pub fn only_current_pending_explorer_request_shows_slow_status_then_retry_test() {
+  let initial =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.ExplorerWorkspace))
+    |> simulate.message(app_model.RetryExplorer)
+  let seq = simulate.model(initial).explorer_request_seq
+  let status =
+    query.test_id("refresh-indicator")
+    |> query.and(query.text("Still working…"))
+  let stale = simulate.message(initial, app_model.ExplorerStillWorking(seq - 1))
+  query.has(in: simulate.view(stale), matching: status) |> should.be_false
+  let slow = simulate.message(stale, app_model.ExplorerStillWorking(seq))
+  query.has(in: simulate.view(slow), matching: status) |> should.be_true
+  let failed =
+    simulate.message(
+      slow,
+      app_model.ExplorerLoadedWithSeq(seq, Error(rsvp.NetworkError)),
+    )
+  query.has(in: simulate.view(failed), matching: status) |> should.be_false
+  query.has(in: simulate.view(failed), matching: query.test_id("panel-retry"))
+  |> should.be_true
+}
+
 pub fn ladder_fetch_failure_shows_message_and_retry_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.click(on: query.element(matching: query.test_id("nav-ladder")))
     |> simulate.message(LeaderboardLoaded(Error(rsvp.NetworkError)))
   let html = element.to_string(simulate.view(sim))
-  string.contains(html, "API OFFLINE") |> should.be_true
+  string.contains(html, "reach the local server") |> should.be_true
   string.contains(html, "panel-retry") |> should.be_true
 }
 
@@ -33,7 +91,7 @@ pub fn news_bad_body_shows_bad_response_test() {
     |> simulate.click(on: query.element(matching: query.test_id("nav-news")))
     |> simulate.message(NewsLoaded(Error(rsvp.BadBody)))
   let html = element.to_string(simulate.view(sim))
-  string.contains(html, "BAD RESPONSE") |> should.be_true
+  string.contains(html, "sent a response we couldn") |> should.be_true
 }
 
 // T-093: while the API serves demo rows, the UI says so and never claims
@@ -54,7 +112,7 @@ pub fn demo_data_status_replaces_telemetry_live_test() {
     |> simulate.view
     |> element.to_string
   string.contains(html, "DEMO DATA") |> should.be_true
-  string.contains(html, "TELEMETRY LIVE") |> should.be_false
+  string.contains(html, "LIVE DATA") |> should.be_false
 }
 
 // T-091: a demo ladder says DEMO, and unknown ledger stats read "—".
@@ -125,7 +183,7 @@ pub fn comps_fetch_failure_shows_strip_and_retry_test() {
     |> simulate.message(app_model.CompsLoaded(Error(rsvp.NetworkError)))
     |> simulate.view
     |> element.to_string
-  string.contains(html, "Comps failed to load: API OFFLINE") |> should.be_true
+  string.contains(html, "Comps failed to load: Couldn") |> should.be_true
   string.contains(html, "panel-retry") |> should.be_true
 }
 
@@ -136,7 +194,7 @@ pub fn augments_fetch_failure_shows_strip_and_retry_test() {
     |> simulate.message(app_model.AugmentTiersLoaded(Error(rsvp.NetworkError)))
     |> simulate.view
     |> element.to_string
-  string.contains(html, "API OFFLINE") |> should.be_true
+  string.contains(html, "reach the local server") |> should.be_true
   string.contains(html, "panel-retry") |> should.be_true
 }
 

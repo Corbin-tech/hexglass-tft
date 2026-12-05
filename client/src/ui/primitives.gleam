@@ -1,7 +1,7 @@
 import gleam/float
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import hexglass/domain.{
@@ -247,7 +247,7 @@ pub fn shrunk_stat_cell(
   let tip =
     "Raw: "
     <> format_2dp(raw_place)
-    <> " | Shrunk (n="
+    <> " | Adjusted (n="
     <> int.to_string(sample_size)
     <> "): "
     <> format_2dp(shrunk_place)
@@ -381,26 +381,49 @@ pub fn result_skeleton(label: String, rows: Int, columns: Int) -> Element(msg) {
   )
 }
 
+pub type ErrorControls(msg) {
+  ErrorControls(hidden: Option(String), on_dismiss: fn(String) -> msg)
+}
+
 /// T-108: a failed fetch message with a RETRY button.
-pub fn error_strip(message: String, on_retry: msg) -> Element(msg) {
-  html.div(
-    [
-      attribute.class("hg-error-strip"),
-      attribute.attribute("role", "alert"),
-      attribute.attribute("data-test-id", "panel-error"),
-    ],
-    [
-      html.span([attribute.class("num")], [html.text(message)]),
-      html.button(
+pub fn error_strip(
+  message: String,
+  on_retry: msg,
+  controls: ErrorControls(msg),
+) -> Element(msg) {
+  case controls.hidden {
+    Some(hidden) if hidden == message -> element.none()
+    _ ->
+      html.div(
         [
-          attribute.class("hg-error-retry"),
-          attribute.attribute("data-test-id", "panel-retry"),
-          event.on_click(on_retry),
+          attribute.class("hg-error-strip"),
+          attribute.attribute("role", "alert"),
+          attribute.attribute("data-test-id", "panel-error"),
         ],
-        [html.text("RETRY")],
-      ),
-    ],
-  )
+        [
+          html.span([attribute.class("num")], [html.text(message)]),
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-error-retry"),
+              attribute.attribute("data-test-id", "panel-retry"),
+              event.on_click(on_retry),
+            ],
+            [html.text("RETRY")],
+          ),
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("hg-pill-close"),
+              attribute.attribute("aria-label", "Dismiss error"),
+              attribute.attribute("data-test-id", "panel-dismiss"),
+              event.on_click(controls.on_dismiss(message)),
+            ],
+            [html.text("×")],
+          ),
+        ],
+      )
+  }
 }
 
 /// Short label for a unit's comp role (T-125). The parent column sets the

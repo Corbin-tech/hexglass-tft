@@ -163,7 +163,7 @@ pub fn fetch_failure_shows_error_strip_not_empty_claim_test() {
 
   let html = simulate.view(sim) |> element.to_string
   string.contains(html, "panel-error") |> should.be_true
-  string.contains(html, "API OFFLINE") |> should.be_true
+  string.contains(html, "reach the local server") |> should.be_true
   string.contains(html, "NO CONDITIONAL LINES") |> should.be_false
 }
 

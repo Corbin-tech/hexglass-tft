@@ -1,4 +1,6 @@
 import api/client.{type CatalogMetadata}
+import app/bookmarks.{type Deletion, DeleteFailed, Deleting, UndoWindow}
+import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/float
 import gleam/int
@@ -49,6 +51,8 @@ pub type ViewConfig(msg) {
     has_prior_response: Bool,
     response_revision: Int,
     error: Option(String),
+    error_controls: primitives.ErrorControls(msg),
+    waiting_long: Bool,
     dsl_error: Option(String),
     share_error: Option(String),
     on_retry: msg,
@@ -96,6 +100,8 @@ pub type ViewConfig(msg) {
     on_save_bookmark: msg,
     on_load_bookmark: fn(SavedBookmark) -> msg,
     on_delete_bookmark: fn(String) -> msg,
+    bookmark_deletions: Dict(String, Deletion),
+    on_undo_delete_bookmark: fn(String) -> msg,
   )
 }
 
@@ -230,32 +236,87 @@ fn view_bookmarks_sidebar(cfg: ViewConfig(msg)) -> Element(msg) {
 }
 
 fn view_bookmark_item(bm: SavedBookmark, cfg: ViewConfig(msg)) -> Element(msg) {
-  html.div([attribute.class("hg-bookmark-item")], [
+  let deletion = dict.get(cfg.bookmark_deletions, bm.id)
+  let pending = case deletion {
+    Ok(UndoWindow(_)) | Ok(Deleting) -> True
+    _ -> False
+  }
+  html.div(
+    [
+      attribute.classes([
+        #("hg-bookmark-item", True),
+        #("hg-bookmark-item--pending", pending),
+      ]),
+    ],
+    [
+      html.button(
+        [
+          attribute.class("hg-bookmark-load"),
+          attribute.attribute("data-test-id", "bookmark-load-" <> bm.id),
+          attribute.disabled(pending),
+          event.on_click(cfg.on_load_bookmark(bm)),
+        ],
+        [
+          html.span([attribute.class("hg-bookmark-name")], [html.text(bm.label)]),
+          case bm.follow_live_patch {
+            True ->
+              html.span([attribute.class("num hg-badge-live")], [
+                html.text("LIVE"),
+              ])
+            False -> element.none()
+          },
+        ],
+      ),
+      html.button(
+        [
+          attribute.class("hg-pill-close"),
+          attribute.attribute("data-test-id", "bookmark-delete-" <> bm.id),
+          attribute.attribute("aria-label", "Delete " <> bm.label),
+          attribute.disabled(pending),
+          event.on_click(cfg.on_delete_bookmark(bm.id)),
+        ],
+        [html.text("x")],
+      ),
+      case deletion {
+        Ok(UndoWindow(_)) ->
+          bookmark_delete_notice(
+            "status",
+            bm.label <> " will be deleted.",
+            "Undo",
+            "bookmark-undo-" <> bm.id,
+            cfg.on_undo_delete_bookmark(bm.id),
+          )
+        Ok(DeleteFailed) ->
+          bookmark_delete_notice(
+            "alert",
+            "Couldn't delete " <> bm.label <> ".",
+            "Retry",
+            "bookmark-retry-" <> bm.id,
+            cfg.on_delete_bookmark(bm.id),
+          )
+        _ -> element.none()
+      },
+    ],
+  )
+}
+
+fn bookmark_delete_notice(
+  role: String,
+  message: String,
+  action: String,
+  test_id: String,
+  on_action: msg,
+) -> Element(msg) {
+  html.div([attribute.class("hg-undo-toast")], [
+    html.span([attribute.attribute("role", role)], [html.text(message)]),
     html.button(
       [
-        attribute.class("hg-bookmark-load"),
-        attribute.attribute("data-test-id", "bookmark-load-" <> bm.id),
-        event.on_click(cfg.on_load_bookmark(bm)),
+        attribute.type_("button"),
+        attribute.class("hg-action-btn"),
+        attribute.attribute("data-test-id", test_id),
+        event.on_click(on_action),
       ],
-      [
-        html.span([attribute.class("hg-bookmark-name")], [html.text(bm.label)]),
-        case bm.follow_live_patch {
-          True ->
-            html.span([attribute.class("num hg-badge-live")], [
-              html.text("LIVE"),
-            ])
-          False -> element.none()
-        },
-      ],
-    ),
-    html.button(
-      [
-        attribute.class("hg-pill-close"),
-        attribute.attribute("data-test-id", "bookmark-delete-" <> bm.id),
-        attribute.attribute("aria-label", "Delete " <> bm.label),
-        event.on_click(cfg.on_delete_bookmark(bm.id)),
-      ],
-      [html.text("x")],
+      [html.text(action)],
     ),
   ])
 }
@@ -323,12 +384,21 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       ),
     ]),
     case cfg.error {
-      Some(err) -> primitives.error_strip(err, cfg.on_retry)
+      Some(err) -> primitives.error_strip(err, cfg.on_retry, cfg.error_controls)
       None -> element.none()
     },
-    case cfg.loading && cfg.has_prior_response {
-      True -> primitives.refresh_indicator()
-      False -> element.none()
+    case cfg.loading, cfg.waiting_long, cfg.has_prior_response {
+      True, True, _ ->
+        html.span(
+          [
+            attribute.class("num hg-refresh-indicator"),
+            attribute.attribute("role", "status"),
+            attribute.attribute("data-test-id", "refresh-indicator"),
+          ],
+          [html.text("Still working…")],
+        )
+      True, False, True -> primitives.refresh_indicator()
+      _, _, _ -> element.none()
     },
     html.div(
       [
@@ -1112,7 +1182,15 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
     True, [] ->
       case cfg.has_prior_response {
         True -> view_empty_cohort(cfg)
-        False -> primitives.result_skeleton("Loading Explorer results", 8, 8)
+        False ->
+          primitives.result_skeleton(
+            case cfg.waiting_long {
+              True -> "Still working…"
+              False -> "Loading Explorer results"
+            },
+            8,
+            8,
+          )
       }
     False, [] -> view_empty_cohort(cfg)
     _, raw_rows -> {
@@ -1159,7 +1237,7 @@ fn view_explorer_table(cfg: ViewConfig(msg)) -> Element(msg) {
                     cfg.query.sort_by,
                     cfg.on_select_sort,
                   ),
-                  html.th([], [html.text("Shrunk")]),
+                  html.th([], [html.text("Adjusted")]),
                   sort_header(
                     "Top 4",
                     SortByTop4Rate,
@@ -1440,7 +1518,7 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
     ]
     False -> [
       primitives.stat_cell(row.avg_place),
-      html.td([], [primitives.delta_badge(row.delta)]),
+      html.td([attribute.class("num")], [primitives.delta_badge(row.delta)]),
       primitives.shrunk_stat_cell(
         row.avg_place,
         row.shrunk_place,
@@ -1450,7 +1528,9 @@ fn view_stat_row(row: StatBucket, cfg: ViewConfig(msg)) -> Element(msg) {
       ),
       primitives.pct_cell(row.top4_rate),
       primitives.pct_cell(row.win_rate),
-      html.td([], [primitives.placement_bar(row.top4_rate, row.win_rate)]),
+      html.td([attribute.class("num")], [
+        primitives.placement_bar(row.top4_rate, row.win_rate),
+      ]),
     ]
   }
   html.tr(
@@ -1805,7 +1885,11 @@ fn view_share_code_panel(cfg: ViewConfig(msg)) -> Element(msg) {
       case cfg.share_error {
         Some(err) ->
           html.div([attribute.attribute("data-test-id", "share-code-error")], [
-            primitives.error_strip(err, cfg.on_load_share_code),
+            primitives.error_strip(
+              err,
+              cfg.on_load_share_code,
+              cfg.error_controls,
+            ),
           ])
         None -> element.none()
       },
