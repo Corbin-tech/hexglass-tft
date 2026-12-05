@@ -102,7 +102,7 @@ fn view_toolbar(cfg: ConditionalConfig(msg)) -> Element(msg) {
       True -> primitives.refresh_indicator()
       False -> element.none()
     },
-    html.div([attribute.class("hg-scope-group")], [
+    html.div([attribute.class("hg-scope-group hg-segmented")], [
       kind_btn("ALL", None, cfg.kind_filter, "cond-all", cfg.on_select_kind),
       kind_btn(
         "ARTIFACT",
@@ -133,7 +133,7 @@ fn view_toolbar(cfg: ConditionalConfig(msg)) -> Element(msg) {
         cfg.on_select_kind,
       ),
     ]),
-    html.div([attribute.class("hg-scope-group")], [
+    html.div([attribute.class("hg-scope-group hg-segmented")], [
       scope_btn(
         "PUBLIC RIOT",
         PublicRiotApi,

@@ -529,7 +529,7 @@ pub fn game_mode_chips(
   on_select: fn(domain.GameMode) -> msg,
 ) -> Element(msg) {
   html.div(
-    [attribute.class("hg-scope-group")],
+    [attribute.class("hg-scope-group hg-segmented")],
     list.map(domain.game_modes, fn(mode) {
       let is_active = mode == active
       html.button(
@@ -567,4 +567,26 @@ pub fn queue_empty_state(mode: domain.GameMode) -> Element(msg) {
         <> " queue yet.",
     ),
   ])
+}
+
+/// Shared modal dialog shell: one place for the dialog role, modality and
+/// accessible name. `modifier` is an extra `hg-modal--*` class or "".
+pub fn dialog(
+  label: String,
+  modifier: String,
+  children: List(Element(msg)),
+) -> Element(msg) {
+  let class = case modifier {
+    "" -> "hg-modal"
+    m -> "hg-modal " <> m
+  }
+  html.div(
+    [
+      attribute.class(class),
+      attribute.attribute("role", "dialog"),
+      attribute.attribute("aria-modal", "true"),
+      attribute.attribute("aria-label", label),
+    ],
+    children,
+  )
 }

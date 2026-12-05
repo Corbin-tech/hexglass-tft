@@ -36,87 +36,79 @@ pub fn view(cfg: PopupConfig(msg)) -> Element(msg) {
       attribute.attribute("data-test-id", "augment-tier-popup"),
     ],
     [
-      html.div(
-        [
-          attribute.class("hg-modal hg-modal--wide"),
-          attribute.attribute("role", "dialog"),
-          attribute.attribute("aria-modal", "true"),
-          attribute.attribute("aria-label", "Augment tier popup"),
-        ],
-        [
-          html.div([attribute.class("hg-modal-header")], [
-            html.div([attribute.class("hg-scope-group")], [
-              html.span([attribute.class("num hg-brand")], [
-                html.text(
-                  "AUGMENT LOGGER // " <> domain.stage_to_string(cfg.stage),
-                ),
-              ]),
-              html.button(
-                [
-                  attribute.class(case cfg.ocr_opt_in {
-                    True -> "hg-tab hg-tab--active"
-                    False -> "hg-tab"
-                  }),
-                  attribute.attribute("aria-pressed", bool_str(cfg.ocr_opt_in)),
-                  attribute.attribute("data-test-id", "popup-ocr-toggle"),
-                  event.on_click(cfg.on_toggle_ocr),
-                ],
-                [
-                  html.text(case cfg.ocr_opt_in {
-                    True -> "OPT-IN PIXEL OCR: ON"
-                    False -> "OPT-IN PIXEL OCR: OFF"
-                  }),
-                ],
+      primitives.dialog("Augment tier popup", "hg-modal--wide", [
+        html.div([attribute.class("hg-modal-header")], [
+          html.div([attribute.class("hg-scope-group")], [
+            html.span([attribute.class("num hg-brand")], [
+              html.text(
+                "AUGMENT LOGGER // " <> domain.stage_to_string(cfg.stage),
               ),
             ]),
             html.button(
               [
-                attribute.class("hg-pill-close"),
-                attribute.attribute("data-test-id", "popup-close-btn"),
-                attribute.attribute("aria-label", "Close"),
-                event.on_click(cfg.on_close),
+                attribute.class(case cfg.ocr_opt_in {
+                  True -> "hg-tab hg-tab--active"
+                  False -> "hg-tab"
+                }),
+                attribute.attribute("aria-pressed", bool_str(cfg.ocr_opt_in)),
+                attribute.attribute("data-test-id", "popup-ocr-toggle"),
+                event.on_click(cfg.on_toggle_ocr),
               ],
-              [html.text("x")],
+              [
+                html.text(case cfg.ocr_opt_in {
+                  True -> "OPT-IN PIXEL OCR: ON"
+                  False -> "OPT-IN PIXEL OCR: OFF"
+                }),
+              ],
             ),
           ]),
-          html.div([attribute.class("hg-modal-body")], [
-            case is_sample {
-              True ->
-                html.div(
-                  [
-                    attribute.class("hg-sample-note"),
-                    attribute.attribute("data-test-id", "popup-sample-note"),
-                  ],
-                  [
-                    html.span([attribute.class("num hg-sample-tag")], [
-                      html.text("SAMPLE"),
-                    ]),
-                    html.span([attribute.class("hg-muted")], [
-                      html.text(
-                        "Demo offers, not your game — live offers appear here during a match (OCR opt-in).",
-                      ),
-                    ]),
-                  ],
-                )
-              False -> element.none()
-            },
-            html.div(
-              [attribute.class("hg-aug-popup-grid")],
-              list.map(offers, fn(aug_id) {
-                view_offer_card(aug_id, is_sample, cfg.on_pick)
-              }),
-            ),
-            html.div([attribute.class("hg-modal-footer")], [
-              primitives.kbd_hint("Alt+Shift+A"),
-              html.span([attribute.class("hg-muted")], [
-                html.text(
-                  "Logs your pick only. Tiers and your stats are on the AUGMENTS page after the game.",
-                ),
-              ]),
+          html.button(
+            [
+              attribute.class("hg-pill-close"),
+              attribute.attribute("data-test-id", "popup-close-btn"),
+              attribute.attribute("aria-label", "Close"),
+              event.on_click(cfg.on_close),
+            ],
+            [html.text("x")],
+          ),
+        ]),
+        html.div([attribute.class("hg-modal-body")], [
+          case is_sample {
+            True ->
+              html.div(
+                [
+                  attribute.class("hg-sample-note"),
+                  attribute.attribute("data-test-id", "popup-sample-note"),
+                ],
+                [
+                  html.span([attribute.class("num hg-sample-tag")], [
+                    html.text("SAMPLE"),
+                  ]),
+                  html.span([attribute.class("hg-muted")], [
+                    html.text(
+                      "Demo offers, not your game — live offers appear here during a match (OCR opt-in).",
+                    ),
+                  ]),
+                ],
+              )
+            False -> element.none()
+          },
+          html.div(
+            [attribute.class("hg-aug-popup-grid")],
+            list.map(offers, fn(aug_id) {
+              view_offer_card(aug_id, is_sample, cfg.on_pick)
+            }),
+          ),
+          html.div([attribute.class("hg-modal-footer")], [
+            primitives.kbd_hint("Alt+Shift+A"),
+            html.span([attribute.class("hg-muted")], [
+              html.text(
+                "Logs your pick only. Tiers and your stats are on the AUGMENTS page after the game.",
+              ),
             ]),
           ]),
-        ],
-      ),
+        ]),
+      ]),
     ],
   )
 }

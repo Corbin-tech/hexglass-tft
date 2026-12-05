@@ -338,7 +338,7 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
   let resp = cfg.response
   html.section([attribute.class("hg-explorer-head")], [
     html.div([attribute.class("hg-baseline-bar")], [
-      html.div([attribute.class("hg-scope-group")], [
+      html.div([attribute.class("hg-scope-group hg-segmented")], [
         scope_btn(
           "PUBLIC RIOT",
           PublicRiotApi,
@@ -366,7 +366,7 @@ fn view_baseline_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       primitives.game_mode_chips(cfg.game_mode, cfg.on_select_mode),
       html.div(
         [
-          attribute.class("hg-scope-group"),
+          attribute.class("hg-scope-group hg-segmented"),
           attribute.attribute("data-test-id", "explorer-inline-pivots"),
         ],
         [
@@ -647,7 +647,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
       False -> element.none()
     },
     html.div([attribute.class("hg-controls-bar")], [
-      html.div([attribute.class("hg-scope-group")], [
+      html.div([attribute.class("hg-scope-group hg-segmented")], [
         html.span([attribute.class("hg-muted")], [html.text("RANK")]),
         rank_btn(
           "ALL",
@@ -678,7 +678,7 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
           cfg.on_select_rank_floor,
         ),
       ]),
-      html.div([attribute.class("hg-scope-group")], [
+      html.div([attribute.class("hg-scope-group hg-segmented")], [
         html.span([attribute.class("hg-muted")], [html.text("MIN")]),
         sample_btn(1, cfg.query.min_sample, cfg.on_select_min_sample),
         sample_btn(5, cfg.query.min_sample, cfg.on_select_min_sample),
@@ -739,7 +739,7 @@ fn view_more_filters(cfg: ViewConfig(msg)) -> Element(msg) {
           attribute.attribute("aria-label", "More Explorer filters"),
         ],
         [
-          html.div([attribute.class("hg-scope-group")], [
+          html.div([attribute.class("hg-scope-group hg-segmented")], [
             html.span([attribute.class("hg-muted")], [html.text("PATCH")]),
             patch_btn(
               "LIVE " <> cfg.active_patch,
@@ -758,7 +758,7 @@ fn view_more_filters(cfg: ViewConfig(msg)) -> Element(msg) {
           ]),
           html.div(
             [
-              attribute.class("hg-scope-group"),
+              attribute.class("hg-scope-group hg-segmented"),
               attribute.attribute("data-test-id", "explorer-region-group"),
             ],
             [
@@ -1373,7 +1373,7 @@ fn view_empty_cohort(cfg: ViewConfig(msg)) -> Element(msg) {
           "PUBLIC AUGMENT STATS RESTRICTED (RIOT TOS)",
           "Per Riot policy, augment stats are only available in Local Personal or Group scopes.",
         ),
-        html.div([attribute.class("hg-scope-group")], [
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
           html.button(
             [
               attribute.class("hg-tab hg-tab--active"),
@@ -1455,7 +1455,7 @@ fn view_sub_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
     opts ->
       html.div(
         [
-          attribute.class("hg-scope-group"),
+          attribute.class("hg-scope-group hg-segmented"),
           attribute.attribute("data-test-id", "explorer-sub-filters"),
         ],
         [

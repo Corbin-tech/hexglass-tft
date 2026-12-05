@@ -184,135 +184,127 @@ pub fn view(cfg: OmniboxConfig(msg)) -> Element(msg) {
         ],
         [],
       ),
-      html.div(
-        [
-          attribute.class("hg-modal hg-modal--dismissible"),
-          attribute.attribute("role", "dialog"),
-          attribute.attribute("aria-modal", "true"),
-          attribute.attribute("aria-label", "Hexglass Global Search"),
-        ],
-        [
-          html.div([attribute.class("hg-modal-header")], [
-            html.span([attribute.class("hg-brand-lockup")], [
-              mascot.lumen_companion(LumenFocused),
-              html.span([attribute.class("num hg-section-label")], [
-                html.text("LUMEN // GLOBAL SEARCH"),
+      primitives.dialog("Hexglass Global Search", "hg-modal--dismissible", [
+        html.div([attribute.class("hg-modal-header")], [
+          html.span([attribute.class("hg-brand-lockup")], [
+            mascot.lumen_companion(LumenFocused),
+            html.span([attribute.class("num hg-section-label")], [
+              html.text("LUMEN // GLOBAL SEARCH"),
+            ]),
+          ]),
+          html.div([attribute.class("hg-toolbar")], [
+            primitives.kbd_hint("⌘K"),
+            primitives.kbd_hint("↑/↓"),
+            primitives.kbd_hint("Enter"),
+            html.button(
+              [
+                attribute.type_("button"),
+                attribute.class("hg-tab"),
+                attribute.attribute("data-test-id", "omnibox-close-btn"),
+                event.on_click(cfg.on_close),
+                event.advanced("keydown", {
+                  use key <- decode.field("key", decode.string)
+                  case key {
+                    "Tab" ->
+                      decode.success(event.handler(
+                        cfg.on_tab(False),
+                        True,
+                        True,
+                      ))
+                    _ ->
+                      decode.failure(
+                        event.handler(cfg.on_close, False, False),
+                        "Tab",
+                      )
+                  }
+                }),
+              ],
+              [html.text("ESC")],
+            ),
+          ]),
+        ]),
+        html.div([attribute.class("hg-modal-body")], [
+          html.form(
+            [
+              attribute.attribute("data-test-id", "omnibox-form"),
+              event.on_submit(fn(_) { submit }),
+            ],
+            [
+              html.input([
+                attribute.class("hg-cmd-input"),
+                attribute.attribute("role", "combobox"),
+                attribute.attribute(
+                  "aria-label",
+                  "Search Set 19 comps, champions, players, or the Field Manual",
+                ),
+                attribute.attribute("aria-expanded", case count > 0 {
+                  True -> "true"
+                  False -> "false"
+                }),
+                attribute.attribute("aria-controls", "hg-omnibox-listbox"),
+                attribute.attribute("aria-autocomplete", "list"),
+                attribute.attribute("data-test-id", "omnibox-input"),
+                attribute.placeholder(
+                  "Search Set 19 comps, champions, manual, or Challenger players...",
+                ),
+                attribute.value(cfg.query),
+                event.on_input(cfg.on_query_input),
+                search_keys(cfg, active_index, count),
+                ..active_attrs
               ]),
-            ]),
-            html.div([attribute.class("hg-toolbar")], [
-              primitives.kbd_hint("⌘K"),
-              primitives.kbd_hint("↑/↓"),
-              primitives.kbd_hint("Enter"),
-              html.button(
-                [
-                  attribute.type_("button"),
-                  attribute.class("hg-tab"),
-                  attribute.attribute("data-test-id", "omnibox-close-btn"),
-                  event.on_click(cfg.on_close),
-                  event.advanced("keydown", {
-                    use key <- decode.field("key", decode.string)
-                    case key {
-                      "Tab" ->
-                        decode.success(event.handler(
-                          cfg.on_tab(False),
-                          True,
-                          True,
-                        ))
-                      _ ->
-                        decode.failure(
-                          event.handler(cfg.on_close, False, False),
-                          "Tab",
-                        )
-                    }
-                  }),
-                ],
-                [html.text("ESC")],
-              ),
-            ]),
-          ]),
-          html.div([attribute.class("hg-modal-body")], [
-            html.form(
-              [
-                attribute.attribute("data-test-id", "omnibox-form"),
-                event.on_submit(fn(_) { submit }),
-              ],
-              [
-                html.input([
-                  attribute.class("hg-cmd-input"),
-                  attribute.attribute("role", "combobox"),
-                  attribute.attribute(
-                    "aria-label",
-                    "Search Set 19 comps, champions, players, or the Field Manual",
-                  ),
-                  attribute.attribute("aria-expanded", case count > 0 {
-                    True -> "true"
-                    False -> "false"
-                  }),
-                  attribute.attribute("aria-controls", "hg-omnibox-listbox"),
-                  attribute.attribute("aria-autocomplete", "list"),
-                  attribute.attribute("data-test-id", "omnibox-input"),
-                  attribute.placeholder(
-                    "Search Set 19 comps, champions, manual, or Challenger players...",
-                  ),
-                  attribute.value(cfg.query),
-                  event.on_input(cfg.on_query_input),
-                  search_keys(cfg, active_index, count),
-                  ..active_attrs
-                ]),
-              ],
-            ),
-            html.div(
-              [
-                attribute.id("hg-omnibox-listbox"),
-                attribute.attribute("role", "listbox"),
-                attribute.attribute("aria-label", "Search results"),
-                attribute.class("hg-logger-results"),
-              ],
-              [
-                case options {
-                  [] ->
-                    primitives.lumen_empty_state(
-                      LumenObservant,
-                      "NO MATCHES",
-                      "Try a Set 19 champion (Ahri, Ezreal, Sona), comp, manual topic, or Challenger tag.",
-                    )
-                  _ ->
-                    element.fragment(
-                      list.filter_map(indexed_groups, fn(group) {
-                        let #(label, items) = group
-                        case items {
-                          [] -> Error(Nil)
-                          _ ->
-                            Ok(
-                              html.div(
-                                [
-                                  attribute.attribute("role", "group"),
-                                  attribute.attribute("aria-label", label),
-                                  attribute.class("hg-logger-results"),
-                                ],
-                                [
-                                  html.span(
-                                    [
-                                      attribute.class("num hg-muted"),
-                                      attribute.attribute("aria-hidden", "true"),
-                                    ],
-                                    [html.text(label)],
-                                  ),
-                                  ..list.map(items, fn(entry) {
-                                    view_option(entry.1, entry.0, active_index)
-                                  })
-                                ],
-                              ),
-                            )
-                        }
-                      }),
-                    )
-                },
-              ],
-            ),
-          ]),
-        ],
-      ),
+            ],
+          ),
+          html.div(
+            [
+              attribute.id("hg-omnibox-listbox"),
+              attribute.attribute("role", "listbox"),
+              attribute.attribute("aria-label", "Search results"),
+              attribute.class("hg-logger-results"),
+            ],
+            [
+              case options {
+                [] ->
+                  primitives.lumen_empty_state(
+                    LumenObservant,
+                    "NO MATCHES",
+                    "Try a Set 19 champion (Ahri, Ezreal, Sona), comp, manual topic, or Challenger tag.",
+                  )
+                _ ->
+                  element.fragment(
+                    list.filter_map(indexed_groups, fn(group) {
+                      let #(label, items) = group
+                      case items {
+                        [] -> Error(Nil)
+                        _ ->
+                          Ok(
+                            html.div(
+                              [
+                                attribute.attribute("role", "group"),
+                                attribute.attribute("aria-label", label),
+                                attribute.class("hg-logger-results"),
+                              ],
+                              [
+                                html.span(
+                                  [
+                                    attribute.class("num hg-muted"),
+                                    attribute.attribute("aria-hidden", "true"),
+                                  ],
+                                  [html.text(label)],
+                                ),
+                                ..list.map(items, fn(entry) {
+                                  view_option(entry.1, entry.0, active_index)
+                                })
+                              ],
+                            ),
+                          )
+                      }
+                    }),
+                  )
+              },
+            ],
+          ),
+        ]),
+      ]),
     ],
   )
 }

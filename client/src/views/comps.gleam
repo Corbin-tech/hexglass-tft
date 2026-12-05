@@ -271,7 +271,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
     [
       filter_field(
         "SOURCE",
-        html.div([attribute.class("hg-scope-group")], [
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
           scope_btn(
             "PUBLIC RIOT",
             PublicRiotApi,
@@ -303,7 +303,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
       ),
       filter_field(
         "TIER",
-        html.div([attribute.class("hg-scope-group")], [
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
           tier_filter_btn(
             "ALL",
             None,
@@ -360,7 +360,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
       ),
       filter_field(
         "VIEW",
-        html.div([attribute.class("hg-scope-group")], [
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
           html.button(
             [
               attribute.class(case cfg.force_list_only && !cfg.x_tier_only {
@@ -380,7 +380,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
       ),
       filter_field(
         "PATCH",
-        html.div([attribute.class("hg-scope-group")], [
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
           patch_btn(
             "LIVE " <> cfg.active_patch,
             Some(cfg.active_patch),

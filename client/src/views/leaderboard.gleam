@@ -233,7 +233,7 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
       ],
       [html.text("QUEUE · RANKED")],
     ),
-    html.div([attribute.class("hg-scope-group")], [
+    html.div([attribute.class("hg-scope-group hg-segmented")], [
       primitives.pivot_tab(
         "RANKED",
         cfg.queue == QueueRanked,
@@ -253,7 +253,7 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
       attribute.value(cfg.search_query),
       event.on_input(cfg.on_search_input),
     ]),
-    html.div([attribute.class("hg-scope-group")], [
+    html.div([attribute.class("hg-scope-group hg-segmented")], [
       region_btn("ALL", cfg.region, "region-all", cfg.on_select_region),
       ..list.map(domain.platform_regions, fn(reg) {
         region_btn(
@@ -264,7 +264,7 @@ fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
         )
       })
     ]),
-    html.div([attribute.class("hg-scope-group")], [
+    html.div([attribute.class("hg-scope-group hg-segmented")], [
       html.button(
         [
           attribute.class(case cfg.sort_by == SortByRank {
