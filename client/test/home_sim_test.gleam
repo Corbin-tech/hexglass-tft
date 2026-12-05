@@ -192,6 +192,9 @@ pub fn patch_selector_updates_query_and_comps_in_lockstep_test() {
     |> simulate.click(
       on: query.element(matching: query.test_id("nav-explorer")),
     )
+    |> simulate.click(
+      on: query.element(matching: query.test_id("explorer-more-filters")),
+    )
     |> simulate.click(on: query.element(matching: query.test_id("patch-live")))
 
   let model = simulate.model(sim)

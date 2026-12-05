@@ -77,6 +77,8 @@ pub type ViewConfig(msg) {
     on_select_region: fn(String) -> msg,
     show_trends: Bool,
     on_toggle_trends: msg,
+    filters_more_open: Bool,
+    on_toggle_more_filters: msg,
     /// T-141: at ≤980px the bookmarks sidebar is a drawer above the results.
     sidebar_open: Bool,
     on_toggle_sidebar: msg,
@@ -108,25 +110,33 @@ pub type ViewConfig(msg) {
 pub fn view(cfg: ViewConfig(msg)) -> Element(msg) {
   html.div([attribute.class("hg-workspace")], [
     view_bookmarks_sidebar(cfg),
-    html.main([attribute.class("hg-main")], [
-      view_baseline_bar(cfg),
-      view_filter_bar(cfg),
-      html.div([attribute.class("hg-explorer-scroll")], [
-        view_trends_strip(cfg),
-        view_unit_intel_card(cfg),
-        view_items_caption(cfg),
-        html.div(
-          [
-            attribute.classes([
-              #("hg-table-wrap", True),
-              #("hg-refreshing", cfg.loading && cfg.has_prior_response),
-            ]),
-            attribute.aria_busy(cfg.loading && cfg.has_prior_response),
-          ],
-          [view_explorer_table(cfg)],
-        ),
-      ]),
-    ]),
+    html.main(
+      [
+        attribute.classes([
+          #("hg-main", True),
+          #("hg-explorer--filters-open", cfg.filters_more_open),
+        ]),
+      ],
+      [
+        view_baseline_bar(cfg),
+        view_filter_bar(cfg),
+        html.div([attribute.class("hg-explorer-scroll")], [
+          view_trends_strip(cfg),
+          view_unit_intel_card(cfg),
+          view_items_caption(cfg),
+          html.div(
+            [
+              attribute.classes([
+                #("hg-table-wrap", True),
+                #("hg-refreshing", cfg.loading && cfg.has_prior_response),
+              ]),
+              attribute.aria_busy(cfg.loading && cfg.has_prior_response),
+            ],
+            [view_explorer_table(cfg)],
+          ),
+        ]),
+      ],
+    ),
   ])
 }
 
@@ -566,60 +576,9 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         sample_btn(20, cfg.query.min_sample, cfg.on_select_min_sample),
         sample_btn(50, cfg.query.min_sample, cfg.on_select_min_sample),
       ]),
-      html.div([attribute.class("hg-scope-group")], [
-        html.span([attribute.class("hg-muted")], [html.text("PATCH")]),
-        patch_btn(
-          "LIVE " <> cfg.active_patch,
-          Some(cfg.active_patch),
-          cfg.selected_patch,
-          "patch-live",
-          cfg.on_select_patch,
-        ),
-        patch_btn(
-          "ALL",
-          None,
-          cfg.selected_patch,
-          "patch-all",
-          cfg.on_select_patch,
-        ),
-      ]),
-      html.div(
-        [
-          attribute.class("hg-scope-group"),
-          attribute.attribute("data-test-id", "explorer-region-group"),
-        ],
-        [
-          html.span([attribute.class("hg-muted")], [html.text("REGION")]),
-          ..list.map(["ALL", ..domain.platform_regions], fn(reg) {
-            html.button(
-              [
-                attribute.class(case cfg.region == reg {
-                  True -> "hg-tab hg-tab--active"
-                  False -> "hg-tab"
-                }),
-                attribute.attribute(
-                  "data-test-id",
-                  "exp-region-" <> string.lowercase(reg),
-                ),
-                event.on_click(cfg.on_select_region(reg)),
-              ],
-              [html.text(reg)],
-            )
-          })
-        ],
-      ),
-      html.button(
-        [
-          attribute.class(case cfg.show_trends {
-            True -> "hg-tab hg-tab--active"
-            False -> "hg-tab"
-          }),
-          attribute.attribute("data-test-id", "explorer-trends-toggle"),
-          event.on_click(cfg.on_toggle_trends),
-        ],
-        [html.text("TRENDS")],
-      ),
+      view_more_filters_toggle(cfg),
     ]),
+    view_more_filters(cfg),
     view_sub_filter_bar(cfg),
     html.div([attribute.class("hg-dsl-row")], [
       html.button(
@@ -722,6 +681,96 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
         )
     },
   ])
+}
+
+fn view_more_filters_toggle(cfg: ViewConfig(msg)) -> Element(msg) {
+  html.button(
+    [
+      attribute.type_("button"),
+      attribute.classes([
+        #("hg-tab hg-explorer-more", True),
+        #("hg-tab--active", cfg.filters_more_open),
+      ]),
+      attribute.attribute("aria-expanded", case cfg.filters_more_open {
+        True -> "true"
+        False -> "false"
+      }),
+      attribute.attribute("aria-controls", "hg-explorer-more-filters"),
+      attribute.attribute("data-test-id", "explorer-more-filters"),
+      event.on_click(cfg.on_toggle_more_filters),
+    ],
+    [html.text("MORE FILTERS ▾")],
+  )
+}
+
+fn view_more_filters(cfg: ViewConfig(msg)) -> Element(msg) {
+  case cfg.filters_more_open {
+    False -> element.none()
+    True ->
+      html.div(
+        [
+          attribute.id("hg-explorer-more-filters"),
+          attribute.class("hg-explorer-more-panel"),
+          attribute.attribute("role", "group"),
+          attribute.attribute("aria-label", "More Explorer filters"),
+        ],
+        [
+          html.div([attribute.class("hg-scope-group")], [
+            html.span([attribute.class("hg-muted")], [html.text("PATCH")]),
+            patch_btn(
+              "LIVE " <> cfg.active_patch,
+              Some(cfg.active_patch),
+              cfg.selected_patch,
+              "patch-live",
+              cfg.on_select_patch,
+            ),
+            patch_btn(
+              "ALL",
+              None,
+              cfg.selected_patch,
+              "patch-all",
+              cfg.on_select_patch,
+            ),
+          ]),
+          html.div(
+            [
+              attribute.class("hg-scope-group"),
+              attribute.attribute("data-test-id", "explorer-region-group"),
+            ],
+            [
+              html.span([attribute.class("hg-muted")], [html.text("REGION")]),
+              ..list.map(["ALL", ..domain.platform_regions], fn(reg) {
+                html.button(
+                  [
+                    attribute.class(case cfg.region == reg {
+                      True -> "hg-tab hg-tab--active"
+                      False -> "hg-tab"
+                    }),
+                    attribute.attribute(
+                      "data-test-id",
+                      "exp-region-" <> string.lowercase(reg),
+                    ),
+                    event.on_click(cfg.on_select_region(reg)),
+                  ],
+                  [html.text(reg)],
+                )
+              })
+            ],
+          ),
+          html.button(
+            [
+              attribute.class(case cfg.show_trends {
+                True -> "hg-tab hg-tab--active"
+                False -> "hg-tab"
+              }),
+              attribute.attribute("data-test-id", "explorer-trends-toggle"),
+              event.on_click(cfg.on_toggle_trends),
+            ],
+            [html.text("TRENDS")],
+          ),
+        ],
+      )
+  }
 }
 
 /// Dynamically builds Quick Start buttons from top-performing units and traits
