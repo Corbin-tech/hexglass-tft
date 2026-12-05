@@ -2333,6 +2333,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         leaderboard_loading: False,
         leaderboard_fetched: True,
         leaderboard_error: None,
+        error: None,
       ),
       effect.none(),
     )
@@ -2363,6 +2364,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         news_loading: False,
         news_fetched: True,
         news_fetch_error: None,
+        error: None,
       ),
       effect.none(),
     )
