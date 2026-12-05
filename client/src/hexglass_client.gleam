@@ -352,6 +352,8 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       lcu_offer: None,
       explorer_share_input: "",
       explorer_dsl_error: None,
+      explorer_fetch_error: None,
+      home_trend_failed_art: [],
       explorer_share_error: None,
       explorer_request_seq: 1,
       explorer_response_revision: 0,
@@ -374,6 +376,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       comp_positioning: None,
       comp_positioning_variant: "STANDARD",
       comps_loading: True,
+      comps_fetch_error: None,
       conditional_response: empty_cond,
       conditional_kind_filter: None,
       conditional_loading: True,
@@ -394,6 +397,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       leaderboard_response: LeaderboardResponse("ALL", [], "riot"),
       news_response: NewsResponse([], ""),
       news_loading: True,
+      news_fetch_error: None,
       news_fetched: False,
       augment_tiers: domain.AugmentTiersResponse(
         scope: "personal",
@@ -413,6 +417,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       player_loading: profile_pref != "",
       player_lookup_enabled: profile_pref != "",
       omnibox_open: False,
+      omnibox_opener: "open-omnibox-btn",
       omnibox_query: "",
       omnibox_active_index: 0,
       bookmarks: [],
@@ -725,17 +730,6 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    CommandKeyDown("Tab") ->
-      case
-        explorer.autocomplete_suggestion(model.command_input, model.catalog)
-      {
-        Some(completed) -> #(
-          Model(..model, command_input: completed, explorer_dsl_error: None),
-          effect.none(),
-        )
-        None -> #(model, effect.none())
-      }
-
     CommandKeyDown("Backspace") ->
       case model.command_input == "", list.reverse(model.query.filters) {
         True, [_, ..rest_rev] -> {
@@ -966,6 +960,13 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     RetryExplorer -> run_explorer_query(model)
+
+    model.RetryHome -> retry_home(model)
+
+    model.HomeTrendArtFailed(url) -> #(
+      Model(..model, home_trend_failed_art: [url, ..model.home_trend_failed_art]),
+      effect.none(),
+    )
 
     model.ExplorerStillWorking(seq) -> #(
       case seq == model.explorer_request_seq && model.loading {
@@ -1519,10 +1520,22 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
 
-    OpenOmnibox -> #(
+    OpenOmnibox ->
+      update(
+        model,
+        model.OpenOmniboxFrom(case model.mode {
+          CompactOverlayHud -> "hud-omnibox-btn"
+          _ -> "open-omnibox-btn"
+        }),
+      )
+
+    model.OpenOmniboxFrom(_) if model.omnibox_open -> #(model, effect.none())
+
+    model.OpenOmniboxFrom(opener) -> #(
       Model(
         ..model,
         omnibox_open: True,
+        omnibox_opener: opener,
         omnibox_query: "",
         omnibox_active_index: 0,
       ),
@@ -1531,7 +1544,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     CloseOmnibox -> #(
       Model(..model, omnibox_open: False, omnibox_query: ""),
-      effect.none(),
+      focus_effect(model.omnibox_opener),
     )
 
     GlobalEscapePressed ->
@@ -2169,6 +2182,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         explorer_response_revision: model.explorer_response_revision + 1,
         loading: False,
         explorer_waiting_long: False,
+        explorer_fetch_error: None,
         error: None,
       ),
       preserve_explorer_row_focus(),
@@ -2179,6 +2193,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ..model,
         loading: False,
         explorer_waiting_long: False,
+        explorer_fetch_error: Some(api.friendly_error(api.GeneralRequest, err)),
         error: Some(api.friendly_error(api.GeneralRequest, err)),
       ),
       effect.none(),
@@ -2237,6 +2252,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           comps_response: resp,
           comps_response_revision: model.comps_response_revision + 1,
           comps_loading: False,
+          comps_fetch_error: None,
           error: None,
         ),
       )
@@ -2245,6 +2261,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(
         ..model,
         comps_loading: False,
+        comps_fetch_error: Some(api.friendly_error(api.GeneralRequest, err)),
         error: Some(api.friendly_error(api.GeneralRequest, err)),
       ),
       effect.none(),
@@ -2344,6 +2361,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         news_response: resp,
         news_loading: False,
         news_fetched: True,
+        news_fetch_error: None,
       ),
       effect.none(),
     )
@@ -2352,6 +2370,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(
         ..model,
         news_loading: False,
+        news_fetch_error: Some(api.friendly_error(api.GeneralRequest, err)),
         error: Some(api.friendly_error(api.GeneralRequest, err)),
       ),
       effect.none(),
@@ -2707,6 +2726,41 @@ fn resume_interrupted_bookmark_deletes(model: Model) -> #(Model, Effect(Msg)) {
   #(model, effect.batch(effects))
 }
 
+fn retry_home(model: Model) -> #(Model, Effect(Msg)) {
+  let #(model, explorer) = case model.explorer_fetch_error, model.loading {
+    Some(_), False -> revalidate_explorer(model)
+    _, _ -> #(model, effect.none())
+  }
+  let #(model, comps) = case model.comps_fetch_error, model.comps_loading {
+    Some(_), False -> #(
+      Model(..model, comps_loading: True),
+      fetch_current_comps(model),
+    )
+    _, _ -> #(model, effect.none())
+  }
+  let #(model, news) = case model.news_fetch_error, model.news_loading {
+    Some(_), False -> #(
+      Model(..model, news_loading: True),
+      api.fetch_news(NewsLoaded),
+    )
+    _, _ -> #(model, effect.none())
+  }
+  let #(model, ladder) = case
+    model.leaderboard_error,
+    model.leaderboard_loading
+  {
+    Some(_), False -> #(
+      Model(..model, leaderboard_loading: True),
+      api.fetch_leaderboard(
+        model.leaderboard_region,
+        LeaderboardLoadedForRegion(model.leaderboard_region, _),
+      ),
+    )
+    _, _ -> #(model, effect.none())
+  }
+  #(model, effect.batch([explorer, comps, news, ladder]))
+}
+
 fn run_explorer_query(model: Model) -> #(Model, Effect(Msg)) {
   let query = model.query
   let query =
@@ -3032,24 +3086,31 @@ pub fn view(model: Model) -> Element(Msg) {
         active_patch: model.active_patch,
         demo_data: model.demo_data,
         loading: model.loading,
+        explorer_error: model.explorer_fetch_error,
+        comps_loading: model.comps_loading,
+        comps_error: model.comps_fetch_error,
+        news_loading: model.news_loading,
+        news_error: model.news_fetch_error,
         leaderboard_loading: model.leaderboard_loading
           && !model.leaderboard_fetched,
         leaderboard_error: model.leaderboard_error,
         error_controls:,
         catalog: model.catalog,
+        failed_art: model.home_trend_failed_art,
         loaded_pivot: model.loaded_pivot,
         response: model.response,
         comps_response: model.comps_response,
         leaderboard_response: model.leaderboard_response,
         news_response: model.news_response,
-        on_retry_ladder: SelectLeaderboardRegion(model.leaderboard_region),
+        on_retry: model.RetryHome,
+        on_art_error: model.HomeTrendArtFailed,
         on_open_comps: SelectViewMode(MetaComps),
         on_open_explorer: SelectViewMode(ExplorerWorkspace),
         on_open_profile: SelectViewMode(PlayerProfile),
         on_open_fundamentals: SelectViewMode(Fundamentals),
         on_open_ladder: SelectViewMode(Leaderboard),
         on_open_news: SelectViewMode(NewsFeed),
-        on_open_omnibox: OpenOmnibox,
+        on_open_omnibox: model.OpenOmniboxFrom("home-search-trigger"),
         on_open_comp_guide: OpenCompGuide,
         on_explore_trend: HomeExploreTrend,
         on_open_player: OpenLeaderboardPlayer,
@@ -3514,8 +3575,7 @@ fn view_action_notice(model: Model) -> Element(Msg) {
 fn view_panel_error(model: Model) -> Element(Msg) {
   let controls = panel_error_controls(model)
   case model.mode, model.error {
-    HomeView, Some(message)
-    | Leaderboard, Some(message)
+    Leaderboard, Some(message)
     | NewsFeed, Some(message)
     | PlayerProfile, Some(message)
     -> primitives.error_strip(message, SelectViewMode(model.mode), controls)

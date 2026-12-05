@@ -611,7 +611,28 @@ fn view_filter_bar(cfg: ViewConfig(msg)) -> Element(msg) {
             ),
             attribute.value(cfg.command_input),
             event.on_input(cfg.on_command_input),
-            event.on_keydown(cfg.on_command_keydown),
+            event.advanced("keydown", {
+              use key <- decode.field("key", decode.string)
+              use shift <- decode.optional_field("shiftKey", False, decode.bool)
+              case
+                key,
+                shift,
+                autocomplete_suggestion(cfg.command_input, cfg.catalog)
+              {
+                "Tab", False, Some(completed) ->
+                  decode.success(event.handler(
+                    cfg.on_command_input(completed),
+                    True,
+                    False,
+                  ))
+                _, _, _ ->
+                  decode.success(event.handler(
+                    cfg.on_command_keydown(key),
+                    False,
+                    False,
+                  ))
+              }
+            }),
           ]),
         ],
       ),

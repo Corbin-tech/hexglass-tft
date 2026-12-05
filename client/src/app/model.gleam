@@ -84,6 +84,8 @@ pub type Model {
     lcu_offer: Option(#(String, String, String)),
     explorer_share_input: String,
     explorer_dsl_error: Option(String),
+    explorer_fetch_error: Option(String),
+    home_trend_failed_art: List(String),
     explorer_share_error: Option(String),
     explorer_request_seq: Int,
     explorer_response_revision: Int,
@@ -110,6 +112,7 @@ pub type Model {
     comp_positioning: Option(CompPositioning),
     comp_positioning_variant: String,
     comps_loading: Bool,
+    comps_fetch_error: Option(String),
     conditional_response: ConditionalCompsResponse,
     conditional_kind_filter: Option(ConditionKind),
     conditional_loading: Bool,
@@ -131,6 +134,7 @@ pub type Model {
     news_response: NewsResponse,
     /// T-148: a news fetch is in flight (drives the Lumen loading state).
     news_loading: Bool,
+    news_fetch_error: Option(String),
     news_fetched: Bool,
     augment_tiers: AugmentTiersResponse,
     augment_tiers_loading: Bool,
@@ -146,6 +150,7 @@ pub type Model {
     player_loading: Bool,
     player_lookup_enabled: Bool,
     omnibox_open: Bool,
+    omnibox_opener: String,
     omnibox_query: String,
     omnibox_active_index: Int,
     bookmarks: List(SavedBookmark),
@@ -266,6 +271,8 @@ pub type Msg {
   StatusLoaded(Result(api.StatusInfo, rsvp.Error))
   DrillDownRow(String)
   HomeExploreTrend(String)
+  RetryHome
+  HomeTrendArtFailed(String)
   SelectCompsTierFilter(Option(CompTier))
   SelectCompsXTier
   ToggleCompsForceList
@@ -298,6 +305,7 @@ pub type Msg {
   OpenMatchReview(domain.MatchHistoryEntry)
   CloseMatchReview
   OpenOmnibox
+  OpenOmniboxFrom(String)
   CloseOmnibox
   GlobalEscapePressed
   OmniboxQueryChanged(String)

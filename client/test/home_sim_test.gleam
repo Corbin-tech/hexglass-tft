@@ -11,7 +11,7 @@ import gleeunit/should
 import hexglass/domain.{
   AllRanks, ByAugment, ByHolder, ByItem, ByUnit, CompsResponse, ExplorerQuery,
   ExplorerResponse, HasItem, HasUnit, LeaderboardResponse, LocalPersonal,
-  SortByAvgPlace, StatBucket,
+  NewsResponse, SortByAvgPlace, StatBucket,
 }
 import hexglass_client
 import lustre/dev/query
@@ -415,6 +415,63 @@ pub fn home_zero_cohort_kpi_em_dash_test() {
   |> should.be_true
 }
 
+pub fn home_retry_tracks_each_failed_request_until_it_recovers_test() {
+  let failed =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(ExplorerLoaded(Error(rsvp.NetworkError)))
+    |> simulate.message(CompsLoaded(Error(rsvp.NetworkError)))
+    |> simulate.message(LeaderboardLoaded(Error(rsvp.NetworkError)))
+    |> simulate.message(app_model.NewsLoaded(Error(rsvp.NetworkError)))
+  let failed_html = failed |> simulate.view |> element.to_string
+  support_dom.count_occurrences(failed_html, "data-test-id=\"panel-retry\"")
+  |> should.equal(1)
+  string.contains(failed_html, "No match data to show yet.") |> should.be_false
+  string.contains(failed_html, "No comps indexed yet") |> should.be_false
+  string.contains(failed_html, "No patch updates loaded yet.")
+  |> should.be_false
+
+  let retrying = failed |> simulate.message(app_model.RetryHome)
+  let state = simulate.model(retrying)
+  #(
+    state.loading,
+    state.comps_loading,
+    state.leaderboard_loading,
+    state.news_loading,
+  )
+  |> should.equal(#(True, True, True, True))
+  let partial =
+    retrying
+    |> simulate.message(
+      ExplorerLoaded(Ok(ExplorerResponse(20, 4.5, 50.0, 12.5, []))),
+    )
+    |> simulate.message(CompsLoaded(Ok(CompsResponse(0, []))))
+    |> simulate.message(
+      LeaderboardLoaded(Ok(LeaderboardResponse("ALL", [], "riot"))),
+    )
+    |> simulate.message(app_model.NewsLoaded(Error(rsvp.NetworkError)))
+  let partial_html = partial |> simulate.view |> element.to_string
+  string.contains(partial_html, "load news.") |> should.be_true
+  string.contains(partial_html, "No patch updates loaded yet.")
+  |> should.be_false
+  let retried = partial |> simulate.message(app_model.RetryHome)
+  let state = simulate.model(retried)
+  #(
+    state.loading,
+    state.comps_loading,
+    state.leaderboard_loading,
+    state.news_loading,
+  )
+  |> should.equal(#(False, False, False, True))
+  let recovered_html =
+    retried
+    |> simulate.message(app_model.NewsLoaded(Ok(NewsResponse([], ""))))
+    |> simulate.view
+    |> element.to_string
+  string.contains(recovered_html, "No patch updates loaded yet.")
+  |> should.be_true
+  string.contains(recovered_html, "panel-retry") |> should.be_false
+}
+
 /// UX-7 (c): below-fold card titles are real <h2> headings and both HOME grid
 /// sections (plus the KPI strip) carry accessible names.
 pub fn home_card_headings_and_accessible_names_test() {
@@ -508,7 +565,7 @@ pub fn home_trend_thumbnails_use_catalog_cost_test() {
   let rows = [
     StatBucket(
       "TFT19_Neeko",
-      "Neeko",
+      "TFT19_Neeko",
       120,
       4.0,
       -0.5,
@@ -521,7 +578,7 @@ pub fn home_trend_thumbnails_use_catalog_cost_test() {
     ),
     StatBucket(
       "TFT19_Ghost",
-      "Ghost",
+      "TFT19_Ghost",
       80,
       5.0,
       0.2,
@@ -546,6 +603,9 @@ pub fn home_trend_thumbnails_use_catalog_cost_test() {
   string.contains(html, "hg-unit-frame--cost-1") |> should.be_true
   string.contains(html, "data-cost=\"0\"") |> should.be_true
   string.contains(html, "hg-unit-frame--cost-3") |> should.be_false
+  string.contains(html, ">Neeko</span>") |> should.be_true
+  string.contains(html, ">Ghost</span>") |> should.be_true
+  string.contains(html, ">TFT19_") |> should.be_false
 }
 
 /// R4-9: the full Riot non-endorsement sentence lives outside the title
