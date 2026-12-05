@@ -4684,3 +4684,145 @@
     }
   }
 }
+
+/* ── Meta Comps toolbar: labelled segmented filters ──────────────────────
+   Each group is one control with a caption. Brass is reserved for "where
+   you are" (hub tab); a selected filter is a quiet raised segment. */
+@layer components {
+  .hg-mc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 8px 24px;
+    padding: 8px 12px 12px;
+  }
+
+  .hg-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hg-filter-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-mc-toolbar .hg-scope-group {
+    gap: 0;
+    flex-wrap: nowrap;
+  }
+
+  .hg-mc-toolbar .hg-tab {
+    min-height: 24px;
+    padding: 4px 8px;
+    border-radius: 0;
+    background: transparent;
+    letter-spacing: 0.04em;
+  }
+
+  .hg-mc-toolbar .hg-tab + .hg-tab {
+    margin-left: -1px;
+  }
+
+  .hg-mc-toolbar .hg-tab:first-child {
+    border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+  }
+
+  .hg-mc-toolbar .hg-tab:last-child {
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  }
+
+  .hg-mc-toolbar .hg-tab:only-child {
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-mc-toolbar .hg-tab:hover {
+    background: var(--bg-panel);
+  }
+
+  .hg-mc-toolbar .hg-tab--active,
+  .hg-mc-toolbar .hg-tab--active:hover {
+    position: relative;
+    z-index: 1;
+    border-color: var(--ink-secondary);
+    background: var(--bg-elevated);
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+
+  .hg-mc-toolbar .hg-tab:focus-visible {
+    position: relative;
+    z-index: 2;
+  }
+
+  .hg-mc-count {
+    margin-left: auto;
+    align-self: flex-end;
+    gap: 16px;
+    min-height: 24px;
+  }
+
+  .hg-mc-count .hg-baseline-metric {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .hg-mc-count .hg-baseline-metric .num {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 700px) {
+  .hg-mc-toolbar .hg-scope-group {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}
+
+/* Hub sub-navigation reads as page tabs, not filter chips: text tabs with a
+   brass underline on the current page. */
+.hg-hub-subnav {
+  padding: 0 12px;
+  gap: 8px 16px;
+}
+
+.hg-hub-subnav-tabs {
+  gap: 0 4px;
+}
+
+.hg-hub-subnav-tabs > .hg-section-label {
+  margin-right: 12px;
+}
+
+.hg-hub-subnav .hg-tab {
+  padding: 8px 8px 6px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.hg-hub-subnav .hg-tab:hover {
+  border-bottom-color: var(--border-strong);
+}
+
+.hg-hub-subnav .hg-tab--active,
+.hg-hub-subnav .hg-tab--active:hover {
+  border-bottom-color: var(--accent-brass);
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.hg-hub-subnav .hg-tab:focus-visible {
+  outline-offset: -2px;
+}
+
