@@ -250,5 +250,5 @@ pub fn study_group_rows_mark_low_sample_test() {
     })
   string.contains(solid_row, "hg-row--low-sample") |> should.be_false
   // The group-ladder rows display n (games count) per invariant #4.
-  string.contains(html, "8g") |> should.be_true
+  string.contains(html, "8<span class=\"hg-muted\"> GAMES") |> should.be_true
 }

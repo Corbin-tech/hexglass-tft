@@ -5466,5 +5466,241 @@
   .hg-hero {
     padding: var(--space-m) var(--space-m) var(--space-s);
   }
-}
 
+  /* Profile: identity header with one headline stat, divided lists instead
+     of boxed rows, one match table. */
+  .hg-profile-connect-form {
+    align-items: flex-end;
+    max-width: none;
+  }
+
+  .hg-profile-id-input {
+    flex: none;
+    width: 240px;
+    max-width: 100%;
+    height: 28px;
+    font-size: var(--text-sm);
+  }
+
+  .hg-profile-connect-form > .hg-muted {
+    align-self: center;
+    font-size: var(--text-xs);
+  }
+
+  .hg-profile-kpi-strip {
+    padding: 16px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .hg-pf-name {
+    font-size: var(--type-step-1);
+    line-height: 24px;
+    font-weight: 600;
+  }
+
+  .hg-profile-kpi-strip .hg-mc-stats {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .hg-pf .hg-detail-card {
+    padding: 12px 16px;
+  }
+
+  .hg-pf .hg-hud-card-head {
+    margin-bottom: 8px;
+  }
+
+  .hg-pf .hg-hud-card-head .hg-place-badge {
+    margin-right: auto;
+    margin-left: 8px;
+    width: 24px;
+    height: 20px;
+  }
+
+  .hg-pf .hg-review-grid {
+    gap: 8px;
+    padding: 8px 8px 0;
+  }
+
+  .hg-pf .hg-axis-list,
+  .hg-pf .hg-most-played-list {
+    gap: 0;
+  }
+
+  .hg-pf .hg-axis-row,
+  .hg-pf .hg-played-row {
+    min-height: 32px;
+    padding: 4px 0;
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: none;
+  }
+
+  .hg-pf .hg-axis-row .hg-tab {
+    border-color: transparent;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+  }
+
+  .hg-pf .hg-axis-row .hg-tab:hover,
+  .hg-pf .hg-axis-row .hg-tab:focus-visible {
+    color: var(--accent-brass);
+  }
+
+  .hg-pf .hg-axis-right {
+    min-width: 0;
+  }
+
+  .hg-pf .hg-axis-right > .hg-muted {
+    font-size: var(--text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hg-pf .hg-played-row:hover {
+    background: var(--bg-elevated);
+  }
+
+  .hg-played-metrics {
+    display: inline-grid;
+    grid-template-columns: 48px 48px 64px;
+    gap: 8px;
+    text-align: right;
+    font-size: var(--text-sm);
+  }
+
+  .hg-played-metrics.hg-muted {
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .hg-pf-matches {
+    margin: 8px;
+    padding: 12px 16px 4px;
+    gap: 0;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-pf-match {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-pf-match .hg-match-row {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(160px, 280px) auto;
+    gap: 16px;
+    padding: 8px 0;
+  }
+
+  .hg-pf-match .hg-comp-units {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+  }
+
+  .hg-pf-match .hg-comp-unit-col {
+    flex-shrink: 0;
+  }
+
+  .hg-pf-match .hg-match-extras {
+    align-items: flex-start;
+  }
+
+  @media (max-width: 980px) {
+    .hg-pf-match .hg-match-row {
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+    }
+
+    .hg-pf-match .hg-match-extras {
+      grid-column: 2 / -1;
+      grid-row: 2;
+    }
+
+    .hg-pf-match .hg-match-row > button {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .hg-pf .hg-axis-right > .hg-muted {
+      display: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hg-pf .hg-axis-right .hg-pbar {
+      display: none;
+    }
+  }
+
+  /* Study Group: same divided lists as Profile; reviews and playbooks are
+     list items, not boxes inside a box. */
+  .hg-sg-metrics {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: var(--text-sm);
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .hg-sg-metric .hg-muted {
+    font-size: var(--text-xs);
+  }
+
+  .hg-sg-note {
+    margin: 0 0 8px;
+    font-size: var(--text-sm);
+  }
+
+  .hg-sg .hg-played-row {
+    cursor: default;
+    flex-wrap: wrap;
+  }
+
+  .hg-sg .hg-played-row:hover {
+    background: none;
+  }
+
+  .hg-sg .hg-aug-card {
+    padding: 12px 0;
+    gap: 8px;
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: none;
+  }
+
+  .hg-sg .hg-aug-card .hg-review-grid {
+    padding: 0;
+  }
+
+  .hg-sg .hg-aug-card .hg-hud-card-head {
+    margin-bottom: 0;
+  }
+
+  .hg-sg .hg-aug-personal-box {
+    padding: 8px 12px;
+    background: var(--bg-inset);
+  }
+
+  .hg-sg .hg-study-form {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .hg-sg .hg-aug-card .hg-study-form {
+    margin-bottom: 0;
+  }
+
+  .hg-sg > .hg-review-grid:last-child {
+    padding-bottom: 8px;
+  }
+}
