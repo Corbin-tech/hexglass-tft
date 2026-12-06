@@ -186,13 +186,10 @@ fn view_toolbar(cfg: ConditionalConfig(msg), shown: Int) -> Element(msg) {
             },
           ),
           // Each line's VS BASE compares against this cohort average. With no
-          // measured line the server falls back to the lobby prior, which is
-          // not a measured baseline, so show a dash.
+          // games the server falls back to the lobby prior, which is not a
+          // measured baseline, so show a dash.
           count_metric(
-            case
-              cfg.has_prior_response
-              && list.any(cfg.response.comps, fn(c) { c.sample_size > 0 })
-            {
+            case cfg.has_prior_response && cfg.response.baseline_games > 0 {
               True -> primitives.format_2dp(cfg.response.baseline_avg_place)
               False -> "—"
             },

@@ -159,7 +159,11 @@ pub fn list_conditional_comps(
 
   let sorted = list.sort(filtered, fn(a, b) { float.compare(a.delta, b.delta) })
 
-  Ok(ConditionalCompsResponse(baseline_avg_place: baseline_avg, comps: sorted))
+  Ok(ConditionalCompsResponse(
+    baseline_games: total_games,
+    baseline_avg_place: baseline_avg,
+    comps: sorted,
+  ))
 }
 
 /// T-120: replaces an authored comp's stats with the ledger rows for its

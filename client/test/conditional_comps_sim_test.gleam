@@ -14,7 +14,7 @@ import lustre/element
 import rsvp
 
 fn sample_conditionals() -> ConditionalCompsResponse {
-  ConditionalCompsResponse(baseline_avg_place: 4.5, comps: [
+  ConditionalCompsResponse(baseline_games: 20, baseline_avg_place: 4.5, comps: [
     ConditionalComp(
       comp_id: "cond_artifact_ahri",
       name: "Lich Bane K/DA Ahri",
@@ -198,9 +198,10 @@ pub fn conditional_view_shows_count_condition_and_headline_test() {
   string.contains(html, "VS BASE") |> should.be_true
 }
 
-pub fn conditional_view_hides_prior_baseline_without_measured_lines_test() {
+pub fn conditional_view_hides_prior_baseline_without_games_test() {
   let editorial_only =
     ConditionalCompsResponse(
+      baseline_games: 0,
       baseline_avg_place: 4.5,
       comps: list.map(sample_conditionals().comps, fn(c) {
         ConditionalComp(..c, sample_size: 0)

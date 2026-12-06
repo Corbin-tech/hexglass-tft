@@ -305,7 +305,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   }
   let empty_resp = ExplorerResponse(0, 4.5, 50.0, 12.5, [])
   let empty_comps = CompsResponse(0, [])
-  let empty_cond = ConditionalCompsResponse(4.5, [])
+  let empty_cond = ConditionalCompsResponse(0, 4.5, [])
   let fallback = filter_picker.fallback_catalog()
   let saved_theme = parse_theme(load_pref("hexglass_theme", "obsidian"))
   let profile_pref = load_pref("hexglass_profile_id", "")
