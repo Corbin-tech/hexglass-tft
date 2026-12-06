@@ -1,13 +1,20 @@
+import config
 import db/augment_store
+import db/local_profile
 import db/migrate
 import db/seed
 import gleam/dynamic/decode
+import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
+import hexglass/codec
 import hexglass/domain.{LocalPersonal, MasterPlus, Stage21, StagedAugmentPick}
+import http_testing as testing
 import ingest/riot_match
 import sqlight
+import web/handlers.{Context}
+import web/router
 
 const sample_match_json =
   "
@@ -161,6 +168,60 @@ pub fn stage_correction_replaces_only_its_offers_and_rolls_back_on_error_test() 
   |> should.equal(
     Ok([#("corrected", 1), #("original", 0), #("other_stage", 1)]),
   )
+}
+
+pub fn connecting_riot_adopts_the_open_fallback_augment_session_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let ctx =
+    Context(conn: conn, local_puuid: "local_player", config: config.local())
+  let pick = StagedAugmentPick("session_live_1", Stage21, "first", [], 1000)
+  let stage = fn(pick) {
+    router.handle_request(
+      testing.post(
+        "/api/augments/stage",
+        [],
+        codec.encode_staged_augment_pick(pick) |> json.to_string,
+      ),
+      ctx,
+    ).status
+  }
+  stage(pick) |> should.equal(200)
+
+  let assert Ok(Nil) =
+    local_profile.set(
+      conn,
+      local_profile.LocalProfile("riot-puuid", "Player", "NA1", "NA1"),
+      1001,
+    )
+  stage(
+    StagedAugmentPick(
+      ..pick,
+      stage: domain.Stage32,
+      picked_augment_id: "second",
+    ),
+  )
+  |> should.equal(200)
+  augment_store.find_matching_open_sessions(conn, "local_player", 2000)
+  |> should.equal(Ok([]))
+  augment_store.find_matching_open_sessions(conn, "riot-puuid", 2000)
+  |> should.equal(
+    Ok([augment_store.OpenSession("session_live_1", "riot-puuid", 1000)]),
+  )
+
+  let assert Error(_) =
+    augment_store.stage_pick(
+      conn,
+      "other-riot-puuid",
+      StagedAugmentPick(..pick, picked_augment_id: "hijacked"),
+    )
+  sqlight.query(
+    "SELECT augment_id FROM staged_augment_picks WHERE session_id = 'session_live_1' ORDER BY stage",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok(["first", "second"]))
 }
 
 pub fn reconcile_retry_does_not_claim_a_second_open_session_test() {

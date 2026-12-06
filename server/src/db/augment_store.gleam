@@ -17,25 +17,22 @@ pub fn stage_pick(
   pick: StagedAugmentPick,
 ) -> Result(String, Error) {
   use conn <- transaction.write(conn)
-  use _ <- result.try(sqlight.query(
+  use sessions <- result.try(sqlight.query(
     // T-130: a staged pick belongs to the active profile.
-    "INSERT OR IGNORE INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at, owner_profile_id)
-     VALUES (?, ?, NULL, ?, (SELECT id FROM profiles WHERE is_active = 1))",
+    "INSERT INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at, owner_profile_id)
+     SELECT ?, ?, NULL, ?, id FROM profiles WHERE is_active = 1
+     ON CONFLICT(session_id) DO UPDATE SET puuid = excluded.puuid
+     WHERE local_augment_sessions.owner_profile_id = excluded.owner_profile_id
+       AND (local_augment_sessions.puuid = excluded.puuid
+         OR (local_augment_sessions.puuid = 'local_player'
+           AND local_augment_sessions.matched_match_id IS NULL))
+     RETURNING session_id",
     on: conn,
     with: [
       sqlight.text(pick.session_id),
       sqlight.text(puuid),
       sqlight.int(pick.captured_at_unix),
     ],
-    expecting: decode.dynamic,
-  ))
-
-  use sessions <- result.try(sqlight.query(
-    "SELECT session_id FROM local_augment_sessions
-     WHERE session_id = ? AND puuid = ?
-       AND owner_profile_id = (SELECT id FROM profiles WHERE is_active = 1)",
-    on: conn,
-    with: [sqlight.text(pick.session_id), sqlight.text(puuid)],
     expecting: decode.at([0], decode.string),
   ))
   use _ <- result.try(case sessions {
