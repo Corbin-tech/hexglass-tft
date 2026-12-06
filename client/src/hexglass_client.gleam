@@ -2331,6 +2331,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         leaderboard_loading: False,
         leaderboard_fetched: True,
         leaderboard_error: None,
+        error: error_without(model.error, model.leaderboard_error),
       ),
       effect.none(),
     )
@@ -2361,6 +2362,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         news_loading: False,
         news_fetched: True,
         news_fetch_error: None,
+        error: error_without(model.error, model.news_fetch_error),
       ),
       effect.none(),
     )
@@ -2750,16 +2752,34 @@ fn resume_interrupted_bookmark_deletes(model: Model) -> #(Model, Effect(Msg)) {
   #(model, effect.batch(effects))
 }
 
+/// The shared error once `source` has recovered: cleared only when it is
+/// that source's own failure, so another source's error stays visible.
+fn error_without(
+  error: Option(String),
+  source: Option(String),
+) -> Option(String) {
+  case source {
+    Some(_) if error == source -> None
+    _ -> error
+  }
+}
+
 fn retry_home(model: Model) -> #(Model, Effect(Msg)) {
   let #(model, explorer) = case model.explorer_fetch_error, model.loading {
     Some(_), False -> revalidate_explorer(model)
     _, _ -> #(model, effect.none())
   }
   let #(model, comps) = case model.comps_fetch_error, model.comps_loading {
-    Some(_), False -> #(
-      Model(..model, comps_loading: True),
-      fetch_current_comps(model),
-    )
+    Some(_), False ->
+      // No request goes out while the live patch is still resolving, so
+      // nothing would clear the loading flag; that load refetches comps.
+      case model.patch_follows_live && model.live_status_pending {
+        True -> #(model, effect.none())
+        False -> #(
+          Model(..model, comps_loading: True),
+          fetch_current_comps(model),
+        )
+      }
     _, _ -> #(model, effect.none())
   }
   let #(model, news) = case model.news_fetch_error, model.news_loading {
@@ -3599,6 +3619,24 @@ fn view_action_notice(model: Model) -> Element(Msg) {
 fn view_panel_error(model: Model) -> Element(Msg) {
   let controls = panel_error_controls(model)
   case model.mode, model.error {
+    // Home panels show their own fetch failures; any other failure (player
+    // lookup, comp guide) has no panel, so it shows here.
+    HomeView, Some(message) ->
+      case
+        list.contains(
+          [
+            model.explorer_fetch_error,
+            model.comps_fetch_error,
+            model.news_fetch_error,
+            model.leaderboard_error,
+          ],
+          Some(message),
+        )
+      {
+        True -> element.none()
+        False ->
+          primitives.error_strip(message, SelectViewMode(HomeView), controls)
+      }
     Leaderboard, Some(message)
     | NewsFeed, Some(message)
     | PlayerProfile, Some(message)
