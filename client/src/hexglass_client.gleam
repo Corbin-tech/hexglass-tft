@@ -1355,6 +1355,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           False -> LeaderboardResponse(reg, [], "riot")
         },
         leaderboard_error: None,
+        error: error_without(model.error, model.leaderboard_error),
       ),
       api.fetch_leaderboard(reg, fn(res) {
         LeaderboardLoadedForRegion(reg, res)
