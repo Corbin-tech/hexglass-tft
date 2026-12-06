@@ -6,6 +6,7 @@
 //// ID is a display cache with a resolve time. See
 //// `docs/research/STORAGE_IDENTITY.md` §B.3.
 
+import db/transaction
 import gleam/dynamic/decode
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -127,34 +128,25 @@ pub fn create_profile(
 
 /// Makes `id` the one active profile (both updates in one transaction).
 pub fn activate(conn: Connection, id: String) -> Result(Nil, Error) {
-  use _ <- result.try(sqlight.exec("BEGIN IMMEDIATE", conn))
-  let switched = {
-    use _ <- result.try(sqlight.exec(
-      "UPDATE profiles SET is_active = 0 WHERE is_active = 1",
-      conn,
-    ))
-    use rows <- result.try(sqlight.query(
-      "UPDATE profiles SET is_active = 1 WHERE id = ? RETURNING id",
-      on: conn,
-      with: [sqlight.text(id)],
-      expecting: decode.at([0], decode.string),
-    ))
-    case rows {
-      [_] -> Ok(Nil)
-      _ ->
-        Error(sqlight.SqlightError(
-          sqlight.GenericError,
-          "unknown profile " <> id,
-          -1,
-        ))
-    }
-  }
-  case switched {
-    Ok(Nil) -> sqlight.exec("COMMIT", conn)
-    Error(e) -> {
-      let _ = sqlight.exec("ROLLBACK", conn)
-      Error(e)
-    }
+  use conn <- transaction.write(conn)
+  use _ <- result.try(sqlight.exec(
+    "UPDATE profiles SET is_active = 0 WHERE is_active = 1",
+    conn,
+  ))
+  use rows <- result.try(sqlight.query(
+    "UPDATE profiles SET is_active = 1 WHERE id = ? RETURNING id",
+    on: conn,
+    with: [sqlight.text(id)],
+    expecting: decode.at([0], decode.string),
+  ))
+  case rows {
+    [_] -> Ok(Nil)
+    _ ->
+      Error(sqlight.SqlightError(
+        sqlight.GenericError,
+        "unknown profile " <> id,
+        -1,
+      ))
   }
 }
 
@@ -255,6 +247,7 @@ pub fn accounts(
 /// Right to be forgotten: drops every association with a PUUID (connected
 /// accounts on all profiles and the cached Riot ID).
 pub fn forget_puuid(conn: Connection, puuid: String) -> Result(Nil, Error) {
+  use conn <- transaction.write(conn)
   use _ <- result.try(sqlight.query(
     "DELETE FROM connected_accounts WHERE puuid = ?",
     on: conn,

@@ -184,13 +184,7 @@ pub fn handle_comps(req: Request, ctx: Context) -> Response {
 
   // The aggregation scans the full ledger per request; memoize the encoded
   // payload per parameter shape and invalidate it on every write.
-  let raw = fn(name) {
-    case list.key_find(query_params, name) {
-      Ok(value) -> string.lowercase(string.trim(value))
-      Error(_) -> ""
-    }
-  }
-  let cache_key = comps_cache.key(patch, raw("rank"), raw("scope"), raw("mode"))
+  let cache_key = comps_cache.key(patch, rank_floor, scope, mode)
   case
     comps_cache.memoize_ok(cache_key, fn() {
       comps_sql.list_curated_comps(ctx.conn, patch, rank_floor, scope, mode)

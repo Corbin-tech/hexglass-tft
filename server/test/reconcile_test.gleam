@@ -1,13 +1,20 @@
+import config
 import db/augment_store
+import db/local_profile
 import db/migrate
 import db/seed
 import gleam/dynamic/decode
+import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
+import hexglass/codec
 import hexglass/domain.{LocalPersonal, MasterPlus, Stage21, StagedAugmentPick}
+import http_testing as testing
 import ingest/riot_match
 import sqlight
+import web/handlers.{Context}
+import web/router
 
 const sample_match_json =
   "
@@ -92,6 +99,181 @@ pub fn stage_and_idempotent_reconcile_test() {
     #("tft18_augment_healingorbsii", 0),
     #("tft18_augment_pandorasitems", 1),
   ])
+}
+
+pub fn stage_correction_replaces_only_its_offers_and_rolls_back_on_error_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let pick =
+    StagedAugmentPick(
+      "corrected",
+      Stage21,
+      "original",
+      ["original", "stale"],
+      1_795_700_600,
+    )
+  let assert Ok(_) = augment_store.stage_pick(conn, "local_player", pick)
+  let assert Ok(_) =
+    augment_store.stage_pick(
+      conn,
+      "local_player",
+      StagedAugmentPick(
+        ..pick,
+        stage: domain.Stage32,
+        picked_augment_id: "other_stage",
+        offered_augment_ids: [],
+      ),
+    )
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "CREATE TRIGGER reject_pick BEFORE INSERT ON staged_augment_picks
+     WHEN NEW.augment_id = 'rejected' BEGIN SELECT RAISE(ABORT, 'test failure'); END;",
+      conn,
+    )
+  let offers = fn() {
+    let row = {
+      use id <- decode.field(0, decode.string)
+      use picked <- decode.field(1, decode.int)
+      decode.success(#(id, picked))
+    }
+    sqlight.query(
+      "SELECT augment_id, was_picked FROM staged_augment_picks ORDER BY stage, augment_id",
+      on: conn,
+      with: [],
+      expecting: row,
+    )
+  }
+  let assert Error(_) =
+    augment_store.stage_pick(
+      conn,
+      "local_player",
+      StagedAugmentPick(..pick, picked_augment_id: "new", offered_augment_ids: [
+        "new",
+        "rejected",
+      ]),
+    )
+  offers()
+  |> should.equal(Ok([#("original", 1), #("stale", 0), #("other_stage", 1)]))
+  let assert Ok(_) =
+    augment_store.stage_pick(
+      conn,
+      "local_player",
+      StagedAugmentPick(
+        ..pick,
+        picked_augment_id: "corrected",
+        offered_augment_ids: ["original", "corrected"],
+      ),
+    )
+  offers()
+  |> should.equal(
+    Ok([#("corrected", 1), #("original", 0), #("other_stage", 1)]),
+  )
+}
+
+pub fn connecting_riot_adopts_the_open_fallback_augment_session_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let ctx =
+    Context(conn: conn, local_puuid: "local_player", config: config.local())
+  let pick = StagedAugmentPick("session_live_1", Stage21, "first", [], 1000)
+  let stage = fn(pick) {
+    router.handle_request(
+      testing.post(
+        "/api/augments/stage",
+        [],
+        codec.encode_staged_augment_pick(pick) |> json.to_string,
+      ),
+      ctx,
+    ).status
+  }
+  stage(pick) |> should.equal(200)
+
+  let assert Ok(Nil) =
+    local_profile.set(
+      conn,
+      local_profile.LocalProfile("riot-puuid", "Player", "NA1", "NA1"),
+      1001,
+    )
+  stage(
+    StagedAugmentPick(
+      ..pick,
+      stage: domain.Stage32,
+      picked_augment_id: "second",
+    ),
+  )
+  |> should.equal(200)
+  augment_store.find_matching_open_sessions(conn, "local_player", 2000)
+  |> should.equal(Ok([]))
+  augment_store.find_matching_open_sessions(conn, "riot-puuid", 2000)
+  |> should.equal(
+    Ok([augment_store.OpenSession("session_live_1", "riot-puuid", 1000)]),
+  )
+
+  let assert Error(_) =
+    augment_store.stage_pick(
+      conn,
+      "other-riot-puuid",
+      StagedAugmentPick(..pick, picked_augment_id: "hijacked"),
+    )
+  sqlight.query(
+    "SELECT augment_id FROM staged_augment_picks WHERE session_id = 'session_live_1' ORDER BY stage",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok(["first", "second"]))
+}
+
+pub fn reconcile_retry_does_not_claim_a_second_open_session_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let older =
+    StagedAugmentPick("older", Stage21, "older_pick", [], 1_795_700_500)
+  let newer =
+    StagedAugmentPick("newer", Stage21, "newer_pick", [], 1_795_700_600)
+  let assert Ok(_) = augment_store.stage_pick(conn, "local_player", older)
+  let assert Ok(_) = augment_store.stage_pick(conn, "local_player", newer)
+  let assert Ok(payload) = riot_match.decode_match_json(sample_match_json)
+  let reconcile = fn() {
+    riot_match.ingest_and_reconcile(
+      conn,
+      payload,
+      "local_player",
+      MasterPlus,
+      LocalPersonal,
+    )
+  }
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "CREATE TRIGGER reject_augment BEFORE INSERT ON match_augments
+     BEGIN SELECT RAISE(ABORT, 'test failure'); END;",
+      conn,
+    )
+  let assert Error(_) = reconcile()
+  let assert Ok([first, second]) =
+    augment_store.find_matching_open_sessions(
+      conn,
+      "local_player",
+      payload.game_end_unix,
+    )
+  [first.session_id, second.session_id] |> should.equal(["newer", "older"])
+  let assert Ok(Nil) = sqlight.exec("DROP TRIGGER reject_augment", conn)
+  reconcile() |> should.equal(Ok(1))
+  reconcile() |> should.equal(Ok(0))
+  let assert Ok([open]) =
+    augment_store.find_matching_open_sessions(
+      conn,
+      "local_player",
+      payload.game_end_unix,
+    )
+  open.session_id |> should.equal("older")
+  sqlight.query(
+    "SELECT augment_id FROM match_augments WHERE was_picked = 1",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok(["newer_pick"]))
 }
 
 pub fn riot_ingest_rolls_back_a_failed_board_and_can_retry_test() {

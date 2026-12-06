@@ -305,7 +305,14 @@ fn qualifying_clauses(patch: Option(String)) -> List(String) {
   let clauses = [
     demo.live_rows_only("m"),
     "m.placement <= 4",
-    "COALESCE((SELECT t.trait_id FROM match_traits t WHERE t.match_id = m.match_id AND t.puuid = m.puuid ORDER BY t.tier_level DESC, t.trait_id ASC LIMIT 1), 'Flex') = ?",
+    "COALESCE((SELECT t.trait_id FROM match_traits t
+       WHERE t.match_id = m.match_id AND t.puuid = m.puuid
+         AND lower(t.trait_id) NOT GLOB '*unique*'
+         AND lower(t.trait_id) NOT GLOB '*superstar*'
+         AND lower(t.trait_id) NOT GLOB '*risingstar*'
+         AND lower(t.trait_id) NOT GLOB '*indietrait*'
+       ORDER BY COALESCE(t.num_units, 0) DESC, t.tier_level DESC, t.trait_id ASC
+       LIMIT 1), 'Flex') = ?",
     "COALESCE((SELECT u.unit_id FROM match_units u WHERE u.match_id = m.match_id AND u.puuid = m.puuid ORDER BY u.item_count DESC, u.star_level DESC, u.unit_id ASC LIMIT 1), 'Flex') = ?",
   ]
   case patch {

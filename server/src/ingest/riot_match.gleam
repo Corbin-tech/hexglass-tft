@@ -244,7 +244,7 @@ pub fn reconcile_latest(
   use raw <- result.try(fetch_latest(puuid))
   case decode_riot_v1_match_json(raw) {
     Error(_) -> Error("invalid Riot Match-v1 payload")
-    Ok(#(_set, payload)) ->
+    Ok(#(19, payload)) ->
       ingest_and_reconcile(
         conn,
         payload,
@@ -253,6 +253,7 @@ pub fn reconcile_latest(
         domain.LocalPersonal,
       )
       |> result.map_error(fn(_) { "reconciliation failed" })
+    Ok(_) -> Ok(0)
   }
 }
 
@@ -270,7 +271,8 @@ pub fn ingest_and_reconcile(
 
   use reconciled_count <- result.try(
     list.try_fold(matching_participants, 0, fn(acc, participant) {
-      use _ <- result.try(insert_participant(
+      use conn <- transaction.write(conn)
+      use _ <- result.try(insert_participant_rows(
         conn,
         payload.match_id,
         payload.patch,
@@ -281,23 +283,15 @@ pub fn ingest_and_reconcile(
         participant,
       ))
 
-      use open_sessions <- result.try(augment_store.find_matching_open_sessions(
+      use reconciled <- result.try(augment_store.reconcile_match_in_transaction(
         conn,
+        payload.match_id,
         participant.puuid,
         payload.game_end_unix,
       ))
-
-      case open_sessions {
-        [session, ..] -> {
-          use _ <- result.try(augment_store.reconcile_session(
-            conn,
-            session.session_id,
-            payload.match_id,
-            participant.puuid,
-          ))
-          Ok(acc + 1)
-        }
-        [] -> Ok(acc)
+      case reconciled {
+        True -> Ok(acc + 1)
+        False -> Ok(acc)
       }
     }),
   )
