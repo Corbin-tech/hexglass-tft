@@ -36,8 +36,6 @@ pub type LeaderboardConfig(msg) {
     response: LeaderboardResponse,
     on_select_region: fn(String) -> msg,
     on_search_input: fn(String) -> msg,
-    on_select_sort: fn(LeaderboardSort) -> msg,
-    on_select_queue: fn(LeaderboardQueue) -> msg,
     on_load_more: msg,
     on_open_player: fn(String, String, String) -> msg,
   )
