@@ -99,7 +99,7 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
       attribute.attribute("data-test-id", "leaderboard-view"),
     ],
     [
-      view_toolbar(cfg),
+      view_toolbar(cfg, shown_count, total_matching),
       html.div(
         [
           attribute.classes([
@@ -152,9 +152,12 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
                         attribute.class("hg-ladder-rows"),
                         attribute.attribute("data-test-id", "leaderboard-rows"),
                       ],
-                      list.map(rows, fn(e) {
-                        view_row_card(e, cfg.sort_by, cfg.on_open_player)
-                      }),
+                      [
+                        view_rows_head(),
+                        ..list.map(rows, fn(e) {
+                          view_row_card(e, cfg.sort_by, cfg.on_open_player)
+                        })
+                      ],
                     )
                 },
                 case total_matching > shown_count {
@@ -200,85 +203,99 @@ pub fn view(cfg: LeaderboardConfig(msg)) -> Element(msg) {
   )
 }
 
-fn view_toolbar(cfg: LeaderboardConfig(msg)) -> Element(msg) {
-  html.div([attribute.class("hg-comps-toolbar hg-ladder-toolbar")], [
-    case cfg.loading && cfg.has_prior_response {
-      True -> primitives.refresh_indicator()
-      False -> element.none()
-    },
-    case cfg.response.source {
-      "demo" ->
+fn view_toolbar(
+  cfg: LeaderboardConfig(msg),
+  shown: Int,
+  total: Int,
+) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-comps-toolbar hg-ladder-toolbar"),
+      attribute.attribute("role", "group"),
+      attribute.attribute("aria-label", "Ladder filters"),
+    ],
+    [
+      primitives.text_field(
+        primitives.TextField(
+          label: "Search ladder by player or champion",
+          test_id: "ladder-search-input",
+          placeholder: "Search player or champion (e.g. Ahri)",
+          value: cfg.search_query,
+          on_input: cfg.on_search_input,
+        ),
+        "hg-ladder-search",
+      ),
+      primitives.filter_field(
+        "REGION",
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
+          region_btn("ALL", cfg.region, "region-all", cfg.on_select_region),
+          ..list.map(domain.platform_regions, fn(reg) {
+            region_btn(
+              reg,
+              cfg.region,
+              "region-" <> string.lowercase(reg),
+              cfg.on_select_region,
+            )
+          })
+        ]),
+      ),
+      html.div([attribute.class("hg-ladder-meta")], [
+        case cfg.loading && cfg.has_prior_response {
+          True -> primitives.refresh_indicator()
+          False -> element.none()
+        },
+        case cfg.response.source {
+          "demo" ->
+            html.span(
+              [
+                attribute.class("num hg-low-n-badge"),
+                attribute.attribute("data-test-id", "ladder-demo-badge"),
+                attribute.attribute(
+                  "title",
+                  "Placeholder roster: set HEXGLASS_RIOT_KEY for the live ladder",
+                ),
+              ],
+              [html.text("DEMO")],
+            )
+          _ -> element.none()
+        },
         html.span(
           [
-            attribute.class("num hg-low-n-badge"),
-            attribute.attribute("data-test-id", "ladder-demo-badge"),
-            attribute.attribute(
-              "title",
-              "Placeholder roster: set HEXGLASS_RIOT_KEY for the live ladder",
+            attribute.class("hg-baseline-metric"),
+            attribute.attribute("data-test-id", "ladder-count"),
+            attribute.attribute("role", "status"),
+            attribute.attribute("aria-atomic", "true"),
+          ],
+          [
+            html.span([attribute.class("num")], [
+              html.text(case shown == total {
+                True -> int.to_string(total)
+                False -> int.to_string(shown) <> " / " <> int.to_string(total)
+              }),
+            ]),
+            html.span([attribute.class("hg-muted")], [
+              html.text(case total {
+                1 -> "PLAYER"
+                _ -> "PLAYERS"
+              }),
+            ]),
+          ],
+        ),
+        // T-154: the ladder is ranked-only (Riot's league data synced here
+        // covers the ranked queue), so say so instead of offering other queues.
+        html.span(
+          [
+            attribute.class("num hg-ladder-queue"),
+            attribute.attribute("data-test-id", "ladder-queue-chip"),
+            attribute.title(
+              "Ranked queue only: Double Up and Hyper Roll ladders are not synced",
             ),
           ],
-          [html.text("DEMO")],
-        )
-      _ -> element.none()
-    },
-    // T-154: the ladder is ranked-only (Riot's league data synced here
-    // covers the ranked queue), so say so instead of offering other queues.
-    html.span(
-      [
-        attribute.class("num hg-patch-badge"),
-        attribute.attribute("data-test-id", "ladder-queue-chip"),
-        attribute.title(
-          "Ranked queue only: Double Up and Hyper Roll ladders are not synced",
+          [html.text("QUEUE · RANKED")],
         ),
-      ],
-      [html.text("QUEUE · RANKED")],
-    ),
-    html.div([attribute.class("hg-scope-group hg-segmented")], [
-      primitives.pivot_tab(
-        "RANKED",
-        cfg.queue == QueueRanked,
-        cfg.on_select_queue(QueueRanked),
-      ),
-    ]),
-    primitives.text_field(
-      primitives.TextField(
-        label: "Search ladder by comp, champion, or player",
-        test_id: "ladder-search-input",
-        placeholder: "Search comp, champion, or player (e.g. Heartsteel, Ahri)...",
-        value: cfg.search_query,
-        on_input: cfg.on_search_input,
-      ),
-      "hg-ladder-search",
-    ),
-    html.div([attribute.class("hg-scope-group hg-segmented")], [
-      region_btn("ALL", cfg.region, "region-all", cfg.on_select_region),
-      ..list.map(domain.platform_regions, fn(reg) {
-        region_btn(
-          reg,
-          cfg.region,
-          "region-" <> string.lowercase(reg),
-          cfg.on_select_region,
-        )
-      })
-    ]),
-    html.div([attribute.class("hg-scope-group hg-segmented")], [
-      html.button(
-        [
-          attribute.class(case cfg.sort_by == SortByRank {
-            True -> "hg-tab hg-tab--active"
-            False -> "hg-tab"
-          }),
-          attribute.attribute(
-            "aria-pressed",
-            bool_str(cfg.sort_by == SortByRank),
-          ),
-          attribute.attribute("data-test-id", "ladder-sort-rank"),
-          event.on_click(cfg.on_select_sort(SortByRank)),
-        ],
-        [html.text("RANK")],
-      ),
-    ]),
-  ])
+      ]),
+    ],
+  )
 }
 
 fn view_podium_card(
@@ -296,13 +313,6 @@ fn view_podium_card(
     1 -> "num hg-podium-rank hg-podium-rank--1"
     2 -> "num hg-podium-rank hg-podium-rank--2"
     _ -> "num hg-podium-rank hg-podium-rank--3"
-  }
-  let hero_carry = case entry.top_units {
-    [first, ..] ->
-      html.div([attribute.class("hg-podium-carry")], [
-        icons.unit_portrait(first.name, "", first.cost, 2),
-      ])
-    [] -> element.none()
   }
   let hero_metric = case sort_by {
     SortByRank -> int.to_string(entry.lp) <> " LP"
@@ -330,48 +340,61 @@ fn view_podium_card(
     ],
     [
       html.div([attribute.class("hg-podium-head")], [
-        html.div([attribute.class("hg-podium-ident")], [
-          html.span([attribute.class(rank_num_cls)], [
-            html.text(int.to_string(entry.rank)),
+        html.span([attribute.class(rank_num_cls)], [
+          html.text(int.to_string(entry.rank)),
+        ]),
+        html.div([attribute.class("hg-podium-name-col")], [
+          html.span([attribute.class("hg-podium-name")], [
+            html.text(entry.game_name),
           ]),
-          html.span([attribute.class("num hg-region-tag")], [
-            html.text(entry.region),
-          ]),
-          html.div([attribute.class("hg-podium-name-col")], [
-            html.span([attribute.class("hg-podium-name")], [
-              html.text(entry.game_name),
-            ]),
-            html.span([attribute.class("num hg-muted")], [
-              html.text("#" <> entry.tag_line <> main_carry),
-            ]),
+          html.span([attribute.class("num hg-muted")], [
+            html.text(
+              "#" <> entry.tag_line <> " · " <> entry.region <> main_carry,
+            ),
           ]),
         ]),
-        hero_carry,
-      ]),
-      html.div([attribute.class("hg-podium-hero")], [
-        html.span([attribute.class("hg-podium-crest")], [
-          glyphs.icon(GlyphRankCrest),
-        ]),
-        html.span([attribute.class("num hg-podium-lp")], [
-          html.text(hero_metric),
-        ]),
-      ]),
-      html.div([attribute.class("hg-podium-foot")], [
-        html.div(
-          [attribute.class("hg-ladder-units")],
-          list.map(entry.top_units, fn(u) {
-            icons.unit_portrait(u.name, "", u.cost, 1)
-          }),
-        ),
-        html.div([attribute.class("hg-podium-kpis")], [
-          kpi_pair("AVG", ledger_avg(entry)),
-          kpi_pair("TOP4", ledger_top4(entry)),
-          kpi_pair("GAMES", int.to_string(entry.games)),
-          primitives.low_n_badge(entry.games),
+        html.div([attribute.class("hg-podium-hero")], [
+          html.span([attribute.class("hg-podium-crest")], [
+            glyphs.icon(GlyphRankCrest),
+          ]),
+          html.span([attribute.class("num hg-podium-lp")], [
+            html.text(hero_metric),
+          ]),
         ]),
       ]),
+      case entry.games, entry.top_units {
+        0, [] -> element.none()
+        _, _ ->
+          html.div([attribute.class("hg-podium-foot")], [
+            html.div(
+              [attribute.class("hg-ladder-units")],
+              list.map(entry.top_units, fn(u) {
+                icons.unit_portrait(u.name, "", u.cost, 1)
+              }),
+            ),
+            ledger_summary(entry),
+          ])
+      },
     ],
   )
+}
+
+/// Ledger stats only exist for players with matches in the local ledger; say
+/// so in words rather than showing three dashes.
+fn ledger_summary(entry: LeaderboardEntry) -> Element(msg) {
+  case entry.games {
+    0 ->
+      html.span([attribute.class("num hg-muted hg-ladder-nogames")], [
+        html.text("NO LOCAL GAMES"),
+      ])
+    _ ->
+      html.div([attribute.class("hg-podium-kpis")], [
+        kpi_pair("AVG", ledger_avg(entry)),
+        kpi_pair("TOP 4", ledger_top4(entry)),
+        kpi_pair("GAMES", int.to_string(entry.games)),
+        primitives.low_n_badge(entry.games),
+      ])
+  }
 }
 
 fn view_row_card(
@@ -403,28 +426,18 @@ fn view_row_card(
       )),
     ],
     [
-      html.div([attribute.class("hg-podium-ident")], [
-        html.span([attribute.class("num hg-ladder-rank-num")], [
-          html.text(int.to_string(entry.rank)),
-        ]),
-        html.span([attribute.class("num hg-region-tag")], [
-          html.text(entry.region),
-        ]),
-        html.div([attribute.class("hg-podium-name-col")], [
-          html.span([attribute.class("hg-comp-name")], [
-            html.text(entry.game_name),
-          ]),
-          html.span([attribute.class("num hg-muted")], [
-            html.text(entry.tier_label <> main_carry_name(entry)),
-          ]),
-        ]),
+      html.span([attribute.class("num hg-ladder-rank-num")], [
+        html.text(int.to_string(entry.rank)),
       ]),
-      html.div([attribute.class("hg-ladder-lp-inline")], [
-        html.span([attribute.class("hg-podium-crest")], [
-          glyphs.icon(GlyphRankCrest),
+      html.span([attribute.class("num hg-region-tag")], [
+        html.text(entry.region),
+      ]),
+      html.div([attribute.class("hg-podium-name-col")], [
+        html.span([attribute.class("hg-comp-name")], [
+          html.text(entry.game_name),
         ]),
-        html.span([attribute.class("num hg-lp-cell")], [
-          html.text(hero_metric),
+        html.span([attribute.class("num hg-muted")], [
+          html.text(entry.tier_label <> main_carry_name(entry)),
         ]),
       ]),
       html.div(
@@ -433,12 +446,43 @@ fn view_row_card(
           icons.unit_portrait(u.name, "", u.cost, 1)
         }),
       ),
-      html.div([attribute.class("hg-podium-kpis")], [
-        kpi_pair("GAMES", int.to_string(entry.games)),
-        kpi_pair("AVG", ledger_avg(entry)),
-        kpi_pair("TOP4", ledger_top4(entry)),
-      ]),
+      html.span([attribute.class("num hg-lp-cell")], [html.text(hero_metric)]),
+      row_stat(ledger_avg(entry), "average placement"),
+      row_stat(ledger_top4(entry), "top 4 rate"),
+      row_stat(
+        case entry.games {
+          0 -> "—"
+          n -> int.to_string(n)
+        },
+        "local games",
+      ),
     ],
+  )
+}
+
+fn row_stat(value: String, label: String) -> Element(msg) {
+  html.span(
+    [
+      attribute.class("num hg-ladder-stat"),
+      attribute.attribute("aria-label", case value {
+        "—" -> "No " <> label
+        v -> v <> " " <> label
+      }),
+    ],
+    [html.text(value)],
+  )
+}
+
+fn view_rows_head() -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-ladder-row-head"),
+      attribute.attribute("aria-hidden", "true"),
+    ],
+    list.map(
+      ["#", "", "PLAYER", "MOST PLAYED", "LP", "AVG", "TOP 4", "GAMES"],
+      fn(label) { html.span([], [html.text(label)]) },
+    ),
   )
 }
 
@@ -487,13 +531,4 @@ fn region_btn(
   on_select: fn(String) -> msg,
 ) -> Element(msg) {
   primitives.choice_button(label, label == active, test_id, on_select(label))
-}
-
-/// T-121 cluster follow-up: toggle buttons announce their state; `true`
-/// renders as "true"/"false" per the shared bool_str helper below.
-fn bool_str(b: Bool) -> String {
-  case b {
-    True -> "true"
-    False -> "false"
-  }
 }
