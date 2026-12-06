@@ -588,16 +588,10 @@ fn view_match_card(
     [
       html.div([attribute.class("hg-match-row")], [
         html.div([attribute.class("hg-match-meta")], [
-          html.span(
-            [
-              attribute.class(place_cls),
-              attribute.attribute(
-                "aria-label",
-                "Placed " <> int.to_string(m.placement),
-              ),
-            ],
-            [html.text("#" <> int.to_string(m.placement))],
-          ),
+          html.span([attribute.class(place_cls)], [
+            html.span([attribute.class("hg-sr-only")], [html.text("Placed ")]),
+            html.text("#" <> int.to_string(m.placement)),
+          ]),
           html.span(
             [attribute.class("num hg-muted"), attribute.title(m.match_id)],
             [html.text(m.patch)],
