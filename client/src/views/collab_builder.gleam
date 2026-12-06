@@ -394,11 +394,13 @@ fn view_compact_summary_card(
       html.div([attribute.class("hg-collab-viability-inline")], [
         html.div([attribute.class("hg-scope-group")], [
           icons.grade_crest(v.grade),
+          html.div([attribute.class("num hg-collab-score")], [
+            html.text(int.to_string(v.score)),
+            html.span([attribute.class("hg-muted")], [html.text("/100")]),
+          ]),
           html.div([], [
             html.div([attribute.class("num hg-section-label")], [
-              html.text(
-                "COLLAB LOBBY RATING · " <> int.to_string(v.score) <> "/100",
-              ),
+              html.text("COLLAB LOBBY RATING"),
             ]),
             html.div([attribute.class("hg-comp-name")], [html.text(v.headline)]),
           ]),
@@ -553,6 +555,7 @@ fn view_generated_comp(
   cfg: CollabConfig(msg),
 ) -> Element(msg) {
   let all_units = list.append(comp.collab_units, comp.support_units)
+  let picked_ids = list.map(comp.collab_units, fn(u) { u.unit_id })
   let is_reroll = string.contains(comp.archetype_label, "REROLL")
   let is_sona_cap = comp.primary_carry_id == "TFT19_Sona"
   html.article(
@@ -569,8 +572,8 @@ fn view_generated_comp(
           html.span([attribute.class("hg-comp-name")], [html.text(comp.name)]),
         ]),
         primitives.action_button(
-          "EXPLORE CARRY",
-          primitives.PrimaryAction,
+          "EXPLORE CARRY →",
+          primitives.QuietAction,
           "collab-explore-" <> comp.id,
           cfg.on_open_in_explorer(comp),
         ),
@@ -582,17 +585,47 @@ fn view_generated_comp(
             icons.trait_badge(t.trait_name, "", t.count)
           }),
         ),
+        // One row; scrolls sideways when narrow, so it is keyboard-focusable.
         html.div(
-          [attribute.class("hg-comp-units")],
+          [
+            attribute.class("hg-comp-units hg-mc-roster hg-collab-roster"),
+            attribute.attribute("tabindex", "0"),
+            attribute.attribute("role", "group"),
+            attribute.attribute("aria-label", comp.name <> " board"),
+          ],
           list.map(all_units, fn(u) {
             let is_carry = u.unit_id == comp.primary_carry_id
+            let is_pick = list.contains(picked_ids, u.unit_id)
             let star = case is_carry, is_reroll {
               True, True -> 3
               True, False -> 2
-              False, _ -> 1
+              False, _ -> 0
             }
-            html.div([attribute.class("hg-comp-unit-col")], [
-              icons.unit_portrait(u.name, "", u.cost, star),
+            // The carry and your Collab picks get a heading; units the
+            // solver added around them stay plain.
+            let #(heading, cls) = case is_carry, is_pick {
+              True, _ -> #("CARRY", " hg-mc-unit--core hg-collab-unit--carry")
+              False, True -> #(
+                "COLLAB",
+                " hg-mc-unit--core hg-collab-unit--pick",
+              )
+              False, False -> #("", "")
+            }
+            html.div([attribute.class("hg-comp-unit-col hg-mc-unit" <> cls)], [
+              html.div([attribute.class("hg-mc-unit-role")], [
+                case heading {
+                  "" -> element.none()
+                  _ ->
+                    html.span([attribute.class("hg-role-heading")], [
+                      html.text(heading),
+                    ])
+                },
+              ]),
+              icons.unit_target_portrait(u.name, "", u.cost, star),
+              html.span(
+                [attribute.class("hg-mc-unit-name"), attribute.title(u.name)],
+                [html.text(u.name)],
+              ),
               case is_carry {
                 True ->
                   icons.bis_item_strip(

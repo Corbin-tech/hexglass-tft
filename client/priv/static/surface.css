@@ -5747,6 +5747,52 @@
     overflow-wrap: anywhere;
   }
 
+  /* Generated boards: the lobby score is the one large number; rosters use
+     the Meta Comps tile (heading, portrait, name) on a single row. */
+  .hg-collab-score {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary);
+  }
+
+  .hg-collab-score .hg-muted {
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+
+  .hg-collab-roster {
+    padding: 0;
+  }
+
+  .hg-collab-unit--carry {
+    --role-color: var(--accent-brass);
+  }
+
+  .hg-collab-unit--pick {
+    --role-color: var(--ink-secondary);
+  }
+
+  .hg-collab-comp-head {
+    flex-wrap: wrap;
+    background: none;
+    padding: 8px 12px;
+  }
+
+  .hg-collab-comp-head .hg-arch-badge,
+  .hg-collab-comp-head .hg-tab {
+    white-space: nowrap;
+  }
+
+  .hg-collab-comp-head .hg-comp-identity {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .hg-collab-comp-body {
+    padding: 12px;
+  }
+
   .hg-collab-chip-traits {
     font-size: var(--text-xs);
     white-space: nowrap;
