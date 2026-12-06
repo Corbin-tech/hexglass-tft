@@ -3,6 +3,7 @@ import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/order
 import gleam/result
 import gleam/string
 import hexglass/collab_solver.{type CollabCandidate}
@@ -86,7 +87,16 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
     True ->
       tier_filtered
       |> list.filter(fn(c) { c.tier == TierS || c.tier == TierA })
-      |> list.sort(fn(a, b) { float.compare(a.shrunk_place, b.shrunk_place) })
+      // Measured comps rank by adjusted placement; comps with no games keep
+      // their curated order after them.
+      |> list.sort(fn(a, b) {
+        case a.sample_size == 0, b.sample_size == 0 {
+          True, True -> order.Eq
+          True, False -> order.Gt
+          False, True -> order.Lt
+          False, False -> float.compare(a.shrunk_place, b.shrunk_place)
+        }
+      })
   }
   let total_matching = list.length(visible_comps)
   let shown_comps = list.take(visible_comps, cfg.visible_count)
