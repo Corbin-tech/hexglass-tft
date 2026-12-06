@@ -43,7 +43,7 @@ Use the typed primitives in `client/src/ui/primitives.gleam` before writing a ra
 | A plain single-line input | `text_field` | The label is the accessible name. Inputs with their own keyboard handling (Explorer query, search, augment logger) stay local. |
 | A modal | `dialog` | Focus handling stays with the view that opens it. |
 
-CSS layers are `tokens, base, components, legacy`. `legacy` holds rules written before `components` existed and overrides it; move a rule into `components` when you next change it, and add nothing new to `legacy`.
+CSS layers are `tokens, base, components`. Every component rule lives in `components`, so conflicts resolve by specificity and source order; scope an override with its page class (for example `.hg-mc-toolbar .hg-scope-group`) instead of adding a layer.
 
 ## Request and action states
 

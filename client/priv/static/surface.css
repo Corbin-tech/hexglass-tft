@@ -3498,12 +3498,7 @@
     background: var(--bg-inset);
     color: var(--ink-secondary);
   }
-}
 
-/* Rules written before the components layer existed. They sit in a later
-   layer so they keep winning over components exactly as they did unlayered.
-   Move a rule into components when you next touch it. */
-@layer legacy {
 /* ── Augment Tier List (T-081) ─────────────────────────────────────────── */
   .hg-aug-tiers-wrap {
     display: flex;
@@ -4449,8 +4444,7 @@
 /* ── Meta Comps card ─────────────────────────────────────────────────────
    Header (identity · headline stat · actions) over a full-width, single-row
    roster. Type: 10 / 12 / 15 / 18px. Spacing: multiples of 4px. Radius: 2px. */
-}
-@layer components {
+
   .hg-mc-legend {
     display: flex;
     flex-wrap: wrap;
@@ -4740,14 +4734,11 @@
       flex-wrap: wrap;
     }
   }
-}
 
-@layer legacy {
 /* ── Meta Comps toolbar: labelled segmented filters ──────────────────────
    Each group is one control with a caption. Brass is reserved for "where
    you are" (hub tab); a selected filter is a quiet raised segment. */
-}
-@layer components {
+
   .hg-mc-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -4967,9 +4958,7 @@
       margin-left: 0;
     }
   }
-}
 
-@layer legacy {
 @media (max-width: 700px) {
   .hg-mc-toolbar .hg-scope-group {
     flex-wrap: wrap;
@@ -5021,8 +5010,7 @@
    One lead (search) with the cohort numbers beside it, then two primary
    panels and two quieter ones. Rows are hairline-divided lists, not boxes
    in boxes. Type: 10 / 12 / 15 / 18px. Spacing: multiples of 4px. */
-}
-@layer components {
+
   .hg-home {
     gap: 12px;
   }
@@ -5266,9 +5254,7 @@
       gap: 8px;
     }
   }
-}
 
-@layer legacy {
 /* Unlayered: these selectors' base rules sit outside the component layer. */
 .hg-hero-search {
   min-height: 40px;
@@ -5292,8 +5278,7 @@
    The query field leads; scope and filters are captioned segmented controls
    in the same quiet style as Meta Comps; the cohort numbers are one strip.
    Brass is left for the sorted column and focus. Rows stay 28px. */
-}
-@layer components {
+
   .hg-explorer-head .hg-baseline-bar {
     gap: 8px 24px;
     padding: 8px 12px;
@@ -5385,9 +5370,7 @@
   .hg-table .hg-entity-cell {
     font-weight: 500;
   }
-}
 
-@layer legacy {
 /* Unlayered base rule for the sub-filter row sets its own margins. */
 .hg-filter-bar [data-test-id="explorer-sub-filters"] {
   margin: 0;
@@ -5397,8 +5380,7 @@
    One joined set of mutually exclusive filter options (ui/primitives
    `segmented`, or `hg-segmented` on a button group). The selected option is
    a quiet raised fill; brass is reserved for location, sort and focus. */
-}
-@layer components {
+
   .hg-segmented {
     gap: 0;
   }
@@ -5799,9 +5781,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-}
 
-@layer legacy {
   /* Augments: captioned filters and one divided table per tier with a
      single column header. */
   .hg-aug-tiers-wrap {

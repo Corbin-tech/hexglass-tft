@@ -1,4 +1,4 @@
-@layer tokens, base, components, legacy;
+@layer tokens, base, components;
 
 @layer tokens {
   /* Theme A (Default): Obsidian & Champagne Brass */
