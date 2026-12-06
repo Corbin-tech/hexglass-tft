@@ -379,19 +379,27 @@ fn view_podium_card(
   )
 }
 
-/// Ledger stats only exist for players with matches in the local ledger; say
-/// so in words rather than showing three dashes.
+/// `games` is Riot's ranked total (wins + losses); AVG and TOP 4 come from
+/// the local ledger and exist only when `avg_place` is non-zero. Say that in
+/// words rather than showing dashes.
 fn ledger_summary(entry: LeaderboardEntry) -> Element(msg) {
-  case entry.games {
-    0 ->
-      html.span([attribute.class("num hg-muted hg-ladder-nogames")], [
-        html.text("NO LOCAL GAMES"),
+  let games = kpi_pair("GAMES", int.to_string(entry.games))
+  case entry.avg_place == 0.0 {
+    True ->
+      html.div([attribute.class("hg-podium-kpis")], [
+        case entry.games {
+          0 -> element.none()
+          _ -> games
+        },
+        html.span([attribute.class("num hg-muted hg-ladder-nogames")], [
+          html.text("NO LOCAL STATS"),
+        ]),
       ])
-    _ ->
+    False ->
       html.div([attribute.class("hg-podium-kpis")], [
         kpi_pair("AVG", ledger_avg(entry)),
         kpi_pair("TOP 4", ledger_top4(entry)),
-        kpi_pair("GAMES", int.to_string(entry.games)),
+        games,
         primitives.low_n_badge(entry.games),
       ])
   }
@@ -454,7 +462,7 @@ fn view_row_card(
           0 -> "—"
           n -> int.to_string(n)
         },
-        "local games",
+        "ranked games",
       ),
     ],
   )
