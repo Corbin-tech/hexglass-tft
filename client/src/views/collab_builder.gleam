@@ -130,12 +130,17 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
       html.div([attribute.class("hg-comps-toolbar")], [
         html.div([attribute.class("hg-scope-group")], [
           html.span([attribute.class("num hg-section-label")], [
-            html.text("SET 19 COLLAB SOLVER"),
+            html.text("COLLAB BUILDER"),
           ]),
           icons.dynamic_trait_tag(),
-          html.span([attribute.class("num hg-muted")], [
-            html.text(int.to_string(selected_count) <> " / 6 SELECTED"),
-          ]),
+          html.span(
+            [
+              attribute.class("num hg-muted"),
+              attribute.attribute("role", "status"),
+              attribute.attribute("aria-atomic", "true"),
+            ],
+            [html.text(int.to_string(selected_count) <> " / 6 SELECTED")],
+          ),
           case selected_count >= 6 {
             True ->
               html.span(
@@ -224,40 +229,47 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
         html.div([attribute.class("hg-detail-card")], [
           html.div([attribute.class("hg-hud-card-head")], [
             html.span([attribute.class("num hg-section-label")], [
-              html.text("LOBBY COLLAB CHAMPIONS (PICK 3-6)"),
+              html.text("PICK 3–6 COLLAB CHAMPIONS"),
             ]),
-            html.div([attribute.class("hg-scope-group")], [
-              primitives.pivot_tab(
-                "ALL",
-                cfg.cost_filter == None,
-                cfg.on_select_cost(None),
-              ),
-              primitives.pivot_tab(
-                "1g",
-                cfg.cost_filter == Some(1),
-                cfg.on_select_cost(Some(1)),
-              ),
-              primitives.pivot_tab(
-                "2g",
-                cfg.cost_filter == Some(2),
-                cfg.on_select_cost(Some(2)),
-              ),
-              primitives.pivot_tab(
-                "3g",
-                cfg.cost_filter == Some(3),
-                cfg.on_select_cost(Some(3)),
-              ),
-              primitives.pivot_tab(
-                "4g",
-                cfg.cost_filter == Some(4),
-                cfg.on_select_cost(Some(4)),
-              ),
-              primitives.pivot_tab(
-                "5g",
-                cfg.cost_filter == Some(5),
-                cfg.on_select_cost(Some(5)),
-              ),
-            ]),
+            html.div(
+              [
+                attribute.class("hg-scope-group hg-segmented"),
+                attribute.attribute("role", "group"),
+                attribute.attribute("aria-label", "Cost"),
+              ],
+              [
+                primitives.pivot_tab(
+                  "ALL",
+                  cfg.cost_filter == None,
+                  cfg.on_select_cost(None),
+                ),
+                primitives.pivot_tab(
+                  "1g",
+                  cfg.cost_filter == Some(1),
+                  cfg.on_select_cost(Some(1)),
+                ),
+                primitives.pivot_tab(
+                  "2g",
+                  cfg.cost_filter == Some(2),
+                  cfg.on_select_cost(Some(2)),
+                ),
+                primitives.pivot_tab(
+                  "3g",
+                  cfg.cost_filter == Some(3),
+                  cfg.on_select_cost(Some(3)),
+                ),
+                primitives.pivot_tab(
+                  "4g",
+                  cfg.cost_filter == Some(4),
+                  cfg.on_select_cost(Some(4)),
+                ),
+                primitives.pivot_tab(
+                  "5g",
+                  cfg.cost_filter == Some(5),
+                  cfg.on_select_cost(Some(5)),
+                ),
+              ],
+            ),
           ]),
           case selected_units {
             [] -> element.none()
@@ -524,9 +536,13 @@ fn view_unit_toggle(
       ]),
       html.div([attribute.class("hg-collab-chip-meta")], [
         html.span([attribute.class("hg-comp-name")], [html.text(u.name)]),
-        html.span([attribute.class("hg-muted")], [
-          html.text(string.join(u.traits, " · ")),
-        ]),
+        html.span(
+          [
+            attribute.class("hg-muted hg-collab-chip-traits"),
+            attribute.title(string.join(u.traits, " · ")),
+          ],
+          [html.text(string.join(u.traits, " · "))],
+        ),
       ]),
     ],
   )
