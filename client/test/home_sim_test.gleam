@@ -388,6 +388,17 @@ pub fn home_ladder_card_branches_loading_empty_error_test() {
   |> should.be_false
 }
 
+/// Switching ladder region after a failed load starts a fresh request, so the
+/// previous region's failure banner goes with it.
+pub fn ladder_region_switch_clears_the_ladder_failure_test() {
+  let state =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(LeaderboardLoaded(Error(rsvp.NetworkError)))
+    |> simulate.message(app_model.SelectLeaderboardRegion("euw1"))
+    |> simulate.model
+  state.error |> should.equal(None)
+}
+
 /// UX-7 (b): after a completed zero-game load, AVG PLACE / TOP 4 show em-dash
 /// instead of fake-precision 0.00, while GAMES TRACKED keeps its true 0.
 pub fn home_zero_cohort_kpi_em_dash_test() {
@@ -438,7 +449,9 @@ pub fn home_retry_tracks_each_failed_request_until_it_recovers_test() {
     state.leaderboard_loading,
     state.news_loading,
   )
-  |> should.equal(#(True, True, True, True))
+  // Comps wait for the live patch, which is still resolving at boot: no
+  // request goes out, so the flag stays clear.
+  |> should.equal(#(True, False, True, True))
   let partial =
     retrying
     |> simulate.message(
@@ -688,4 +701,28 @@ pub fn home_keeps_retry_after_dismissing_a_shared_error_test() {
   |> should.be_false
   query.has(in: view, matching: query.test_id("home-retry"))
   |> should.be_true
+}
+
+/// A failure with no Home panel of its own (here a comp guide load) still
+/// shows on Home; a panel's own failure is not repeated in the strip.
+pub fn home_shows_errors_that_no_panel_covers_test() {
+  let guide_failed =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.CompGuideLoaded(Error(rsvp.NetworkError)))
+  query.has(
+    in: simulate.view(guide_failed),
+    matching: query.test_id("panel-error"),
+  )
+  |> should.be_true
+
+  let news_failed_html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.NewsLoaded(Error(rsvp.NetworkError)))
+    |> simulate.view
+    |> element.to_string
+  support_dom.count_occurrences(
+    news_failed_html,
+    "data-test-id=\"panel-retry\"",
+  )
+  |> should.equal(1)
 }

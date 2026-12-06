@@ -1706,10 +1706,6 @@
     background: var(--bg-inset);
   }
 
-  .hg-cond-trigger {
-    font-size: 10px;
-  }
-
   .hg-cond-note {
     font-size: 11px;
     color: var(--ink-secondary);
