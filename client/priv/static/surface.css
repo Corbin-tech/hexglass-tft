@@ -2516,6 +2516,13 @@
     color: var(--ink-secondary);
   }
 
+  .hg-ladder-nostats {
+    grid-column: span 2;
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
   .hg-ladder-rank-num {
     font-size: var(--text-sm);
     font-weight: 700;
