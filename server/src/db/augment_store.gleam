@@ -2,12 +2,17 @@ import db/transaction
 import gleam/dynamic/decode
 import gleam/list
 import gleam/result
+import gleam/string
 import hexglass/domain.{type StagedAugmentPick}
 import sqlight.{type Connection, type Error}
 
 pub type OpenSession {
   OpenSession(session_id: String, puuid: String, started_at: Int)
 }
+
+const legacy_alias = "session_live_1"
+
+const legacy_namespace = "hexglass:legacy-augment:"
 
 /// Persists a live in-game augment selection (picked = 1, unpicked offers = 0)
 /// before a Riot Match-v1 match_id exists.
@@ -17,38 +22,16 @@ pub fn stage_pick(
   pick: StagedAugmentPick,
 ) -> Result(String, Error) {
   use conn <- transaction.write(conn)
-  use sessions <- result.try(sqlight.query(
-    // T-130: a staged pick belongs to the active profile.
-    "INSERT INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at, owner_profile_id)
-     SELECT ?, ?, NULL, ?, id FROM profiles WHERE is_active = 1
-     ON CONFLICT(session_id) DO UPDATE SET puuid = excluded.puuid
-     WHERE local_augment_sessions.owner_profile_id = excluded.owner_profile_id
-       AND (local_augment_sessions.puuid = excluded.puuid
-         OR (local_augment_sessions.puuid = 'local_player'
-           AND local_augment_sessions.matched_match_id IS NULL))
-     RETURNING session_id",
-    on: conn,
-    with: [
-      sqlight.text(pick.session_id),
-      sqlight.text(puuid),
-      sqlight.int(pick.captured_at_unix),
-    ],
-    expecting: decode.at([0], decode.string),
-  ))
-  use _ <- result.try(case sessions {
-    [] ->
-      Error(sqlight.SqlightError(
-        sqlight.GenericError,
-        "session belongs to another player or profile",
-        -1,
-      ))
-    _ -> Ok(Nil)
+  use session_id <- result.try(case pick.session_id {
+    id if id == legacy_alias ->
+      open_legacy_session(conn, puuid, pick.captured_at_unix)
+    id -> open_explicit_session(conn, id, puuid, pick.captured_at_unix)
   })
   let stage_str = domain.stage_to_string(pick.stage)
   use _ <- result.try(sqlight.query(
     "DELETE FROM staged_augment_picks WHERE session_id = ? AND stage = ?",
     on: conn,
-    with: [sqlight.text(pick.session_id), sqlight.text(stage_str)],
+    with: [sqlight.text(session_id), sqlight.text(stage_str)],
     expecting: decode.dynamic,
   ))
   let all_offers = case
@@ -69,7 +52,7 @@ pub fn stage_pick(
          VALUES (?, ?, ?, ?, ?, (SELECT id FROM profiles WHERE is_active = 1))",
         on: conn,
         with: [
-          sqlight.text(pick.session_id),
+          sqlight.text(session_id),
           sqlight.text(stage_str),
           sqlight.text(aug_id),
           sqlight.int(picked_int),
@@ -82,6 +65,93 @@ pub fn stage_pick(
   )
 
   Ok(pick.session_id)
+}
+
+fn open_legacy_session(
+  conn: Connection,
+  puuid: String,
+  captured_at: Int,
+) -> Result(String, Error) {
+  use sessions <- result.try(sqlight.query(
+    "UPDATE local_augment_sessions SET puuid = ?1
+     WHERE session_id = (
+       SELECT session_id FROM local_augment_sessions
+       WHERE owner_profile_id = (SELECT id FROM profiles WHERE is_active = 1)
+         AND matched_match_id IS NULL AND puuid IN (?1, 'local_player')
+         AND (session_id = ?2 OR instr(session_id, ?3) = 1)
+       ORDER BY (puuid = ?1) DESC, started_at DESC, session_id
+       LIMIT 1
+     )
+     RETURNING session_id",
+    on: conn,
+    with: [
+      sqlight.text(puuid),
+      sqlight.text(legacy_alias),
+      sqlight.text(legacy_namespace),
+    ],
+    expecting: decode.at([0], decode.string),
+  ))
+  case sessions {
+    [id] -> Ok(id)
+    _ ->
+      sqlight.query(
+        "INSERT INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at, owner_profile_id)
+         SELECT CASE WHEN EXISTS (SELECT 1 FROM local_augment_sessions WHERE session_id = ?1)
+           THEN ?2 || lower(hex(randomblob(16))) ELSE ?1 END, ?3, NULL, ?4, id
+         FROM profiles WHERE is_active = 1
+         RETURNING session_id",
+        on: conn,
+        with: [
+          sqlight.text(legacy_alias),
+          sqlight.text(legacy_namespace),
+          sqlight.text(puuid),
+          sqlight.int(captured_at),
+        ],
+        expecting: decode.at([0], decode.string),
+      )
+      |> result.try(require_open_session)
+  }
+}
+
+fn open_explicit_session(
+  conn: Connection,
+  session_id: String,
+  puuid: String,
+  captured_at: Int,
+) -> Result(String, Error) {
+  case string.starts_with(session_id, legacy_namespace) {
+    True -> require_open_session([])
+    False ->
+      sqlight.query(
+        "INSERT INTO local_augment_sessions (session_id, puuid, matched_match_id, started_at, owner_profile_id)
+         SELECT ?, ?, NULL, ?, id FROM profiles WHERE is_active = 1
+         ON CONFLICT(session_id) DO UPDATE SET puuid = excluded.puuid
+         WHERE local_augment_sessions.owner_profile_id = excluded.owner_profile_id
+           AND local_augment_sessions.puuid = excluded.puuid
+           AND local_augment_sessions.matched_match_id IS NULL
+         RETURNING session_id",
+        on: conn,
+        with: [
+          sqlight.text(session_id),
+          sqlight.text(puuid),
+          sqlight.int(captured_at),
+        ],
+        expecting: decode.at([0], decode.string),
+      )
+      |> result.try(require_open_session)
+  }
+}
+
+fn require_open_session(sessions: List(String)) -> Result(String, Error) {
+  case sessions {
+    [id] -> Ok(id)
+    _ ->
+      Error(sqlight.SqlightError(
+        sqlight.GenericError,
+        "session is unavailable for this player or profile",
+        -1,
+      ))
+  }
 }
 
 /// Finds open (unreconciled) local augment sessions for a player belonging

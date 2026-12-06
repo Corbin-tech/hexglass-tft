@@ -102,11 +102,16 @@ pub fn stage_and_idempotent_reconcile_test() {
 }
 
 pub fn stage_correction_replaces_only_its_offers_and_rolls_back_on_error_test() {
+  assert_stage_correction("corrected")
+  assert_stage_correction("session_live_1")
+}
+
+fn assert_stage_correction(session_id: String) {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
   let pick =
     StagedAugmentPick(
-      "corrected",
+      session_id,
       Stage21,
       "original",
       ["original", "stale"],
@@ -209,12 +214,6 @@ pub fn connecting_riot_adopts_the_open_fallback_augment_session_test() {
     Ok([augment_store.OpenSession("session_live_1", "riot-puuid", 1000)]),
   )
 
-  let assert Error(_) =
-    augment_store.stage_pick(
-      conn,
-      "other-riot-puuid",
-      StagedAugmentPick(..pick, picked_augment_id: "hijacked"),
-    )
   sqlight.query(
     "SELECT augment_id FROM staged_augment_picks WHERE session_id = 'session_live_1' ORDER BY stage",
     on: conn,
@@ -222,6 +221,156 @@ pub fn connecting_riot_adopts_the_open_fallback_augment_session_test() {
     expecting: decode.at([0], decode.string),
   )
   |> should.equal(Ok(["first", "second"]))
+}
+
+pub fn legacy_alias_isolates_verified_accounts_and_reconciles_both_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let pick =
+    StagedAugmentPick("session_live_1", Stage21, "account-a", ["a-offer"], 1000)
+  let connect = fn(puuid, verified_at) {
+    let assert Ok(Nil) =
+      local_profile.set(
+        conn,
+        local_profile.LocalProfile(puuid, "Player", "NA1", "NA1"),
+        verified_at,
+      )
+    local_profile.puuid_or(conn, "local_player")
+  }
+  let a = connect("riot-a", 1)
+  a |> should.equal("riot-a")
+  augment_store.stage_pick(conn, a, pick) |> should.equal(Ok(pick.session_id))
+
+  let b = connect("riot-b", 2)
+  b |> should.equal("riot-b")
+  let b_pick =
+    StagedAugmentPick(
+      ..pick,
+      picked_augment_id: "account-b",
+      offered_augment_ids: [],
+    )
+  augment_store.stage_pick(conn, b, b_pick) |> should.equal(Ok(pick.session_id))
+  augment_store.stage_pick(
+    conn,
+    b,
+    StagedAugmentPick(..b_pick, picked_augment_id: "corrected-b"),
+  )
+  |> should.equal(Ok(pick.session_id))
+
+  let assert Ok([a_session]) =
+    augment_store.find_matching_open_sessions(conn, a, 2000)
+  let assert Ok([b_session]) =
+    augment_store.find_matching_open_sessions(conn, b, 2000)
+  b_session.session_id |> should.not_equal(a_session.session_id)
+  let assert Error(_) =
+    augment_store.stage_pick(
+      conn,
+      b,
+      StagedAugmentPick(..b_pick, session_id: b_session.session_id),
+    )
+  staged_offers(conn, a_session.session_id)
+  |> should.equal(Ok([#("a-offer", 0), #("account-a", 1)]))
+  staged_offers(conn, b_session.session_id)
+  |> should.equal(Ok([#("corrected-b", 1)]))
+
+  reconcile_augment_match(conn, "match-b", b, 2000) |> should.equal(Ok(1))
+  reconcile_augment_match(conn, "match-a", a, 2000) |> should.equal(Ok(1))
+  matched_offers(conn, "match-a", a)
+  |> should.equal(Ok([#("a-offer", 0), #("account-a", 1)]))
+  matched_offers(conn, "match-b", b)
+  |> should.equal(Ok([#("corrected-b", 1)]))
+}
+
+pub fn reusing_legacy_alias_preserves_reconciled_offers_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let puuid = "riot-a"
+  let pick =
+    StagedAugmentPick("session_live_1", Stage21, "first", ["declined"], 1000)
+  augment_store.stage_pick(conn, puuid, pick)
+  |> should.equal(Ok(pick.session_id))
+  let assert Ok([first]) =
+    augment_store.find_matching_open_sessions(conn, puuid, 2000)
+  reconcile_augment_match(conn, "match-first", puuid, 2000)
+  |> should.equal(Ok(1))
+
+  augment_store.stage_pick(
+    conn,
+    puuid,
+    StagedAugmentPick(
+      ..pick,
+      picked_augment_id: "second",
+      offered_augment_ids: [],
+      captured_at_unix: 5000,
+    ),
+  )
+  |> should.equal(Ok(pick.session_id))
+  let assert Ok([second]) =
+    augment_store.find_matching_open_sessions(conn, puuid, 6000)
+  second.session_id |> should.not_equal(first.session_id)
+  staged_offers(conn, second.session_id) |> should.equal(Ok([#("second", 1)]))
+  reconcile_augment_match(conn, "match-second", puuid, 6000)
+  |> should.equal(Ok(1))
+
+  staged_offers(conn, first.session_id)
+  |> should.equal(Ok([#("declined", 0), #("first", 1)]))
+  matched_offers(conn, "match-first", puuid)
+  |> should.equal(Ok([#("declined", 0), #("first", 1)]))
+  matched_offers(conn, "match-second", puuid)
+  |> should.equal(Ok([#("second", 1)]))
+}
+
+pub fn explicit_session_rejects_cross_account_reuse_and_writes_after_reconcile_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let pick =
+    StagedAugmentPick("explicit-session", Stage21, "original", [], 1000)
+  let other = StagedAugmentPick(..pick, picked_augment_id: "other")
+  augment_store.stage_pick(conn, "riot-a", pick)
+  |> should.equal(Ok(pick.session_id))
+  let assert Error(_) = augment_store.stage_pick(conn, "riot-b", other)
+  reconcile_augment_match(conn, "match-a", "riot-a", 2000)
+  |> should.equal(Ok(1))
+  let assert Error(_) = augment_store.stage_pick(conn, "riot-a", other)
+  staged_offers(conn, pick.session_id) |> should.equal(Ok([#("original", 1)]))
+  matched_offers(conn, "match-a", "riot-a")
+  |> should.equal(Ok([#("original", 1)]))
+}
+
+fn reconcile_augment_match(conn, match_id, puuid, match_end_unix) {
+  riot_match.ingest_and_reconcile(
+    conn,
+    riot_match.RiotMatchPayload(match_id, "19.1", match_end_unix, 1100, [
+      riot_match.RiotParticipant(puuid, 1, [], []),
+    ]),
+    puuid,
+    MasterPlus,
+    LocalPersonal,
+  )
+}
+
+fn augment_offer_decoder() -> decode.Decoder(#(String, Int)) {
+  use id <- decode.field(0, decode.string)
+  use picked <- decode.field(1, decode.int)
+  decode.success(#(id, picked))
+}
+
+fn staged_offers(conn, session_id) {
+  sqlight.query(
+    "SELECT augment_id, was_picked FROM staged_augment_picks WHERE session_id = ? ORDER BY augment_id",
+    on: conn,
+    with: [sqlight.text(session_id)],
+    expecting: augment_offer_decoder(),
+  )
+}
+
+fn matched_offers(conn, match_id, puuid) {
+  sqlight.query(
+    "SELECT augment_id, was_picked FROM match_augments WHERE match_id = ? AND puuid = ? ORDER BY augment_id",
+    on: conn,
+    with: [sqlight.text(match_id), sqlight.text(puuid)],
+    expecting: augment_offer_decoder(),
+  )
 }
 
 pub fn reconcile_retry_does_not_claim_a_second_open_session_test() {
