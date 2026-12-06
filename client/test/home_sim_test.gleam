@@ -438,7 +438,9 @@ pub fn home_retry_tracks_each_failed_request_until_it_recovers_test() {
     state.leaderboard_loading,
     state.news_loading,
   )
-  |> should.equal(#(True, True, True, True))
+  // Comps wait for the live patch, which is still resolving at boot: no
+  // request goes out, so the flag stays clear.
+  |> should.equal(#(True, False, True, True))
   let partial =
     retrying
     |> simulate.message(
@@ -668,4 +670,28 @@ pub fn home_ladder_keeps_last_standings_when_refresh_fails_test() {
   |> should.be_true
   query.has(in: view, matching: query.text("Ladder couldn’t be loaded."))
   |> should.be_false
+}
+
+/// A failure with no Home panel of its own (here a comp guide load) still
+/// shows on Home; a panel's own failure is not repeated in the strip.
+pub fn home_shows_errors_that_no_panel_covers_test() {
+  let guide_failed =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.CompGuideLoaded(Error(rsvp.NetworkError)))
+  query.has(
+    in: simulate.view(guide_failed),
+    matching: query.test_id("panel-error"),
+  )
+  |> should.be_true
+
+  let news_failed_html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.NewsLoaded(Error(rsvp.NetworkError)))
+    |> simulate.view
+    |> element.to_string
+  support_dom.count_occurrences(
+    news_failed_html,
+    "data-test-id=\"panel-retry\"",
+  )
+  |> should.equal(1)
 }
