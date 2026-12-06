@@ -8,10 +8,10 @@ import gleam/option.{type Option, Some}
 import gleam/order
 import gleam/result
 import gleam/string
-import hexglass/collab_solver
 import hexglass/comp_roles
 import hexglass/curated_comps
 import hexglass/domain.{type CompPositioning}
+import hexglass/unit_intel
 import ingest/cdragon.{type Catalog}
 import sqlight.{type Connection, type Error}
 
@@ -171,9 +171,7 @@ fn curated_variant(
 
 /// Units in a melee-only trait fight in the front rows.
 fn is_melee_unit(unit_id: String) -> Bool {
-  case
-    list.find(collab_solver.set19_collab_pool(), fn(u) { u.unit_id == unit_id })
-  {
+  case list.find(unit_intel.all_set19_units(), fn(u) { u.unit_id == unit_id }) {
     Ok(u) ->
       list.any(u.traits, fn(t) {
         list.contains(["Slayer", "Juggernaut", "Bodyguard", "Frontman"], t)
@@ -189,9 +187,7 @@ fn curated_unit_name(catalog: Catalog, unit_id: String) -> String {
     Ok(u) -> u.name
     Error(Nil) ->
       case
-        list.find(collab_solver.set19_collab_pool(), fn(u) {
-          u.unit_id == unit_id
-        })
+        list.find(unit_intel.all_set19_units(), fn(u) { u.unit_id == unit_id })
       {
         Ok(u) -> u.name
         Error(Nil) -> string.replace(unit_id, "TFT19_", "")

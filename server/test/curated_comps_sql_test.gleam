@@ -112,6 +112,20 @@ pub fn curated_positioning_puts_melee_units_in_front_test() {
   let assert Ok(ahri) =
     list.find(standard.positioned_units, fn(u) { u.unit_id == "TFT19_Ahri" })
   ahri.board_row |> should.equal(0)
+
+  // Unlock-only units are not in the Collab pool but are still melee.
+  let assert Ok(zeri) =
+    comp_positioning_sql.positioning_for_comp(
+      conn,
+      "curated::zeri-fast-9",
+      None,
+    )
+  let assert [zeri_standard, ..] = zeri.variants
+  let assert Ok(smeech) =
+    list.find(zeri_standard.positioned_units, fn(u) {
+      u.unit_id == "TFT19_Smeech"
+    })
+  { smeech.board_row >= 2 } |> should.be_true
 }
 
 pub fn curated_positioning_gives_every_unit_its_own_hex_test() {
