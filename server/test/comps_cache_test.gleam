@@ -1,4 +1,5 @@
 import config
+import db/comps_cache
 import db/migrate
 import db/seed
 import gleam/json
@@ -20,7 +21,11 @@ fn ctx_with_seed() -> Context {
 }
 
 fn comps_total_games(ctx: Context) -> Int {
-  let req = testing.get("/api/comps?scope=local_personal", [])
+  total_games_for(ctx, "scope=local_personal")
+}
+
+fn total_games_for(ctx: Context, query: String) -> Int {
+  let req = testing.get("/api/comps?" <> query, [])
   let resp = router.handle_request(req, ctx)
   should.equal(resp.status, 200)
   let assert Ok(decoded) =
@@ -54,4 +59,27 @@ pub fn comps_cache_invalidates_after_write_test() {
 
   // A second read with no writes in between stays stable (cache hit).
   should.equal(comps_total_games(ctx), 1)
+}
+
+pub fn comps_cache_distinguishes_public_scope_from_local_fallback_test() {
+  let ctx = ctx_with_seed()
+  should.equal(total_games_for(ctx, "scope=public_riot"), 20)
+  should.equal(total_games_for(ctx, "scope=PUBLIC_RIOT"), 12)
+  should.equal(total_games_for(ctx, "scope=public_riot"), 20)
+
+  comps_cache.reset()
+  should.equal(total_games_for(ctx, "scope=PUBLIC_RIOT"), 12)
+  should.equal(total_games_for(ctx, "scope=public_riot"), 20)
+  should.equal(total_games_for(ctx, "scope=PUBLIC_RIOT"), 12)
+}
+
+pub fn comps_cache_distinguishes_rank_filter_and_exact_patch_test() {
+  let ctx = ctx_with_seed()
+  let assert Ok(Nil) =
+    sqlight.exec("UPDATE matches SET patch = '19.1a', rank_tier = 0", ctx.conn)
+
+  should.equal(total_games_for(ctx, "scope=public_riot&rank=MASTER_PLUS"), 20)
+  should.equal(total_games_for(ctx, "scope=public_riot&rank=master_plus"), 0)
+  should.equal(total_games_for(ctx, "scope=public_riot&patch=19.1A"), 0)
+  should.equal(total_games_for(ctx, "scope=public_riot&patch=19.1a"), 20)
 }

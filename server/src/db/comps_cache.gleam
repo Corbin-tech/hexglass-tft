@@ -1,12 +1,16 @@
 //// `/api/comps` response memoization. `list_comps_for_mode` scans four
 //// tables into memory per request and the SPA calls it at boot plus every
 //// patch/mode/scope change, so encoded payloads are cached in ETS keyed by
-//// the raw request parameters. A single generation counter is bumped after
+//// the parsed request parameters. A single generation counter is bumped after
 //// every successful write transaction (and after seeding), invalidating all
 //// entries at once — no key tracking, no stale reads.
 
 import gleam/option.{type Option}
-import gleam/string
+import hexglass/domain.{type DataScope, type GameMode, type RankTier}
+
+pub opaque type Key {
+  Key(Option(String), RankTier, DataScope, GameMode)
+}
 
 @external(erlang, "hexglass_cache_ffi", "generation")
 fn ffi_generation() -> Int
@@ -21,30 +25,25 @@ pub fn bump() -> Nil
 pub fn reset() -> Nil
 
 @external(erlang, "hexglass_cache_ffi", "cache_put")
-fn ffi_put(key: String, generation: Int, value: a) -> Nil
+fn ffi_put(key: Key, generation: Int, value: a) -> Nil
 
 @external(erlang, "hexglass_cache_ffi", "cache_get")
-fn ffi_get(key: String) -> Result(#(Int, a), Nil)
+fn ffi_get(key: Key) -> Result(#(Int, a), Nil)
 
-/// Cache key for one comps request shape. Raw (lower-cased) parameter
-/// values: the handler parses them deterministically, so equal keys mean
-/// equal payloads.
+/// Cache key for one parsed comps request, preserving the exact optional patch.
 pub fn key(
   patch: Option(String),
-  rank_floor: String,
-  scope: String,
-  mode: String,
-) -> String {
-  let patch_label = option.unwrap(patch, "")
-  string.lowercase(
-    patch_label <> "|" <> rank_floor <> "|" <> scope <> "|" <> mode,
-  )
+  rank_floor: RankTier,
+  scope: DataScope,
+  mode: GameMode,
+) -> Key {
+  Key(patch, rank_floor, scope, mode)
 }
 
 /// Returns the cached value for `key` when it was stored under the current
 /// data generation, otherwise runs `compute` and stores its `Ok` value.
 /// Failures are never cached: an erroring aggregation stays a live error.
-pub fn memoize_ok(key: String, compute: fn() -> Result(a, b)) -> Result(a, b) {
+pub fn memoize_ok(key: Key, compute: fn() -> Result(a, b)) -> Result(a, b) {
   let generation = ffi_generation()
   case ffi_get(key) {
     Ok(#(stored_generation, value)) if stored_generation == generation ->

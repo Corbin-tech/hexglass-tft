@@ -120,15 +120,33 @@ pub fn insert_all(
   matches: List(AnonymizedMatch),
   group_id: Option(String),
 ) -> Result(Int, String) {
-  list.try_fold(matches, 0, fn(inserted, m) {
+  insert_matches(matches, fn(m) {
+    use conn <- transaction.write(conn)
     insert_synced_match(conn, m, group_id)
+  })
+  |> result.map_error(fn(_) { "Database insert failed" })
+}
+
+pub fn insert_all_in_transaction(
+  conn: Connection,
+  matches: List(AnonymizedMatch),
+  group_id: Option(String),
+) -> Result(Int, Error) {
+  insert_matches(matches, fn(m) { insert_synced_match(conn, m, group_id) })
+}
+
+fn insert_matches(
+  matches: List(AnonymizedMatch),
+  insert: fn(AnonymizedMatch) -> Result(Bool, Error),
+) -> Result(Int, Error) {
+  list.try_fold(matches, 0, fn(inserted, m) {
+    insert(m)
     |> result.map(fn(is_new) {
       case is_new {
         True -> inserted + 1
         False -> inserted
       }
     })
-    |> result.map_error(fn(_) { "Database insert failed" })
   })
 }
 
@@ -137,7 +155,6 @@ fn insert_synced_match(
   m: AnonymizedMatch,
   group_id: Option(String),
 ) -> Result(Bool, Error) {
-  use conn <- transaction.write(conn)
   use inserted <- result.try(sqlight.query(
     "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, group_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING match_id",

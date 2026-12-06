@@ -1,14 +1,20 @@
 //// T-133: study-group privacy. Keyed per-group member ids, no identities on
 //// the wire, secret versions, tamper and replay protection, retirement.
 
+import config
 import db/group_store.{ImportReport}
 import db/migrate
 import gleam/dynamic/decode
+import gleam/json
 import gleam/string
 import gleeunit/should
+import hexglass/codec
+import http_testing as testing
 import sqlight
 import sync/group_sync.{AnonymizedMatch, SyncedUnit}
 import sync/signed_sync
+import web/handlers.{Context}
+import web/router
 
 const secret = "group-secret-v1"
 
@@ -210,8 +216,22 @@ pub fn retired_member_is_removed_and_never_reimported_test() {
   count(receiver, "SELECT COUNT(*) FROM matches") |> should.equal(2)
 
   let alice_id = signed_sync.member_id(secret, "GRP-A", "alice")
+  let ctx = Context(conn: receiver, local_puuid: "", config: config.local())
+  let cached_count = fn() {
+    let resp =
+      router.handle_request(
+        testing.get("/api/comps?scope=group_synced", []),
+        ctx,
+      )
+    resp.status |> should.equal(200)
+    let assert Ok(comps) =
+      json.parse(testing.string_body(resp), codec.comps_response_decoder())
+    comps.total_games
+  }
+  cached_count() |> should.equal(2)
   let assert Ok(Nil) =
     group_store.retire_member(receiver, "GRP-A", alice_id, 150)
+  cached_count() |> should.equal(1)
   count(receiver, "SELECT COUNT(*) FROM matches") |> should.equal(1)
   count(receiver, "SELECT COUNT(*) FROM match_units WHERE match_id = 'A1'")
   |> should.equal(0)
@@ -243,6 +263,36 @@ pub fn retired_member_is_removed_and_never_reimported_test() {
   let assert Ok(ImportReport(inserted: 0, retired: True, ..)) =
     group_store.import_bundle(receiver, alice_next, v1_only, 1, 200)
   count(receiver, "SELECT COUNT(*) FROM matches") |> should.equal(1)
+}
+
+pub fn failed_bundle_record_rolls_back_imported_matches_and_membership_test() {
+  let receiver = db()
+  let assert Ok(bundle) =
+    group_store.export_bundle(
+      db(),
+      "GRP-A",
+      secret,
+      1,
+      "alice",
+      [game("A1")],
+      100,
+    )
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "CREATE TRIGGER reject_bundle BEFORE INSERT ON group_bundles
+     BEGIN SELECT RAISE(ABORT, 'test failure'); END;",
+      receiver,
+    )
+  group_store.import_bundle(receiver, bundle, v1_only, 1, 100)
+  |> should.equal(Error(group_store.StoreFailed))
+  count(receiver, "SELECT COUNT(*) FROM matches") |> should.equal(0)
+  count(receiver, "SELECT COUNT(*) FROM group_members") |> should.equal(0)
+  count(receiver, "SELECT COUNT(*) FROM groups") |> should.equal(0)
+
+  let assert Ok(Nil) = sqlight.exec("DROP TRIGGER reject_bundle", receiver)
+  let assert Ok(ImportReport(inserted: 1, ..)) =
+    group_store.import_bundle(receiver, bundle, v1_only, 1, 100)
+  Nil
 }
 
 pub fn legacy_v1_bundles_have_a_transition_window_test() {

@@ -8,6 +8,7 @@
 //// chain, and skips retired members. See `docs/research/STORAGE_IDENTITY.md`
 //// §D.
 
+import db/transaction
 import gleam/dynamic/decode
 import gleam/list
 import gleam/option.{Some}
@@ -222,6 +223,7 @@ fn import_v2(
       duplicate: False,
       retired: False,
     )
+  use conn <- transaction.write_with(conn, store_error)
   use seen <- result.try(
     exists(conn, "SELECT COUNT(*) FROM group_bundles WHERE bundle_hash = ?", [
       sqlight.text(hash),
@@ -263,8 +265,12 @@ fn import_v2(
       use inserted <- result.try(case retired {
         True -> Ok(0)
         False ->
-          group_sync.insert_all(conn, matches, Some(header.group_id))
-          |> result.replace_error(StoreFailed)
+          group_sync.insert_all_in_transaction(
+            conn,
+            matches,
+            Some(header.group_id),
+          )
+          |> result.map_error(store_error)
       })
       use _ <- result.try(
         join_active_profile(
@@ -426,6 +432,7 @@ pub fn retire_member(
   member_id: String,
   now: Int,
 ) -> Result(Nil, Error) {
+  use conn <- transaction.write(conn)
   let scope =
     "SELECT match_id FROM matches WHERE source_scope = 'group_synced' AND group_id = ?1 AND puuid = ?2"
   let p = [sqlight.text(group_id), sqlight.text(member_id)]

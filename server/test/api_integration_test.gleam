@@ -106,7 +106,6 @@ pub fn oce_live_crawler_decoders_and_idempotent_public_ingest_test() {
   let assert Ok(#(set_num, payload)) =
     riot_match.decode_riot_v1_match_json(match_json)
   set_num |> should.equal(19)
-  oce_crawler.is_set19_match(set_num, payload.patch) |> should.be_true
   payload.match_id |> should.equal("OC1_99001")
   payload.patch |> should.equal("19.1")
   payload.queue_id |> should.equal(1100)
@@ -115,8 +114,10 @@ pub fn oce_live_crawler_decoders_and_idempotent_public_ingest_test() {
   // 4. Idempotent public_riot ingestion + Riot TOS zero-augment invariant
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
-  let assert Ok(first_added) =
-    riot_match.ingest_public_match(conn, payload, fn(_) { domain.Challenger })
+  let assert Ok(Some(first_added)) =
+    oce_crawler.ingest_live_match(conn, #(set_num, payload), fn(_) {
+      domain.Challenger
+    })
   first_added |> should.equal(2)
 
   let assert Ok(second_added) =
@@ -158,6 +159,44 @@ pub fn oce_live_crawler_decoders_and_idempotent_public_ingest_test() {
     True ->
       { sync_resp.status == 200 || sync_resp.status == 429 } |> should.be_true
   }
+}
+
+pub fn riot_writers_only_persist_set19_matches_with_opaque_versions_test() {
+  let raw =
+    "{\"metadata\":{\"match_id\":\"SET_CHECK\"},\"info\":{\"game_datetime\":1800000000000,\"game_version\":\"TFT Unreal Version ?.?.?.?\",\"tft_set_number\":18,\"participants\":[{\"puuid\":\"p1\",\"placement\":2,\"units\":[],\"traits\":[]}]}}"
+  let current =
+    string.replace(raw, "\"tft_set_number\":18", "\"tft_set_number\":19")
+  let patches = fn(conn, scope) {
+    sqlight.query(
+      "SELECT patch FROM matches WHERE source_scope = ?",
+      on: conn,
+      with: [sqlight.text(scope)],
+      expecting: decode.at([0], decode.string),
+    )
+  }
+
+  let assert Ok(public_db) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(public_db)
+  let assert Ok(off_set) = riot_match.decode_riot_v1_match_json(raw)
+  let assert Ok(on_set) = riot_match.decode_riot_v1_match_json(current)
+  let rank = fn(_) { domain.AllRanks }
+  oce_crawler.ingest_live_match(public_db, off_set, rank)
+  |> should.equal(Ok(None))
+  patches(public_db, "public_riot") |> should.equal(Ok([]))
+  oce_crawler.ingest_live_match(public_db, on_set, rank)
+  |> should.equal(Ok(Some(1)))
+  patches(public_db, "public_riot")
+  |> should.equal(Ok([domain.set19_active_patch]))
+
+  let assert Ok(local_db) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(local_db)
+  riot_match.reconcile_latest(local_db, "p1", fn(_) { Ok(raw) })
+  |> should.equal(Ok(0))
+  patches(local_db, "local_personal") |> should.equal(Ok([]))
+  riot_match.reconcile_latest(local_db, "p1", fn(_) { Ok(current) })
+  |> should.equal(Ok(0))
+  patches(local_db, "local_personal")
+  |> should.equal(Ok([domain.set19_active_patch]))
 }
 
 /// Category 2 audit polish item 5: bounded Retry-After backoff — the crawl
