@@ -35,11 +35,10 @@ import app/model.{
   SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
   SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
   SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
-  SelectLeaderboardQueue, SelectLeaderboardRegion, SelectLeaderboardSort,
-  SelectMinSample, SelectPatch, SelectPickerCategory, SelectPivot,
-  SelectPositioningVariant, SelectProfileQueue, SelectRankFloor, SelectScope,
-  SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
-  SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
+  SelectLeaderboardRegion, SelectMinSample, SelectPatch, SelectPickerCategory,
+  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
+  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded,
+  StudyGroup, SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
   TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
   ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
   ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
@@ -680,7 +679,10 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           }
         MetaComps, _ ->
           case hash_query_param(raw, "comp"), model.selected_comp {
-            Some(id), Some(open) if open.comp_id == id -> #(model, effect.none())
+            Some(id), Some(open) if open.comp_id == id -> #(
+              model,
+              effect.none(),
+            )
             Some(id), _ -> {
               let #(m, fx) = case model.mode == MetaComps {
                 True -> #(model, effect.none())
@@ -1355,6 +1357,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           False -> LeaderboardResponse(reg, [], "riot")
         },
         leaderboard_error: None,
+        error: error_without(model.error, model.leaderboard_error),
       ),
       api.fetch_leaderboard(reg, fn(res) {
         LeaderboardLoadedForRegion(reg, res)
@@ -1363,16 +1366,6 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     LeaderboardSearchChanged(val) -> #(
       Model(..model, leaderboard_search: val, leaderboard_visible_count: 20),
-      effect.none(),
-    )
-
-    SelectLeaderboardSort(sort) -> #(
-      Model(..model, leaderboard_sort: sort),
-      effect.none(),
-    )
-
-    SelectLeaderboardQueue(queue) -> #(
-      Model(..model, leaderboard_queue: queue),
       effect.none(),
     )
 
@@ -2333,7 +2326,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         leaderboard_loading: False,
         leaderboard_fetched: True,
         leaderboard_error: None,
-        error: None,
+        error: error_without(model.error, model.leaderboard_error),
       ),
       effect.none(),
     )
@@ -2364,7 +2357,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         news_loading: False,
         news_fetched: True,
         news_fetch_error: None,
-        error: None,
+        error: error_without(model.error, model.news_fetch_error),
       ),
       effect.none(),
     )
@@ -2754,16 +2747,34 @@ fn resume_interrupted_bookmark_deletes(model: Model) -> #(Model, Effect(Msg)) {
   #(model, effect.batch(effects))
 }
 
+/// The shared error once `source` has recovered: cleared only when it is
+/// that source's own failure, so another source's error stays visible.
+fn error_without(
+  error: Option(String),
+  source: Option(String),
+) -> Option(String) {
+  case source {
+    Some(_) if error == source -> None
+    _ -> error
+  }
+}
+
 fn retry_home(model: Model) -> #(Model, Effect(Msg)) {
   let #(model, explorer) = case model.explorer_fetch_error, model.loading {
     Some(_), False -> revalidate_explorer(model)
     _, _ -> #(model, effect.none())
   }
   let #(model, comps) = case model.comps_fetch_error, model.comps_loading {
-    Some(_), False -> #(
-      Model(..model, comps_loading: True),
-      fetch_current_comps(model),
-    )
+    Some(_), False ->
+      // No request goes out while the live patch is still resolving, so
+      // nothing would clear the loading flag; that load refetches comps.
+      case model.patch_follows_live && model.live_status_pending {
+        True -> #(model, effect.none())
+        False -> #(
+          Model(..model, comps_loading: True),
+          fetch_current_comps(model),
+        )
+      }
     _, _ -> #(model, effect.none())
   }
   let #(model, news) = case model.news_fetch_error, model.news_loading {
@@ -3251,8 +3262,6 @@ pub fn view(model: Model) -> Element(Msg) {
         response: model.leaderboard_response,
         on_select_region: SelectLeaderboardRegion,
         on_search_input: LeaderboardSearchChanged,
-        on_select_sort: SelectLeaderboardSort,
-        on_select_queue: SelectLeaderboardQueue,
         on_load_more: LoadMoreLeaderboard,
         on_open_player: OpenLeaderboardPlayer,
       ))
@@ -3603,6 +3612,24 @@ fn view_action_notice(model: Model) -> Element(Msg) {
 fn view_panel_error(model: Model) -> Element(Msg) {
   let controls = panel_error_controls(model)
   case model.mode, model.error {
+    // Home panels show their own fetch failures; any other failure (player
+    // lookup, comp guide) has no panel, so it shows here.
+    HomeView, Some(message) ->
+      case
+        list.contains(
+          [
+            model.explorer_fetch_error,
+            model.comps_fetch_error,
+            model.news_fetch_error,
+            model.leaderboard_error,
+          ],
+          Some(message),
+        )
+      {
+        True -> element.none()
+        False ->
+          primitives.error_strip(message, SelectViewMode(HomeView), controls)
+      }
     Leaderboard, Some(message)
     | NewsFeed, Some(message)
     | PlayerProfile, Some(message)
@@ -3761,8 +3788,7 @@ pub fn parse_hash_section(raw: String) -> Option(String) {
 /// the app falls back to Home.
 pub const unknown_route_notice_text = "Unknown route — opened Home"
 
-pub const draft_not_saved_notice_text =
-  "This draft is too long to keep after a reload. Shorten it to save it locally."
+pub const draft_not_saved_notice_text = "This draft is too long to keep after a reload. Shorten it to save it locally."
 
 /// True when `raw` names a view Hexglass ships: an empty hash, or a first
 /// segment that round-trips through the slug table. Unknown slugs (`#/nope`)
@@ -3910,12 +3936,7 @@ fn theme_label(theme: Theme) -> String {
   }
 }
 
-fn nav_tab(
-  glyph: Glyph,
-  label: String,
-  active: Bool,
-  msg: Msg,
-) -> Element(Msg) {
+fn nav_tab(glyph: Glyph, label: String, active: Bool, msg: Msg) -> Element(Msg) {
   let cls = case active {
     True -> "hg-tab hg-tab--glyph hg-tab--active"
     False -> "hg-tab hg-tab--glyph"
@@ -4249,8 +4270,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
 
 // ── T-149: Explorer views as URLs ─────────────────────────────────────────
 
-const invalid_share_code_message =
-  "Invalid share code: expected an HG2|… code or an Explorer link"
+const invalid_share_code_message = "Invalid share code: expected an HG2|… code or an Explorer link"
 
 /// The `code` query value of a `#/explorer?code=…` hash (or of a full link
 /// that contains one), percent-decoded.

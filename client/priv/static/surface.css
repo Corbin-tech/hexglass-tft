@@ -1710,10 +1710,6 @@
     background: var(--bg-inset);
   }
 
-  .hg-cond-trigger {
-    font-size: 10px;
-  }
-
   .hg-cond-note {
     font-size: 11px;
     color: var(--ink-secondary);
@@ -3564,14 +3560,6 @@
     text-overflow: ellipsis;
   }
 
-  .hg-aug-tier-stats {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-left: auto;
-  }
-
   .hg-aug-tier-stat {
     display: inline-flex;
     align-items: baseline;
@@ -4153,10 +4141,6 @@
 }
 
 /* ── T-143: Narrow-width polish ─────────────────────────────────────────── */
-.hg-label-short {
-  display: none;
-}
-
 .hg-meta-snapshot-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -4223,16 +4207,6 @@
   .hg-topbar-utils {
     order: 2;
     margin-left: auto;
-  }
-}
-
-@media (max-width: 640px) {
-  .hg-label-long {
-    display: none;
-  }
-
-  .hg-label-short {
-    display: inline;
   }
 }
 
@@ -5278,7 +5252,7 @@
     }
   }
 
-/* Unlayered: these selectors' base rules sit outside the component layer. */
+/* Home hero overrides: these come after the selectors' base rules above. */
 .hg-hero-search {
   min-height: 40px;
   padding: 8px 12px;
@@ -5394,7 +5368,7 @@
     font-weight: 500;
   }
 
-/* Unlayered base rule for the sub-filter row sets its own margins. */
+/* The sub-filter row's base rule sets its own margins; reset them here. */
 .hg-filter-bar [data-test-id="explorer-sub-filters"] {
   margin: 0;
 }

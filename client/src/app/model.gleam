@@ -294,8 +294,6 @@ pub type Msg {
   OpenCollabInExplorer(CustomCollabComp)
   SelectLeaderboardRegion(String)
   LeaderboardSearchChanged(String)
-  SelectLeaderboardSort(LeaderboardSort)
-  SelectLeaderboardQueue(LeaderboardQueue)
   LoadMoreLeaderboard
   OpenLeaderboardPlayer(String, String, String)
   PlayerRiotIdChanged(String)
