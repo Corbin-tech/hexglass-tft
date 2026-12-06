@@ -11,6 +11,19 @@
 // Safe in headless/Node test environments where `window` is undefined.
 let registered = false;
 
+export const BOUND_BROWSER_HOTKEYS = [
+  "Cmd+K",
+  "Ctrl+K",
+  "Alt+T",
+  "Alt+E",
+  "Alt+A",
+  "Alt+Shift+A",
+  "/",
+  "1-6",
+  "Escape",
+  "Tab",
+];
+
 export function register_global_keys(
   onOpenOmnibox,
   onToggleHudExplorer,
