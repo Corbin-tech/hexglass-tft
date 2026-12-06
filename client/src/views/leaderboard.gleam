@@ -455,30 +455,48 @@ fn view_row_card(
         }),
       ),
       html.span([attribute.class("num hg-lp-cell")], [html.text(hero_metric)]),
-      row_stat(ledger_avg(entry), "average placement"),
-      row_stat(ledger_top4(entry), "top 4 rate"),
-      row_stat(
-        case entry.games {
-          0 -> "—"
-          n -> int.to_string(n)
+      // No ledger rows for this player: say so once across the AVG and
+      // TOP 4 columns instead of two dashes.
+      ..list.append(
+        case entry.avg_place == 0.0 {
+          True -> [
+            html.span(
+              [attribute.class("num hg-muted hg-ladder-stat hg-ladder-nostats")],
+              [html.text("NO LOCAL STATS")],
+            ),
+          ]
+          False -> [
+            row_stat(ledger_avg(entry), "average placement"),
+            row_stat(ledger_top4(entry), "top 4 rate"),
+          ]
         },
-        "ranked games",
-      ),
+        [
+          row_stat(
+            case entry.games {
+              0 -> "—"
+              n -> int.to_string(n)
+            },
+            "ranked games",
+          ),
+        ],
+      )
     ],
   )
 }
 
+// The column header is visual only, so each value carries its label as
+// screen-reader text (aria-label is not supported on a plain span).
 fn row_stat(value: String, label: String) -> Element(msg) {
-  html.span(
-    [
-      attribute.class("num hg-ladder-stat"),
-      attribute.attribute("aria-label", case value {
-        "—" -> "No " <> label
-        v -> v <> " " <> label
-      }),
-    ],
-    [html.text(value)],
-  )
+  html.span([attribute.class("num hg-ladder-stat")], case value {
+    "—" -> [
+      html.span([attribute.attribute("aria-hidden", "true")], [html.text("—")]),
+      html.span([attribute.class("hg-sr-only")], [html.text("No " <> label)]),
+    ]
+    v -> [
+      html.text(v),
+      html.span([attribute.class("hg-sr-only")], [html.text(" " <> label)]),
+    ]
+  })
 }
 
 fn view_rows_head() -> Element(msg) {
