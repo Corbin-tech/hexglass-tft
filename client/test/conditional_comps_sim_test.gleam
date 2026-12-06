@@ -197,3 +197,21 @@ pub fn conditional_view_shows_count_condition_and_headline_test() {
   string.contains(html, "hg-om-needs") |> should.be_true
   string.contains(html, "VS BASE") |> should.be_true
 }
+
+pub fn conditional_view_hides_prior_baseline_without_measured_lines_test() {
+  let editorial_only =
+    ConditionalCompsResponse(
+      baseline_avg_place: 4.5,
+      comps: list.map(sample_conditionals().comps, fn(c) {
+        ConditionalComp(..c, sample_size: 0)
+      }),
+    )
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.ConditionalComps))
+    |> simulate.message(app_model.ConditionalCompsLoaded(Ok(editorial_only)))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "BASELINE AVG") |> should.be_true
+  string.contains(html, ">4.50<") |> should.be_false
+}
