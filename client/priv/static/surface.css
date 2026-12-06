@@ -3758,19 +3758,6 @@
 }
 
 
-.hg-cond-row {
-  align-items: start;
-}
-
-.hg-cond-details {
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-inset);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .hg-review-finding {
   display: flex;
   flex-direction: column;
@@ -4734,6 +4721,180 @@
 
   .hg-mc-count .hg-baseline-metric .num {
     font-size: var(--text-sm);
+  }
+
+  /* ── Off-Meta cards: the condition leads, VS BASE is the headline ───── */
+  .hg-om-card {
+    contain-intrinsic-size: auto 136px;
+  }
+
+  .hg-om-card .hg-cond-row {
+    gap: 8px 24px;
+    padding: 12px 16px;
+  }
+
+  .hg-om-identity {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .hg-om-identity .hg-unit-tile {
+    flex: 0 0 64px;
+    width: 64px;
+  }
+
+  .hg-om-identity .hg-unit-frame {
+    width: 64px;
+    height: 40px;
+  }
+
+  .hg-om-card .hg-comp-title-block {
+    gap: 4px;
+  }
+
+  .hg-om-card .hg-comp-name {
+    margin: 0;
+    font-size: var(--text-md);
+    line-height: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .hg-om-card .hg-cond-title-line {
+    gap: 8px;
+  }
+
+  .hg-om-card .hg-cond-badge {
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.04em;
+  }
+
+  .hg-om-caption {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-om-needs,
+  .hg-om-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .hg-om-pair {
+    margin-left: 8px;
+  }
+
+  .hg-om-trigger {
+    font-size: var(--text-sm);
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .hg-om-card .hg-cond-note {
+    font-size: var(--text-sm);
+    line-height: 16px;
+    color: var(--ink-muted);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .num {
+    font-size: var(--text-lg);
+    line-height: 20px;
+    font-weight: 600;
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--strong-gain {
+    color: var(--delta-strong-gain);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--gain {
+    color: var(--delta-gain);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--neutral {
+    color: var(--delta-neutral);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--loss {
+    color: var(--delta-loss);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--heavy-loss {
+    color: var(--delta-heavy-loss);
+  }
+
+  .hg-om-card .hg-comp-actions .hg-tab {
+    min-height: 24px;
+    padding: 4px 8px;
+  }
+
+  .hg-om-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 32px;
+    padding: 8px 16px 12px 92px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-om-details:empty {
+    display: none;
+  }
+
+  .hg-om-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hg-om-detail--plan {
+    flex: 1 1 320px;
+  }
+
+  .hg-om-detail.hg-mc-secondary {
+    flex-direction: row;
+    gap: 16px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .hg-om-details .hg-tips-list {
+    gap: 2px;
+    padding-left: 16px;
+    font-size: var(--text-sm);
+    line-height: 16px;
+    color: var(--ink-secondary);
+  }
+
+  .hg-om-details .hg-force-chips {
+    margin-top: 0;
+  }
+
+  .hg-om-details .hg-force-chip {
+    font-size: var(--text-xs);
+    line-height: 12px;
+    padding: 1px 4px;
+  }
+
+  @media (max-width: 700px) {
+    .hg-om-details {
+      padding-left: 16px;
+    }
+
+    .hg-om-detail.hg-mc-secondary {
+      margin-left: 0;
+    }
   }
 }
 

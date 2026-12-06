@@ -252,7 +252,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
       attribute.attribute("aria-label", "Comp filters"),
     ],
     [
-      filter_field(
+      primitives.filter_field(
         "SOURCE",
         html.div([attribute.class("hg-scope-group hg-segmented")], [
           scope_btn(
@@ -280,11 +280,11 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
       ),
       // Game-mode chips (Category 2 audit polish item 1): one shared
       // RANKED | NORMAL | DOUBLE UP filter persisted across reloads.
-      filter_field(
+      primitives.filter_field(
         "QUEUE",
         primitives.game_mode_chips(cfg.game_mode, cfg.on_select_mode),
       ),
-      filter_field(
+      primitives.filter_field(
         "TIER",
         html.div([attribute.class("hg-scope-group hg-segmented")], [
           tier_filter_btn(
@@ -341,7 +341,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
           ),
         ]),
       ),
-      filter_field(
+      primitives.filter_field(
         "VIEW",
         html.div([attribute.class("hg-scope-group hg-segmented")], [
           html.button(
@@ -361,7 +361,7 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
           ),
         ]),
       ),
-      filter_field(
+      primitives.filter_field(
         "PATCH",
         html.div([attribute.class("hg-scope-group hg-segmented")], [
           patch_btn(
@@ -418,27 +418,6 @@ fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
           html.span([attribute.class("hg-muted")], [html.text(" GAMES")]),
         ]),
       ]),
-    ],
-  )
-}
-
-/// A labelled filter: the caption names what the segmented control changes.
-fn filter_field(label: String, control: Element(msg)) -> Element(msg) {
-  html.div(
-    [
-      attribute.class("hg-filter-field"),
-      attribute.attribute("role", "group"),
-      attribute.attribute("aria-label", label),
-    ],
-    [
-      html.span(
-        [
-          attribute.class("hg-filter-label"),
-          attribute.attribute("aria-hidden", "true"),
-        ],
-        [html.text(label)],
-      ),
-      control,
     ],
   )
 }

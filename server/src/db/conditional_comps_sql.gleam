@@ -132,7 +132,11 @@ pub fn list_conditional_comps(
         top4_rate: stats.rate_pct(top4, n),
         win_rate: stats.rate_pct(wins, n),
         play_rate: stats.rate_pct(n, int.max(total_games, 1)),
-        note: "Observed conditional spike in local/synced match telemetry.",
+        note: "Measured from matches where "
+          <> carry_name
+          <> " held "
+          <> trigger_label
+          <> ".",
         paired_bis_items: role_bis,
         early_holders:,
         play_tips: [

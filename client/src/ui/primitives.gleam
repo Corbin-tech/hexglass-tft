@@ -680,3 +680,24 @@ pub fn dialog(
     children,
   )
 }
+
+/// A labelled filter: the caption names what the segmented control changes.
+pub fn filter_field(label: String, control: Element(msg)) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-filter-field"),
+      attribute.attribute("role", "group"),
+      attribute.attribute("aria-label", label),
+    ],
+    [
+      html.span(
+        [
+          attribute.class("hg-filter-label"),
+          attribute.attribute("aria-hidden", "true"),
+        ],
+        [html.text(label)],
+      ),
+      control,
+    ],
+  )
+}

@@ -89,7 +89,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   let html_all = simulate.view(sim) |> element.to_string
   string.contains(html_all, "Lich Bane K/DA Ahri") |> should.be_true
   string.contains(html_all, "+1 Jazz Emblem Smeech") |> should.be_true
-  string.contains(html_all, "EARLY HOLDERS:") |> should.be_true
+  string.contains(html_all, "EARLY HOLDERS") |> should.be_true
   string.contains(html_all, "hg-low-n-badge") |> should.be_true
   string.contains(html_all, "hg-row--low-sample") |> should.be_true
 
@@ -178,4 +178,22 @@ pub fn conditional_rows_carry_stack_hook_test() {
   |> element.to_string
   |> string.contains("hg-cond-row hg-card-stack")
   |> should.be_true
+}
+
+// The toolbar reports how many lines the filter leaves, and each card leads
+// with the condition and the placement gain over the baseline.
+pub fn conditional_view_shows_count_condition_and_headline_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.ConditionalComps))
+    |> simulate.message(
+      app_model.ConditionalCompsLoaded(Ok(sample_conditionals())),
+    )
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "data-test-id=\"cond-count\"") |> should.be_true
+  string.contains(html, "BASELINE AVG") |> should.be_true
+  string.contains(html, "aria-label=\"NEEDS\"") |> should.be_true
+  string.contains(html, "hg-om-needs") |> should.be_true
+  string.contains(html, "VS BASE") |> should.be_true
 }
