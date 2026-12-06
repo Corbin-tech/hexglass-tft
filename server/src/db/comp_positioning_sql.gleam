@@ -8,6 +8,8 @@ import gleam/option.{type Option, Some}
 import gleam/order
 import gleam/result
 import gleam/string
+import hexglass/collab_solver
+import hexglass/comp_roles
 import hexglass/curated_comps
 import hexglass/domain.{type CompPositioning}
 import ingest/cdragon.{type Catalog}
@@ -43,7 +45,7 @@ pub fn positioning_for_comp(
   let catalog = load_catalog_or_empty(conn)
   let guide = comp_guides.guide_for_comp(comp_id)
   case curated_comps.find(comp_id) {
-    Ok(comp) -> Ok(curated_positioning(comp, guide, catalog))
+    Ok(comp) -> Ok(curated_positioning(comp, catalog))
     Error(Nil) -> derived_positioning(conn, comp_id, patch, guide, catalog)
   }
 }
@@ -51,26 +53,134 @@ pub fn positioning_for_comp(
 /// Curated comps ship the authored layout for their own lineup.
 fn curated_positioning(
   comp: curated_comps.CuratedComp,
-  guide: domain.CompGuide,
   catalog: Catalog,
 ) -> CompPositioning {
-  let units =
-    list.map(comp.units, fn(unit) {
-      comp_guides.TemplateUnit(
-        unit_id: unit.unit_id,
-        name: unit_display_name(catalog, unit.unit_id),
-        is_carry: unit.unit_id == comp.primary_carry_id,
-      )
-    })
   domain.CompPositioning(
     comp_id: comp.comp_id,
     variants: [
-      template_named(comp.comp_id, guide, units, "STANDARD"),
-      template_named(comp.comp_id, guide, units, "CORNER"),
+      curated_variant(comp, catalog, "STANDARD", 0),
+      curated_variant(comp, catalog, "CORNER", 6),
     ],
     sample_games: 0,
     provenance: domain.TemplateOnly,
   )
+}
+
+/// Lays a curated lineup out from its own roles and star targets: the main
+/// carry in the back corner at `corner_col`, other carries and utility on the
+/// two back rows, tanks and frontline units on the two front rows. Every unit
+/// gets its own hex.
+fn curated_variant(
+  comp: curated_comps.CuratedComp,
+  catalog: Catalog,
+  name: String,
+  corner_col: Int,
+) -> domain.PositioningVariant {
+  let col = fn(c: Int) {
+    case corner_col {
+      0 -> c
+      _ -> 6 - c
+    }
+  }
+  let is_carry_role = fn(u: curated_comps.CuratedUnit) {
+    u.role == "ad_carry" || u.role == "ap_carry"
+  }
+  let is_front = fn(u: curated_comps.CuratedUnit) {
+    u.role == "tank"
+    || { u.role == "" && comp_roles.role_is_frontline(u.unit_id) }
+  }
+  let #(front, back) = list.partition(comp.units, is_front)
+  // Itemised tank mid-front first, then the rest of the frontline.
+  let front =
+    list.append(
+      list.filter(front, fn(u) { u.role == "tank" }),
+      list.filter(front, fn(u) { u.role != "tank" }),
+    )
+  // Main carry takes the corner, then other carries, then everyone else.
+  let back =
+    list.flatten([
+      list.filter(back, fn(u) { u.unit_id == comp.primary_carry_id }),
+      list.filter(back, fn(u) {
+        is_carry_role(u) && u.unit_id != comp.primary_carry_id
+      }),
+      list.filter(back, fn(u) { !is_carry_role(u) }),
+    ])
+  let front_cells = [
+    #(3, 3),
+    #(3, 2),
+    #(3, 4),
+    #(3, 1),
+    #(3, 5),
+    #(3, 0),
+    #(3, 6),
+    #(2, 3),
+    #(2, 2),
+    #(2, 4),
+    #(2, 1),
+    #(2, 5),
+    #(2, 0),
+    #(2, 6),
+  ]
+  let back_cells = [
+    #(0, 0),
+    #(0, 6),
+    #(0, 1),
+    #(0, 5),
+    #(0, 2),
+    #(0, 4),
+    #(0, 3),
+    #(1, 0),
+    #(1, 6),
+    #(1, 1),
+    #(1, 5),
+    #(1, 2),
+    #(1, 4),
+    #(1, 3),
+  ]
+  let place = fn(units: List(curated_comps.CuratedUnit), cells, front_row) {
+    list.zip(units, cells)
+    |> list.map(fn(pair) {
+      let #(u, #(row, c)) = pair
+      domain.PositionedUnit(
+        unit_id: u.unit_id,
+        name: curated_unit_name(catalog, u.unit_id),
+        board_row: row,
+        board_col: col(c),
+        star_target: int.max(u.star_target, 1),
+        role: case is_carry_role(u), front_row {
+          True, _ -> domain.Carry
+          False, True -> domain.Frontline
+          False, False -> domain.Utility
+        },
+        consensus_pct: option.None,
+      )
+    })
+  }
+  domain.PositioningVariant(
+    name:,
+    positioned_units: list.append(
+      place(back, back_cells, False),
+      place(front, front_cells, True),
+    ),
+    sample_n: 0,
+  )
+}
+
+/// Catalog name, else the bundled Set 19 name, so portraits resolve without
+/// a cached catalog.
+fn curated_unit_name(catalog: Catalog, unit_id: String) -> String {
+  case list.find(catalog.units, fn(u) { u.api_name == unit_id }) {
+    Ok(u) -> u.name
+    Error(Nil) ->
+      case
+        list.find(collab_solver.set19_collab_pool(), fn(u) {
+          u.unit_id == unit_id
+        })
+      {
+        Ok(u) -> u.name
+        Error(Nil) -> string.replace(unit_id, "TFT19_", "")
+      }
+  }
 }
 
 fn derived_positioning(

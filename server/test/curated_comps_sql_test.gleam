@@ -7,6 +7,7 @@ import gleam/dynamic/decode
 import gleam/list
 import gleam/option.{None}
 import gleeunit/should
+import hexglass/curated_comps
 import hexglass/domain.{AllModes, AllRanks, PublicRiotApi, TierS}
 import sqlight
 
@@ -84,4 +85,29 @@ pub fn curated_comp_guide_and_positioning_test() {
     )
   pos.provenance |> should.equal(domain.TemplateOnly)
   list.length(pos.variants) |> should.equal(2)
+  let assert [standard, ..] = pos.variants
+  let assert Ok(kobuko) =
+    list.find(standard.positioned_units, fn(u) { u.unit_id == "TFT19_Kobuko" })
+  // The layout follows the curated role and star target, and names resolve
+  // without a cached catalog.
+  kobuko.role |> should.equal(domain.Frontline)
+  kobuko.star_target |> should.equal(3)
+  kobuko.board_row |> should.equal(3)
+  kobuko.name |> should.equal("Kobuko")
+}
+
+pub fn curated_positioning_gives_every_unit_its_own_hex_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  list.each(curated_comps.all(), fn(comp) {
+    let assert Ok(pos) =
+      comp_positioning_sql.positioning_for_comp(conn, comp.comp_id, None)
+    list.each(pos.variants, fn(variant) {
+      let cells =
+        list.map(variant.positioned_units, fn(u) { #(u.board_row, u.board_col) })
+      #(comp.comp_id, list.length(cells))
+      |> should.equal(#(comp.comp_id, list.length(comp.units)))
+      list.length(list.unique(cells)) |> should.equal(list.length(cells))
+    })
+  })
 }
