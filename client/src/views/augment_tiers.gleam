@@ -228,6 +228,8 @@ fn tier_section(
         html.div(
           [
             attribute.class("hg-aug-tier-rows"),
+            attribute.attribute("role", "table"),
+            attribute.attribute("aria-label", "Tier " <> tier <> " augments"),
             attribute.attribute(
               "data-test-id",
               "augment-tier-section-" <> string.lowercase(tier),
@@ -237,7 +239,7 @@ fn tier_section(
             html.div(
               [
                 attribute.class("num hg-aug-tier-row hg-aug-tier-row--head"),
-                attribute.attribute("aria-hidden", "true"),
+                attribute.attribute("role", "row"),
               ],
               list.map(
                 [
@@ -246,9 +248,17 @@ fn tier_section(
                   #("AVG", ""),
                   #("VS DECLINED", ""),
                   #("PICKS / OFFERS", ""),
-                  #("", ""),
+                  #("ACTION", "hg-sr-only"),
                 ],
-                fn(c) { html.span([attribute.class(c.1)], [html.text(c.0)]) },
+                fn(c) {
+                  html.span(
+                    [
+                      attribute.class(c.1),
+                      attribute.attribute("role", "columnheader"),
+                    ],
+                    [html.text(c.0)],
+                  )
+                },
               ),
             ),
             ..list.map(tier_rows, fn(row) { tier_row(cfg, row) })
@@ -268,17 +278,24 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
   html.div(
     [
       attribute.class(row_class),
+      attribute.attribute("role", "row"),
       attribute.attribute("data-augment-id", row.augment_id),
       attribute.attribute("title", row.note),
     ],
     [
-      html.span([attribute.class("hg-aug-tier-name")], [
-        html.text(row.name),
-      ]),
+      html.span(
+        [
+          attribute.class("hg-aug-tier-name"),
+          attribute.attribute("role", "cell"),
+        ],
+        [
+          html.text(row.name),
+        ],
+      ),
       html.span(
         [
           attribute.class("num hg-aug-tier-stat hg-aug-col-pick"),
-          attribute.attribute("aria-label", "Pick rate"),
+          attribute.attribute("role", "cell"),
           attribute.attribute("data-test-id", "aug-stat-pick"),
         ],
         case row.offers_n > 0 {
@@ -298,7 +315,7 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
       html.span(
         [
           attribute.class("num hg-aug-tier-stat"),
-          attribute.attribute("aria-label", "Average placement when picked"),
+          attribute.attribute("role", "cell"),
           attribute.attribute("data-test-id", "aug-stat-avg"),
         ],
         [
@@ -313,7 +330,7 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
       html.span(
         [
           attribute.class("num hg-aug-tier-stat"),
-          attribute.attribute("aria-label", "Placement versus declined"),
+          attribute.attribute("role", "cell"),
           attribute.attribute("data-test-id", "aug-stat-delta"),
         ],
         [
@@ -326,7 +343,7 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
       html.span(
         [
           attribute.class("num hg-aug-tier-stat"),
-          attribute.attribute("aria-label", "Picks out of offers"),
+          attribute.attribute("role", "cell"),
         ],
         [
           html.text(
@@ -337,11 +354,19 @@ fn tier_row(cfg: TiersConfig(msg), row: AugmentTierStats) -> Element(msg) {
           primitives.low_n_badge(row.offers_n),
         ],
       ),
-      primitives.action_button(
-        "EXPLORE →",
-        primitives.QuietAction,
-        "augment-explorer-handoff",
-        cfg.on_open_in_explorer(row.augment_id),
+      html.span(
+        [
+          attribute.class("hg-aug-tier-action"),
+          attribute.attribute("role", "cell"),
+        ],
+        [
+          primitives.action_button(
+            "EXPLORE →",
+            primitives.QuietAction,
+            "augment-explorer-handoff",
+            cfg.on_open_in_explorer(row.augment_id),
+          ),
+        ],
       ),
     ],
   )

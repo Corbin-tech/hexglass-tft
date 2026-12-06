@@ -5737,6 +5737,16 @@
     gap: 0;
   }
 
+  /* The lobby-rating headline wraps instead of running past the card. */
+  .hg-collab-viability-inline > .hg-scope-group {
+    min-width: 0;
+  }
+
+  .hg-collab-viability .hg-comp-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .hg-collab-chip-traits {
     font-size: var(--text-xs);
     white-space: nowrap;
@@ -5853,5 +5863,26 @@
     .hg-aug-tier-row > :nth-child(3) {
       display: none;
     }
+  }
+
+  /* Phones: the name takes its own line so it is never squeezed out. */
+  @media (max-width: 420px) {
+    .hg-aug-tier-row {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      row-gap: 4px;
+    }
+
+    .hg-aug-tier-row > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    .hg-aug-tier-row--head > :nth-child(4) {
+      text-align: left;
+    }
+  }
+
+  .hg-aug-tier-action {
+    display: flex;
+    justify-content: flex-end;
   }
 }
