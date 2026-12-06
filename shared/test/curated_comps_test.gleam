@@ -26,6 +26,8 @@ pub fn curated_comps_are_well_formed_test() {
     list.all(c.core, fn(id) { list.contains(unit_ids, id) })
     |> should.be_true
     list.contains(c.core, c.primary_carry_id) |> should.be_true
+    #(c.comp_id, list.any(c.traits, fn(t) { t.0 == c.primary_trait_id }))
+    |> should.equal(#(c.comp_id, True))
     { list.length(c.units) >= 7 && list.length(c.units) <= 10 }
     |> should.be_true
     list.unique(unit_ids) |> list.length |> should.equal(list.length(unit_ids))

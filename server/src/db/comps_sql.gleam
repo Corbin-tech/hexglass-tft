@@ -1365,15 +1365,20 @@ fn curated_meta_comp(
     play_rate: stats.rate_pct(sample_size, total_games),
     primary_trait_id: c.primary_trait_id,
     primary_carry_id: c.primary_carry_id,
-    traits: list.map(c.traits, fn(t) {
-      let #(_, icon_path) = lookup_trait_meta(tables, t.0)
-      CompTrait(
-        trait_id: t.0,
-        display_name: set19_catalog.trait_display_name(t.0),
-        icon_path:,
-        tier_level: t.1,
-      )
-    }),
+    // Primary trait first: consumers label a comp by its first trait.
+    traits: list.append(
+      list.filter(c.traits, fn(t) { t.0 == c.primary_trait_id }),
+      list.filter(c.traits, fn(t) { t.0 != c.primary_trait_id }),
+    )
+      |> list.map(fn(t) {
+        let #(_, icon_path) = lookup_trait_meta(tables, t.0)
+        CompTrait(
+          trait_id: t.0,
+          display_name: set19_catalog.trait_display_name(t.0),
+          icon_path:,
+          tier_level: t.1,
+        )
+      }),
     units: list.map(c.units, fn(unit) {
       let #(display_name, icon_path, cost) =
         lookup_unit_meta(tables, unit.unit_id)

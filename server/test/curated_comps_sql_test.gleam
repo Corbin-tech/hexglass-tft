@@ -56,6 +56,10 @@ pub fn curated_comp_stats_match_on_core_units_test() {
   let assert Ok(ahri) =
     list.find(resp.comps, fn(c) { c.comp_id == "curated::jazz-ahri" })
   ahri.name |> should.equal("Jazz Ahri")
+  let assert Ok(zeri) =
+    list.find(resp.comps, fn(c) { c.comp_id == "curated::zeri-fast-9" })
+  let assert [first_trait, ..] = zeri.traits
+  first_trait.trait_id |> should.equal(zeri.primary_trait_id)
   ahri.tier |> should.equal(TierS)
   ahri.sample_size |> should.equal(1)
   ahri.top4_rate |> should.equal(100.0)
