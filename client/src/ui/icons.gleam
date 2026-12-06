@@ -281,28 +281,7 @@ fn view_unit_portrait(
   star_level: Int,
   img_attributes: List(attribute.Attribute(msg)),
 ) -> Element(msg) {
-  let media = case resolved_url {
-    "" ->
-      html.span([attribute.class("hg-unit-fallback")], [
-        html.text(monogram(name)),
-      ])
-    url -> {
-      // Bundled art is pre-cropped to the tile aspect (face centered); remote
-      // Data Dragon squares keep the legacy upper-face crop.
-      let img_class = case string.starts_with(url, "/") {
-        True -> "hg-unit-img"
-        False -> "hg-unit-img hg-unit-img--remote"
-      }
-      html.img([
-        attribute.class(img_class),
-        attribute.src(url),
-        attribute.alt(name),
-        attribute.attribute("loading", "lazy"),
-        attribute.attribute("decoding", "async"),
-        ..img_attributes
-      ])
-    }
-  }
+  let media = unit_media(name, resolved_url, img_attributes)
 
   let stars = case star_level {
     s if s >= 3 ->
@@ -337,7 +316,11 @@ fn view_unit_portrait(
   )
 }
 
-fn unit_media(name: String, icon_url: String) -> Element(msg) {
+fn unit_media(
+  name: String,
+  icon_url: String,
+  img_attributes: List(attribute.Attribute(msg)),
+) -> Element(msg) {
   let resolved_url = case is_renderable_url(icon_url) {
     True -> string.trim(icon_url)
     False -> unit_image_url(name)
@@ -361,6 +344,7 @@ fn unit_media(name: String, icon_url: String) -> Element(msg) {
         attribute.alt(name),
         attribute.attribute("loading", "lazy"),
         attribute.attribute("decoding", "async"),
+        ..img_attributes
       ])
     }
   }
@@ -386,7 +370,7 @@ pub fn unit_target_portrait(
     ],
     [
       html.div([attribute.class(cost_frame_class(cost))], [
-        unit_media(name, icon_url),
+        unit_media(name, icon_url, []),
       ]),
       case target {
         Ok(#(n, class)) ->
