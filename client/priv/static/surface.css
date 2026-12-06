@@ -3561,14 +3561,6 @@
     text-overflow: ellipsis;
   }
 
-  .hg-aug-tier-stats {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-left: auto;
-  }
-
   .hg-aug-tier-stat {
     display: inline-flex;
     align-items: baseline;
@@ -4150,10 +4142,6 @@
 }
 
 /* ── T-143: Narrow-width polish ─────────────────────────────────────────── */
-.hg-label-short {
-  display: none;
-}
-
 .hg-meta-snapshot-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -4216,14 +4204,6 @@
     flex-wrap: wrap;
     overflow-x: visible;
     row-gap: 4px;
-  }
-
-  .hg-label-long {
-    display: none;
-  }
-
-  .hg-label-short {
-    display: inline;
   }
 }
 
