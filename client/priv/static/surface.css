@@ -5627,14 +5627,19 @@
       grid-row: 1;
     }
 
-    .hg-pf .hg-axis-right > .hg-muted {
-      display: none;
+    /* The per-axis breakdown drops to its own line instead of hiding. */
+    .hg-pf .hg-axis-row {
+      flex-wrap: wrap;
     }
-  }
 
-  @media (max-width: 560px) {
-    .hg-pf .hg-axis-right .hg-pbar {
-      display: none;
+    .hg-pf .hg-axis-right {
+      flex: 1 1 100%;
+      justify-content: flex-end;
+    }
+
+    .hg-pf .hg-axis-right > .hg-muted {
+      flex: 1 1 0;
+      white-space: normal;
     }
   }
 

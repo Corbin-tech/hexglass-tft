@@ -603,8 +603,14 @@ fn view_match_card(
             [html.text(m.patch)],
           ),
         ]),
+        // Scrolls sideways when narrow, so it must be keyboard-focusable.
         html.div(
-          [attribute.class("hg-comp-units")],
+          [
+            attribute.class("hg-comp-units"),
+            attribute.attribute("tabindex", "0"),
+            attribute.attribute("role", "group"),
+            attribute.attribute("aria-label", "Final board"),
+          ],
           list.map(m.units, fn(u) {
             html.div([attribute.class("hg-comp-unit-col")], [
               icons.unit_portrait(u.name, "", u.cost, u.star_level),
