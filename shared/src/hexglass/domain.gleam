@@ -435,6 +435,9 @@ pub type ConditionalComp {
 
 pub type ConditionalCompsResponse {
   ConditionalCompsResponse(
+    /// Matches behind `baseline_avg_place`. Zero means the average is the
+    /// lobby prior, not a measurement.
+    baseline_games: Int,
     baseline_avg_place: Float,
     comps: List(ConditionalComp),
   )
