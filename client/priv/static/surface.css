@@ -5875,16 +5875,14 @@
   /* Phones: the name takes its own line so it is never squeezed out. */
   @media (max-width: 420px) {
     .hg-aug-tier-row {
-      grid-template-columns: minmax(0, 1fr) auto auto;
+      /* Fixed tracks so the header lines up with every row. */
+      grid-template-columns: minmax(0, 1fr) 108px 84px;
+      column-gap: 8px;
       row-gap: 4px;
     }
 
     .hg-aug-tier-row > :first-child {
       grid-column: 1 / -1;
-    }
-
-    .hg-aug-tier-row--head > :nth-child(4) {
-      text-align: left;
     }
   }
 
