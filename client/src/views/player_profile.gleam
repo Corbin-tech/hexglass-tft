@@ -674,30 +674,18 @@ fn played_head() -> Element(msg) {
 
 fn played_metrics(games: Int, avg: Float, top4: Float) -> Element(msg) {
   html.span([attribute.class("num hg-played-metrics")], [
-    html.span(
-      [attribute.attribute("aria-label", int.to_string(games) <> " games")],
-      [
-        html.text(int.to_string(games)),
-      ],
-    ),
-    html.span(
-      [
-        attribute.attribute(
-          "aria-label",
-          primitives.format_2dp(avg) <> " average placement",
-        ),
-      ],
-      [html.text(primitives.format_2dp(avg))],
-    ),
-    html.span(
-      [
-        attribute.attribute(
-          "aria-label",
-          primitives.format_2dp(top4) <> " percent top 4",
-        ),
-      ],
-      [html.text(primitives.format_2dp(top4) <> "%")],
-    ),
+    played_metric(int.to_string(games), " games"),
+    played_metric(primitives.format_2dp(avg), " average placement"),
+    played_metric(primitives.format_2dp(top4) <> "%", " top 4"),
+  ])
+}
+
+// The column header is visual only, so each value carries its unit as
+// screen-reader text (aria-label is not supported on a plain span).
+fn played_metric(value: String, unit: String) -> Element(msg) {
+  html.span([], [
+    html.text(value),
+    html.span([attribute.class("hg-sr-only")], [html.text(unit)]),
   ])
 }
 
