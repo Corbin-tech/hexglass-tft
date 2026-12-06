@@ -8,6 +8,7 @@ import gleam/option.{type Option, Some}
 import gleam/order
 import gleam/result
 import gleam/string
+import hexglass/curated_comps
 import hexglass/domain.{type CompPositioning}
 import ingest/cdragon.{type Catalog}
 import sqlight.{type Connection, type Error}
@@ -39,9 +40,47 @@ pub fn positioning_for_comp(
   comp_id: String,
   patch: Option(String),
 ) -> Result(CompPositioning, Error) {
-  let #(trait_id, carry_id) = parse_comp_id(comp_id)
   let catalog = load_catalog_or_empty(conn)
   let guide = comp_guides.guide_for_comp(comp_id)
+  case curated_comps.find(comp_id) {
+    Ok(comp) -> Ok(curated_positioning(comp, guide, catalog))
+    Error(Nil) -> derived_positioning(conn, comp_id, patch, guide, catalog)
+  }
+}
+
+/// Curated comps ship the authored layout for their own lineup.
+fn curated_positioning(
+  comp: curated_comps.CuratedComp,
+  guide: domain.CompGuide,
+  catalog: Catalog,
+) -> CompPositioning {
+  let units =
+    list.map(comp.units, fn(unit) {
+      comp_guides.TemplateUnit(
+        unit_id: unit.unit_id,
+        name: unit_display_name(catalog, unit.unit_id),
+        is_carry: unit.unit_id == comp.primary_carry_id,
+      )
+    })
+  domain.CompPositioning(
+    comp_id: comp.comp_id,
+    variants: [
+      template_named(comp.comp_id, guide, units, "STANDARD"),
+      template_named(comp.comp_id, guide, units, "CORNER"),
+    ],
+    sample_games: 0,
+    provenance: domain.TemplateOnly,
+  )
+}
+
+fn derived_positioning(
+  conn: Connection,
+  comp_id: String,
+  patch: Option(String),
+  guide: domain.CompGuide,
+  catalog: Catalog,
+) -> Result(CompPositioning, Error) {
+  let #(trait_id, carry_id) = parse_comp_id(comp_id)
 
   use pos_rows <- result.try(fetch_position_rows(
     conn,

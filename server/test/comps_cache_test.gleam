@@ -35,8 +35,9 @@ fn comps_total_games(ctx: Context) -> Int {
 pub fn comps_cache_invalidates_after_write_test() {
   let ctx = ctx_with_seed()
 
+  // Demo seed rows never count toward curated comp stats.
   let before = comps_total_games(ctx)
-  should.equal(before, 12)
+  should.equal(before, 0)
 
   let assert Ok(0) =
     riot_match.ingest_and_reconcile(

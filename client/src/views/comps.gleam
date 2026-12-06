@@ -7,6 +7,7 @@ import gleam/result
 import gleam/string
 import hexglass/collab_solver.{type CollabCandidate}
 import hexglass/comp_roles
+import hexglass/curated_comps
 import hexglass/domain.{
   type BisItemStat, type CompTier, type CompUnit, type CompsResponse,
   type DataScope, type GameMode, type MetaComp, AllModes, GroupSynced,
@@ -446,7 +447,10 @@ fn view_comp_card(
     [
       attribute.classes([
         #("hg-mc-card hg-comp-card", True),
-        #(primitives.low_sample_row_class(comp.sample_size), True),
+        #(
+          primitives.low_sample_row_class(comp.sample_size),
+          comp.sample_size > 0,
+        ),
         #("hg-rise", True),
       ]),
       attribute.attribute("data-test-id", "comp-card-" <> comp.comp_id),
@@ -519,28 +523,53 @@ fn view_comp_card(
           ]),
           // Adjusted placement is the card's one headline number; the raw
           // average, Top-4 share and play rate live in the expanded details.
-          html.div([attribute.class("hg-comp-stats hg-mc-stats")], [
-            html.div(
-              [
-                attribute.class("hg-comp-stat hg-mc-stat--hero"),
-                attribute.attribute(
-                  "title",
-                  "Average placement, adjusted for sample size",
+          case comp.sample_size {
+            0 ->
+              html.div(
+                [
+                  attribute.class("hg-comp-stats hg-mc-stats hg-mc-no-stats"),
+                  attribute.attribute(
+                    "data-test-id",
+                    "comp-no-stats-" <> comp.comp_id,
+                  ),
+                  attribute.attribute(
+                    "title",
+                    "Placement stats appear once synced matches field this comp's core units.",
+                  ),
+                ],
+                [
+                  html.span([attribute.class("num hg-section-label")], [
+                    html.text("NO STATS YET"),
+                  ]),
+                  html.span([attribute.class("hg-muted")], [
+                    html.text("No synced games with this comp"),
+                  ]),
+                ],
+              )
+            _ ->
+              html.div([attribute.class("hg-comp-stats hg-mc-stats")], [
+                html.div(
+                  [
+                    attribute.class("hg-comp-stat hg-mc-stat--hero"),
+                    attribute.attribute(
+                      "title",
+                      "Average placement, adjusted for sample size",
+                    ),
+                  ],
+                  [
+                    html.span([attribute.class("hg-muted")], [
+                      html.text("ADJ PLACE"),
+                    ]),
+                    html.span([attribute.class("num")], [
+                      html.text(primitives.format_2dp(comp.shrunk_place)),
+                    ]),
+                  ],
                 ),
-              ],
-              [
-                html.span([attribute.class("hg-muted")], [
-                  html.text("ADJ PLACE"),
-                ]),
-                html.span([attribute.class("num")], [
-                  html.text(primitives.format_2dp(comp.shrunk_place)),
-                ]),
-              ],
-            ),
-            stat_pair("TOP 4", primitives.format_2dp(comp.top4_rate) <> "%"),
-            stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
-            sample_stat_pair(comp.sample_size),
-          ]),
+                stat_pair("TOP 4", primitives.format_2dp(comp.top4_rate) <> "%"),
+                stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
+                sample_stat_pair(comp.sample_size),
+              ])
+          },
           html.div([attribute.class("hg-comp-actions")], [
             primitives.action_button(
               "GUIDE",
@@ -591,7 +620,13 @@ fn view_comp_card(
       ]),
       case is_expanded {
         True ->
-          html.div([], [view_secondary_stats(comp), view_bis_drawer(comp)])
+          html.div([], [
+            case comp.sample_size {
+              0 -> element.none()
+              _ -> view_secondary_stats(comp)
+            },
+            view_bis_drawer(comp),
+          ])
         False -> element.none()
       },
     ],
@@ -618,7 +653,7 @@ fn view_legend(cfg: CompsConfig(msg)) -> Element(msg) {
             html.text("UPGRADE TARGET"),
           ]),
           html.span([], [html.text("BORDER = COST")]),
-          html.span([], [html.text("ITEMS = BEST IN SLOT")]),
+          html.span([], [html.text("ITEMS = CREATOR'S PICKS")]),
         ],
       )
   }
@@ -654,22 +689,17 @@ fn resolve_set19_cost(unit: CompUnit, cost_index: Dict(String, Int)) -> Int {
 }
 
 fn comp_archetype_label(comp: MetaComp) -> String {
-  comp_roles.level_label(comp.units)
+  case curated_comps.find(comp.comp_id) {
+    Ok(curated) -> curated_comps.archetype_label(curated)
+    Error(Nil) -> comp_roles.level_label(comp.units)
+  }
 }
 
-fn view_comp_unit(
-  unit: CompUnit,
-  cost_index: Dict(String, Int),
-) -> Element(msg) {
+fn view_comp_unit(unit: CompUnit, cost_index: Dict(String, Int)) -> Element(msg) {
   let cost = resolve_set19_cost(unit, cost_index)
-  let show_bis = unit.is_carry || unit.is_tank
-  let bis_pairs = case show_bis {
-    False -> []
-    True ->
-      unit.bis_items
-      |> filter_regular_meta_items
-      |> list.map(fn(item) { #(item.display_name, item.icon_path) })
-  }
+  // The items under a unit are the comp creator's picks, emblems included.
+  let bis_pairs =
+    list.map(unit.bis_items, fn(item) { #(item.display_name, item.icon_path) })
 
   // Core units (those with a role) carry a role heading above the portrait;
   // the rest keep an empty heading slot so every portrait shares a baseline.
@@ -735,8 +765,7 @@ fn view_bis_drawer(comp: MetaComp) -> Element(msg) {
   let carries_with_items =
     comp.units
     |> list.filter_map(fn(u) {
-      let regular = filter_regular_meta_items(u.bis_items)
-      case regular {
+      case u.bis_items {
         [] -> Error(Nil)
         items -> Ok(#(u, items))
       }
@@ -747,12 +776,7 @@ fn view_bis_drawer(comp: MetaComp) -> Element(msg) {
       html.div([attribute.class("hg-bis-group")], [
         html.div([attribute.class("hg-bis-header")], [
           html.span([attribute.class("num hg-section-label")], [
-            html.text(
-              carry.display_name
-              <> " · CARRY BIS ("
-              <> int.to_string(list.length(items))
-              <> ")",
-            ),
+            html.text(carry.display_name <> " · " <> unit_items_heading(carry)),
           ]),
         ]),
         html.div(
@@ -832,11 +856,23 @@ fn view_bis_drawer(comp: MetaComp) -> Element(msg) {
   )
 }
 
+fn unit_items_heading(unit: CompUnit) -> String {
+  case unit.is_carry, unit.is_tank {
+    True, _ -> "CARRY ITEMS"
+    _, True -> "TANK ITEMS"
+    _, _ -> "ITEMS"
+  }
+}
+
 fn view_bis_item_row(item: BisItemStat) -> Element(msg) {
   html.div(
     [
       attribute.class(
-        "hg-bis-row " <> primitives.low_sample_row_class(item.sample_size),
+        "hg-bis-row "
+        <> case item.sample_size {
+          0 -> ""
+          n -> primitives.low_sample_row_class(n)
+        },
       ),
     ],
     [
@@ -858,17 +894,22 @@ fn view_bis_item_row(item: BisItemStat) -> Element(msg) {
           None -> element.none()
         },
       ]),
-      html.div([attribute.class("hg-bis-metrics")], [
-        html.span([attribute.class("num")], [
-          html.text(primitives.format_2dp(item.avg_place)),
-        ]),
-        primitives.delta_badge(item.delta),
-        html.span([attribute.class("num hg-muted")], [
-          html.text("n=" <> int.to_string(item.sample_size)),
-        ]),
-        // crisp LOW badge beside n on sub-50-sample rows.
-        primitives.low_n_badge(item.sample_size),
-      ]),
+      // Creator-picked items carry no measured stats.
+      case item.sample_size {
+        0 -> element.none()
+        _ ->
+          html.div([attribute.class("hg-bis-metrics")], [
+            html.span([attribute.class("num")], [
+              html.text(primitives.format_2dp(item.avg_place)),
+            ]),
+            primitives.delta_badge(item.delta),
+            html.span([attribute.class("num hg-muted")], [
+              html.text("n=" <> int.to_string(item.sample_size)),
+            ]),
+            // crisp LOW badge beside n on sub-50-sample rows.
+            primitives.low_n_badge(item.sample_size),
+          ])
+      },
     ],
   )
 }

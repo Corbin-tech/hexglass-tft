@@ -3,6 +3,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import hexglass/board_review
 import hexglass/comp_roles
+import hexglass/curated_comps
 import hexglass/domain.{
   type CompGuide, type CompPositioning, type ItemInsight, type MetaComp,
   type PositionedUnit, CompGuide, Flex,
@@ -109,9 +110,11 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
             // The data-driven plan (reroll level / fast 8/9) wins over the
             // authored guide's archetype, which fits only its own carry.
             [
-              html.text(
-                comp_roles.game_plan(comp.units, comp.primary_trait_id).level_label,
-              ),
+              html.text(case curated_comps.find(comp.comp_id) {
+                Ok(curated) -> curated_comps.archetype_label(curated)
+                Error(Nil) ->
+                  comp_roles.game_plan(comp.units, comp.primary_trait_id).level_label
+              }),
             ],
           ),
           // The authored tempo is accurate only for a carry-specific guide.
@@ -220,15 +223,13 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
           view_thiefs_gloves(comp.thiefs_gloves),
           html.div([attribute.class("hg-detail-subhead")], [
             html.span([attribute.class("num hg-section-label")], [
-              html.text("CARRY & TANK BIS ITEMS"),
+              html.text("ITEMS BY UNIT"),
             ]),
           ]),
           html.div(
             [attribute.class("hg-bis-list")],
             comp.units
-              |> list.filter(fn(u) {
-                { u.is_carry || u.is_tank } && u.bis_items != []
-              })
+              |> list.filter(fn(u) { u.bis_items != [] })
               |> list.flat_map(fn(u) {
                 list.map(u.bis_items, fn(item) {
                   html.div(
@@ -237,7 +238,10 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
                         "hg-bis-row hg-role--"
                         <> u.role
                         <> " "
-                        <> primitives.low_sample_row_class(item.sample_size),
+                        <> case item.sample_size {
+                          0 -> ""
+                          n -> primitives.low_sample_row_class(n)
+                        },
                       ),
                     ],
                     [
@@ -250,18 +254,23 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
                           ),
                         ]),
                       ]),
-                      html.div([attribute.class("hg-bis-metrics")], [
-                        html.span([attribute.class("num")], [
-                          html.text(primitives.format_2dp(item.avg_place)),
-                        ]),
-                        primitives.delta_badge(item.delta),
-                        html.span([attribute.class("num hg-muted")], [
-                          html.text("n=" <> int.to_string(item.sample_size)),
-                        ]),
-                        // crisp LOW badge at full contrast
-                        // beside n on every sub-50-sample telemetry row.
-                        primitives.low_n_badge(item.sample_size),
-                      ]),
+                      // Creator-picked items carry no measured stats.
+                      case item.sample_size {
+                        0 -> element.none()
+                        _ ->
+                          html.div([attribute.class("hg-bis-metrics")], [
+                            html.span([attribute.class("num")], [
+                              html.text(primitives.format_2dp(item.avg_place)),
+                            ]),
+                            primitives.delta_badge(item.delta),
+                            html.span([attribute.class("num hg-muted")], [
+                              html.text("n=" <> int.to_string(item.sample_size)),
+                            ]),
+                            // crisp LOW badge at full contrast beside n on
+                            // every sub-50-sample telemetry row.
+                            primitives.low_n_badge(item.sample_size),
+                          ])
+                      },
                     ],
                   )
                 })
@@ -375,8 +384,20 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
               ])
           },
         ]),
-        view_game_plan(comp_roles.game_plan(comp.units, comp.primary_trait_id)),
-        view_contest_and_pool_card(comp),
+        // A curated comp's written guide is its plan; the derived plan and
+        // contest math need measured boards.
+        case curated_comps.find(comp.comp_id) {
+          Ok(_) -> element.none()
+          Error(Nil) ->
+            view_game_plan(comp_roles.game_plan(
+              comp.units,
+              comp.primary_trait_id,
+            ))
+        },
+        case comp.sample_size {
+          0 -> element.none()
+          _ -> view_contest_and_pool_card(comp)
+        },
         html.div([attribute.class("hg-detail-card hg-detail-card--wide")], [
           html.div([attribute.class("hg-hud-card-head")], [
             html.h3([attribute.class("num hg-section-label")], [
@@ -574,10 +595,7 @@ fn view_positioning(
   )
 }
 
-fn positioning_variant_tab(
-  cfg: DetailConfig(msg),
-  name: String,
-) -> Element(msg) {
+fn positioning_variant_tab(cfg: DetailConfig(msg), name: String) -> Element(msg) {
   let is_active = cfg.positioning_variant == name
   let cls = case is_active {
     True -> "hg-tab hg-tab--active"

@@ -4581,6 +4581,15 @@
     gap: 16px;
   }
 
+  /* A comp nobody has synced a game of yet: words, not zeroes. */
+  .hg-mc-no-stats {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    font-size: var(--text-sm);
+    line-height: 16px;
+  }
+
   .hg-mc-stats .hg-comp-stat {
     gap: 0;
     min-width: 0;

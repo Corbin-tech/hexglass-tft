@@ -193,7 +193,7 @@ pub fn handle_comps(req: Request, ctx: Context) -> Response {
   let cache_key = comps_cache.key(patch, raw("rank"), raw("scope"), raw("mode"))
   case
     comps_cache.memoize_ok(cache_key, fn() {
-      comps_sql.list_comps_for_mode(ctx.conn, patch, rank_floor, scope, mode)
+      comps_sql.list_curated_comps(ctx.conn, patch, rank_floor, scope, mode)
       |> result.map(fn(resp) {
         codec.encode_comps_response(resp) |> json.to_string
       })
@@ -883,10 +883,7 @@ fn resolve_player_puuid(
 }
 
 /// T-090: ranked TFT tier and LP from league-v1, never estimated.
-fn ranked_standing(
-  puuid: String,
-  region: String,
-) -> Result(#(String, Int), Nil) {
+fn ranked_standing(puuid: String, region: String) -> Result(#(String, Int), Nil) {
   let platform = riot_http.platform_from_string(region)
   let entry = {
     use queue <- decode.field("queueType", decode.string)
