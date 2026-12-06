@@ -85,8 +85,11 @@ fn curated_variant(
   let is_carry_role = fn(u: curated_comps.CuratedUnit) {
     u.role == "ad_carry" || u.role == "ap_carry"
   }
+  // Tanks, catalog frontliners and melee units (by trait) start in front,
+  // carries included: a melee carry cannot fight from the back row.
   let is_front = fn(u: curated_comps.CuratedUnit) {
     u.role == "tank"
+    || is_melee_unit(u.unit_id)
     || { u.role == "" && comp_roles.role_is_frontline(u.unit_id) }
   }
   let #(front, back) = list.partition(comp.units, is_front)
@@ -164,6 +167,19 @@ fn curated_variant(
     ),
     sample_n: 0,
   )
+}
+
+/// Units in a melee-only trait fight in the front rows.
+fn is_melee_unit(unit_id: String) -> Bool {
+  case
+    list.find(collab_solver.set19_collab_pool(), fn(u) { u.unit_id == unit_id })
+  {
+    Ok(u) ->
+      list.any(u.traits, fn(t) {
+        list.contains(["Slayer", "Juggernaut", "Bodyguard", "Frontman"], t)
+      })
+    Error(Nil) -> False
+  }
 }
 
 /// Catalog name, else the bundled Set 19 name, so portraits resolve without

@@ -100,6 +100,20 @@ pub fn curated_comp_guide_and_positioning_test() {
   kobuko.name |> should.equal("Kobuko")
 }
 
+pub fn curated_positioning_puts_melee_units_in_front_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(pos) =
+    comp_positioning_sql.positioning_for_comp(conn, "curated::jazz-ahri", None)
+  let assert [standard, ..] = pos.variants
+  let assert Ok(viego) =
+    list.find(standard.positioned_units, fn(u) { u.unit_id == "TFT19_Viego" })
+  { viego.board_row >= 2 } |> should.be_true
+  let assert Ok(ahri) =
+    list.find(standard.positioned_units, fn(u) { u.unit_id == "TFT19_Ahri" })
+  ahri.board_row |> should.equal(0)
+}
+
 pub fn curated_positioning_gives_every_unit_its_own_hex_test() {
   let assert Ok(conn) = sqlight.open(":memory:")
   let assert Ok(Nil) = migrate.up(conn)
