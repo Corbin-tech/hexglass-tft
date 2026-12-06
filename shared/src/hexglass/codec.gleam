@@ -760,7 +760,7 @@ pub fn encode_conditional_comp(c: ConditionalComp) -> Json {
 }
 
 pub fn conditional_comps_response_decoder() -> Decoder(ConditionalCompsResponse) {
-  use baseline_games <- decode.optional_field("baseline_games", 0, decode.int)
+  use baseline_games <- decode.field("baseline_games", decode.int)
   use baseline_avg_place <- decode.field("baseline_avg_place", decode.float)
   use comps <- decode.field("comps", decode.list(conditional_comp_decoder()))
   decode.success(ConditionalCompsResponse(
