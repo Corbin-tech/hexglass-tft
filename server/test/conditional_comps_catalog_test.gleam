@@ -43,8 +43,7 @@ pub fn conditional_comps_only_name_set19_items_test() {
     list.each(comp.paired_bis_items, fn(name) {
       case list.contains(names, name) {
         True -> Nil
-        False ->
-          panic as { comp.comp_id <> " BiS item not in Set 19: " <> name }
+        False -> panic as { comp.comp_id <> " BiS item not in Set 19: " <> name }
       }
     })
   })

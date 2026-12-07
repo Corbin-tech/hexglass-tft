@@ -705,7 +705,10 @@ fn comp_archetype_label(comp: MetaComp) -> String {
   }
 }
 
-fn view_comp_unit(unit: CompUnit, cost_index: Dict(String, Int)) -> Element(msg) {
+fn view_comp_unit(
+  unit: CompUnit,
+  cost_index: Dict(String, Int),
+) -> Element(msg) {
   let cost = resolve_set19_cost(unit, cost_index)
   // The items under a unit are the comp creator's picks, emblems included.
   let bis_pairs =

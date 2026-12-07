@@ -27,9 +27,11 @@ fn cfg() -> config.Config {
   )
 }
 
-const session_json = "{\"access_token\":\"access-1\",\"refresh_token\":\"refresh-1\",\"expires_in\":3600,\"user\":{\"id\":\"user-1\",\"email\":\"a@example.com\"}}"
+const session_json =
+  "{\"access_token\":\"access-1\",\"refresh_token\":\"refresh-1\",\"expires_in\":3600,\"user\":{\"id\":\"user-1\",\"email\":\"a@example.com\"}}"
 
-const profile_json = "[{\"handle\":\"player_abc123\",\"display_name\":\"New player\"}]"
+const profile_json =
+  "[{\"handle\":\"player_abc123\",\"display_name\":\"New player\"}]"
 
 /// Answers by URL fragment; anything unexpected fails the network call.
 fn sender(routes: List(#(String, #(Int, String)))) -> supabase.Sender {
@@ -117,10 +119,13 @@ pub fn wrong_code_is_a_plain_error_test() {
       conn,
       cfg(),
       sender([
-        #("/auth/v1/verify", #(
-          403,
-          "{\"code\":403,\"error_code\":\"otp_expired\",\"msg\":\"Token has expired or is invalid\"}",
-        )),
+        #(
+          "/auth/v1/verify",
+          #(
+            403,
+            "{\"code\":403,\"error_code\":\"otp_expired\",\"msg\":\"Token has expired or is invalid\"}",
+          ),
+        ),
       ]),
       "{\"email\":\"a@example.com\",\"code\":\"000000\"}",
       1000,
@@ -180,10 +185,13 @@ pub fn refused_refresh_signs_out_but_offline_keeps_the_session_test() {
       conn,
       cfg(),
       sender([
-        #("grant_type=refresh_token", #(
-          400,
-          "{\"error_code\":\"refresh_token_not_found\",\"msg\":\"Invalid Refresh Token\"}",
-        )),
+        #(
+          "grant_type=refresh_token",
+          #(
+            400,
+            "{\"error_code\":\"refresh_token_not_found\",\"msg\":\"Invalid Refresh Token\"}",
+          ),
+        ),
       ]),
       9000,
     )
@@ -290,10 +298,10 @@ pub fn handle_rules_and_taken_handle_test() {
       conn,
       cfg(),
       sender([
-        #("/rest/v1/profiles", #(
-          409,
-          "{\"code\":\"23505\",\"message\":\"duplicate key\"}",
-        )),
+        #(
+          "/rest/v1/profiles",
+          #(409, "{\"code\":\"23505\",\"message\":\"duplicate key\"}"),
+        ),
       ]),
       "{\"handle\":\"Lumen\",\"display_name\":\"Lumen\"}",
       1000,
@@ -308,10 +316,10 @@ pub fn handle_rules_and_taken_handle_test() {
       conn,
       cfg(),
       sender([
-        #("/rest/v1/profiles", #(
-          200,
-          "[{\"handle\":\"Lumen\",\"display_name\":\"Lumen\"}]",
-        )),
+        #(
+          "/rest/v1/profiles",
+          #(200, "[{\"handle\":\"Lumen\",\"display_name\":\"Lumen\"}]"),
+        ),
       ]),
       "{\"handle\":\" Lumen \",\"display_name\":\"Lumen\"}",
       1000,
