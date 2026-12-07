@@ -78,7 +78,7 @@ fn search_words(raw: String) -> String {
   }
 }
 
-const creator_select = "profiles!inner(handle,display_name)"
+const creator_select = "profiles!comps_owner_id_fkey!inner(handle,display_name)"
 
 /// The PostgREST query for a browse request; invalid filters are ignored.
 pub fn browse_path(f: Filters) -> String {
@@ -261,10 +261,10 @@ fn fetch_rows(
   path: String,
 ) -> Result(List(Row), #(Int, Json)) {
   case supabase.rest(sender, viewer.sb, viewer.token, "GET", path, "", "") {
-    Error(e) -> Error(web.db_error(e))
+    Error(e) -> Error(web.db_read_error(e))
     Ok(body) ->
       json.parse(body, decode.list(row_decoder()))
-      |> result.replace_error(web.db_error(supabase.BadResponse))
+      |> result.replace_error(web.db_read_error(supabase.BadResponse))
   }
 }
 
@@ -367,7 +367,7 @@ pub fn bookmarks(
       "",
     )
   case ids {
-    Error(e) -> web.db_error(e)
+    Error(e) -> web.db_read_error(e)
     Ok(body) ->
       case id_list(body) {
         [] -> listed([])
