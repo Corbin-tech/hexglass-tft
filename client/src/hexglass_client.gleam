@@ -2388,7 +2388,8 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       set_configured_api_port(port)
       #(
         Model(..model, click_through: click_through, ocr_opt_in: ocr_enabled),
-        effect.none(),
+        // The first account check ran before the shell reported its port.
+        api.fetch_account(AccountLoaded),
       )
     }
 

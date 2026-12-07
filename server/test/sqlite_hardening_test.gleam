@@ -157,3 +157,26 @@ pub fn v4_keeps_cached_catalog_rows_test() {
   )
   |> should.equal(0)
 }
+
+pub fn backups_never_carry_the_account_session_test() {
+  let dir = tmp_dir()
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO account_session (id, user_id, email, access_token, refresh_token, expires_at)
+         VALUES (1, 'u', 'a@example.com', 'secret-access', 'secret-refresh', 1);
+       INSERT INTO account_pkce (id, verifier, created_at) VALUES (1, 'secret-verifier', 1);
+       INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
+         VALUES ('M1', 'p', '19.1', 0, 1, 'public_riot', 1);",
+      conn,
+    )
+  let assert Ok(path) = migrate.take_backup(conn, dir <> "/backups", 2000)
+  let assert Ok(snapshot) = sqlight.open(path)
+  one_int(snapshot, "SELECT COUNT(*) FROM account_session") |> should.equal(0)
+  one_int(snapshot, "SELECT COUNT(*) FROM account_pkce") |> should.equal(0)
+  one_int(snapshot, "SELECT COUNT(*) FROM matches") |> should.equal(1)
+  migrate.user_version(snapshot) |> should.equal(Ok(migrate.schema_version))
+  // The live database keeps the session.
+  one_int(conn, "SELECT COUNT(*) FROM account_session") |> should.equal(1)
+}

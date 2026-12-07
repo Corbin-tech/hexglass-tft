@@ -11,6 +11,7 @@ import account/supabase.{
 }
 import config.{type Config, type Supabase}
 import db/account_store.{type Session, Session}
+import gleam/bool
 import gleam/dynamic/decode
 import gleam/int
 import gleam/json.{type Json}
@@ -29,10 +30,12 @@ fn now_unix() -> Int
 /// Refresh the access token when it has less than this many seconds left.
 const refresh_margin_seconds = 120
 
+/// Accounts need a server that only this machine can reach: bound to the
+/// loopback interface with no trusted remote origins.
 pub fn enabled(cfg: Config) -> Option(Supabase) {
-  case cfg.trusted_origins {
-    [] -> cfg.supabase
-    _ -> None
+  case cfg.trusted_origins, cfg.host {
+    [], "127.0.0.1" | [], "localhost" | [], "::1" -> cfg.supabase
+    _, _ -> None
   }
 }
 
@@ -136,7 +139,11 @@ fn store_tokens(
       handle:,
       display_name:,
     )
-  account_store.put(conn, session)
+  // A refresh must not bring back a session that was signed out meanwhile.
+  case known {
+    Some(_) -> account_store.update_existing(conn, session)
+    None -> account_store.put(conn, session)
+  }
   |> result.replace(session)
   |> result.replace_error(Nil)
 }
@@ -203,7 +210,7 @@ pub fn status(
                 Ok(Some(p)) -> {
                   let updated =
                     Session(..s, handle: p.handle, display_name: p.display_name)
-                  let _ = account_store.put(conn, updated)
+                  let _ = account_store.update_existing(conn, updated)
                   ok_status(Some(updated))
                 }
                 _ -> ok_status(Some(s))
@@ -331,6 +338,8 @@ pub fn discord_start(conn: Connection, cfg: Config, now: Int) -> #(Int, Json) {
 /// Finishes a browser sign-in. `Ok` only when the code was issued for the
 /// verifier this server created within the last ten minutes, so a link
 /// crafted by someone else cannot sign this machine in to their account.
+/// The verifier is spent only by a code the service accepts: a stray or
+/// hostile request to the callback cannot cancel a sign-in in progress.
 pub fn complete_browser_sign_in(
   conn: Connection,
   cfg: Config,
@@ -339,15 +348,19 @@ pub fn complete_browser_sign_in(
   now: Int,
 ) -> Result(Nil, Nil) {
   use sb <- result.try(option.to_result(enabled(cfg), Nil))
+  use <- guard_code(code)
   use pending <- result.try(
-    account_store.take_pkce(conn, now) |> result.replace_error(Nil),
+    account_store.pending_pkce(conn, now) |> result.replace_error(Nil),
   )
   use verifier <- result.try(option.to_result(pending, Nil))
-  use <- guard_code(code)
   use tokens <- result.try(
     supabase.exchange_code(sender, sb, code, verifier)
     |> result.replace_error(Nil),
   )
+  use spent <- result.try(
+    account_store.spend_pkce(conn, verifier) |> result.replace_error(Nil),
+  )
+  use <- bool.guard(!spent, Error(Nil))
   store_tokens(conn, sender, sb, tokens, None, now) |> result.replace(Nil)
 }
 
@@ -403,8 +416,13 @@ pub fn update_profile(
                 Ok(p) -> {
                   let updated =
                     Session(..s, handle: p.handle, display_name: p.display_name)
-                  case account_store.put(conn, updated) {
-                    Ok(Nil) -> ok_status(Some(updated))
+                  // If the player signed out while this was saving, the
+                  // session stays gone.
+                  case
+                    account_store.update_existing(conn, updated)
+                    |> result.try(fn(_) { account_store.get(conn) })
+                  {
+                    Ok(stored) -> ok_status(stored)
                     Error(_) -> error(500, storage_failed)
                   }
                 }
