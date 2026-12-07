@@ -6,6 +6,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleam/uri
 import hexglass/codec
+import hexglass/community
 import hexglass/domain.{
   type AugmentTiersResponse, type CompGuide, type CompPositioning,
   type CompsResponse, type ConditionalCompsResponse, type DataScope,
@@ -536,6 +537,58 @@ pub fn account_sign_out(
     json.object([]),
     codec.account_status_decoder(),
     on_response,
+  )
+}
+
+pub fn fetch_my_comps(
+  on_response: fn(Result(List(community.Comp), rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  transport.get(
+    api_base() <> "/api/community/comps/mine",
+    transport.expect_json(
+      decode.at(["comps"], decode.list(community.comp_decoder())),
+      on_response,
+    ),
+  )
+}
+
+/// Creates the comp, or updates `comp_id`. The reply carries the saved comp
+/// and a warning when its guide could not be written.
+pub fn save_comp(
+  draft: community.Draft,
+  comp_id: Option(String),
+  on_response: fn(Result(#(community.Comp, Option(String)), rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let path = case comp_id {
+    Some(id) -> "/api/community/comps/" <> id
+    None -> "/api/community/comps"
+  }
+  transport.post(
+    api_base() <> path,
+    community.encode_draft(draft),
+    transport.expect_json(
+      {
+        use comp <- decode.field("comp", community.comp_decoder())
+        use warning <- decode.optional_field(
+          "warning",
+          None,
+          decode.optional(decode.string),
+        )
+        decode.success(#(comp, warning))
+      },
+      on_response,
+    ),
+  )
+}
+
+pub fn delete_comp(
+  comp_id: String,
+  on_response: fn(Result(Nil, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  transport.delete(
+    api_base() <> "/api/community/comps/" <> comp_id,
+    json.object([]),
+    transport.expect_json(decode.success(Nil), on_response),
   )
 }
 
