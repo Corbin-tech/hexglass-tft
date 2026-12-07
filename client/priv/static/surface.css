@@ -6331,12 +6331,12 @@
   }
 }
 
-/* Very short landscape windows: keep the workspace usable by making the
-   duplicate footer navigation one horizontally scrollable row and hiding the
-   low-value legal/freshness lines until more height is available. */
+/* Very short landscape windows: switch the fixed app shell to ordinary
+   document flow so the whole workspace can scroll. The duplicate footer
+   navigation is hidden there; its routes remain available from the topbar. */
 @media (max-height: 360px) {
   .hg-shell:not(.hg-shell--hud) {
-    grid-template-rows: auto auto auto;
+    display: block;
     overflow-y: auto;
   }
 
@@ -6367,22 +6367,6 @@
   }
 
   .hg-footer {
-    padding: 2px 8px;
-    gap: 0;
-  }
-
-  .hg-footer-bar,
-  .hg-footer-links {
-    flex-wrap: nowrap;
-  }
-
-  .hg-footer-links {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .hg-footer-legal,
-  .hg-footer-fresh {
     display: none;
   }
 
