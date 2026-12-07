@@ -142,3 +142,22 @@ pub fn an_account_change_forgets_likes_and_bookmarks_test() {
     )
   s.items |> should.equal(None)
 }
+
+pub fn a_featured_comp_from_a_previous_account_is_dropped_test() {
+  let before = comp_browse.init()
+  let #(s, _) = comp_browse.update(before, comp_browse.AccountChanged, [])
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.FeaturedLoaded(before.account_session, Ok([listing("a", 9)])),
+      [],
+    )
+  s.featured |> should.equal(None)
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.FeaturedLoaded(s.account_session, Ok([listing("a", 9)])),
+      [],
+    )
+  s.featured |> should.equal(Some(listing("a", 9)))
+}

@@ -35,6 +35,8 @@ pub type State {
     request: Int,
     /// The most liked public comp, shown on the Comps page.
     featured: Option(Listing),
+    /// Goes up when the account changes; replies from before are dropped.
+    account_session: Int,
   )
 }
 
@@ -53,7 +55,7 @@ pub type Msg {
   MarkToggled(Mark, String)
   Loaded(request: Int, result: Result(List(Listing), String))
   Marked(Mark, comp_id: String, on: Bool, result: Result(Nil, String))
-  FeaturedLoaded(Result(List(Listing), String))
+  FeaturedLoaded(account_session: Int, result: Result(List(Listing), String))
   AccountChanged
 }
 
@@ -79,6 +81,7 @@ pub fn init() -> State {
     open: None,
     request: 0,
     featured: None,
+    account_session: 0,
   )
 }
 
@@ -248,11 +251,15 @@ pub fn update(
       State(..state, loading: False, notice: Some(message)),
       NoAction,
     )
-    FeaturedLoaded(Ok([top, ..])) -> #(
+    FeaturedLoaded(session, _) if session != state.account_session -> #(
+      state,
+      NoAction,
+    )
+    FeaturedLoaded(_, Ok([top, ..])) -> #(
       State(..state, featured: Some(top)),
       NoAction,
     )
-    FeaturedLoaded(_) -> #(State(..state, featured: None), NoAction)
+    FeaturedLoaded(_, _) -> #(State(..state, featured: None), NoAction)
     // Likes and bookmarks belong to the account that was signed in.
     AccountChanged -> #(
       State(
@@ -264,6 +271,7 @@ pub fn update(
         notice: None,
         loading: False,
         request: state.request + 1,
+        account_session: state.account_session + 1,
       ),
       NoAction,
     )

@@ -1,5 +1,6 @@
 import api/client as api
 import app/bookmarks
+import app/comp_browse
 import app/comp_copy
 import app/comp_editor
 import app/drafts
@@ -12,12 +13,12 @@ import app/model.{
   AddGuidedHolderFamily, AddMatchStageNote, AdjustCollabInspirations,
   AugmentStaged, AugmentTiersLoaded, AugmentTiersLoadedForQuery, AugmentsView,
   BookmarkDeleted, BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded,
-  CatalogLoaded, ClearAllFilters, ClearCollabUnits, CloseAugmentLogger,
-  CloseAugmentPopup, CloseCompGuide, CloseMatchReview, CloseOmnibox,
-  CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
-  CommandInputChanged, CommandKeyDown, CompEditorMsg, CompEditorReply,
-  CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud, CompsLoaded,
-  CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
+  BrowseComps, CatalogLoaded, ClearAllFilters, ClearCollabUnits,
+  CloseAugmentLogger, CloseAugmentPopup, CloseCompGuide, CloseMatchReview,
+  CloseOmnibox, CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
+  CommandInputChanged, CommandKeyDown, CompBrowseMsg, CompEditorMsg,
+  CompEditorReply, CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud,
+  CompsLoaded, CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
   ConditionalCompsLoadedForScope, ConnectPlayer, CopyText, CycleTheme,
   DeleteBookmark, DismissLcuOffer, DrillDownRow, ExplorerLoaded,
   ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
@@ -97,6 +98,7 @@ import views/augment_logger
 import views/augment_popup
 import views/augment_tiers
 import views/collab_builder
+import views/comp_browse as comp_browse_view
 import views/comp_detail
 import views/comp_editor as comp_editor_view
 import views/comps
@@ -367,6 +369,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       identity_notice: None,
       account: None,
       editor: comp_editor.init(19, domain.set19_active_patch),
+      browse: comp_browse.init(),
       account_step: account_card.EnterEmail,
       account_email: "",
       account_code: "",
@@ -630,6 +633,10 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         case next_mode {
           MetaComps -> fetch_current_comps(model)
           MyComps -> api.fetch_my_comps(my_comps_loaded(model.editor))
+          BrowseComps ->
+            effect.from(fn(dispatch) {
+              dispatch(CompBrowseMsg(comp_browse.Opened))
+            })
           ConditionalComps -> fetch_current_conditionals(model)
           Leaderboard -> {
             let region = model.leaderboard_region
@@ -1522,6 +1529,16 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       })
     }
 
+    CompBrowseMsg(browse_msg) -> {
+      let #(browse, action) =
+        comp_browse.update(
+          model.browse,
+          browse_msg,
+          comp_browse_view.champions(model.catalog.units),
+        )
+      #(Model(..model, browse:), browse_effect(action))
+    }
+
     // A reply to a request made before the account changed is dropped: it
     // could put the previous account's comps back on screen.
     CompEditorReply(account_session, reply) ->
@@ -1547,6 +1564,29 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         True -> model.editor
         False ->
           comp_editor.update(model.editor, comp_editor.AccountChanged, []).0
+      }
+      // Likes and bookmarks are per account, so Browse starts over.
+      let same_viewer = case model.account {
+        Some(a) -> a.signed_in == account.signed_in && a.email == account.email
+        None -> False
+      }
+      let browse = case same_viewer {
+        True -> model.browse
+        False ->
+          comp_browse.update(model.browse, comp_browse.AccountChanged, []).0
+      }
+      let #(browse, browse_action) = case account.configured, model.mode {
+        True, BrowseComps if browse.items == None ->
+          comp_browse.update(
+            browse,
+            comp_browse.Opened,
+            comp_browse_view.champions(model.catalog.units),
+          )
+        _, _ -> #(browse, comp_browse.NoAction)
+      }
+      let featured_fx = case account.configured, browse.featured {
+        True, None -> fetch_featured(browse)
+        _, _ -> effect.none()
       }
       let step = case account.signed_in, model.account_step {
         // Still waiting on the browser: keep the prompt up.
@@ -1579,13 +1619,18 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           account_busy: False,
           account_notice: notice,
           editor:,
+          browse:,
         ),
         // The list is asked for here as well as on tab switches: a reload
         // on `#/my-comps` never selects the tab.
-        case account.signed_in, model.mode {
-          True, MyComps -> api.fetch_my_comps(my_comps_loaded(editor))
-          _, _ -> effect.none()
-        },
+        effect.batch([
+          case account.signed_in, model.mode {
+            True, MyComps -> api.fetch_my_comps(my_comps_loaded(editor))
+            _, _ -> effect.none()
+          },
+          browse_effect(browse_action),
+          featured_fx,
+        ]),
       )
     }
     AccountLoaded(Error(err)) -> #(
@@ -3431,6 +3476,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_select_scope: SelectAugmentsScope,
         on_open_in_explorer: OpenAugmentInExplorer,
       ))
+    BrowseComps -> comp_browse_view.view(browse_config(model))
     MyComps ->
       comp_editor_view.view(comp_editor_view.Config(
         state: model.editor,
@@ -3459,34 +3505,40 @@ pub fn view(model: Model) -> Element(Msg) {
             on_save_as_mine: SaveMetaCompAsMine,
           ))
         None ->
-          comps.view(comps.CompsConfig(
-            scope: model.query.scope,
-            response: model.comps_response,
-            tier_filter: model.comps_tier_filter,
-            x_tier_only: model.comps_x_tier,
-            force_list_only: model.comps_force_list,
-            visible_count: model.comps_visible_count,
-            expanded_comp_id: model.expanded_comp_id,
-            loading: model.comps_loading,
-            response_revision: model.comps_response_revision,
-            error: model.error,
-            error_controls:,
-            notice: model.comps_notice,
-            selected_patch: model.selected_patch,
-            active_patch: model.active_patch,
-            game_mode: model.game_mode,
-            on_select_mode: SelectGameMode,
-            on_select_patch: SelectPatch,
-            on_select_scope: SelectScope,
-            on_select_tier: SelectCompsTierFilter,
-            on_select_x_tier: SelectCompsXTier,
-            on_toggle_force_list: ToggleCompsForceList,
-            on_load_more: LoadMoreComps,
-            on_toggle_expand: ToggleCompExpanded,
-            on_open_guide: OpenCompGuide,
-            on_open_in_explorer: OpenCompInExplorer,
-            on_explore_unit: OmniboxJumpUnit,
-          ))
+          element.fragment([
+            comp_browse_view.featured(
+              browse_config(model),
+              SelectViewMode(BrowseComps),
+            ),
+            comps.view(comps.CompsConfig(
+              scope: model.query.scope,
+              response: model.comps_response,
+              tier_filter: model.comps_tier_filter,
+              x_tier_only: model.comps_x_tier,
+              force_list_only: model.comps_force_list,
+              visible_count: model.comps_visible_count,
+              expanded_comp_id: model.expanded_comp_id,
+              loading: model.comps_loading,
+              response_revision: model.comps_response_revision,
+              error: model.error,
+              error_controls:,
+              notice: model.comps_notice,
+              selected_patch: model.selected_patch,
+              active_patch: model.active_patch,
+              game_mode: model.game_mode,
+              on_select_mode: SelectGameMode,
+              on_select_patch: SelectPatch,
+              on_select_scope: SelectScope,
+              on_select_tier: SelectCompsTierFilter,
+              on_select_x_tier: SelectCompsXTier,
+              on_toggle_force_list: ToggleCompsForceList,
+              on_load_more: LoadMoreComps,
+              on_toggle_expand: ToggleCompExpanded,
+              on_open_guide: OpenCompGuide,
+              on_open_in_explorer: OpenCompInExplorer,
+              on_explore_unit: OmniboxJumpUnit,
+            )),
+          ])
       }
     ConditionalComps ->
       conditional_comps.view(conditional_comps.ConditionalConfig(
@@ -3874,6 +3926,7 @@ fn route_heading(mode: ViewMode) -> String {
     AugmentsView -> "Augment tier list"
     MetaComps -> "Meta comps"
     MyComps -> "My comps"
+    BrowseComps -> "Browse comps"
     ConditionalComps -> "Off-meta comps"
     CollabBuilder -> "Collab board builder"
     Leaderboard -> "Ladder"
@@ -4011,6 +4064,7 @@ pub fn route_to_slug(mode: ViewMode) -> String {
     AugmentsView -> "augments"
     MetaComps -> "comps"
     MyComps -> "my-comps"
+    BrowseComps -> "browse"
     ConditionalComps -> "off-meta"
     CollabBuilder -> "collab"
     Leaderboard -> "ladder"
@@ -4029,6 +4083,7 @@ pub fn parse_route(raw: String) -> ViewMode {
     "augments" -> AugmentsView
     "comps" -> MetaComps
     "my-comps" -> MyComps
+    "browse" -> BrowseComps
     "off-meta" -> ConditionalComps
     "collab" -> CollabBuilder
     "ladder" -> Leaderboard
@@ -4383,7 +4438,12 @@ fn subnav_tab(
 
 fn view_hub_subnav(model: Model) -> Element(Msg) {
   case model.mode {
-    MetaComps | MyComps | ConditionalComps | CollabBuilder | AugmentsView ->
+    MetaComps
+    | MyComps
+    | BrowseComps
+    | ConditionalComps
+    | CollabBuilder
+    | AugmentsView ->
       html.nav(
         [
           attribute.class("hg-hub-subnav"),
@@ -4401,6 +4461,13 @@ fn view_hub_subnav(model: Model) -> Element(Msg) {
               "nav-meta-comps",
               model.mode == MetaComps,
               SelectViewMode(MetaComps),
+            ),
+            subnav_tab(
+              GlyphSearch,
+              "BROWSE",
+              "nav-browse",
+              model.mode == BrowseComps,
+              SelectViewMode(BrowseComps),
             ),
             subnav_tab(
               GlyphOffMeta,
@@ -4498,6 +4565,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
         AugmentsView -> "HEXGLASS // AUGMENTS"
         MetaComps -> "HEXGLASS // COMPS"
         MyComps -> "HEXGLASS // MY COMPS"
+        BrowseComps -> "HEXGLASS // BROWSE COMPS"
         ConditionalComps -> "HEXGLASS // OFF-META"
         CollabBuilder -> "HEXGLASS // COLLAB"
         Leaderboard -> "HEXGLASS // LADDER"
@@ -4510,8 +4578,12 @@ fn view_topbar(model: Model) -> Element(Msg) {
         CompactOverlayHud -> "HEXGLASS // HUD"
       }
       let comps_hub_active = case model.mode {
-        MetaComps | MyComps | ConditionalComps | CollabBuilder | AugmentsView ->
-          True
+        MetaComps
+        | MyComps
+        | BrowseComps
+        | ConditionalComps
+        | CollabBuilder
+        | AugmentsView -> True
         _ -> False
       }
       let profile_hub_active = case model.mode {
@@ -4776,6 +4848,61 @@ fn verified_name(identity: domain.LocalIdentity) -> Option(String) {
   |> list.find(fn(a) { a.unlocks_private })
   |> result.map(fn(a) { a.game_name <> "#" <> a.tag_line })
   |> option.from_result
+}
+
+fn browse_config(model: Model) -> comp_browse_view.Config(Msg) {
+  comp_browse_view.Config(
+    state: model.browse,
+    units: model.catalog.units,
+    items: model.catalog.items,
+    account: model.account,
+    wrap: CompBrowseMsg,
+    on_open_profile: SelectViewMode(PlayerProfile),
+  )
+}
+
+fn browse_effect(action: comp_browse.Action) -> Effect(Msg) {
+  let loaded = fn(request) {
+    fn(res) {
+      CompBrowseMsg(comp_browse.Loaded(
+        request,
+        result.map_error(res, api.identity_error_message),
+      ))
+    }
+  }
+  case action {
+    comp_browse.NoAction -> effect.none()
+    comp_browse.Load(request, query) -> api.fetch_browse(query, loaded(request))
+    comp_browse.LoadBookmarks(request) ->
+      api.fetch_comp_bookmarks(loaded(request))
+    comp_browse.SetMark(mark, comp_id, on) ->
+      api.set_comp_mark(
+        case mark {
+          comp_browse.Like -> "like"
+          comp_browse.Bookmark -> "bookmark"
+        },
+        comp_id,
+        on,
+        fn(res) {
+          CompBrowseMsg(comp_browse.Marked(
+            mark,
+            comp_id,
+            on,
+            result.map_error(res, api.identity_error_message),
+          ))
+        },
+      )
+  }
+}
+
+/// The most liked public comp, for the Comps page.
+fn fetch_featured(browse: comp_browse.State) -> Effect(Msg) {
+  api.fetch_browse([#("sort", "liked")], fn(res) {
+    CompBrowseMsg(comp_browse.FeaturedLoaded(
+      browse.account_session,
+      result.map_error(res, api.identity_error_message),
+    ))
+  })
 }
 
 fn my_comps_loaded(
