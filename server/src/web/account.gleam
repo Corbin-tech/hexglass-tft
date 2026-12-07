@@ -359,7 +359,7 @@ pub fn discord_start(conn: Connection, cfg: Config, now: Int) -> #(Int, Json) {
 }
 
 /// Finishes a browser sign-in. `Ok` only when the code was issued for the
-/// verifier this server created within the last ten minutes, so a link
+/// verifier this server created within the last hour, so a link
 /// crafted by someone else cannot sign this machine in to their account.
 /// The verifier is spent only by a code the service accepts: a stray or
 /// hostile request to the callback cannot cancel a sign-in in progress.
