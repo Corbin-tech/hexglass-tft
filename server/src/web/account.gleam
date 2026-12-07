@@ -387,7 +387,10 @@ pub fn complete_browser_sign_in(
   store_tokens(conn, sender, sb, tokens, None, now) |> result.replace(Nil)
 }
 
-fn guard_code(code: String, next: fn() -> Result(Nil, Nil)) -> Result(Nil, Nil) {
+fn guard_code(
+  code: String,
+  next: fn() -> Result(Nil, Nil),
+) -> Result(Nil, Nil) {
   case code != "" && string.length(code) <= 512 {
     True -> next()
     False -> Error(Nil)
@@ -533,7 +536,11 @@ pub fn handle_sign_out(conn: Connection, cfg: Config) -> Response {
 
 /// The page the browser lands on after Discord or an emailed link. It contains fixed text only;
 /// nothing from the request is echoed.
-pub fn handle_callback(req: Request, conn: Connection, cfg: Config) -> Response {
+pub fn handle_callback(
+  req: Request,
+  conn: Connection,
+  cfg: Config,
+) -> Response {
   let code =
     wisp.get_query(req)
     |> list.key_find("code")

@@ -123,7 +123,10 @@ pub const pkce_ttl_seconds = 3600
 
 /// The pending verifier, left in place. `None` when there is none or it is
 /// older than `pkce_ttl_seconds` (an expired one is deleted).
-pub fn pending_pkce(conn: Connection, now: Int) -> Result(Option(String), Error) {
+pub fn pending_pkce(
+  conn: Connection,
+  now: Int,
+) -> Result(Option(String), Error) {
   let dec = {
     use verifier <- decode.field(0, decode.string)
     use created_at <- decode.field(1, decode.int)

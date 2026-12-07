@@ -16,7 +16,8 @@ import sqlight
 import web/handlers.{Context}
 import web/router
 
-const sample_match_json = "
+const sample_match_json =
+  "
 {
   \"match_id\": \"NA1_9999\",
   \"patch\": \"18.7\",
@@ -468,7 +469,8 @@ pub fn riot_ingest_rolls_back_a_failed_board_and_can_retry_test() {
 /// not Riot ships it. Canonical mapping when present: `position.x` ->
 /// board_col 0-6, `position.y` -> board_row 0-3 on the player's own half
 /// (row 0 = back row nearest the own bench); out-of-range or absent -> NULL.
-const position_match_json = "
+const position_match_json =
+  "
 {
   \"metadata\": {\"match_id\": \"NA1_POS_1\"},
   \"info\": {

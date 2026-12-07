@@ -5,7 +5,8 @@ import gleam/result
 import gleam/string
 import sqlight.{type Connection, type Error}
 
-pub const schema_sql = "
+pub const schema_sql =
+  "
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = ON;
@@ -552,7 +553,8 @@ pub fn weekly_backup_due(names: List(String), now: Int) -> Bool {
   }
 }
 
-const v8_sql = "
+const v8_sql =
+  "
 -- The signed-in community account on this machine (at most one), and the
 -- one pending browser sign-in. Tokens stay in this local file; they are
 -- never sent to the app's web view.
@@ -573,7 +575,8 @@ CREATE TABLE IF NOT EXISTS account_pkce (
 );
 "
 
-const v7_sql = "
+const v7_sql =
+  "
 -- The profile-icon challenge is gone. Icon-verified accounts stay verified
 -- as Riot-resolved accounts.
 UPDATE connected_accounts SET verification_method = 'dev_key'
@@ -581,7 +584,8 @@ UPDATE connected_accounts SET verification_method = 'dev_key'
 DROP TABLE IF EXISTS icon_challenges;
 "
 
-const v6_sql = "
+const v6_sql =
+  "
 -- A local profile sees group_synced rows only for groups it belongs to.
 CREATE TABLE IF NOT EXISTS profile_groups (
   profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -602,7 +606,8 @@ INSERT OR IGNORE INTO profile_groups (profile_id, group_id, joined_at)
     AND EXISTS (SELECT 1 FROM profiles WHERE id = 'local');
 "
 
-const v5_sql = "
+const v5_sql =
+  "
 -- T-133: study groups. Members are keyed by member_id (a per-group HMAC of
 -- the PUUID); no PUUID or Riot ID is stored for other members.
 CREATE TABLE IF NOT EXISTS groups (
@@ -637,7 +642,8 @@ CREATE INDEX IF NOT EXISTS idx_group_bundles_member
 CREATE INDEX IF NOT EXISTS idx_matches_group ON matches(group_id, puuid);
 "
 
-const v4_sql = "
+const v4_sql =
+  "
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version    INTEGER PRIMARY KEY,
   name       TEXT NOT NULL,
@@ -668,7 +674,8 @@ fn v4_steps(conn: Connection) -> Result(Nil, Error) {
   sqlight.exec(v4_sql, conn)
 }
 
-const v3_sql = "
+const v3_sql =
+  "
 -- T-131: one open profile-icon challenge per account (10-minute expiry).
 CREATE TABLE IF NOT EXISTS icon_challenges (
   profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -679,7 +686,8 @@ CREATE TABLE IF NOT EXISTS icon_challenges (
 );
 "
 
-const v2_sql = "
+const v2_sql =
+  "
 CREATE TABLE IF NOT EXISTS profiles (
   id           TEXT PRIMARY KEY,
   display_name TEXT NOT NULL,
@@ -710,7 +718,8 @@ INSERT OR IGNORE INTO profiles (id, display_name, created_at, is_active)
   WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE is_active = 1);
 "
 
-const v2_backfill_sql = "
+const v2_backfill_sql =
+  "
 -- The T-100 local player was resolved with the user's own Riot key, so it
 -- becomes a dev_key-verified account of the default profile.
 INSERT OR IGNORE INTO connected_accounts

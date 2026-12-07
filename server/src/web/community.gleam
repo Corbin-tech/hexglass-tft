@@ -391,6 +391,10 @@ pub fn handle_update(
   reply(update(conn, cfg, supabase.live_sender, comp_id, body, now_unix()))
 }
 
-pub fn handle_delete(conn: Connection, cfg: Config, comp_id: String) -> Response {
+pub fn handle_delete(
+  conn: Connection,
+  cfg: Config,
+  comp_id: String,
+) -> Response {
   reply(delete(conn, cfg, supabase.live_sender, comp_id, now_unix()))
 }
