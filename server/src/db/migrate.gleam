@@ -870,7 +870,8 @@ fn add_column_if_missing(
   }
 }
 
-const v9_sql = "
+const v9_sql =
+  "
 -- Community comps added to the study group shelf, by share code (comp id).
 -- Only the id is kept; the comp itself is read from the comp service.
 CREATE TABLE IF NOT EXISTS group_comps (

@@ -519,10 +519,13 @@ pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
       cfg(),
       sender(
         [
-          #("GET /rest/v1/rpc/shared_comp?target=" <> comp_b, #(
-            200,
-            "[" <> comp_row(comp_b, "Neeko Reroll", "TFT19_Neeko", 2) <> "]",
-          )),
+          #(
+            "GET /rest/v1/rpc/shared_comp?target=" <> comp_b,
+            #(
+              200,
+              "[" <> comp_row(comp_b, "Neeko Reroll", "TFT19_Neeko", 2) <> "]",
+            ),
+          ),
           #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
         ],
         quiet,
@@ -590,16 +593,19 @@ pub fn a_link_only_comps_guide_is_read_through_its_share_code_test() {
       cfg(),
       sender(
         [
-          #("GET /rest/v1/rpc/shared_comp_guide?target=" <> comp_a, #(
-            200,
-            "[{\"comp_id\":\""
-              <> comp_a
-              <> "\",\"tempo_window\":\"Roll at 4-1\"}]",
-          )),
-          #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(
-            200,
-            "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]",
-          )),
+          #(
+            "GET /rest/v1/rpc/shared_comp_guide?target=" <> comp_a,
+            #(
+              200,
+              "[{\"comp_id\":\""
+                <> comp_a
+                <> "\",\"tempo_window\":\"Roll at 4-1\"}]",
+            ),
+          ),
+          #(
+            "GET /rest/v1/rpc/shared_comp?target=" <> comp_a,
+            #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]"),
+          ),
         ],
         quiet,
       ),
