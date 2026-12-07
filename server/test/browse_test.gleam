@@ -482,6 +482,7 @@ pub fn a_link_only_comp_joins_the_group_shelf_by_share_code_test() {
           #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 9) <> "]"),
         ),
         #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+        #("GET /rest/v1/comps?id=in.", #(200, "[]")),
       ],
       quiet,
     )
@@ -503,7 +504,7 @@ pub fn a_link_only_comp_joins_the_group_shelf_by_share_code_test() {
 }
 
 pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
-  let conn = db()
+  let conn = signed_in(db())
   let assert Ok(Nil) =
     sqlight.exec(
       "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
@@ -527,6 +528,7 @@ pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
             ),
           ),
           #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+          #("GET /rest/v1/comps?id=in.", #(200, "[]")),
         ],
         quiet,
       ),
@@ -606,6 +608,7 @@ pub fn a_link_only_comps_guide_is_read_through_its_share_code_test() {
             "GET /rest/v1/rpc/shared_comp?target=" <> comp_a,
             #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]"),
           ),
+          #("GET /rest/v1/comps?id=in.", #(200, "[]")),
         ],
         quiet,
       ),
@@ -615,7 +618,7 @@ pub fn a_link_only_comps_guide_is_read_through_its_share_code_test() {
 }
 
 pub fn the_shelf_reads_listed_comps_at_once_and_drops_dead_codes_test() {
-  let conn = db()
+  let conn = signed_in(db())
   let assert Ok(Nil) =
     sqlight.exec(
       "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
@@ -645,6 +648,63 @@ pub fn the_shelf_reads_listed_comps_at_once_and_drops_dead_codes_test() {
   names(browse.group_comps(conn, cfg(), shared, 1000))
   |> should.equal(["Jazz Ahri"])
   // The dead code no longer counts towards the shelf limit.
+  sqlight.query(
+    "SELECT comp_id FROM group_comps",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok([comp_a]))
+}
+
+pub fn a_visitor_read_keeps_codes_it_cannot_see_test() {
+  // Signed out (or a session that could not refresh): the player's own
+  // private comp reads as empty, but its code must stay on the shelf.
+  let conn = db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 1)",
+      conn,
+    )
+  let shared =
+    sender(
+      [
+        #("GET /rest/v1/comps?id=in.", #(200, "[]")),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+      ],
+      quiet,
+    )
+  names(browse.group_comps(conn, cfg(), shared, 1000)) |> should.equal([])
+  sqlight.query(
+    "SELECT comp_id FROM group_comps",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok([comp_a]))
+}
+
+pub fn a_failed_shelf_read_keeps_every_code_test() {
+  let conn = signed_in(db())
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 1)",
+      conn,
+    )
+  let failing =
+    sender(
+      [
+        #("GET /rest/v1/comps?id=in.", #(503, "{}")),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+      ],
+      quiet,
+    )
+  { browse.group_comps(conn, cfg(), failing, 1000).0 >= 500 }
+  |> should.be_true
   sqlight.query(
     "SELECT comp_id FROM group_comps",
     on: conn,
