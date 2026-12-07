@@ -67,7 +67,12 @@ fn iid(short: String) -> String {
   }
 }
 
-fn u(name: String, role: String, star: Int, items: List(String)) -> CuratedUnit {
+fn u(
+  name: String,
+  role: String,
+  star: Int,
+  items: List(String),
+) -> CuratedUnit {
   CuratedUnit(
     unit_id: uid(name),
     role:,
@@ -161,9 +166,11 @@ const pyke_unlock = "Pyke: end a combat with 85+ gold at level 7 or higher."
 
 const zac_unlock = "Zac: field 5 different Beach Pop or Juggernaut champions."
 
-const kayle_unlock = "Kayle: field 4 different Pentakill or Swiftstriker champions."
+const kayle_unlock =
+  "Kayle: field 4 different Pentakill or Swiftstriker champions."
 
-const kda_akali_unlock = "K/DA Akali: field 12 different star levels of K/DA (before True Damage Akali is unlocked)."
+const kda_akali_unlock =
+  "K/DA Akali: field 12 different star levels of K/DA (before True Damage Akali is unlocked)."
 
 const evelynn_unlock = "Evelynn: field 3 different K/DA or Renegade champions."
 
