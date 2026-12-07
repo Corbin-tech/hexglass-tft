@@ -63,6 +63,12 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Accounts that signed up before this migration get a profile too.
+insert into public.profiles (id, handle, display_name)
+select u.id, 'player_' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), 'New player'
+from auth.users u
+where not exists (select 1 from public.profiles p where p.id = u.id);
+
 -- ── Comps ───────────────────────────────────────────────────────────────────
 
 create table public.comps (
@@ -112,11 +118,11 @@ create index comps_patch_idx on public.comps (set_number, patch);
 
 alter table public.comps enable row level security;
 
--- Unlisted comps are readable by anyone who has the id (share links) but are
--- left out of Browse by the client's `visibility = public` filter.
+-- Table reads return public comps and your own. Unlisted comps cannot be
+-- listed; they are fetched one at a time by id through `shared_comp`.
 create policy "visible comps are readable" on public.comps
   for select using (
-    (visibility in ('public', 'unlisted') and not is_hidden)
+    (visibility = 'public' and not is_hidden)
     or owner_id = (select auth.uid())
   );
 
@@ -208,6 +214,35 @@ create trigger comps_before_write
   before insert or update on public.comps
   for each row execute function public.comps_before_write();
 
+-- True when the caller may open this comp given its id: public and unlisted
+-- comps that are not hidden, and the caller's own. Used by the share-link
+-- functions and by the like / bookmark / report rules.
+create function public.comp_is_readable(target uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.comps c
+    where c.id = target
+      and (
+        (c.visibility in ('public', 'unlisted') and not c.is_hidden)
+        or c.owner_id = (select auth.uid())
+      )
+  );
+$$;
+
+-- Share links: one comp by id, including unlisted ones.
+create function public.shared_comp(target uuid) returns setof public.comps
+language sql stable security definer set search_path = ''
+as $$
+  select c.* from public.comps c
+  where c.id = target and public.comp_is_readable(target);
+$$;
+
+revoke all on function public.comp_is_readable(uuid) from public;
+revoke all on function public.shared_comp(uuid) from public;
+grant execute on function public.comp_is_readable(uuid) to anon, authenticated;
+grant execute on function public.shared_comp(uuid) to anon, authenticated;
+
 -- ── Guides: one per comp ────────────────────────────────────────────────────
 
 create table public.comp_guides (
@@ -286,6 +321,16 @@ grant update (
   unlock_notes, opener_tips, holder_chains, max_cap_tips, written_for_patch
 ) on public.comp_guides to authenticated;
 
+create function public.shared_comp_guide(target uuid) returns setof public.comp_guides
+language sql stable security definer set search_path = ''
+as $$
+  select g.* from public.comp_guides g
+  where g.comp_id = target and public.comp_is_readable(target);
+$$;
+
+revoke all on function public.shared_comp_guide(uuid) from public;
+grant execute on function public.shared_comp_guide(uuid) to anon, authenticated;
+
 create function public.touch_updated_at() returns trigger
 language plpgsql set search_path = ''
 as $$
@@ -332,9 +377,10 @@ create policy "users like readable comps" on public.comp_likes
   for insert to authenticated
   with check (
     user_id = (select auth.uid())
-    and exists (
+    and public.comp_is_readable(comp_id)
+    and not exists (
       select 1 from public.comps c
-      where c.id = comp_id and c.owner_id <> (select auth.uid())
+      where c.id = comp_id and c.owner_id = (select auth.uid())
     )
   );
 
@@ -348,7 +394,7 @@ create policy "users bookmark readable comps" on public.comp_bookmarks
   for insert to authenticated
   with check (
     user_id = (select auth.uid())
-    and exists (select 1 from public.comps c where c.id = comp_id)
+    and public.comp_is_readable(comp_id)
   );
 
 create policy "users remove their own bookmarks" on public.comp_bookmarks
@@ -439,7 +485,7 @@ create policy "users report readable comps" on public.comp_reports
   for insert to authenticated
   with check (
     reporter_id = (select auth.uid())
-    and exists (select 1 from public.comps c where c.id = comp_id)
+    and public.comp_is_readable(comp_id)
   );
 
 revoke all on public.comp_reports from anon, authenticated;

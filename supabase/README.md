@@ -13,6 +13,8 @@ data and stats stay in the local SQLite database.
   rows they own.
 - Like and bookmark totals, `is_curated` and `is_hidden` are not writable by
   clients (column-level grants). Totals are kept by triggers.
+- Unlisted comps never appear in table reads. They are opened one at a time
+  by id through `shared_comp` / `shared_comp_guide` (share links).
 - Likes and bookmarks are private rows; only per-comp totals are public.
 - Reports are insert-only for clients. Moderators read them in the dashboard
   and hide a comp by setting `is_hidden`.

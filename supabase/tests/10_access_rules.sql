@@ -39,9 +39,9 @@ end;
 $$;
 
 insert into auth.users (id) values
-  ('00000000-0000-0000-0000-00000000000a'),
   ('00000000-0000-0000-0000-00000000000b');
 
+-- Alice signed up before the migration (see run.sh) and was backfilled.
 select pg_temp.expect_rows('select 1 from public.profiles', 2, 'profile per user');
 
 \set alice '00000000-0000-0000-0000-00000000000a'
@@ -58,6 +58,7 @@ select pg_temp.expect_fail($$update public.profiles set display_name = 'x'$$, 'a
 select pg_temp.expect_fail($$select * from public.comp_likes$$, 'anon read likes');
 select pg_temp.expect_fail($$select * from public.comp_reports$$, 'anon read reports');
 reset role;
+
 
 -- ── Alice creates comps ──
 set role authenticated;
@@ -119,7 +120,18 @@ insert into public.comp_bookmarks (comp_id) select id from public.comps where na
 -- ── Bob ──
 select set_config('request.jwt.claim.sub', :'bob', false);
 
-select pg_temp.expect_rows($$select 1 from public.comps$$, 2, 'bob sees public + unlisted only');
+select pg_temp.expect_rows($$select 1 from public.comps$$, 1, 'bob lists public comps only');
+reset role;
+select id as unlisted_id from public.comps where name = 'Sona unlisted' \gset
+select id as private_id from public.comps where name = 'Sona private' \gset
+insert into public.comp_guides (comp_id, tips) values (:'unlisted_id', '{"Unlisted tip"}'), (:'private_id', '{"Private tip"}');
+set role authenticated;
+select pg_temp.expect_rows(format($$select 1 from public.shared_comp(%L)$$, :'unlisted_id'), 1, 'unlisted comp by id');
+select pg_temp.expect_rows(format($$select 1 from public.shared_comp_guide(%L)$$, :'unlisted_id'), 1, 'unlisted guide by id');
+select pg_temp.expect_rows(format($$select 1 from public.shared_comp(%L)$$, :'private_id'), 0, 'private comp by id');
+select pg_temp.expect_rows(format($$select 1 from public.shared_comp_guide(%L)$$, :'private_id'), 0, 'private guide by id');
+insert into public.comp_bookmarks (comp_id) values (:'unlisted_id');
+delete from public.comp_bookmarks;
 select pg_temp.expect_rows($$select 1 from public.comp_guides$$, 1, 'bob sees guide of public comp');
 select pg_temp.expect_rows($$select 1 from public.comp_bookmarks$$, 0, 'bob cannot see alice bookmarks');
 
@@ -127,7 +139,7 @@ select pg_temp.expect_affected($$update public.comps set name = 'Hijacked'$$, 0,
 select pg_temp.expect_affected($$delete from public.comps$$, 0, 'bob deletes alice comps');
 select pg_temp.expect_affected($$update public.comp_guides set tips = '{x}'$$, 0, 'bob edits alice guide');
 select pg_temp.expect_fail(
-  $$insert into public.comp_guides (comp_id) select id from public.comps where name = 'Sona unlisted'$$,
+  $$insert into public.comp_guides (comp_id) select id from public.comps where name = 'Sona public'$$,
   'bob writes guide on alice comp');
 select pg_temp.expect_affected($$update public.profiles set display_name = 'pwned' where id <> auth.uid()$$, 0, 'bob edits alice profile');
 
@@ -137,11 +149,8 @@ select pg_temp.expect_fail(
   $$insert into public.comp_likes (comp_id) select id from public.comps where name = 'Sona public'$$,
   'double like');
 select pg_temp.expect_fail(
-  $$insert into public.comp_likes (comp_id, user_id) select id, '00000000-0000-0000-0000-00000000000a' from public.comps where name = 'Sona unlisted'$$,
+  $$insert into public.comp_likes (comp_id, user_id) select id, '00000000-0000-0000-0000-00000000000a' from public.comps where name = 'Sona public'$$,
   'like as someone else');
-reset role;
-select id as private_id from public.comps where name = 'Sona private' \gset
-set role authenticated;
 select pg_temp.expect_fail(
   format($$insert into public.comp_likes (comp_id) values (%L)$$, :'private_id'),
   'like private comp');
@@ -175,7 +184,8 @@ select pg_temp.expect_rows($$select 1 from public.comps where name = 'Sona publi
 reset role;
 update public.comps set is_hidden = true where name = 'Sona public';
 set role authenticated;
-select pg_temp.expect_rows($$select 1 from public.comps$$, 1, 'hidden comp gone for bob');
+select pg_temp.expect_rows($$select 1 from public.comps$$, 0, 'hidden comp gone for bob');
+select pg_temp.expect_rows($$select 1 from public.shared_comp((select id from public.comps where name = 'Sona public'))$$, 0, 'hidden comp not shared');
 select pg_temp.expect_rows($$select 1 from public.comp_guides$$, 0, 'hidden comp guide gone for bob');
 select set_config('request.jwt.claim.sub', :'alice', false);
 select pg_temp.expect_rows($$select 1 from public.comps$$, 3, 'owner still sees hidden comp');
