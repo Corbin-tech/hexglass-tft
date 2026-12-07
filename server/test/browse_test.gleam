@@ -64,7 +64,7 @@ fn comp_row(id: String, name: String, core: String, likes: Int) -> String {
   <> core
   <> "\"],\"visibility\":\"public\",\"like_count\":"
   <> string.inspect(likes)
-  <> ",\"profiles\":{\"handle\":\"Bunny\",\"display_name\":\"Bunny M\"}}"
+  <> ",\"guide\":null,\"profiles\":{\"handle\":\"Bunny\",\"display_name\":\"Bunny M\"}}"
 }
 
 fn rows() -> String {
@@ -180,6 +180,11 @@ pub fn visitors_browse_with_the_publishable_key_test() {
       cfg(),
       sender([#("GET /rest/v1/comps?", #(200, rows()))], fn(req) {
         bearer(req) |> should.equal("Bearer anon-key")
+        string.ends_with(
+          req.url,
+          "&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey!inner(handle,display_name)",
+        )
+    |> should.be_true
       }),
       filters(),
       1000,
@@ -190,6 +195,28 @@ pub fn visitors_browse_with_the_publishable_key_test() {
   first.creator_handle |> should.equal("Bunny")
   first.liked |> should.be_false
   first.played |> should.equal(community.never_played)
+}
+
+pub fn browse_reports_postgrest_rejections_as_read_failures_test() {
+  let #(status, body) =
+    browse.browse(
+      db(),
+      cfg(),
+      sender(
+        [
+          #("GET /rest/v1/comps?", #(
+            300,
+            "{\"code\":\"PGRST201\",\"message\":\"Could not embed because more than one relationship was found for 'comps' and 'profiles'\"}",
+          )),
+        ],
+        quiet,
+      ),
+      filters(),
+      1000,
+    )
+  status |> should.equal(502)
+  json.to_string(body)
+  |> should.equal("{\"error\":\"Couldn't load comps. Try again.\"}")
 }
 
 pub fn a_signed_in_player_sees_their_likes_and_bookmarks_test() {
@@ -411,7 +438,14 @@ pub fn bookmarks_come_back_newest_first_test() {
               <> comp_a
               <> "\"}]",
           )),
-          #("GET /rest/v1/comps?id=in.", #(200, rows())),
+          #(
+            "GET /rest/v1/comps?id=in.("
+              <> comp_b
+              <> ","
+              <> comp_a
+              <> ")&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey(handle,display_name)",
+            #(200, rows()),
+          ),
           #("GET /rest/v1/comp_", #(200, "[]")),
         ],
         quiet,
