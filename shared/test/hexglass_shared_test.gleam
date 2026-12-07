@@ -993,6 +993,9 @@ pub fn roles_follow_item_builds_test() {
   |> should.equal(set19_catalog.DefenseItem)
   set19_catalog.item_kind("TFT_Item_TitansResolve")
   |> should.equal(set19_catalog.FlexItem)
+  // Striker's Flail is damage-amp for both AP and AD crit carries.
+  set19_catalog.item_kind("TFT_Item_PowerGauntlet")
+  |> should.equal(set19_catalog.FlexItem)
   let p = fn(id, games, ad, ap, flex, def) {
     comp_roles.ItemProfile(
       unit_id: id,
@@ -1023,6 +1026,10 @@ pub fn roles_follow_item_builds_test() {
     #("TFT19_Lillia", ""),
     #("TFT19_Bard", "util"),
   ])
+
+  // Ahri's Shojin/JG/Striker package is AP even though two of the items are flex.
+  comp_roles.assign_roles([p("TFT19_Ahri", 10, 0.0, 10.0, 20.0, 0.0)], 10)
+  |> should.equal([#("TFT19_Ahri", "ap_carry")])
 }
 
 // Comp cards list the carries, then the main tank, then utility units,

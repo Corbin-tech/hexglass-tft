@@ -87,7 +87,9 @@ pub fn fundamentals_leveling_archetype_and_odds_tables_render_test() {
   |> should.be_true
   query.has(
     in: view,
-    matching: query.text("Jazz Smeech · FAST 9 — 9 traits unlock Smeech"),
+    matching: query.text(
+      "Jazz Smeech · FAST 9 — 9 active non-unique traits unlock Smeech",
+    ),
   )
   |> should.be_true
   query.has(in: view, matching: query.text("Encore Ezreal · LVL 6 REROLL"))

@@ -934,7 +934,9 @@ fn sections() -> List(Section) {
               Txt("FAST 9"),
               NumLeft("Push 9 at 5-1"),
               NumLeft("4–5g 2★"),
-              Txt("Jazz Smeech · FAST 9 — 9 traits unlock Smeech"),
+              Txt(
+                "Jazz Smeech · FAST 9 — 9 active non-unique traits unlock Smeech",
+              ),
               Txt("2★ 5-cost chase + Smeech"),
             ],
             [

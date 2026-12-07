@@ -680,7 +680,6 @@ pub fn item_kind(api_name: String) -> ItemKind {
     | "TFT_Item_LastWhisper"
     | "TFT_Item_Bloodthirster"
     | "TFT_Item_Deathblade"
-    | "TFT_Item_PowerGauntlet"
     | "TFT_Item_RunaansHurricane" -> AdItem
     "TFT_Item_JeweledGauntlet"
     | "TFT_Item_RabadonsDeathcap"
@@ -708,10 +707,11 @@ pub fn item_kind(api_name: String) -> ItemKind {
     | "TFT_Item_SteraksGage"
     | "TFT_Item_Quicksilver"
     | "TFT_Item_GuardianAngel"
-    | // Hybrid damage items: Shojin, Giant Slayer and Red Buff serve AD and AP
-      // carries alike, so they do not decide the carry's damage type.
+    | // Hybrid damage items serve AD and AP carries alike, so they do not
+      // decide the carry's damage type.
       "TFT_Item_SpearOfShojin"
     | "TFT_Item_MadredsBloodrazor"
+    | "TFT_Item_PowerGauntlet"
     | "TFT_Item_RapidFireCannon" -> FlexItem
     _ -> OtherItem
   }
