@@ -136,7 +136,41 @@ reset role;
 select id as unlisted_id from public.comps where name = 'Sona unlisted' \gset
 select id as private_id from public.comps where name = 'Sona private' \gset
 insert into public.comp_guides (comp_id, tips) values (:'unlisted_id', '{"Unlisted tip"}'), (:'private_id', '{"Private tip"}');
+select to_jsonb(c) as publish_draft from public.comps c where c.id = :'private_id' \gset
+select to_jsonb(g) as publish_guide from public.comp_guides g where g.comp_id = :'private_id' \gset
 set role authenticated;
+select set_config('request.jwt.claim.sub', :'alice', false);
+select pg_temp.expect_fail(format(
+  $$select public.update_comp_and_guide(%L, %L::jsonb || '{"visibility":"public"}', %L::jsonb || '{"tips":null}')$$,
+  :'private_id', :'publish_draft', :'publish_guide'
+), 'publish rolls back if the guide fails');
+select pg_temp.expect_rows(format(
+  $$select 1 from public.comps where id = %L and visibility = 'private'$$, :'private_id'
+), 1, 'failed guide update leaves the comp private');
+reset role;
+set role anon;
+select pg_temp.expect_rows(format(
+  $$select 1 from public.shared_comp_guide(%L)$$, :'private_id'
+), 0, 'the old guide stays private after failed publication');
+select pg_temp.expect_fail(format(
+  $$select public.update_comp_and_guide(%L, %L, %L)$$, :'private_id', :'publish_draft', :'publish_guide'
+), 'anon cannot call update RPC');
+reset role;
+set role authenticated;
+select pg_temp.expect_rows(format(
+  $$select 1 from public.update_comp_and_guide(%L, %L::jsonb || '{"visibility":"public"}', %L::jsonb || '{"tips":["New public guide"]}')$$,
+  :'private_id', :'publish_draft', :'publish_guide'
+), 1, 'owner publishes comp and guide');
+select set_config('request.jwt.claim.sub', :'bob', false);
+select pg_temp.expect_rows(format(
+  $$select 1 from public.comp_guides where comp_id = %L and tips = '{"New public guide"}'$$, :'private_id'
+), 1, 'visitor reads the new guide after publication');
+select pg_temp.expect_rows(format(
+  $$select 1 from public.update_comp_and_guide(%L, %L, %L)$$, :'private_id', :'publish_draft', :'publish_guide'
+), 0, 'non-owner cannot update via RPC');
+select set_config('request.jwt.claim.sub', :'alice', false);
+select public.update_comp_and_guide(:'private_id', :'publish_draft', :'publish_guide');
+select set_config('request.jwt.claim.sub', :'bob', false);
 select pg_temp.expect_rows(format($$select 1 from public.shared_comp(%L)$$, :'unlisted_id'), 1, 'unlisted comp by id');
 select pg_temp.expect_rows(format($$select 1 from public.shared_comp_guide(%L)$$, :'unlisted_id'), 1, 'unlisted guide by id');
 select pg_temp.expect_rows(format($$select 1 from public.shared_comp(%L)$$, :'private_id'), 0, 'private comp by id');
