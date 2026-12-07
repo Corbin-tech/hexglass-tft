@@ -157,6 +157,7 @@ select pg_temp.expect_rows(format(
 ), 1, 'failed guide update leaves the comp private');
 reset role;
 set role anon;
+select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.expect_rows(format(
   $$select 1 from public.shared_comp_guide(%L)$$, :'private_id'
 ), 0, 'the old guide stays private after failed publication');
@@ -165,6 +166,7 @@ select pg_temp.expect_fail(format(
 ), 'anon cannot call update RPC');
 reset role;
 set role authenticated;
+select set_config('request.jwt.claim.sub', :'alice', false);
 select pg_temp.expect_rows(format(
   $$select 1 from public.update_comp_and_guide(%L, %L::jsonb || '{"visibility":"public"}', %L::jsonb || '{"tips":["New public guide"]}')$$,
   :'private_id', :'publish_draft', :'publish_guide'
