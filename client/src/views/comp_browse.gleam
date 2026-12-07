@@ -336,7 +336,11 @@ fn view_stats(l: Listing) -> Element(msg) {
   }
 }
 
-fn mark_button(cfg: Config(msg), l: Listing, mark: browse.Mark) -> Element(msg) {
+fn mark_button(
+  cfg: Config(msg),
+  l: Listing,
+  mark: browse.Mark,
+) -> Element(msg) {
   let #(on, label, slug, name) = case mark {
     browse.Like -> #(
       l.liked,

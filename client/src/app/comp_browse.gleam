@@ -87,7 +87,10 @@ pub fn init() -> State {
 
 /// The champion whose name the box holds: an exact name first, otherwise
 /// the first name that starts with it. `champions` is `#(id, name)`.
-pub fn champion_id(typed: String, champions: List(#(String, String))) -> String {
+pub fn champion_id(
+  typed: String,
+  champions: List(#(String, String)),
+) -> String {
   let want = string.lowercase(string.trim(typed))
   let named = fn(test_name: fn(String) -> Bool) {
     list.find(champions, fn(c) { test_name(string.lowercase(c.1)) })
@@ -124,7 +127,10 @@ fn query(
   |> list.filter(fn(p) { p.1 != "" })
 }
 
-fn reload(state: State, champions: List(#(String, String))) -> #(State, Action) {
+fn reload(
+  state: State,
+  champions: List(#(String, String)),
+) -> #(State, Action) {
   let request = state.request + 1
   let typed_champion = string.trim(state.champion) != ""
   let next = State(..state, request:, loading: True, notice: None)
