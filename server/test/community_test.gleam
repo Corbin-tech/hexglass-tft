@@ -156,7 +156,7 @@ pub fn a_failed_guide_save_is_reported_with_the_saved_comp_test() {
   text |> string.contains(comp_id) |> should.be_true
 }
 
-pub fn database_messages_reach_the_player_test() {
+pub fn the_comp_limit_is_explained_test() {
   let #(status, reply) =
     web.create(
       signed_in_db(),
@@ -170,9 +170,9 @@ pub fn database_messages_reach_the_player_test() {
       body(draft()),
       1000,
     )
-  status |> should.equal(400)
+  status |> should.equal(429)
   json.to_string(reply)
-  |> string.contains("You can create up to 20 comps a day.")
+  |> string.contains("20 new comps a day")
   |> should.be_true
 }
 

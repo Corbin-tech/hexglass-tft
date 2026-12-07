@@ -39,9 +39,12 @@ fn db_error(err: AuthError) -> #(Int, Json) {
     Rejected(status: 401, ..) -> error(401, "Sign in again to save comps.")
     Rejected(status: 429, ..) ->
       error(429, "Too many requests. Wait a minute and try again.")
-    // Raised by the database's write rules, written for players.
-    Rejected(code: "P0001", message:, ..) -> error(400, message)
-    Rejected(code: "23514", ..) ->
+    Rejected(code: "54000", ..) ->
+      error(
+        429,
+        "You've reached the comp limit (20 new comps a day, 200 in total).",
+      )
+    Rejected(code: "22023", ..) | Rejected(code: "23514", ..) ->
       error(400, "The comp didn't pass the database's checks.")
     Rejected(code: "42501", ..) ->
       error(403, "You can only change your own comps.")
