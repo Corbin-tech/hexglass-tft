@@ -149,7 +149,7 @@ pub fn filters_are_added_and_unsafe_values_are_ignored_test() {
       "jazz ahri",
     ))
   string.contains(path, "unit_ids=cs.%7BTFT19_Ahri%7D") |> should.be_true
-  string.contains(path, "profiles.handle=ilike.Bunny") |> should.be_true
+  string.contains(path, "profiles.handle=eq.Bunny") |> should.be_true
   string.contains(path, "patch=eq.19.1") |> should.be_true
   string.contains(path, "archetype=eq.fast_8") |> should.be_true
   string.contains(path, "name=ilike.*jazz%20ahri*") |> should.be_true
@@ -485,4 +485,49 @@ pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
       1000,
     )
   names(reply) |> should.equal(["Neeko Reroll"])
+}
+||||||| fa3a4e4
+
+
+pub fn a_name_with_punctuation_still_finds_the_comp_test() {
+  let path =
+    browse.browse_path(Filters(
+      community.MostLiked,
+      "",
+      "",
+      "",
+      "",
+      "K/DA Neeko",
+    ))
+  string.contains(path, "name=ilike.*K*DA%20Neeko*") |> should.be_true
+  // Only punctuation is no search at all.
+  browse.browse_path(Filters(community.MostLiked, "", "", "", "", "//"))
+  |> string.contains("name=")
+  |> should.be_false
+}
+
+pub fn a_trending_comp_outside_the_most_liked_page_is_still_listed_test() {
+  let rising = "0b0e7a52-5d1c-4c57-9b8e-3f6f0f0a1c33"
+  let reply =
+    browse.browse(
+      db(),
+      cfg(),
+      sender(
+        [
+          #("POST /rest/v1/rpc/trending_comps", #(
+            200,
+            "[{\"comp_id\":\"" <> rising <> "\",\"recent_likes\":4}]",
+          )),
+          #("GET /rest/v1/comps?id=in.(" <> rising <> ")", #(
+            200,
+            "[" <> comp_row(rising, "Rising Idea", "TFT19_Vi", 1) <> "]",
+          )),
+          #("GET /rest/v1/comps?", #(200, rows())),
+        ],
+        quiet,
+      ),
+      Filters(..filters(), sort: community.Trending),
+      1000,
+    )
+  names(reply) |> should.equal(["Rising Idea", "Jazz Ahri", "Neeko Reroll"])
 }

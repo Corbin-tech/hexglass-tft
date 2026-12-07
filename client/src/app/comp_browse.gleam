@@ -224,7 +224,9 @@ pub fn update(
 ) -> #(State, Action) {
   case msg {
     Opened -> reload(state, champions)
-    ShelfChosen(shelf) -> reload(State(..state, shelf:, open: None), champions)
+    // The other shelf's comps are cleared so they never show under this one.
+    ShelfChosen(shelf) ->
+      reload(State(..state, shelf:, open: None, items: None), champions)
     SortChosen(sort) -> reload(State(..state, sort:), champions)
     ArchetypeChosen(key) ->
       reload(
@@ -311,6 +313,17 @@ pub fn update(
         }
       }
     }
+    // A comp taken off the bookmarks shelf leaves it.
+    Marked(Bookmark, id, False, Ok(Nil)) if state.shelf == Bookmarked -> #(
+      State(
+        ..state,
+        items: option.map(
+          state.items,
+          list.filter(_, fn(l) { l.comp.id != id }),
+        ),
+      ),
+      NoAction,
+    )
     Marked(_, _, _, Ok(Nil)) -> #(state, NoAction)
     Marked(mark, id, on, Error(message)) -> #(
       State(..set_mark(state, mark, id, !on), notice: Some(message)),
@@ -322,7 +335,16 @@ pub fn update(
       NoAction,
     )
     Loaded(_, Error(message)) -> #(
-      State(..state, loading: False, notice: Some(message)),
+      State(
+        ..state,
+        loading: False,
+        notice: Some(message),
+        // Bookmarks that can't be read (signed out) show the empty shelf.
+        items: case state.shelf, state.items {
+          Bookmarked, None -> Some([])
+          _, items -> items
+        },
+      ),
       NoAction,
     )
     FeaturedLoaded(session, _) if session != state.account_session -> #(

@@ -59,7 +59,15 @@ pub fn view(cfg: Config(msg)) -> Element(msg) {
           "Browsing comps from other players needs the Hexglass comp service, which this install doesn't have configured.",
         ),
       ]
-      True -> [view_filters(cfg), notice(cfg.state), view_results(cfg)]
+      True -> [
+        view_filters(cfg),
+        case cfg.state.shelf {
+          browse.Group -> view_group_add(cfg)
+          _ -> element.none()
+        },
+        notice(cfg.state),
+        view_results(cfg),
+      ]
     },
   )
 }
@@ -102,9 +110,15 @@ fn view_filters(cfg: Config(msg)) -> Element(msg) {
           ),
           primitives.choice_button(
             "BOOKMARKED",
-            !everyone,
+            state.shelf == browse.Bookmarked,
             "browse-shelf-bookmarked",
             cfg.wrap(browse.ShelfChosen(browse.Bookmarked)),
+          ),
+          primitives.choice_button(
+            "STUDY GROUP",
+            state.shelf == browse.Group,
+            "browse-shelf-group",
+            cfg.wrap(browse.ShelfChosen(browse.Group)),
           ),
         ]),
       ),
@@ -204,6 +218,37 @@ fn view_filters(cfg: Config(msg)) -> Element(msg) {
   ])
 }
 
+/// Adds a comp to the study group shelf by its share code.
+fn view_group_add(cfg: Config(msg)) -> Element(msg) {
+  html.div([attribute.class("hg-cb-filters")], [
+    html.p([attribute.class("hg-muted")], [
+      html.text(
+        "Comps your study group is working on, kept on this device. Each member adds a comp by pasting its share code; the author copies it from MY COMPS. Link-only comps work, private ones don't.",
+      ),
+    ]),
+    html.form(
+      [
+        attribute.class("hg-cb-search"),
+        attribute.attribute("data-test-id", "group-comp-form"),
+        event.on_submit(fn(_) { cfg.wrap(browse.GroupAdded) }),
+      ],
+      [
+        primitives.text_field(
+          primitives.TextField(
+            label: "Comp share code",
+            test_id: "group-comp-code",
+            placeholder: "Paste a comp share code",
+            value: cfg.state.code,
+            on_input: fn(v) { cfg.wrap(browse.CodeTyped(v)) },
+          ),
+          "",
+        ),
+        primitives.submit_button("ADD TO GROUP", "group-comp-add"),
+      ],
+    ),
+  ])
+}
+
 fn view_results(cfg: Config(msg)) -> Element(msg) {
   let state = cfg.state
   case state.items, state.loading {
@@ -231,6 +276,12 @@ fn view_results(cfg: Config(msg)) -> Element(msg) {
             mascot.LumenObservant,
             "No bookmarks yet",
             "Bookmark a comp to keep it here.",
+          )
+        browse.Group, _, _ ->
+          primitives.lumen_empty_state(
+            mascot.LumenObservant,
+            "No group comps yet",
+            "Paste a share code above to add the first one.",
           )
         browse.Everyone, _, True ->
           primitives.lumen_empty_state(
@@ -457,6 +508,16 @@ pub fn card(cfg: Config(msg), l: Listing, tag: String) -> Element(msg) {
         ),
         mark_button(cfg, l, browse.Like),
         mark_button(cfg, l, browse.Bookmark),
+        case cfg.state.shelf {
+          browse.Group ->
+            primitives.action_button(
+              "REMOVE FROM GROUP",
+              primitives.QuietAction,
+              "group-comp-remove-" <> l.comp.id,
+              cfg.wrap(browse.GroupRemoved(l.comp.id)),
+            )
+          _ -> element.none()
+        },
       ]),
       case open {
         True -> view_detail(cfg, l)
@@ -595,6 +656,8 @@ pub fn featured(cfg: Config(msg), on_browse: msg) -> Element(msg) {
             ),
           ]),
           card(cfg, l, "div"),
+          // A refused like or bookmark (signed out, your own comp) says why.
+          notice(cfg.state),
         ],
       )
   }

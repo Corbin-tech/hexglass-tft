@@ -58,22 +58,42 @@ fn only(value: String, alphabet: String, max: Int) -> Bool {
   && list.all(string.to_graphemes(value), string.contains(alphabet, _))
 }
 
-/// Keeps the letters, digits and spaces of a name search.
+/// A name search as an `ilike` pattern. Letters, digits and spaces are
+/// kept; anything else (punctuation, accents) becomes `*`, which matches
+/// any run of characters, so "K/DA Neeko" still finds that exact name.
 fn search_words(raw: String) -> String {
-  raw
-  |> string.to_graphemes
-  |> list.filter(string.contains(word <> " ", _))
-  |> list.take(40)
-  |> string.concat
-  |> string.trim
+  let kept =
+    string.trim(raw)
+    |> string.to_graphemes
+    |> list.take(40)
+    |> list.map(fn(g) {
+      case string.contains(word <> " ", g) {
+        True -> g
+        False -> "*"
+      }
+    })
+    |> string.concat
+  case string.replace(kept, "*", "") |> string.trim {
+    "" -> ""
+    _ -> kept
+  }
 }
 
 const creator_select = "profiles!inner(handle,display_name)"
 
 /// The PostgREST query for a browse request; invalid filters are ignored.
 pub fn browse_path(f: Filters) -> String {
+  filtered_path(f, [])
+}
+
+/// The same query narrowed to `ids`, for the comps trending this week.
+fn filtered_path(f: Filters, ids: List(String)) -> String {
   let clauses =
     [
+      case ids {
+        [] -> Error(Nil)
+        _ -> Ok("id=in.(" <> string.join(ids, ",") <> ")")
+      },
       Ok("visibility=eq.public"),
       Ok("is_hidden=eq.false"),
       case only(f.unit, word, 60) {
@@ -81,7 +101,9 @@ pub fn browse_path(f: Filters) -> String {
         False -> Error(Nil)
       },
       case only(f.creator, word, 24) {
-        True -> Ok("profiles.handle=ilike." <> f.creator)
+        // `handle` is citext, so `eq` ignores case and `_` is a plain
+        // character, not a wildcard.
+        True -> Ok("profiles.handle=eq." <> f.creator)
         False -> Error(Nil)
       },
       case only(f.patch, "0123456789.", 5) {
@@ -94,13 +116,23 @@ pub fn browse_path(f: Filters) -> String {
       },
       case search_words(f.search) {
         "" -> Error(Nil)
-        words -> Ok("name=ilike.*" <> uri.percent_encode(words) <> "*")
+        words ->
+          Ok(
+            "name=ilike.*"
+            <> string.replace(uri.percent_encode(words), "%2A", "*")
+            <> "*",
+          )
       },
       Ok(case f.sort {
         community.Newest -> "order=created_at.desc"
         _ -> "order=like_count.desc,created_at.desc"
       }),
-      Ok("limit=60"),
+      // "Most played" is ranked here from synced games, so it reads a
+      // wider slice than the lists the comp service already ranks.
+      Ok(case f.sort {
+        community.MostPlayed -> "limit=200"
+        _ -> "limit=60"
+      }),
       Ok(web.select <> "," <> creator_select),
     ]
     |> list.filter_map(fn(c) { c })
@@ -267,9 +299,32 @@ pub fn browse(
   now: Int,
 ) -> #(Int, Json) {
   use viewer <- with_viewer(conn, cfg, sender, now)
+  // Comps liked this week are asked for by id, so one with few lifetime
+  // likes is not cut off by the most-liked page below.
+  let trending = case filters.sort {
+    community.Trending ->
+      trending_ids(sender, viewer)
+      |> result.map(list.filter(_, web.valid_id))
+    _ -> Error(Nil)
+  }
+  let trending_rows = case trending {
+    Ok([_, ..] as ids) ->
+      fetch_rows(sender, viewer, filtered_path(filters, ids))
+      |> result.unwrap([])
+    _ -> []
+  }
   case fetch_rows(sender, viewer, browse_path(filters)) {
     Error(failure) -> failure
     Ok(rows) -> {
+      let rows =
+        list.append(trending_rows, rows)
+        |> list.fold([], fn(seen: List(Row), row: Row) {
+          case list.any(seen, fn(r) { r.comp.id == row.comp.id }) {
+            True -> seen
+            False -> [row, ..seen]
+          }
+        })
+        |> list.reverse
       let items = listings(conn, sender, viewer, rows)
       listed(case filters.sort {
         community.MostPlayed ->
@@ -277,7 +332,7 @@ pub fn browse(
             int.compare(b.played.games, a.played.games)
           })
         community.Trending ->
-          case trending_ids(sender, viewer) {
+          case trending {
             // Comps liked this week first, in trend order; the rest keep
             // their most-liked order. `list.sort` is stable.
             Ok(ids) ->

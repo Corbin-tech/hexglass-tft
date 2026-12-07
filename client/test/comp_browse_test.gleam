@@ -161,3 +161,52 @@ pub fn a_featured_comp_from_a_previous_account_is_dropped_test() {
     )
   s.featured |> should.equal(Some(listing("a", 9)))
 }
+
+pub fn a_comp_unbookmarked_on_the_bookmarks_shelf_leaves_it_test() {
+  let #(s, _) =
+    comp_browse.update(
+      comp_browse.init(),
+      comp_browse.ShelfChosen(comp_browse.Bookmarked),
+      [],
+    )
+  let saved = Listing(..listing("a", 1), bookmarked: True)
+  let #(s, _) =
+    comp_browse.update(s, comp_browse.Loaded(s.request, Ok([saved])), [])
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.MarkToggled(comp_browse.Bookmark, saved.comp.id),
+      [],
+    )
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.Marked(comp_browse.Bookmark, saved.comp.id, False, Ok(Nil)),
+      [],
+    )
+  s.items |> should.equal(Some([]))
+}
+
+pub fn a_signed_out_bookmarks_shelf_never_shows_the_public_list_test() {
+  let #(s, _) = comp_browse.update(comp_browse.init(), comp_browse.Opened, [])
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.Loaded(s.request, Ok([listing("a", 1)])),
+      [],
+    )
+  let #(s, _) =
+    comp_browse.update(s, comp_browse.ShelfChosen(comp_browse.Bookmarked), [])
+  s.items |> should.equal(None)
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.Loaded(
+        s.request,
+        Error("Sign in to like and bookmark comps."),
+      ),
+      [],
+    )
+  s.items |> should.equal(Some([]))
+  s.notice |> should.equal(Some("Sign in to like and bookmark comps."))
+}

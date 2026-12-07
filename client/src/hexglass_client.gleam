@@ -631,7 +631,13 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           comp_positioning_variant: "STANDARD",
         ),
         case next_mode {
-          MetaComps -> fetch_current_comps(model)
+          // The featured comp is re-read: it may have been published,
+          // unpublished or deleted since the page was last open.
+          MetaComps ->
+            effect.batch([
+              fetch_current_comps(model),
+              fetch_featured(model.browse),
+            ])
           MyComps -> api.fetch_my_comps(my_comps_loaded(model.editor))
           BrowseComps ->
             effect.from(fn(dispatch) {
@@ -1536,7 +1542,13 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           browse_msg,
           comp_browse_view.champions(model.catalog.units),
         )
-      #(Model(..model, browse:), browse_effect(action))
+      let model = Model(..model, browse:)
+      case browse_msg, model.mode {
+        // A creator clicked on the featured card opens Browse on their comps.
+        comp_browse.CreatorPicked(_), mode if mode != BrowseComps ->
+          update(model, SelectViewMode(BrowseComps))
+        _, _ -> #(model, browse_effect(action))
+      }
     }
 
     // A reply to a request made before the account changed is dropped: it
