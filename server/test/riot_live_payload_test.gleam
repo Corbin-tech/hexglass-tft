@@ -160,8 +160,8 @@ pub fn reconcile_latest_is_idempotent_test() {
     domain.StagedAugmentPick(
       session_id: "sess_latest",
       stage: domain.Stage21,
-      picked_augment_id: "tft19_augment_spoilsofwari",
-      offered_augment_ids: ["tft19_augment_spoilsofwari"],
+      picked_augment_id: "tft19_augment_itemgrabbag",
+      offered_augment_ids: ["tft19_augment_itemgrabbag"],
       captured_at_unix: 1_796_268_972 - 1200,
     )
   let assert Ok(_) = augment_store.stage_pick(conn, "live_puuid_1", pick)

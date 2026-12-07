@@ -152,9 +152,9 @@ pub fn game_plan(units: List(CompUnit), primary_trait_id: String) -> GamePlan {
   let trait_name = set19_catalog.trait_display_name(primary_trait_id)
   let reroll_targets =
     list.filter(units, fn(u) { u.star_target == 3 && u.cost <= 3 })
-  let carry_cost =
-    list.find(units, fn(u) { u.is_carry })
-    |> result_map(fn(u) { u.cost }, 4)
+  let carry = list.find(units, fn(u) { u.is_carry })
+  let carry_cost = result_map(carry, fn(u) { u.cost }, 4)
+  let carry_name = result_map(carry, fn(u) { u.display_name }, "your carry")
   let names = fn(us: List(CompUnit)) {
     us |> list.map(fn(u) { u.display_name }) |> string.join(", ")
   }
@@ -202,16 +202,18 @@ pub fn game_plan(units: List(CompUnit), primary_trait_id: String) -> GamePlan {
       let #(label, roll_at) = case carry_cost {
         c if c <= 4 -> #("FAST 8", "4-2 at level 8")
         5 -> #("FAST 9", "5-1 at level 9")
-        _ -> #("FAST 10", "level 9-10 (7-cost carry)")
+        _ -> #("FAST 10", "level 9-10")
+      }
+      let roll_target = case carry_cost >= 7, two_star {
+        True, [] -> " for " <> carry_name <> "."
+        True, _ ->
+          " for " <> carry_name <> " and " <> names(two_star) <> " at 2★."
+        False, [] -> "."
+        False, _ -> " for " <> names(two_star) <> " at 2★."
       }
       #(label, [
         "Stage 2-3: stabilize with a 2★ frontline and keep 50 gold.",
-        "Roll at "
-          <> roll_at
-          <> case two_star {
-          [] -> "."
-          _ -> " for " <> names(two_star) <> " at 2★."
-        },
+        "Roll at " <> roll_at <> roll_target,
         "Stage 5: level once more to add capping units.",
       ])
     }

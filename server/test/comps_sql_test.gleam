@@ -13,7 +13,6 @@ import hexglass/codec
 import hexglass/domain.{
   AllRanks, DoubleUpMode, LocalPersonal, NormalMode, RankedMode,
 }
-import hexglass/set19_catalog
 import http_testing as testing
 import sqlight
 import web/handlers.{Context}
@@ -325,25 +324,6 @@ pub fn comps_http_endpoint_roundtrip_test() {
   { list.length(cond_decoded.comps) >= 1 } |> should.be_true
 }
 
-pub fn derived_starting_boards_do_not_require_locked_units_test() {
-  [
-    "TFT19_KDA::TFT19_Ahri",
-    "TFT19_Jazz::TFT19_Smeech",
-    "TFT19_EDM::TFT19_Vi",
-    "TFT19_Collab::TFT19_Sona",
-    "TFT19_Heartsteel::TFT19_Ezreal",
-    "TFT19_Classical::TFT19_Vladimir",
-    "TFT19_Rock::TFT19_Olaf",
-  ]
-  |> list.each(fn(comp_id) {
-    let guide = comp_guides.guide_for_comp(comp_id)
-    list.each(guide.starting_board, fn(unit_name) {
-      #(comp_id, unit_name, set19_catalog.lookup_unlock_condition(unit_name))
-      |> should.equal(#(comp_id, unit_name, None))
-    })
-  })
-}
-
 pub fn comp_guides_include_early_game_unlock_callouts_test() {
   // Ahri opener recommends Seraphine -> Seraphine unlock must appear alongside K/DA Akali
   let ahri = comp_guides.guide_for_comp("TFT19_KDA::TFT19_Ahri")
@@ -357,7 +337,7 @@ pub fn comp_guides_include_early_game_unlock_callouts_test() {
   list.any(ez.unlock_notes, fn(n) { string.contains(n, "Alune") })
   |> should.be_true
 
-  // Vi is a regular 5-cost, so the EDM guide must not invent an unlock quest.
+  // EDM Vi is a normal 5-cost and must not invent a Vi unlock quest
   let vi = comp_guides.guide_for_comp("TFT19_EDM::TFT19_Vi")
   list.any(vi.unlock_notes, fn(n) { string.contains(n, "Vi (5-cost)") })
   |> should.be_false

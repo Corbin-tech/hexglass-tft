@@ -34,71 +34,69 @@ and cash out first if a conversion round is coming.
 ## Prismatic Quests
 
 Prismatic trait tiers no longer come from stacking emblems. You pick one of five Prismatic
-traits — **Heartsteel, K/DA, Pentakill, True Damage, Ionic Spark** — and a Prismatic Augment
-offers that trait's quest. Complete the quest's in-game condition and the trait reaches its
-prismatic tier.
+traits — **Heartsteel, K/DA, Pentakill, True Damage, Ionic Spark** — and a Prismatic Tour
+augment starts that trait's quest. Complete the quest's in-game condition and the trait reaches
+its prismatic tier.
 
-| Trait | Quest condition |
-| :--- | :--- |
-| Heartsteel | Cash out a Heartsteel streak of 100+ Hearts |
-| K/DA | Field 12 unique star levels of K/DA, without True Damage Akali unlocked |
-| Pentakill | Reach 10 unique star levels of Pentakill |
-| True Damage | Earn 350 True Damage Bling |
-| Ionic Spark | Field 5 Ionic Spark units and trigger 20 Ionic Spark shocks |
+| Trait | Prismatic tier | Quest condition | Augment rounds |
+| :--- | :--- | :--- | :--- |
+| Heartsteel | 7 | With 7 active, deal 200,000 physical and 100,000 magic damage, mitigate 160,000 damage, and heal 32,000 with Heartsteel units | 2-1 / 3-2 / 4-2 |
+| K/DA | 21 star levels | Reach 21 total star levels across K/DA champions | 2-1 / 3-2 |
+| Pentakill | 7 | With 7 active, score a Pentakill, get 55 kills with that champion, and reach Level 10 | 2-1 / 3-2 / 4-2 |
+| True Damage | 5 | Match one of the five required 7-combat win/loss patterns with 5 active | 4-2 only |
+| Ionic Spark | 10 | Collect album signatures across 10 rounds with 7 active, then activate 10 Ionic Spark | 2-1 / 3-2 / 4-2 |
 
-Emblems still exist — the Circlet and Crown augments each hand one out with a component or item
-and a champion — but they no longer open the top tier. One encounter note: **Prismatic Party**
-(Rakan) changes all augments offered this game to prismatic tier.
+Emblems still exist — Circlet and Crown augments hand one out with an item and a champion — but
+they do not replace the quest. **Heartsteel is not a Hearts/cashout trait in Set 19**; its
+prismatic quest is combat-output based.
 
 ## Champion unlocks
 
 Unlocks return from Lore & Legends. A locked champion isn't in your shop until you finish its
-quest; from then on it's in your pool for the rest of the game. 36 of the 94 champions start
-locked — one 1-cost, seven 2-costs, four 3-costs, nine 4-costs, eleven 5-costs and all four
-7-costs — with quests ranging from trivial (2 items on a champion) to level 10.
+quest; from then on it's in your pool for the rest of the game. Launch has **35 unlockable
+champions and 36 quests** (both Akalis have separate quests), not the 32 originally announced:
+Nasus, Renata Glasc, Galio, and Syndra were added to the unlockable roster.
 
 | Unit | Cost | Quest condition |
 | :--- | :-- | :--- |
-| Kobuko | 1g | Field a 2-star Ziggs holding 1 item |
-| Ashe | 2g | Field a Beach Pop champion with 2 items |
-| Lulu | 2g | Have Hyperpop champions cast 10 times with the trait active |
-| Nasus | 2g | Equip 2 items on a Classical champion |
-| Renata Glasc | 2g | Equip 2 items on a Classical or Choreographer champion |
-| Samira | 2g | Equip 2 items on a Classical, Renegade or Trickshot champion |
-| Seraphine | 2g | Reroll 4 times before the stage-2 carousel |
+| Kobuko | 1g | 2-star Ziggs holding 1 item |
+| Ashe | 2g | A Beach Pop champion holding 2 items |
+| Lulu | 2g | Hyperpop champions cast 10 times with the trait active |
+| Nasus | 2g | A Classical champion holding 2 items |
+| Renata Glasc | 2g | A Classical or Choreographer champion holding 2 items |
+| Samira | 2g | A Classical, Renegade, or Trickshot champion holding 2 items |
+| Seraphine | 2g | Refresh the shop 4 times before the Stage 2 carousel |
 | Tristana | 2g | Get 5 kills with Hyperpop active |
-| Evelynn | 3g | Field 3 unique K/DA or Renegade champions |
-| Galio | 3g | Reach level 7 and have 2 Bodyguard, Juggernaut or Frontman traits active |
-| Syndra | 3g | Field 5 unique star levels of Beach Pop or Choreographer champions |
-| Tibbers | 3g | Field a 2-star Annie holding 1 item |
-| Alistar | 4g | Reach level 7; place a Chain Vest on a Caster or Marksman |
-| Alune | 4g | Reach level 7 and field 4 unique Heartsteel or Prodigy champions |
-| Jinx | 4g | Reach level 7 and equip 3 items on an Ionic Spark or Hitmaker champion |
-| Kayle | 4g | Reach level 7 and field 4 unique Pentakill or Swiftstriker champions |
-| Vayne | 4g | Reach level 7 and field 5 unique star levels of Rock or Trickshot champions |
-| Yasuo | 4g | Reach level 7 and field 6 unique star levels of True Damage or Slayer champions |
-| Zac | 4g | Reach level 7 and field 5 unique Beach Pop or Juggernaut champions |
+| Evelynn | 3g | 3 unique K/DA or Renegade champions |
+| Galio | 3g | Level 7 and any 2 of Bodyguard, Juggernaut, or Frontman active |
+| Syndra | 3g | 5 unique star levels across Beach Pop or Choreographer champions |
+| Tibbers | 3g | 2-star Annie holding 1 item |
+| Alistar | 4g | Level 7 and a Chain Vest equipped on a Caster or Marksman |
+| Alune | 4g | Level 7 and 4 unique Heartsteel or Prodigy champions |
+| Jinx | 4g | Level 7 and 3 items on an Ionic Spark or Hitmaker champion |
+| Kayle | 4g | Level 7 and 4 unique Pentakill or Swiftstriker champions |
 | Thresh | 4g | Enemies spend 275 seconds Captivated by Classical |
-| Wukong | 4g | Allies deal 25,000 damage while you field Xayah |
-| Akali (K/DA) | 5g | Field 12 unique star levels of K/DA, without True Damage Akali unlocked |
-| Akali (TD) | 5g | Earn 320 True Damage Bling, without K/DA Akali unlocked |
-| Aphelios | 5g | Field a 2-star Alune or Yone |
-| Gwen | 5g | Have Ionic Spark fans cheer 250 times |
-| Janna | 5g | Earn 25 gold of interest while fielding Xayah |
+| Vayne | 4g | Level 7 and 5 unique star levels across Rock or Trickshot champions |
+| Wukong | 4g | Allies deal 25,000 damage while fielding Xayah |
+| Yasuo | 4g | Level 7 and 6 unique star levels across True Damage or Slayer champions |
+| Zac | 4g | Level 7 and 5 unique Beach Pop or Juggernaut champions |
+| Akali (K/DA) | 5g | 12 unique star levels across K/DA champions without True Damage Akali unlocked |
+| Akali (True Damage) | 5g | Earn 320 True Damage Bling without K/DA Akali unlocked |
+| Aphelios | 5g | 2-star Alune or Yone |
+| Gwen | 5g | Ionic Spark fans cheer 250 times |
+| Janna | 5g | Earn 25 interest gold while fielding Xayah |
 | Lee Sin | 5g | Deal 40 player damage while fielding Xayah |
-| Mordekaiser | 5g | Field 9 unique star levels of Pentakill |
-| Pyke | 5g | Reach level 7 and end a combat with 85 or more gold |
-| Taliyah | 5g | Have a champion of each cost start in a Beach Pop hex |
+| Mordekaiser | 5g | 9 unique star levels across Pentakill champions |
+| Pyke | 5g | Level 7 and end combat with 85 or more gold |
+| Taliyah | 5g | A champion of each cost starts in a Beach Pop hex |
 | Teemo | 5g | Collect 900 Hyperpop Hype |
-| Vladimir | 5g | Reach level 8 with only 1 champion in your front two rows |
-| Smeech | 7g | Reach level 9 and activate 9 or more non-unique traits |
-| Sona | 7g | Reach level 10 and inspire Collab champions 20 times in player combat |
-| Baron Nashor | 7g | Collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar |
-| Rakan | 7g | At level 8 or higher, win 4 combats in a row or lose 3 in a row |
+| Vladimir | 5g | Level 8 and only 1 champion in your first two rows |
+| Baron Nashor | 7g | Collect all 5 members of Baron's ensemble and deal 60,000 damage with your strongest Malzahar |
+| Rakan | 7g | At Level 8+, win 4 combats in a row **or** lose 3 combats in a row |
+| Smeech | 7g | Level 9 and 9 or more non-unique traits active |
+| Sona | 7g | Level 10 and Collab champions inspired 20 times during player combat |
 
-The repo's unlock list (`set19_catalog.gleam`) covers all 36 launch unlockables. Vi and
-Zeri are ordinary 5-costs, not quest unlocks. Trackers still disagree on whether Rakan needs
-only one streak or both streaks; the app currently uses the less restrictive "or" reading.
+**Vi, Zeri, and Mel are always available**; they do not have unlock quests in patch 19.1.
 
 Riot lowers the 3-star odds of a high-cost unlock that few players in the lobby have opened.
 Unlocked units have the same number of copies as other units of their tier; units above 5 gold
@@ -107,21 +105,22 @@ units. Once a unit is unlocked, it appears in the furthest-right slot of your sh
 roll.
 
 Two bands are built almost entirely on unlocks: **Hyperpop**, where only Ziggs is open at the
-start (his quest is the door to Kobuko, Lulu, Tristana and Seraphine), and **Gu Feng**, where
-only Xayah is (her quest opens Wukong, Lee Sin and Janna).
+start (his quest chain opens Kobuko, Lulu, Tristana and eventually Teemo), and **Gu Feng**,
+where only Xayah is open initially (her quests open Wukong, Lee Sin and Janna). Seraphine is
+not part of Hyperpop; she is the Indie solo artist unlocked by four early shop refreshes.
 
 ## 7-cost capstones
 
 No 6-costs this set. The four 7-costs, all locked, all quest-gated, one line each:
 
-- **Smeech** — reach level 9 and activate 9 or more non-unique traits. The Jazz engine: every
-  active trait feeds Health and Damage Amp.
-- **Sona** — reach level 10 and inspire Collab champions 20 times in player combat. The
-  Producer: her Producer trait can roll any of 14 board traits for a lobby.
-- **Baron Nashor** — collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar.
-  The One Monster Band: takes 2 team slots and steals enemy stats.
-- **Rakan** — at level 8 or higher, win 4 combats in a row or lose 3 in a row. The Boy Band:
-  fights alongside placeable clones.
+- **Smeech** — Level 9 plus 9 or more active non-unique traits. Once unlocked, he stays in the
+  pool even if you later drop below nine traits.
+- **Sona** — Level 10 plus 20 Collab inspirations in player combat. Each inspiration needs one
+  Collab champion to deal 8 instances of damage in that combat.
+- **Baron Nashor** — collect all 5 members of Baron's ensemble and deal 60,000 damage with your
+  strongest Malzahar.
+- **Rakan** — at Level 8+, win 4 combats in a row **or** lose 3 combats in a row; they are two
+  separate quests, not both requirements.
 
 Full abilities for all four live in `06-units-5-7-cost.md`.
 

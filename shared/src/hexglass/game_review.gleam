@@ -237,18 +237,18 @@ fn suggest_pivot_options(units: List(MatchHistoryUnit)) -> List(String) {
     })
   case ap_bias, ad_bias {
     True, False -> [
-      "K/DA Ahri + Leona (Fast 8 AP) — uses Shojin / Jeweled Gauntlet / Nashor's cleanly.",
-      "Classical Syndra + Vladimir (Lvl 7/9 AP) — pivots easily if K/DA is contested.",
+      "Choreographer Ahri (Fast 8 Heartsteel/Jazz) — uses Shojin / Jeweled Gauntlet / Striker's cleanly.",
+      "Hyperpop Ziggs into Teemo (Lvl 5 reroll) — best AP line when early Ziggs/Kobuko copies are natural.",
       "Collab Fast-10 Producer Sona — caps highest with mana/AP items if you high-roll Econ.",
     ]
     False, True -> [
-      "Heartsteel Ezreal -> Aphelios (Lvl 6 Reroll or Fast 8) — uses Rageblade / IE / LW.",
+      "Classical Jhin + Vladimir (Fast 8) — uses IE / Last Whisper / Deathblade and caps with Galio or Smeech.",
       "Ionic Spark Jinx + Shyvana (Fast 8 AD) — flexible uncontested pivot with AS/crit slams.",
       "Gu Feng Xayah + Wukong (Fast 8 Hitmaker) — strong secondary AD carry angle.",
     ]
     _, _ -> [
       "Jazz Smeech 9-Trait Flex (Fast 9/10) — absorbs mixed fighter, AP, and tank slams.",
-      "K/DA Ahri + K/DA Akali Duo-Carry — splits AP and AD items cleanly across two carries.",
+      "Classical Jhin + Vladimir Duo-Carry — splits AD and AP items cleanly inside the same shell.",
       "Collab Flex into Level 10 Producer Sona — flexible capstone when lobby tempo is moderate.",
     ]
   }

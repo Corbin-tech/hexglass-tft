@@ -40,10 +40,10 @@ Locked: A 2-star Ziggs holding 1 item.
 
 **Notes:** K/DA's breakpoints count total star level, so a cheap 2-star tank like Lillia is the fastest way to climb the song ladder early. The Weaken also softens enemy carries for your AD side.
 
-### Neeko — 1g · K/DA / Encore
+### Neeko — 1g · K/DA / Encore / Prodigy
 **K/DA Fan Club** — Convene the K/DA fan club, throwing 3 confetti streams at the target that each deal 70/105/155 magic damage. If they kill, permanently gain 1% Ability Power.
 
-**Notes:** Her Ability Power stacks all game, so the longer she casts the harder she hits. Launch-build sources list Prodigy as a third trait on her, which the repo roster omits [VERIFY].
+**Notes:** Her Ability Power stacks all game, so the longer she casts the harder she hits. Prodigy is her third trait, so she is a useful mana-generating K/DA opener even before she becomes the reroll carry.
 
 ### Olaf — 1g · Pentakill / Rock / Juggernaut
 **Ragnarok 'n' Roll** — Passive: On attack, heal 12/16/25 (+1% max Health). On death, instead heal to full and gain 100% Attack Speed, but continuously lose 22% max Health each second.
@@ -55,27 +55,27 @@ Locked: A 2-star Ziggs holding 1 item.
 
 **Notes:** The raw-Health Frontman. His percent-Health strikes scale with every Health item slammed, and the Upgrade's periodic heal keeps him standing through Stage 3 with no support behind him.
 
-### Taric — 1g · Classical / Juggernaut
+### Taric — 1g · Beach Pop / Juggernaut
 **Good Reverberations** — Grant 275/350/500 Shield to Taric and a nearby damaged ally for 4 seconds.
 
-**Notes:** Single-target shielding that rewards parking him directly beside your carry rather than on a front corner. Trait note: the repo lists him Classical / Juggernaut, while launch-build trackers list him as Beach Pop / Juggernaut [VERIFY].
+**Notes:** Single-target shielding that rewards parking him directly beside your carry rather than on a front corner. He is Beach Pop/Juggernaut, so he is the cheap tank bridge into Ashe, Taliyah, and Zac boards.
 
-### Varus — 1g · Encore / Trickshot
+### Varus — 1g · Rock / Encore
 **One Thousand Arrows** — Fire a hail of arrows, dealing 275/415/660 physical damage to the target and 138/208/330 to adjacent enemies, and Slow them by 20% for 4 seconds.
 
-**Notes:** Encore adds a second, weaker volley to each cast and Trickshot's ricochet spreads it, so he pays off both classes at once. Tracker sites list his second trait as Rock rather than Trickshot [VERIFY].
+**Notes:** He is Rock/Encore, not a Trickshot; Encore adds a second projectile while Rock gives him a real frontline trait web for Vayne boards.
 
 ### Yunara — 1g · Ionic Spark / Swiftstriker
 **Cultivation of Teen Spirit** — For the rest of combat, attacks fire an additional orb that deals 17/26/40 physical damage.
 
 **Notes:** An Ad Carry whose damage per attack grows the moment she casts and never resets for the rest of combat. Swiftstriker's stacking Attack Speed is what turns a 17-damage orb into a real win condition by Stage 4.
 
-### Ziggs — 1g · Hyperpop / Arcanist
+### Ziggs — 1g · Hyperpop / Arcanist / Swiftstriker
 **GlitterBOM3S** — Passive: Attacks deal 37/56/84 bonus magic damage. Active: Throw a bomb at the target that deals 155/235/355 magic damage to them and 70/105/160 magic damage to adjacent enemies.
 
-**Notes:** The Hyperpop Hype engine — his casts and takedowns bank the Hype that pays Kobuko's quest and the band's rewards. Launch-build sources add Swiftstriker to his trait row, which the repo roster omits [VERIFY].
+**Notes:** The Hyperpop Hype engine — his casts and takedowns bank the Hype that pays Kobuko's quest and the band's rewards. Swiftstriker is his third trait, which makes him a clean attack-speed holder even inside AP-openers.
 
-### Zoe — 1g · Hyperpop / Prodigy
+### Zoe — 1g · Beach Pop / Arcanist
 **Paddle Ball** — Fire a paddle ball backwards and redirect it towards the farthest enemy, dealing 470/705/1200 magic damage to the first enemy hit. If they die, the ball ricochets, dealing excess damage to the next enemy hit.
 
 **Notes:** The largest 1-cost nuke in the set, aimed at the farthest enemy — it punishes open back lines and clumped boards alike. Tracker sources list her as Beach Pop / Arcanist rather than Hyperpop / Prodigy [VERIFY].
@@ -113,38 +113,36 @@ Locked: A Beach Pop champion with 2 items.
 
 **Notes:** A Frontman with an economy stapled to her cast. The Fame quest pays you for holding gold, which pairs naturally with the slow-roll boards Illbeats' Decibel channels were built for.
 
-### Jax — 2g · EDM / Bodyguard
+### Jax — 2g · EDM / Bodyguard / Swiftstriker
 **Instant Crush** — Bash the current target, dealing 200/300/480 magic damage and healing for 20% of damage dealt. Gain 15% Attack Speed for the rest of combat. EDM Upgrade: Fire beams at the 2 nearest enemies that deal 50/75/115 magic damage, reduced by 40% for each enemy they pass through.
 
-**Notes:** EDM's only 2-cost Bodyguard. The omnivamp bash plus the Upgrade's beams let him hold a front line alone until Vi arrives at Level 8. Launch-build sources add Swiftstriker as a third trait [VERIFY].
+**Notes:** EDM's only 2-cost Bodyguard. The omnivamp bash plus the Upgrade's beams let him hold a front line alone until Vi arrives at Level 8. Swiftstriker is his third trait, so attack-speed slams are less wasteful on him than on a pure tank.
 
 ### Karthus — 2g · Pentakill / Arcanist
 **Requiem** — After a brief delay, deal 440/660/1000 magic damage to the current target. If they die, recast this ability at 70% effectiveness.
 
 **Notes:** Pentakill's execute engine, and the recast is why he outlives his cost bracket. Arcanist's team Ability Power buys down the delay, which is the dead time you are itemizing against.
 
-### Lucian — 2g · Encore / Hitmaker
+### Lucian — 2g · Jazz / Hitmaker / Encore
 **Relentless Pursuit** — Dash to a nearby hex, then fire 2 shots at the target that each deal 98/147/223 physical damage.
 
-**Notes:** Hitmaker pays his most-itemized damage and Encore adds a second projectile to the pair, so his dash is both a reposition and an extra cast. Launch-build sources list Jazz as a third trait on him, which the repo roster omits [VERIFY].
+**Notes:** Hitmaker pays his most-itemized damage and Encore adds a second projectile to the pair, so his dash is both a reposition and an extra cast. Jazz is his third trait, making him the natural early AD holder for Smeech-style wide-trait boards.
 
-### Lulu 🔒 — 2g · Hyperpop / Prodigy
+### Lulu 🔒 — 2g · Hyperpop / Choreographer
 Locked: Hyperpop champions cast 10 times with the trait active.
 **Hype Girl** — Rotate between 2 effects: Whimsy!: Grant an ally 80/90/100% decaying Attack Speed and 20/30/45 magic damage on hit for 5 seconds. Wild Growth: Increase an ally's Health by 175/260/395 for 5 seconds. While active, adjacent enemies take 20/30/45 magic damage each second.
 
-**Notes:** Prodigy mana regen keeps her rotation cycling, which is how a Hyperpop board banks Hype for Kobuko while her buffs carry the fights. The quest needs 10 Hyperpop casts, so she wants Ziggs on the board first. Tracker sources list her second trait as Choreographer [VERIFY].
+**Notes:** Prodigy mana regen keeps her rotation cycling, which is how a Hyperpop board banks Hype for Kobuko while her buffs carry the fights. The quest needs 10 Hyperpop casts, so she wants Ziggs on the board first. Choreographer is her second trait, so she also enables the positioning class before Ahri or Syndra appears.
 
-### Lux — 2g · Ionic Spark / Arcanist
+### Lux — 2g · Ionic Spark / Prodigy
 **Lux Lux Beam!** — Toss a prism into the air, then blast it with a beam of light. The beam splits, dealing 300/450/675 magic damage to the target and 160/240/360 to another nearby enemy. For each one that dies, gain 8 Mana.
 
-**Notes:** A two-target beam whose mana refund snowballs kills into recasts. Arcanist scales the split, and Ionic Spark is the band her quest path feeds. Tracker sources list her second trait as Prodigy rather than Arcanist [VERIFY].
+**Notes:** A two-target beam whose mana refund snowballs kills into recasts. Arcanist scales the split, and Ionic Spark is the band her quest path feeds. Her second trait is Prodigy, not Arcanist; mana regeneration is the reason she is such a clean early AP holder.
 
 ### Nasus 🔒 — 2g · Classical / Bodyguard
 **Patron of the Arts** — Create a magnificent 2 hex field that lasts 5 seconds. While active, heal 100/130/225 each second and allies within the field heal 20/30/50. Enemies take 30/45/70 magic damage and are Captivated if they have less max Health than Nasus.
 
-Locked: equip 2 items on a Classical champion.
-
-**Notes:** His field is the closest thing Classical has to a 2-cost engine, and the Captivate check — less max Health than Nasus — makes Health items do double duty. Katarina is the clean early unlock holder.
+**Notes:** His field is the closest thing Classical has to a 2-cost engine, and the Captivate check — less max Health than Nasus — makes Health items do double duty. He is Classical/Bodyguard, not Rock.
 
 ### Qiyana — 2g · True Damage / Renegade
 **Shuffled Playlist** — Passive: Qiyana's ring changes color periodically, giving her Ability bonus effects. Active: Dash to strike enemies in a line, dealing 240/360/545 physical damage to the target and 120/180/273 to other enemies hit. Red: Deal 20% bonus damage. Green: Heal for 20% of damage dealt. Blue: Refund 10 Mana. Gold: Gain 1 gold and randomly use another effect.
@@ -154,29 +152,27 @@ Locked: equip 2 items on a Classical champion.
 ### Renata Glasc 🔒 — 2g · Classical / Choreographer
 **Hostile Measures** — Fire a musical bar at the target, applying 2 stacks of Toxin. Toxin stacks deal 160/240/580 magic damage over 15 seconds. Additionally, apply 1 stack of Toxin to 2 nearby enemies, prioritizing unpoisoned enemies. Enemies are Captivated for 3 seconds upon Toxin application, increased to 6 seconds if their star level is less than Renata's.
 
-Locked: equip 2 items on a Classical or Choreographer champion.
+**Notes:** The Manager's Spotlight Hex plus her spread Toxin gives any board a second Captivate source for Classical. Her second trait is Choreographer, not Arcanist.
 
-**Notes:** Her spread Toxin gives Classical boards a second Captivate source, and Choreographer adds front-line shielding or back-line damage amp. Katarina can hold the two unlock items before Renata enters the pool.
-
-### Renekton — 2g · Rock / Frontman
+### Renekton — 2g · Beach Pop / Frontman
 **Crocodile Rock** — Grow larger, gaining 180/230/325 max Health for the rest of combat. Then spin, dealing 100/145/240 physical damage to adjacent enemies [VERIFY: tftflow lists the spin at 176/282/486, which we could not reconcile with the launch-build values].
 
-**Notes:** A Frontman whose permanent max Health gain stacks with every Health item, and whose spin punishes whatever the rest of your Rock front line pulled in.
+**Notes:** A Frontman whose permanent max Health gain stacks with every Health item, and whose spin punishes whatever the rest of your Beach Pop front line pulled in.
 
-### Samira 🔒 — 2g · Country / Trickshot
+### Samira 🔒 — 2g · Classical / Renegade / Trickshot
 Locked: 2 items on a Classical, Renegade or Trickshot champion.
 **Bullets N' Roses** — Passive: When Samira critically strikes an enemy, they become Captivated for 7 seconds. Active: Fire 10 bullets at the current target, each dealing 35/53/79 damage.
 
-**Notes:** The ten-bullet active spreads through Trickshot's ricochet and feeds Classical through the Captivate. Tracker sources list her as Classical / Renegade / Trickshot rather than Country / Trickshot [VERIFY].
+**Notes:** The ten-bullet active spreads through Trickshot's ricochet and feeds Classical through the Captivate. She is Classical/Renegade/Trickshot.
 
-### Seraphine 🔒 — 2g · Hyperpop / Choreographer
+### Seraphine 🔒 — 2g · Indie
 Locked: Reroll 4 times before Stage 2 Carousel.
 **Livestream of Note** — Indie: Release a stream of notes at the target while posing for the fans, dealing 550/825/1240 magic damage over 2.5 seconds. Rising Star: Release bonus notes at nearby enemies. Superstar: Toss high notes at every enemy.
 
-**Notes:** The set's cheapest locked Solo Artist, and her effect evolves as she stars up. The Choreographer positioning trait decides whether her stream reaches the front row or the back. Tracker sources list her trait as Indie rather than Hyperpop [VERIFY].
+**Notes:** The set's cheapest locked Solo Artist, and her effect evolves as she stars up. She is the Indie solo artist, not a Hyperpop unit; do not count her toward Hype generation.
 
-### Tristana 🔒 — 2g · Beach Pop / Hitmaker
+### Tristana 🔒 — 2g · Hyperpop / Hitmaker
 Locked: Get 5 kills with Hyperpop active.
 **Head Banger** — Throw bombs at 3 nearby enemies and detonate them, each dealing 150/225/340 physical damage. The final blast deals 300/450/680 damage instead.
 
-**Notes:** The quest condition is also the comp's game plan, so it builds itself. Hitmaker's most-itemized Attack Damage bonus scales the final blast hardest. Tracker sources list her band as Hyperpop rather than Beach Pop [VERIFY].
+**Notes:** The quest condition is also the comp's game plan, so it builds itself. Hitmaker's most-itemized Attack Damage bonus scales the final blast hardest. She is Hyperpop/Hitmaker.

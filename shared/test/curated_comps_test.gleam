@@ -55,31 +55,31 @@ pub fn unlockable_catalog_matches_current_set19_research_test() {
   // The high-impact facts that previously contradicted live unlock research.
   set19_catalog.lookup_unlock_condition("Sona")
   |> should.equal(option.Some(
-    "Sona (7-cost): Reach Level 10 and inspire Collab champions 20 times in player combat.",
+    "Sona (7-cost, Level 10): Have Collab champions inspired 20 times during player combat.",
   ))
   set19_catalog.lookup_unlock_condition("Ashe")
   |> should.equal(option.Some(
-    "Ashe (2-cost): Equip 2 items on a Beach Pop champion.",
+    "Ashe (2-cost): Have a Beach Pop champion hold 2 items.",
   ))
   set19_catalog.lookup_unlock_condition("Akali (TD)")
   |> should.equal(option.Some(
-    "True Damage Akali (5-cost): Earn 320 True Damage Bling without K/DA Akali unlocked.",
+    "True Damage Akali (5-cost): Earn 320 True Damage Bling without unlocking K/DA Akali.",
   ))
   set19_catalog.lookup_unlock_condition("Vladimir")
   |> should.equal(option.Some(
-    "Vladimir (5-cost): Reach Level 8 with only 1 champion in your front two rows.",
+    "Vladimir (5-cost, Level 8+): Have only 1 champion in your first two rows.",
   ))
   set19_catalog.lookup_unlock_condition("Yasuo")
   |> should.equal(option.Some(
-    "Yasuo (4-cost): Reach Level 7 and field 6 unique star levels of True Damage or Slayer champions.",
+    "Yasuo (4-cost, Level 7+): Reach 6 unique star levels across True Damage or Slayer champions.",
   ))
   set19_catalog.lookup_unlock_condition("Galio")
   |> should.equal(option.Some(
-    "Galio (3-cost): Reach Level 7 and have 2 Bodyguard, Juggernaut or Frontman traits active.",
+    "Galio (3-cost, Level 7+): Activate any 2 of Bodyguard, Juggernaut, or Frontman.",
   ))
   set19_catalog.lookup_unlock_condition("Nasus")
   |> should.equal(option.Some(
-    "Nasus (2-cost): Equip 2 items on a Classical champion.",
+    "Nasus (2-cost): Have a Classical champion hold 2 items.",
   ))
 
   // Vi and Zeri are ordinary 5-costs, not quest unlocks.

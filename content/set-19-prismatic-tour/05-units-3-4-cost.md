@@ -6,7 +6,7 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 
 ## Three-Cost Units
 
-### Amumu — 3g · Emo / Bodyguard
+### Amumu — 3g · Emo
 **Ability** — Not yet confirmed at time of writing.
 
 **Notes:** The Solo Artist band trait Emo pays Armor and Magic Resist only while no ally stands adjacent to him, so he is built to be parked away from your formation — a corner or a detached flank. Bodyguard's team resistances still apply while he holds the line.
@@ -31,7 +31,7 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 
 **Notes:** Bleed stacking with a cash-out active — Trickshot's ricochet spreads the axes, and the Illbeats mixer's Attack Damage channel tunes the payoff. An AD carry for mid-game boards that want their damage wide rather than single-target.
 
-### Ekko — 3g · True Damage / Juggernaut
+### Ekko — 3g · True Damage / Juggernaut / Prodigy
 **Rewind** — Passively rewinds 30% of damage taken over 4 seconds. Active: instantly heals all damage being rewound, then whacks the current target for 230/345/675 magic damage.
 
 **Notes:** The set's premier durability-plus-damage tank. The rewind punishes chip damage while the active adds real burst, and True Damage's A-Side bonuses raise both halves of his kit. He is the reason a True Damage front line holds long enough for the carries to work.
@@ -42,23 +42,21 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 **Notes:** A backline assassin who arrives already positioned. K/DA star levels raise her numbers without extra items — see `03-traits.md` for the song breakpoints. Locked: field 3 unique K/DA or Renegade champions.
 
 ### Galio 🔒 — 3g · Jazz / Frontman
-**Blow Up a Storm** — Gain a 300/350/550 (+10% max Health) shield for 4 seconds, then stun for 1 second and deal 120/180/300 magic damage to the enemy that has dealt the most damage this combat.
+**Colossal Charge** — Passively, every 6 seconds Captivates the farthest enemy who is not already Captivated for 12 seconds. Active: heals 300/400/2000, then drains max Health from up to 3 nearby enemies over 3 seconds while gaining 15% Durability. [VERIFY]
 
-Locked: reach Level 7 with 2 of Bodyguard, Juggernaut or Frontman active.
+**Notes:** A Jazz/Frontman utility tank whose Captivate chains keep enemy carries locked while your wide-trait board forms up. Position him so the farthest enemy is the one you want disabled, not the one you want dead first. Locked: Level 7 and any 2 of Bodyguard, Juggernaut, or Frontman active.
 
-**Notes:** A Jazz Frontman whose anti-carry targeting rewards wide frontlines. He cannot be part of your true Stage 2 opener: open with other defensive-class pairs, then add him once the Level 7 unlock fires.
-
-### Kai'Sa — 3g · K/DA / Swiftstriker
+### Kai'Sa — 3g · K/DA / Trickshot
 **Rain of Blades** — Gains 80% Attack Speed with infinite range, summoning a sword with each attack and raining swords on the target afterwards. [VERIFY]
 
-**Notes:** The K/DA band's Swiftstriker — star levels from the band's reroll engine feed straight into her sword count, and Swiftstriker's team Attack Speed stacks her casts. Needs Attack Speed support and front-line time more than items. [VERIFY]
+**Notes:** The K/DA band's Trickshot — star levels from the band's reroll engine feed her damage while ricochets reward clumped enemy boards. She needs attack-speed support and front-line time more than perfect items. [VERIFY]
 
 ### K'Sante — 3g · Heartsteel / Bodyguard
 **All Out** — Gains a shield, then charges and pushes the target, stunning them and other enemies hit before slamming them for physical damage. Heartsteel Upgrade: gains Armor and Magic Resist and deals bonus physical damage on attack scaling with 0.5/0.75/1.2 × Armor + Magic Resist. [VERIFY]
 
 **Notes:** The Heartsteel band's Bodyguard — a wall whose cast window stuns everything it charges through, best itemized for resistances so the Armor/MR scaling keeps paying after the cast. [VERIFY]
 
-### Malzahar — 3g · Prodigy / Composer
+### Malzahar — 3g · Composer / Prodigy
 **Masterpiece (Composer)** — With him on your board, five Mystical Instruments (one of each rarity) can appear in your shop; each one you hold gives your team 3% Ability Power, Malzahar double. Collect all five and deal 60,000 damage with him to unlock Baron Nashor. [VERIFY]
 
 **Notes:** The Producer path in unit form. His trait is a quest engine, not a damage spell — hold instruments early and he front-loads team AP while he works toward the 7-cost unlock.
@@ -68,24 +66,22 @@ Locked: reach Level 7 with 2 of Bodyguard, Juggernaut or Frontman active.
 
 **Notes:** The 3-cost True Damage Hitmaker: her band flips between an A-Side for wins and a B-Side that pays Bling on losses, so her value swings with your record — the B-Side also halves your Bling if a loss streak ends by accident. Ability text not yet confirmed at time of writing.
 
-### Swain — 3g · Rock / Frontman
+### Swain — 3g · Rock / Arcanist / Frontman
 **Demon Form** — Enter Demon Form, gaining 220/275/400 max Health and dealing 20/30/48 magic damage to adjacent enemies every second. Subsequent casts heal 275/350/475 and increase damage by 5/8/12.
 
 **Notes:** A Frontman who grows through a fight instead of spiking once. Rock boards want him 2-starred early; his per-second damage rewards long combats rather than openers.
 
 ### Syndra 🔒 — 3g · Beach Pop / Choreographer
-**Serve's Up** — Spike a volleyball at the target, dealing 350/525/850 magic damage. It bounces to an enemy behind them with the least items, dealing 110/165/265 magic damage.
+**Unmatched Power** — Not yet confirmed at time of writing.
 
-Locked: field 5 unique star levels of Beach Pop or Choreographer champions.
-
-**Notes:** A low-mana Beach Pop AP caster whose bounce punishes thin itemization. Beach Pop boards usually unlock her naturally as Taric, Zoe, Ashe and Renekton gain star levels.
+**Notes:** The Beach Pop/Choreographer AP piece, pairing with Ashe, Taliyah, and Zac rather than the Classical band. Treat her as a positioning/trait bridge until launch data fills in her spell. Locked: 5 unique star levels across Beach Pop or Choreographer champions. Ability text not yet confirmed at time of writing.
 
 ### Tibbers 🔒 — 3g · Ionic Spark / Bodyguard
 **Bear Necessities** — Active deals 155/235/375/650 magic damage to the target and 50/75/125/215 magic damage to up to 2 other nearby enemies. While riding, Annie is invulnerable to damage and gains 3% Ability Power each second. [VERIFY]
 
-**Notes:** The Annie pair-piece — at combat start, Annie leaps onto her strongest bear, and the pair scales off her casts. Locked: field a 2-star Annie holding 1 item.
+**Notes:** The Annie pair-piece — at combat start, Annie leaps onto her strongest bear, and the pair scales off her casts. Locked: 2-star Annie holding 1 item.
 
-### Viego — 3g · Pentakill / Slayer
+### Viego — 3g · Pentakill / Choreographer / Slayer
 **Kingslayer** — Not yet confirmed at time of writing.
 
 **Notes:** The Pentakill board's Slayer: a physical damage carry whose numbers scale with whichever attack stat runs higher. Slayer's Attack Speed and Omnivamp reward him staying in the fight, and the Pentakill band's breakpoints carry the rest. Ability text not yet confirmed at time of writing.
@@ -97,32 +93,32 @@ Locked: field 5 unique star levels of Beach Pop or Choreographer champions.
 ### Ahri — 4g · K/DA / Choreographer
 **Fox-Fire** — Passively starts combat with 6 fox-fires, gaining 2 after each cast, up to 14. Active: launches all fox-fires at the target, each dealing 28/42/400 magic damage; in the flow state, instead launches a heart at the target dealing 235/350/2000 magic damage and splits the fox-fires among enemies within 2 hexes. [VERIFY]
 
-**Notes:** The K/DA finisher — she builds fox-fires while the band's star levels stack team-wide song bonuses, then spreads them across the board in one cast. Choreographer double-dips the band's front-row shield. [VERIFY]
+**Notes:** The K/DA finisher — she builds fox-fires while the band's star levels stack team-wide song bonuses, then spreads them across the board in one cast. Choreographer makes her a back-row Damage Amp beneficiary, not a front-row shield user. [VERIFY]
 
-### Alistar 🔒 — 4g · Country / Bodyguard
+### Alistar 🔒 — 4g · Country
 **Stampede** — At combat start, if your strongest Alistar has over 500 bonus Health (one source says 450), he gains 15% Durability; Country's durability scales with his bonus Health, so Health items go on him. [VERIFY]
 
-**Notes:** A Bodyguard whose solo trait, Country, pays out only when you itemize pure Health. The band's headline unlock: reach Level 7 with a Chain Vest on a Caster or Marksman to open him. Locked: Level 7, Chain Vest equipped to a Caster or Marksman.
+**Notes:** A solo-trait tank whose Country payoff only appears when you itemize pure Health. The band's headline unlock: reach Level 7 with a Chain Vest on a Caster or Marksman to open him. Locked: Level 7, Chain Vest equipped to a Caster or Marksman.
 
 ### Alune 🔒 — 4g · Heartsteel / Manager / Prodigy
 **Card Draw** — At combat start, draws a card for each champion in the shop; if your shop has refreshed this round, gain loot based on the cards drawn.
 
-**Notes:** The Heartsteel cash-out manager — her draw engine reads your shop, not your board, so rolling feeds her. Locked: reach level 7 and field 4 unique Heartsteel or Prodigy champions.
+**Notes:** The Heartsteel shop/loot engine — her draw reads your shop, not your board, so rolling feeds her. Locked: Level 7 and 4 unique Heartsteel or Prodigy champions.
 
 ### Aurora — 4g · Ionic Spark / Renegade
 **Polar Field** — While active, heals 100/130/225/335 each second; allies within the field heal 20/30/50/75 per tick, and enemies take 30/45/70/120 magic damage and are Captivated if they have less max Health than Nasus. [VERIFY]
 
 **Notes:** A Renegade zone-caster whose field does two jobs at once — team healing and enemy Captivation. Numbers are PBE-sourced and unconfirmed across two sources, so treat them as provisional.
 
-### Garen — 4g · Synthwave / Bodyguard
+### Garen — 4g · Synthwave / Choreographer
 **Judgment (Synthwave)** — At 35% Health, gains a Shield worth half the healing and shielding he received that combat.
 
-**Notes:** The Bodyguard who repays every point of support he takes. Synthwave's shield snapshot rewards healing or shielding him before he dips to the threshold — a Redemption or a Choreographer shield both work.
+**Notes:** The Synthwave/Choreographer tank who repays every point of support he takes. Synthwave's shield snapshot rewards healing or shielding him before he dips to the threshold — a Redemption or a Choreographer shield both work.
 
-### Graves — 4g · Beach Pop / Slayer
+### Graves — 4g · Beach Pop / Renegade
 **Bullet Time** — Turns each cast into a burst of faster attacks that chase enemies down. [VERIFY]
 
-**Notes:** The Beach Pop board's Slayer — an AD carry whose burst scales with the band's placed instruments, so standing next to one is part of his itemization. Ability numbers vary between sources, so they are flagged. [VERIFY]
+**Notes:** The Beach Pop board's Renegade — an AD carry whose burst benefits from the band's placed instruments, so standing next to one is part of his positioning. Ability numbers vary between sources, so they are flagged. [VERIFY]
 
 ### Jhin — 4g · Classical / Encore
 **Violin Concerto** — Attacks summon violins that attack in unison, dealing 25/38/124 physical damage and Captivating the target for 4 seconds. Every 4th attack is empowered, dealing 94/141/848 physical damage and resetting the violins. On the 4th sequence onwards, all violins remain out, Jhin gains infinite range, and attacks pierce, dealing 60% reduced damage for each target hit. [VERIFY]
@@ -144,10 +140,10 @@ Locked: field 5 unique star levels of Beach Pop or Choreographer champions.
 
 **Notes:** The K/DA board's Bodyguard and Manager in one — her beams lower Magic Resist for Ahri and Evelynn while the Spotlight Hex buffs whoever stands in it. [VERIFY]
 
-### Locke — 4g · Rock / Renegade
+### Locke — 4g · Rock / Swiftstriker
 **Soul Nails** — Passively, attacks deal 45/68/500 bonus magic damage; all damage Locke deals is increased by 10% for each mark he has applied. Active: hurls 3 Soul Nails at the furthest enemy within 4 hexes, each dealing 15/22/400 magic damage and marking all enemies hit, then teleports to that enemy and deals 125/185/2500 magic damage. [VERIFY]
 
-**Notes:** The Rock band's Renegade executioner — marks multiply his follow-up damage, so he wants fights that last long enough to stack them. Ability numbers are single-sourced and flagged.
+**Notes:** The Rock band's Swiftstriker executioner — marks multiply his follow-up damage, so he wants fights that last long enough to stack them. Ability numbers are single-sourced and flagged.
 
 ### Mel — 4g · R&B / Arcanist
 **Blues Stacks** — Passively, fires 30 missiles split between the 3 closest enemies, each dealing 19/29/200 magic damage and applying a stack of Blues; for every 3 stacks of Blues, enemies take 5% more damage from this Ability.
@@ -162,14 +158,14 @@ Locked: field 5 unique star levels of Beach Pop or Choreographer champions.
 ### Thresh 🔒 — 4g · Classical / Frontman
 **Dark Passage (Reprise)** — Passively, every 6 seconds Captivates the farthest enemy who is not already Captivated for 12 seconds. Active: heals 320/440/2000, then drains max Health from up to 3 nearby enemies over 3 seconds while gaining 15% Durability. [VERIFY]
 
-**Notes:** The Classical board's drain tank — Captivate chains lock down backline targets while the drain keeps him upright. Pairs with Jhin for the band's 4-tier and with Syndra's Arcanist AP. Locked: enemies spend 275 seconds Captivated by Classical. [VERIFY]
+**Notes:** The Classical board's drain tank — Captivate chains lock down backline targets while the drain keeps him upright. Pairs with Jhin, Nasus, Renata, and Vladimir for the band's Captivate engine. Locked: enemies spend 275 seconds Captivated by Classical. [VERIFY]
 
-### Vayne 🔒 — 4g · Beach Pop / Swiftstriker
+### Vayne 🔒 — 4g · Rock / Trickshot
 **Silver Bolts (demonic power)** — Passively, on cast or when hit, tumbles and gains Durability for a duration (cooldown applies). Active: gains demonic power, enhancing the next attacks to deal physical damage based on Attack Damage and the target's max Health. [VERIFY]
 
-**Notes:** The Beach Pop board's tank-shredder — empowered attacks scale with both her AD and the target's max Health, so she deletes the enemy front line while Swiftstriker keeps her tumbling. Locked: Level 7, field 5 unique star levels of Rock or Trickshot champions.
+**Notes:** The Rock/Trickshot tank-shredder — empowered attacks scale with both her AD and the target's max Health, while ricochets reward clumped enemy boards. Locked: Level 7 and 5 unique star levels across Rock or Trickshot champions.
 
-### Wukong 🔒 — 4g · Gu Feng / Frontman
+### Wukong 🔒 — 4g · Gu Feng
 **Warrior's Clones** — Heals 483/558/2108 and sends out 6 clones in a 2-hex circle that quickly return; the clones steal 5 Armor and Magic Resist from enemies they pass through, dealing 30/45/2500 physical damage, and when they return, Wukong gains the stolen defenses. [VERIFY]
 
 **Notes:** The Gu Feng band's Frontman — his clones steal defenses from everything they brush past, so he wants a crowded target cluster. Locked: allies deal 25,000 damage while you field Xayah. [VERIFY]
@@ -179,10 +175,10 @@ Locked: field 5 unique star levels of Beach Pop or Choreographer champions.
 
 **Notes:** The Gu Feng band's Hitmaker and the unlock hub for Wukong, Janna and Lee Sin — all three of their quests count while she's fielded. The Armor shred compounds with every feather, so she wants long fights and Hitmaker's AD. [VERIFY]
 
-### Yasuo 🔒 — 4g · True Damage / Choreographer
+### Yasuo 🔒 — 4g · True Damage / Slayer
 **Last Breath** — Dashes forward and thrusts through enemies in a line, dealing 180/270/1400 physical damage to enemies hit; every 3rd cast, knocks up the target and deals 400/600/2500 physical damage, then slams them down, dealing 210/315/2200 physical damage to enemies within 1/1/2 hexes. [VERIFY]
 
-**Notes:** The True Damage board's Choreographer — positioning decides which row his knock-up hits, and the A-Side/B-Side record flip changes what his damage earns. Locked: Level 7, 6 unique star levels of True Damage or Slayer champions.
+**Notes:** The True Damage board's Slayer — sustained fighting and missing-Health scaling fit the band's A-Side/B-Side record flip. Locked: Level 7, 6 unique star levels of True Damage or Slayer champions. [VERIFY]
 
 ### Yone — 4g · Heartsteel / Slayer
 **Soul Unbound** — Not yet confirmed at time of writing.
@@ -199,10 +195,10 @@ Locked: field 5 unique star levels of Beach Pop or Choreographer champions.
 
 **Notes:** The Illbeats mixer's rider — her Beats stack with every attack, so the band's Decibel allocation feeds straight into her strikes. Encore's extra projectile adds a second wave to each cast. [VERIFY]
 
-### Zac 🔒 — 4g · EDM / Juggernaut
+### Zac 🔒 — 4g · Beach Pop / Juggernaut
 **Elastic Slam** — Slams the target 5 times, each dealing 130/200/1500 physical damage to them and 35/55/500 damage to all other enemies within 2 hexes. EDM Upgrade: slams one more time and heals 15% of damage dealt by this ability. [VERIFY]
 
-**Notes:** The EDM board's Juggernaut — every slam is AoE, and the Upgrade's sixth slam self-heals. Locked: Level 7, 5 unique Beach Pop or Juggernaut champions. [VERIFY]
+**Notes:** The Beach Pop board's Juggernaut — every slam is AoE, and the Upgrade's sixth slam self-heals. Locked: Level 7, 5 unique Beach Pop or Juggernaut champions. [VERIFY]
 
 ---
 

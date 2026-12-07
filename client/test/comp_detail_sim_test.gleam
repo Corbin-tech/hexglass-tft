@@ -38,8 +38,8 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
           is_carry: True,
           bis_items: [
             BisItemStat(
-              item_id: "TFT_Item_GuinsoosRageblade",
-              display_name: "Guinsoo's Rageblade",
+              item_id: "TFT_Item_SteraksGage",
+              display_name: "Sterak's Gage",
               icon_path: "",
               sample_size: 5,
               avg_place: 1.8,
@@ -78,15 +78,19 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
       comp_id: "TFT19_Jazz::TFT19_Smeech",
       archetype: Fast9,
       tempo_window: "Push 9 @ 5-1 (70g+)",
-      starting_board: ["Bard", "Ezreal", "Lucian", "Kennen"],
-      item_holder: "Ezreal",
-      item_priority: ["Recurve Bow", "B.F. Sword", "Needlessly Large Rod"],
-      tips: ["Stage 2: Slam Guinsoo's Rageblade early on Ezreal."],
+      starting_board: ["Renekton", "Lucian", "Sett", "Ziggs"],
+      item_holder: "Renekton",
+      item_priority: ["B.F. Sword", "Giant's Belt", "Negatron Cloak"],
+      tips: [
+        "Stage 2: Hold Sterak's Gage components on Renekton while building trait count.",
+      ],
       unlock_notes: [
         "Smeech (7-cost): Reach Level 9 and activate 9 or more non-unique traits.",
       ],
-      opener_tips: ["Best Opener: 2 Jazz + 2 Swiftstriker with Rageblade slam."],
-      holder_chains: ["AD Carry Chain: Ezreal (2g) -> Smeech (7g)."],
+      opener_tips: [
+        "Best Opener: upgraded multi-trait board with fighter items on Renekton.",
+      ],
+      holder_chains: ["Fighter Chain: Renekton (2g) -> Smeech (7g)."],
       max_cap_tips: ["Level 9 -> 10 Cap: Replace 1-cost bots with 2* 5-costs."],
     )
 
@@ -104,9 +108,9 @@ pub fn comp_detail_guide_open_hydrate_and_back_test() {
   // The badge shows the data-driven plan; the authored tempo stays.
   string.contains(html, "comp-detail-archetype") |> should.be_true
   string.contains(html, "Push 9 @ 5-1 (70g+)") |> should.be_true
-  string.contains(html, "HOLDER: Ezreal") |> should.be_true
-  string.contains(html, "Recurve Bow") |> should.be_true
-  string.contains(html, "DA_Component_RecurveBow.png") |> should.be_true
+  string.contains(html, "HOLDER: Renekton") |> should.be_true
+  string.contains(html, "B.F. Sword") |> should.be_true
+  string.contains(html, "DA_Component_BFSword.png") |> should.be_true
   string.contains(html, "comp-detail-tank-bis") |> should.be_true
   string.contains(html, "DA_WarmogsArmor.png") |> should.be_true
   string.contains(html, "comp-detail-utility-bis") |> should.be_true

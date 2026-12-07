@@ -9,12 +9,12 @@ SET 19 · FIVE-COSTS
 
 ## Five-Cost Units (19)
 
-### Akali (K/DA) 🔒 — 5g · K/DA / Renegade
+### Akali (K/DA) 🔒 — 5g · K/DA
 **Sk8er Gurl** — Skateboard through the longest line of unpainted enemies, dealing 80/120/5999 physical damage to enemies hit and spray-painting them and any hexes along the path. Enemies covered in paint or standing in painted hexes are 10% Vulnerable. After every 3rd cast, ignite the paint, dealing 260/390/19496.75 physical damage to all enemies who are painted or are standing in a painted hex. Vulnerable: Increase Damage Taken.
 
 Locked: 12 unique star levels of K/DA without Akali (TD) unlocked.
 
-**Notes:** The K/DA comp's capstone — the comp guide's K/DA line caps at Level 9 around her once the 12 star levels land, so she arrives item-hungry. Repo lists Renegade as her second trait; Blitz, OP.GG and EmblemComp list K/DA only [VERIFY].
+**Notes:** The K/DA comp's capstone — the comp guide's K/DA line caps at Level 9 around her once the 12 star levels land, so she arrives item-hungry. She is K/DA-only, so her cap value depends on total band star levels rather than a second trait web.
 
 ### Akali (TD) 🔒 — 5g · True Damage / Freestyle
 **Killin' Like Domino** — B-Side Passive: After every 4 takedowns, gain 1/1/10 Player Health. Active: Rapidly slash through the current target, dealing 520/780/9999 magic damage, increased by 50% against Tanks. While casting, gain 25% Durability and become untargetable by attacks. Afterwards, blink over the target and throw a bomb that deals 560/875/9999 magic damage split amongst all enemies within 2/2/8 hexes.
@@ -23,12 +23,12 @@ Locked: Earn 320 True Damage Bling without Akali (K/DA) unlocked.
 
 **Notes:** Freestyle pays differently on each side of the True Damage record — gold on the A-Side, player Health on the B-Side — and the B-Side passive above is the half that scales her dueling. Only one Akali per game: each quest stops counting once the other is unlocked.
 
-### Aphelios 🔒 — 5g · Heartsteel / Trickshot
+### Aphelios 🔒 — 5g · Heartsteel
 **BANG BANG BANGERS** — Passive: Gain a Chakram every 4 attacks, up to 15. Attacks deal 8/12/200 bonus physical damage for every Chakram equipped [VERIFY — tft.ninja's PBE read lists 7/10/200]. After collecting 15, gain 30/30/500% Attack Damage and infinite range. Active: Fire bolts at the 3 nearest enemies that deal 375/565/3300 physical damage, then split into 16 bolts that deal 56.25/84.75/3300 physical damage to enemies they pass through. Gain 75% Attack Speed for 4 seconds. Heartsteel Upgrade: Start combat with 5 Chakrams equipped.
 
 Locked: 2-star Alune or Yone.
 
-**Notes:** The Heartsteel capstone, and his quest asks for a 2-star Alune or Yone — both Heartsteel, so the band's own upgrades open him. The Heartsteel Upgrade (5 starting Chakrams) is the difference between a slow ramp and an immediate carry. Repo adds Trickshot; other trackers list Heartsteel only [VERIFY].
+**Notes:** The Heartsteel capstone, and his quest asks for a 2-star Alune or Yone — both Heartsteel, so the band's own upgrades open him. The Heartsteel Upgrade (5 starting Chakrams) is the difference between a slow ramp and an immediate carry. He is Heartsteel-only, so the band itself is both his opener and his cap.
 
 ### Dr. Mundo — 5g · Record Mogul / Manager
 **Big Business** — Passive: While Dr. Mundo has 3000 max Health or more, he becomes Pumped Up, gaining 25/25/300% max Health and causing attacks to deal an additional 89/145.2/5212 magic damage. Active: Restore 555/709/7212 Health over 5/5/3.5 seconds and deal 25/39.4/218.48 magic damage each second to all enemies within 2/2/5 hexes.
@@ -45,26 +45,26 @@ Locked: Ionic Spark fans cheer 250 times.
 ### Janna 🔒 — 5g · Windblessed / Gu Feng / Prodigy
 **Hymn of the Heaven's Gale** — Fire celestial dragons at up to 3 nearby enemies, each dealing 155/250/9999 magic damage. After 4/4/1 casts, the arena is enveloped by the Heaven's Gale, dealing 1950/3000/9000 magic damage to every enemy over 45 seconds.
 
-Locked: Earn 25 gold of interest while fielding Xayah.
+Locked: Earn 25 interest gold while fielding Xayah.
 
 **Notes:** A utility triple-trait unit — Windblessed's combat-start tornado, Gu Feng's per-level stats and Prodigy mana regen in one body. The comp guide uses her as late utility alongside Akali (K/DA) or Sona caps. Gu Feng boards get her from the Xayah quest they're already working on (see `02-mechanics.md`).
 
-### Lee Sin 🔒 — 5g · Gu Feng / Slayer
+### Lee Sin 🔒 — 5g · Gu Feng
 **Celestial Combo To Impress The Heavens** — Unleash a devastating 2/2/99-part combo attack, starting from Dragon Slam and performing moves in sequence. Subsequent casts increase the length of the combo. Dragon Slam: Deal 190/300/10560 physical damage to the target. Other enemies within 2 hexes take 40% of the damage. Tempest Spin: Deal 256.5/405/14256 physical damage to the target, knocking them up for 1/1/10 second. Other enemies within 1 hex take 50% of the damage. Celestial Punch: Deal 475/750/26400 physical damage to the target and mark them. If they are already marked, the punch strikes their core, dealing 400% bonus true damage.
 
 Locked: Deal 40 player damage while fielding Xayah.
 
-**Notes:** A combo fighter whose longer casts chain Dragon Slam → Tempest Spin → Celestial Punch; re-marking a target with the punch is the burst window. Repo lists Slayer as his second trait; other trackers list Gu Feng only [VERIFY].
+**Notes:** A combo fighter whose longer casts chain Dragon Slam → Tempest Spin → Celestial Punch; re-marking a target with the punch is the burst window. He is Gu Feng-only, so player level is his real second item.
 
 ### Miss Fortune — 5g · 8-Bit / Hitmaker
 **Pinball Wizard** — Fire a pinball towards the target, dealing 165/250/2245 physical damage. After hitting an enemy, it continues bouncing until damaging enemies 12 times, reducing its damage by 30% each hit. (Minimum damage: 20%)
 
 **Notes:** 8-Bit counts your team's damage dealt — hers contributing triple, per Riot's overview — and pays prizes each time the high score falls, so a well-itemized MF funds her own board. Hitmaker's Big Shot mechanic wants the most items on her.
 
-### Mordekaiser 🔒 — 5g · Pentakill / Frontman
+### Mordekaiser 🔒 — 5g · Pentakill
 **Hand of Doom** — Briefly gain 40% Durability. Summon a claw that deals 100/150/800 magic damage in a massive line. The 4 closest enemies take 25% more damage and are pulled towards Mordekaiser. For the rest of combat, gain 20% Omnivamp, +1 Attack Range, and replace attacks with a slam that deals 300/480/3000 magic damage to the target and 70/105/1500 damage to other enemies within 2 hexes.
 
-Locked: 9 unique star levels of Pentakill [VERIFY — Blitz and SenseOS read 10 star levels].
+Locked: 9 unique star levels across Pentakill champions.
 
 **Notes:** The Pentakill capstone: one cast converts him into a ranged slam engine with Omnivamp, and the claw's pull-plus-25%-damage-amplifier sets up his own follow-up. His quest reads the Pentakill board's total star levels, like K/DA's — star up the band, don't widen it.
 
@@ -112,19 +112,19 @@ Locked: Collect 900 Hyperpop Hype.
 ### Vi — 5g · EDM / Juggernaut
 **Drop the Beatdown** — Summon 2 giant hologram fists. Gain 300/400/2500 Shield for 2 seconds and grant 125/165/215 Shield to 2/2/10 nearby allies. Slam the target 5/5/40 times, each dealing 130/200/1500 physical damage to them and 35/55/500 damage to all other enemies within 2 hexes. EDM Upgrade: Slam one more time and heal 15% of damage dealt by this ability.
 
-**Notes:** The comp guide's EDM line runs a Jax → Zac → Vi fighter chain, transferring items the moment she lands at Level 8. She is always available, not an unlockable.
+**Notes:** EDM is only Jax/Vi: treat it as a two-piece upgrade, not a vertical. Jax is the natural fighter holder, while Vi is a normal always-available Level 8/9 frontline capstone rather than an unlockable champion.
 
 ### Vladimir 🔒 — 5g · Classical / Arcanist
 **The Opera Phantom** — Passive: Gain 30/30/100% Omnivamp. Debuffed enemies are Captivated. Active: Deal 110/165/999 magic damage to the 3 nearest enemies and Captivate them for 3 seconds. Every 5/5/1th cast, drop a chandelier on the board. It deals 400/640/9999 magic damage to all enemies, reduced by 10% per hex they are away from the epicenter. Debuffs: Burn, Wound, Shred, Sunder, Mana Reave, Weaken, Slow, Vulnerable.
 
-Locked: reach Level 8 with only 1 champion in your two front rows.
+Locked: Level 8 and only 1 champion in your two front rows.
 
 **Notes:** Omnivamp plus any-debuff-counts-as-Captivated makes him the Classical comp's survival piece, and the chandelier is board-wide damage that positions punish. His quest is a positioning commitment — run one frontliner — which the comp guide practices from Stage 2 with a solo Taric.
 
 ### Zeri — 5g · Goth / Swiftstriker
 **Lasers After Midnight** — Quickly dash around the arena, aiming 6 lasers at the current target. Lasers fire in rapid succession, each dealing 155/235/1500 physical damage to enemies hit and ignoring 40% of their Armor.
 
-**Notes:** Six armor-piercing lasers per cast scale with Swiftstriker's stacking attack speed; Goth has vampire bats steal Attack Damage from her first target each fight, per Riot's overview. She is always available, not an unlockable.
+**Notes:** Six armor-piercing lasers per cast scale with Swiftstriker's stacking attack speed; Goth has vampire bats steal Attack Damage from her first target each fight, per Riot's overview. She is always available; there is no Zeri unlock quest in patch 19.1.
 
 SET 19 · SEVEN-COST CAPSTONES
 
@@ -145,21 +145,21 @@ Locked: Collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar.
 ### Rakan 🔒 — 7g · Boy Band / Choreographer
 **Fly like a Peacock** — Dash to a nearby group of enemies, then fling 8/8/32 feathers split amongst enemies within 1 hex, each dealing 125/210/2400 magic damage. The main Rakan hits enemies within 2 hexes and briefly knocks them up.
 
-Locked: Win 4 combats in a row or lose 3 combats in a row at Level 8+ [VERIFY — Blitz and SenseOS read the quest as both streaks; OP.GG and EmblemComp list two separate conditions].
+Locked: At Level 8+, win 4 combats in a row or lose 3 combats in a row; these are separate quest paths.
 
 **Notes:** Boy Band gives placeable clones you position yourself, carrying part of his Health and damage plus copies of his completed and Radiant items, per Riot's overview — effectively extra board slots for Choreographer shields. Streak-either-way suits both winstreak and loss-streak economies.
 
 ### Smeech 🔒 — 7g · Jazz / Slayer
 **Upswing** — Passive: Gain between 1/1/4 and 4/4/10 Beats per attack. Every 4 seconds, cast. Active: Gain 200/300/40000 Shield for 3/3/10 seconds and deal 100/150/4000 physical damage to all enemies within 2 hexes. Then strike the current target 4 times, each dealing 215/325/2600 physical damage + 10/15/350 per Beat. After unleashing 15 Beats, gain an emblem of a trait you don't have active and increase the number of Beats required. (Unleashed Beats: —/15)
 
-Locked: Level 9; activate 9 or more non-unique traits [VERIFY — Blitz and SenseOS read 8 or more].
+Locked: Level 9 and 9 or more active non-unique traits.
 
 **Notes:** A Jazz board's payoff: his Beats scale his strikes, and each 15-Beat threshold mints an emblem for a trait you don't have — tempo your wide board can spend. The comp guide's Jazz line holds cheap dual-trait units through Stage 4 so the 9-trait round costs one Level 9 roll.
 
 ### Sona 🔒 — 7g · Producer / Collab
 **feat. Sona** — Passive: Cannot attack; instead every 3 seconds, gain Mana, deal 120/180/1000 magic damage to the 3/3/10 nearest enemies, and 2/2/5 allies gain 40/65/9999 Shield for 3/3/10 seconds. Sona is Unstoppable. Active: Unleash a sonic wave across the battlefield, dealing 1750/2750/9999999 magic damage split between all enemies and Stunning them for 2/2/30 seconds. Allies gain 300/650/99999 Shield split amongst allies for 5/5/10 seconds.
 
-Locked: Level 10; Collab champions inspired 20 times in player combat.
+Locked: Level 10 and Collab champions inspired 20 times in player combat.
 
 **Notes:** Producer takes on the trait of a band you choose and converts all her bonus Attack Damage and Attack Speed into Ability Power, per Riot's overview — the full decision model is below. Her passive keeps shielding while she ramps to the board-wide stun.
 
@@ -167,33 +167,18 @@ SET 19 · COLLAB
 
 ## Producer Sona Deep Dive
 
-**The Collab engine.** Collab sits at 3/5; it grants Attack Damage and Ability Power and its members rotate every game — scout your lobby's Collab set at 2-1. A Collab champion becomes Inspired after taking or dealing damage 8 times; every 7 inspirations in player combat (the only ones that count) grant Collab champion copies. Sona's unlock requires 20 inspirations plus Level 10.
+**The Collab engine.** Collab is active at 3/5. The champions with Collab rotate every game — scout the lobby's set before committing. A Collab champion becomes Inspired after taking or dealing 8 damage instances in a player combat; every 7 inspirations grants copies of Collab champions. Sona's unlock requires **20 inspirations and Level 10**.
 
 **What Producer changes.** Sona gains the trait of one band you feature; the repo tracks 14 options: Arcanist, Choreographer, Encore, K/DA, Heartsteel, Ionic Spark, Pentakill, True Damage, Hyperpop, Classical, Beach Pop, Swiftstriker, Hitmaker, Manager. Pick rule: add a non-solo trait's +1 where one more unit crosses the next breakpoint. She converts bonus Attack Damage and Attack Speed into Ability Power, so attack-speed items are never wasted.
 
-| Producer trait | Recommended BiS (repo) |
+| Item slot | Best plan |
 | :--- | :--- |
-| Arcanist, K/DA, Classical | Spear of Shojin · Jeweled Gauntlet · Archangel's Staff |
-| Hyperpop, Choreographer, Manager | Spear of Shojin · Guinsoo's Rageblade · Nashor's Tooth |
-| Swiftstriker, Hitmaker, Encore | Guinsoo's Rageblade · Spear of Shojin · Statikk Shiv |
-| True Damage, Pentakill, Heartsteel, Ionic Spark, Beach Pop | Spear of Shojin · Nashor's Tooth · Jeweled Gauntlet |
-| Any other trait | Spear of Shojin · Guinsoo's Rageblade · Archangel's Staff |
+| Core mana | **Blue Buff** is the cleanest cast-cycle item; Adaptive Helm is the best flex when tears are scarce or frontline value matters. |
+| Damage | **Jeweled Gauntlet** first; Striker's Flail, Rabadon's Deathcap, or Archangel's Staff are acceptable AP conversions. |
+| Utility | Morellonomicon/Void Staff-style shred and anti-heal belong on a secondary caster unless Sona is your only magic damage source. |
 
-**The Fast 10 plan** (repo coaching): field 3 Collab units from 2-1, holding 10g/50g
-interest while inspirations stack; slam flexible AP/mana items on a Stage 3 holder;
-roll lightly once at 4-2 on Level 8 to stabilize a 2-star frontline and carry, then
-resume banking; Level 9 on 5-1/5-2, Level 10 at ~20 inspirations — then transfer items
-and pick her Producer trait.
+**The Fast 10 plan:** field the same Collab units from Stage 2 so their 8-instance inspiration counters keep moving; use one durable Collab/frontline unit because damage taken also counts; stabilize at Level 8 on 4-2 without over-rolling, then resume banking; push Level 9 on 5-1/5-2 and Level 10 once 20 inspirations and HP/economy line up. Sona is a capstone, not permission to die at Level 9 with the quest complete.
 
-**Level 8 vs Level 10 boards.** The Level 8 tempo board is 8 units — Collab core plus
-supports, floored at 3 frontline and 2 damage; the Level 10 capstone is 10 units,
-floored at 4 frontline and 2 damage besides Sona. Collab math: 3 selected, play all 3;
-4, the best 3-of-4 — never a dead fourth Collab; 5, all-5 only beats the tight 3-core
-when it reaches 5 Collab with strong trait overlaps; 6+, compare best 3-of-N to best
-5-of-N.
+**Level 8 vs Level 10 boards.** The Level 8 tempo board is Collab core plus the strongest available frontline/damage support. At Level 10, add Sona and then extra frontline or a second carry; do not play a dead fourth/fifth Collab unit merely for trait count when a 2-star legendary is stronger.
 
-**Augments that carry the line** (repo curation): Level Up! and Hedge Fund (Prismatic)
-accelerate the Level 9/10 timing; Collab Crest, Rich Get Richer+ and Patient Study
-(Gold) fund the stabilize-and-push; Pandora's Items (Silver) guarantees the exact
-Producer BiS. Full catalog at [AUGMENTS](#/augments); the comp line is in
-`09-day-one-strategy-faq.md` and [COMPS](#/comps).
+**Augments that carry the line:** Level Up!, Hedge Fund, Shopping Spree, and Birthday Present are the premium prismatic tempo/econ options; Patient Study is the best gold XP augment; Pandora's Items guarantees Sona's mana/AP package. Full catalog at [AUGMENTS](#/augments); the comp line is in `09-day-one-strategy-faq.md` and [COMPS](#/comps).

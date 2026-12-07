@@ -36,8 +36,8 @@ pub fn stored_profile_drives_reconcile_test() {
     StagedAugmentPick(
       session_id: "sess_me",
       stage: Stage21,
-      picked_augment_id: "tft19_augment_spoilsofwari",
-      offered_augment_ids: ["tft19_augment_spoilsofwari"],
+      picked_augment_id: "tft19_augment_itemgrabbag",
+      offered_augment_ids: ["tft19_augment_itemgrabbag"],
       captured_at_unix: 1_795_700_600,
     )
   let assert Ok(_) = augment_store.stage_pick(conn, "real_me", pick)

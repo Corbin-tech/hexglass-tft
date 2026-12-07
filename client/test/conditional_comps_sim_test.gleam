@@ -16,8 +16,8 @@ import rsvp
 fn sample_conditionals() -> ConditionalCompsResponse {
   ConditionalCompsResponse(baseline_games: 20, baseline_avg_place: 4.5, comps: [
     ConditionalComp(
-      comp_id: "cond_artifact_ahri",
-      name: "Lich Bane K/DA Ahri",
+      comp_id: "cond_artifact_ahri_lichbane",
+      name: "Lich Bane Choreographer Ahri",
       condition_kind: ArtifactDependent,
       trigger_entity_id: "TFT_Item_Artifact_LichBane",
       trigger_label: "Lich Bane (Artifact)",
@@ -31,8 +31,8 @@ fn sample_conditionals() -> ConditionalCompsResponse {
       win_rate: 23.8,
       play_rate: 1.8,
       note: "Low-mana fox-fire casts proc Lich Bane every 2s.",
-      paired_bis_items: ["Spear of Shojin", "Nashor's Tooth"],
-      early_holders: ["Zoe", "Seraphine"],
+      paired_bis_items: ["Spear of Shojin", "Jeweled Gauntlet"],
+      early_holders: ["Neeko", "Seraphine", "Lux"],
       play_tips: ["Hold Lich Bane on Zoe or Seraphine until Ahri 2*."],
     ),
     ConditionalComp(
@@ -56,24 +56,26 @@ fn sample_conditionals() -> ConditionalCompsResponse {
       play_tips: ["Hit 9 traits on Level 9 to unlock Smeech."],
     ),
     ConditionalComp(
-      comp_id: "cond_trait_sona",
-      name: "Inspired Collab Fast-10 Sona",
+      comp_id: "cond_trait_heartsteel_aphelios",
+      name: "Heartsteel Crown Aphelios",
       condition_kind: TraitAugmentDependent,
-      trigger_entity_id: "tft19_augment_trait_collab_crest",
-      trigger_label: "Collab Crest (Trait)",
-      carry_unit_id: "TFT19_Sona",
-      carry_name: "Sona",
-      carry_cost: 7,
+      trigger_entity_id: "tft19_augment_heartsteelcrown",
+      trigger_label: "Heartsteel Crown (Trait)",
+      carry_unit_id: "TFT19_Aphelios",
+      carry_name: "Aphelios",
+      carry_cost: 5,
       sample_size: 19,
       avg_place: 3.12,
       delta: -1.38,
       top4_rate: 78.9,
       win_rate: 36.8,
       play_rate: 0.7,
-      note: "Extra Collab slot farms 20 inspirations early.",
-      paired_bis_items: ["Spear of Shojin", "Guinsoo's Rageblade"],
-      early_holders: ["Seraphine"],
-      play_tips: ["Field 3 Collab early and hold 50g for Fast 10."],
+      note: "Crown accelerates the four-unique Heartsteel/Prodigy Alune quest.",
+      paired_bis_items: ["Guinsoo's Rageblade", "Infinity Edge"],
+      early_holders: ["Kayn", "Yone"],
+      play_tips: [
+        "Bias Aphelios at seven Heartsteel, then roll for Alune and Yone.",
+      ],
     ),
   ])
 }
@@ -87,7 +89,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
     )
 
   let html_all = simulate.view(sim) |> element.to_string
-  string.contains(html_all, "Lich Bane K/DA Ahri") |> should.be_true
+  string.contains(html_all, "Lich Bane Choreographer Ahri") |> should.be_true
   string.contains(html_all, "+1 Jazz Emblem Smeech") |> should.be_true
   string.contains(html_all, "EARLY HOLDERS") |> should.be_true
   string.contains(html_all, "hg-low-n-badge") |> should.be_true
@@ -99,7 +101,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
     |> simulate.message(app_model.SelectConditionalKind(Some(SpatDependent)))
   let html_spat = simulate.view(sim_spat) |> element.to_string
   string.contains(html_spat, "+1 Jazz Emblem Smeech") |> should.be_true
-  string.contains(html_spat, "Lich Bane K/DA Ahri") |> should.be_false
+  string.contains(html_spat, "Lich Bane Choreographer Ahri") |> should.be_false
 
   // Handoff Artifact comp -> Explorer with Artifact + 2 paired BiS items + HasUnit
   let assert [artifact_comp, _, trait_aug_comp] = sample_conditionals().comps
@@ -118,7 +120,7 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
   ] = m1.query.filters
   item_id |> should.equal("TFT_Item_Artifact_LichBane")
   bis1 |> should.equal("TFT_Item_SpearOfShojin")
-  bis2 |> should.equal("TFT_Item_Leviathan")
+  bis2 |> should.equal("TFT_Item_JeweledGauntlet")
   unit_id |> should.equal("TFT19_Ahri")
 
   // Handoff Trait Augment comp -> Explorer with HasAugment + HasUnit
@@ -127,8 +129,8 @@ pub fn conditional_comps_filter_and_explorer_handoff_test() {
     |> simulate.message(app_model.OpenConditionalInExplorer(trait_aug_comp))
   let assert [HasAugment(aug_id, _), HasUnit(sona_id, _, _, _, _)] =
     simulate.model(sim_exp_aug).query.filters
-  aug_id |> should.equal("tft19_augment_trait_collab_crest")
-  sona_id |> should.equal("TFT19_Sona")
+  aug_id |> should.equal("tft19_augment_heartsteelcrown")
+  sona_id |> should.equal("TFT19_Aphelios")
 }
 
 // T-120: a comp with no measured games renders as EDITORIAL with "—" stats.

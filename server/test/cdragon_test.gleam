@@ -94,17 +94,13 @@ pub fn set19_unlockables_and_collab_test() {
 
   cdragon.set19_unlock_condition("TFT19_Sona")
   |> should.equal(Some(
-    "Reach Level 10 and inspire Collab champions 20 times in player combat.",
+    "Have Collab champions inspired 20 times during player combat.",
   ))
   cdragon.set19_unlock_condition("TFT19_Smeech")
-  |> should.equal(Some(
-    "Reach Level 9 and activate 9 or more non-unique traits.",
-  ))
+  |> should.equal(Some("Have 9 or more non-unique traits active."))
   cdragon.set19_unlock_condition("TFT19_Nasus")
-  |> should.equal(Some("Equip 2 items on a Classical champion."))
+  |> should.equal(Some("Have a Classical champion hold 2 items."))
   cdragon.set19_unlock_condition("TFT19_Galio")
-  |> should.equal(Some(
-    "Reach Level 7 and have 2 Bodyguard, Juggernaut or Frontman traits active.",
-  ))
+  |> should.equal(Some("Activate any 2 of Bodyguard, Juggernaut, or Frontman."))
   cdragon.set19_unlock_condition("TFT19_Ahri") |> should.equal(option.None)
 }

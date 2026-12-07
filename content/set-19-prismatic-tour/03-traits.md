@@ -7,34 +7,34 @@ Prismatic Tour splits its 47 traits into 14 bands (the set's genre acts), 14 cla
 ## Bands (14)
 
 ### Beach Pop (units: 3/5/7) · BAND
-Gain placeable instruments that empower adjacent allies — they regenerate 2% Health every 3 seconds (two sources agree). Beach Pop champions beside an instrument also gain Attack Speed and Mana regeneration, and at the top tier "an ocean breeze" periodically heals every Beach Pop champion and grants Mana. Live game-file breakpoints are 3/5/7. Members: Taric, Zoe, Ashe, Renekton, Syndra, Graves, Zac, Taliyah.
+Gain placeable instruments that empower adjacent allies — they regenerate 2% Health every 3 seconds (two sources agree). Beach Pop champions beside an instrument also gain Attack Speed and Mana regeneration, and at the top tier "an ocean breeze" periodically heals every Beach Pop champion and grants Mana. Breakpoints are 3/5/7. Members: Taric, Zoe, Ashe, Renekton, Syndra, Graves, Zac, Taliyah. Instruments reward deliberate adjacency rather than random wide boards.
 
 ### Classical (units: 2/4/6) · BAND
 "Classical champions Captivate enemies in unique ways" — each member applies its own Captivate, and the band gains Damage Amp that ramps 1% per 6 seconds an enemy stays Captivated. One game-file dump reads 8% Damage Amp at 2 (Captivated enemies deal 10% less damage), 20% at 4, 35% at 6 [VERIFY — single source]. Members: Katarina, Nasus, Renata Glasc, Samira, Jhin, Thresh, Vladimir. A ramp trait: it pays the longer fights run.
 
 ### Collab (units: 3/5) · BAND
-The set-signature dynamic trait: a different set of champions gains Collab each game (three sources agree), so check your lobby's carriers before committing. Collab champions become inspired after taking or dealing damage 8 times in a fight, gaining AD/AP — one dump reads 12% at 3 and 22% at 5 [VERIFY] — and every 7 inspirations during player combat grants copies of Collab champions. Live game-file breakpoints are 3/5. 7-cost Sona always carries it (Producer): deep dive in `06-units-5-7-cost.md`, quest path in `02-mechanics.md`.
+The set-signature dynamic trait: a different set of champions gains Collab each game (three sources agree), so check your lobby's carriers before committing. Collab champions become inspired after taking or dealing damage 8 times in a fight, gaining AD/AP — one dump reads 12% at 3 and 22% at 5 [VERIFY] — and every 7 inspirations during player combat grants copies of Collab champions. Breakpoints are 3/5. 7-cost Sona always carries it (Producer): deep dive in `06-units-5-7-cost.md`, quest path in `02-mechanics.md`.
 
 ### EDM (units: 2) · BAND
-With two EDM on the board, "EDM Abilities become harder, better, faster, and stronger" — the members' abilities are upgraded outright (two sources agree). Concretely, op.gg's Jax text shows an EDM upgrade that fires beams at the 2 nearest enemies. Members: Jax and Vi. The repo's authored guides run it as a vertical frontline into 5-cost Vi.
+With two EDM on the board, "EDM Abilities become harder, better, faster, and stronger" — the members' abilities are upgraded outright (two sources agree). Concretely, op.gg's Jax text shows an EDM upgrade that fires beams at the 2 nearest enemies. Members: Jax and Vi. EDM is a two-piece upgrade package, not a four-piece vertical.
 
 ### Gu Feng (units: 2/3/4) · BAND
 Gu Feng champions gain stats scaling with your player level — one dump reads 2% AD/AP, 2 Armor/MR and (from 3) 2% Health per level [VERIFY — single source]. At 4 you choose between two Scrolls; the Scroll of the Beast opens a dangerous path to Level 11, and two lost player combats in a row with it end your run (see `02-mechanics.md`). Only Xayah starts open; Wukong, Janna and Lee Sin arrive by quest. Members (repo): Wukong, Xayah, Janna, Lee Sin — leveling fast is the band.
 
 ### Heartsteel (units: 1/3/5/7) · BAND
-Heartsteel members grant your team bonuses while alive — one dump lists per-member bonuses [VERIFY]. From 3 you pick a Bias empowering a member's Ability, a second at 5; Blitz reads the Biased holder as gaining 125% of every Heartsteel bonus [VERIFY]. At 7, Heartsteel champions gain an additional 120% of active Heartsteel bonuses (two sources). The trait banks Hearts and cashes them out — cadence not yet confirmed at time of writing. Prismatic tier via quest — `02-mechanics.md`. Members (repo): Kayn, Sett, Ezreal, K'Sante, Alune, Yone, Aphelios.
+Heartsteel members grant your team different bonuses while alive. At 3 you choose one member as your Bias, empowering that champion's ability; at 5 you choose a second Bias. At 7, Heartsteel champions gain an additional 120% of active Heartsteel bonuses. **There are no Hearts and no cashout in Set 19** — the trait is a team-stat/Bias system. Prismatic tier is a separate combat-output quest — `02-mechanics.md`. Members: Kayn, Sett, Ezreal, K'Sante, Alune, Yone, Aphelios.
 
 ### Hyperpop (units: 2/3/4/5) · BAND
-Hyperpop champions gain Health and Attack Speed (one dump: 100/10% at 2 up to 350/33% [VERIFY]) and generate Hype after player combat — 3 per 1-star member, 6 per 2-star, 12 per 3-star, plus 1 per takedown; each new Hype Level pays a reward (two sources). Multipliers past 3 Hyperpop conflict between sources (2.5×/3× vs 3×/3.5×) [VERIFY]. Only Ziggs starts open — Kobuko, Lulu, Tristana and Teemo are quest unlocks. Members: Kobuko, Ziggs, Lulu, Tristana, Teemo.
+Hyperpop champions gain Health and Attack Speed (one dump: 100/10% at 2 up to 350/33% [VERIFY]) and generate Hype after player combat — 3 per 1-star member, 6 per 2-star, 12 per 3-star, plus 1 per takedown; each new Hype Level pays a reward (two sources). Multipliers past 3 Hyperpop conflict between sources (2.5×/3× vs 3×/3.5×) [VERIFY]. Only Ziggs starts open — Kobuko, Lulu, Tristana and Teemo are quest unlocks. Members: Kobuko, Ziggs, Lulu, Tristana, Teemo. Zoe is Beach Pop/Arcanist and Seraphine is the Indie solo artist; neither is Hyperpop.
 
 ### Illbeats (units: 2/3/4) · BAND
 The Illbeats Mixer opens each planning phase; spend Decibels across four channels — Health, Attack Damage, Ability Power, a gold-drop chance — 10 levels each [VERIFY]. Illbeats champions get the full mix; your team 50% of it (two sources). 10 Decibels at 2 and 18 at 4; sources split on the 3 tier (14 vs 15) and the 4-tier mix strength (50% vs 65%) [VERIFY]. Gold Decibels are stats you give up that fight — fits rounds you expect to win. Members (repo): Illaoi, Braum, Draven, Yuumi.
 
 ### Jazz (units: 2/3/4) · BAND
-For each active trait (except uniques), your team gains bonus Health and Damage Amp — the widest board wins. Per-tier values conflict: one dump reads 1%/1% at 2, 1.5%/1.5% at 3, 2%/1.75% at 4, while Blitz cites 3.5% Health and 2% Damage Amp per trait at 4 [VERIFY]. Members: Lucian, Bard, Galio and 7-cost Smeech. The repo's authored Fast 9 line builds around Smeech's many-traits quest (see `09-day-one-strategy-faq.md`).
+For each active trait (except uniques), your team gains bonus Health and Damage Amp — the widest board wins. Per-tier values conflict: one dump reads 1%/1% at 2, 1.5%/1.5% at 3, 2%/1.75% at 4, while Blitz cites 3.5% Health and 2% Damage Amp per trait at 4 [VERIFY]. Members: Lucian, Bard, Galio, and 7-cost Smeech. The authored Fast 9 line builds around Smeech's nine-non-unique-trait quest (see `09-day-one-strategy-faq.md`).
 
-### K/DA (units: 3/5/7/10/13/15/21) · BAND
-K/DA counts total star levels, not units. Songs: POP/STARS at 3 (Abilities cost 10% less Mana — two sources), DRUM GO DUM at 5 (12% Shield [VERIFY]), VILLAIN at 7 (45% decaying AS [VERIFY]), I'LL SHOW YOU at 10 (boosts all songs 25% [VERIFY]). Web sources extend the ladder to 13/15/21 [VERIFY]; at 21, members reach 4-star (two sources). Repo pool: Lillia, Neeko, Gragas, Evelynn, Kai'Sa, Ahri, Leona, Akali (K/DA). Starring up members is the progress bar — editorial: reroll-shaped. Prismatic tier via quest — `02-mechanics.md`.
+### K/DA (star levels: 3/5/7/10/13/15/21) · BAND
+K/DA counts total star levels, not units. Songs: POP/STARS at 3 (Abilities cost 10% less Mana), DRUM GO DUM at 5, VILLAIN at 7, and I'LL SHOW YOU at 10, with further star-level releases at 13/15/21; at 21, members reach 4-star. Repo pool: Lillia, Neeko, Gragas, Evelynn, Kai'Sa, Ahri, Leona, Akali (K/DA). Starring up members is the progress bar — editorial: reroll-shaped. Prismatic tier via quest — `02-mechanics.md`.
 
 ### Pentakill (units: 3/5/7) · BAND
 Pentakill members gain Attack Damage and Ability Power, and the first enemies to drop below 10% Health are executed and summon an allied ghoul in their place. One dump reads 15% AD/AP and 2 executions at 3, 30% and 3 at 5, 35% and 4 at 7, where the first death summons the Iron Maiden instead [VERIFY — single source]. Members (repo): Gnar, Olaf, Karthus, Viego, Kayle, Yorick, Mordekaiser. Prismatic tier via quest — `02-mechanics.md`.
@@ -43,27 +43,27 @@ Pentakill members gain Attack Damage and Ability Power, and the first enemies to
 A two-member band with a real 1 tier: your team takes 6% less damage from Abilities [VERIFY — single source]. At 2, your strongest Mel and Rell are soul-linked — a portion of damage Mel takes is redirected to Rell (70% per the dump [VERIFY]), and Rell heals for a portion of the damage Mel deals. Members (repo): Mel, Rell. Our read: the 1 tier makes either member a cheap flex into almost any AP or tank line.
 
 ### Rock (units: 3/4/5/7) · BAND
-Summons the Infernal Idol, a helper unit that grows with your Rock champions' star levels (two sources agree on the mechanic). One dump reads: it heals for 10% of damage dealt by Rock champions at 4, fires a massive blast through the most enemies at 5, and at 7 looses bolts every 3 seconds that repeat 18% of Rock damage as magic damage [VERIFY — single source]. Members: Olaf, Varus, Camille, Swain, Locke, Vayne, Pyke.
+Summons the Infernal Idol, a helper unit that grows with your Rock champions' star levels (two sources agree on the mechanic). One dump reads: it heals for 10% of damage dealt by Rock champions at 4, fires a massive blast through the most enemies at 5, and at 7 looses bolts every 3 seconds that repeat 18% of Rock damage as magic damage [VERIFY — single source]. Members: Olaf, Varus, Camille, Swain, Locke, Vayne, Pyke. Nasus is Classical/Bodyguard and Renekton is Beach Pop/Frontman; neither is Rock.
 
 ### True Damage (units: 3/5) · BAND
-A two-side record, flipped during planning. A-Side: 18% bonus true damage, 2 Bling per kill plus 15 per win at 3 (two sources); 30% at 5; the prismatic quest raises that tier to 67% [VERIFY]. B-Side: 20 Bling plus 4 per consecutive loss (Blitz: 14 plus 6 [VERIFY]); at 5 also 2 player Health and 2 XP per combat (two sources). Cash Bling or Keep Rising every 4 rounds; a B-Side win cuts your bank — flip before expected wins. Prismatic tier via quest — `02-mechanics.md`. Repo pool: Kennen, Qiyana, Ekko, Senna, Yasuo, Akali (TD).
+A two-side record, flipped during planning. A-Side: 18% bonus true damage, 2 Bling per kill plus 15 per win at 3 (two sources); 30% at 5. B-Side: 20 Bling plus 4 per consecutive loss (Blitz: 14 plus 6 [VERIFY]); at 5 also 2 player Health and 2 XP per combat (two sources). Cash Bling or Keep Rising every 4 rounds; a B-Side win cuts your bank — flip before expected wins. Prismatic tier via quest — `02-mechanics.md`. Repo pool: Kennen, Qiyana, Ekko, Senna, Yasuo, Akali (TD).
 
 ## Classes (14)
 
 ### Arcanist (units: 2/4/6) · CLASS
-Your team gains Ability Power; Arcanists gain more. One dump reads 12% / 25% at 2, 18% / 50% at 4, 30% / 75% at 6 [VERIFY — single source]. Members: Ziggs, Zoe, Annie, Karthus, Swain, Mel, Vladimir. The generic AP backbone: the repo's authored openers attach 2 Arcanist to Hyperpop starts with Zoe or Annie holding items.
+Your team gains Ability Power; Arcanists gain more. One dump reads 12% / 25% at 2, 18% / 50% at 4, 30% / 75% at 6 [VERIFY — single source]. Members: Ziggs, Zoe, Annie, Karthus, Swain, Mel, Vladimir. The generic AP backbone: attach 2 Arcanist to Ziggs/Annie/Zoe openers when the items are AP.
 
 ### Bodyguard (units: 2/4/6) · CLASS
-"While at least one Bodyguard is alive, your team gains Armor and Magic Resist. Bodyguards gain more" — one dump reads 22 Armor/MR at 2, 55 at 4, 105 at 6 [VERIFY — single source]. Members: Kennen, Lillia, Jax, Nasus, K'Sante, Tibbers, Leona. The set's default frontline pair for band openers; the repo's authored guides attach it to K/DA and EDM starts.
+"While at least one Bodyguard is alive, your team gains Armor and Magic Resist. Bodyguards gain more" — one dump reads 22 Armor/MR at 2, 55 at 4, 105 at 6 [VERIFY — single source]. Members: Kennen, Lillia, Jax, Nasus, K'Sante, Tibbers, Leona. The set's default frontline pair for band openers.
 
 ### Choreographer (units: 2/3/4/5) · CLASS
-Allies who start in the front 2 rows gain Shield; all other allies gain Damage Amp; Choreographers gain double (two sources agree). One dump reads 150 Shield / 6% Damage Amp at 2, up to 550 / 18% at 5 [VERIFY — single source]. Members: Lulu, Renata Glasc, Seraphine, Syndra, Viego, Ahri, Garen, Nidalee and 7-cost Rakan. Positioning decides the split: a Choreographer up front takes double Shield, one in the back doubles the Damage Amp.
+Allies who start in the front 2 rows gain Shield; all other allies gain Damage Amp; Choreographers gain double (two sources agree). One dump reads 150 Shield / 6% Damage Amp at 2, up to 550 / 18% at 5 [VERIFY — single source]. Members: Lulu, Renata Glasc, Syndra, Viego, Ahri, Garen, Nidalee, Rakan. Positioning decides the split: front-row units take Shield, back-row units take Damage Amp.
 
 ### Encore (units: 2/4) · CLASS
 "When Encore champions fire projectiles with their Abilities, they fire an extra one with reduced effectiveness" (three sources agree on the mechanic). One dump reads 25% effectiveness at 2 and 50% at 4 [VERIFY — single source]. Members (repo): Neeko, Varus, Ezreal, Lucian, Jhin, Yuumi, Taliyah — matched by all web sources. Multi-projectile carries convert the extra shot into extra AoE; single-target abilities gain less.
 
 ### Frontman (units: 2/4/6) · CLASS
-Your team gains Health, and Frontmen gain more, which increases after the first time they cast (two sources agree on the mechanic). One dump reads 15% Health rising to 25% at 2, 22% to 40% at 4, 35% to 60% at 6 [VERIFY — single source]. Members: Elise, Kobuko, Sett, Illaoi, Renekton, Galio, Swain, Shyvana, Thresh, Nunu & Willump. The post-cast bump rewards frontliners who cast early and often.
+Your team gains Health, and Frontmen gain more, which increases after the first time they cast (two sources agree on the mechanic). One dump reads 15% Health rising to 25% at 2, 22% to 40% at 4, 35% to 60% at 6 [VERIFY — single source]. Members: Elise, Kobuko, Sett, Illaoi, Renekton, Galio, Swain, Shyvana, Thresh, Nunu & Willump. The post-cast Health bump rewards frontliners who cast early and often.
 
 ### Hitmaker (units: 2/4) · CLASS
 Hitmakers gain Attack Damage, and "the Hitmakers with the most items become Big Shots, gaining even more Attack Damage" (two sources agree). One dump reads a flat 12% AD for all Hitmakers, 1 Big Shot gaining 20% AD at 2, and 2 Big Shots at 40% at 4 [VERIFY — single source]. Members (repo): Lucian, Tristana, Senna, Jinx, Xayah, Miss Fortune. Item count is the switch — the second item placed decides who becomes the Big Shot.
@@ -75,22 +75,22 @@ Members gain Health, cheered by fan gifts every 4 seconds (two sources). One dum
 Juggernauts gain Durability that increases based on their missing Health (two sources agree). One dump reads 18–25% Durability at 2, 28–35% at 4, 35–48% at 6 [VERIFY — single source]. Members (repo): Olaf, Taric, Annie, Gragas, Braum, Ekko, Yorick, Zac, Vi — matched by all web sources. Durability that grows while damaged suits long frontline fights, and it pairs naturally with the set's healing bands (Disco, Rock's Idol).
 
 ### Manager (units: 2/3) · CLASS
-Gain a Spotlight hex; the ally standing in it gains bonuses at combat start and every 5 seconds (two sources agree on the mechanic). One dump reads 6% AD/AP at 2, plus 8 Mana at 3 [VERIFY — single source]. The repo caps the trait at 2/3; web sources add a 4 tier that drops 1 Gold [VERIFY]. Members: Alune, Leona, Dr. Mundo. It is a positioning trait: park your carry in the hex and keep them there.
+Gain a Spotlight hex; the ally standing in it gains bonuses at combat start and every 5 seconds (two sources agree on the mechanic). One dump reads 6% AD/AP at 2, plus 8 Mana at 3 [VERIFY — single source]. The repo caps the trait at 2/3; web sources add a 4 tier that drops 1 Gold [VERIFY]. Members: Alune, Leona, Dr. Mundo. Park your carry in the Spotlight hex and keep them there.
 
 ### Prodigy (units: 2/3/4/5) · CLASS
-Your team gains Mana Regen; Prodigies gain more (two sources agree on the mechanic). One dump reads 2 Mana Regen at 2, 3 at 3, 5 at 4, and 6 at 5, where the lowest-Health ally also heals for 10% of Prodigies' ability damage [VERIFY — single source]. Members: Neeko, Lux, Ekko, Malzahar, Alune, Janna. Faster casts compound with every mana-hungry band — K/DA's song discounts and Illbeats' mixes included.
+Your team gains Mana Regen; Prodigies gain more (two sources agree on the mechanic). One dump reads 2 Mana Regen at 2, 3 at 3, 5 at 4, and 6 at 5, where the lowest-Health ally also heals for 10% of Prodigies' ability damage [VERIFY — single source]. Members: Neeko, Lux, Ekko, Malzahar, Alune, Janna. Faster casts compound with every mana-hungry band.
 
 ### Renegade (units: 2/3/4/5) · CLASS
 Renegades gain Precision — Critical Strike Chance and Critical Strike Damage (two sources agree). One dump reads 15%/12% at 2, 20%/16% at 3, 25%/20% at 4, and 35%/22% plus 10% Durability at 5 [VERIFY — single source]. Members: Qiyana, Samira, Evelynn, Aurora, Graves, Pyke. The crit curve wants its top tier, and the 5-tier Durability keeps the carry alive long enough to use it.
 
 ### Slayer (units: 2/4/6) · CLASS
-Slayers gain Attack Speed and Omnivamp, which increases based on their missing Health (two sources agree; one dump caps the scaling at 100% [VERIFY]). One dump reads 20% AS / 8% Omnivamp at 2, 35% / 10% at 4, 55% / 12% at 6 [VERIFY — single source]. Members: Katarina, Kayn, Camille, Briar, Viego, Yasuo, Yone and 7-cost Smeech. Low-Health scaling rewards frontliners who take a hit and keep swinging.
+Slayers gain Attack Speed and Omnivamp, which increases based on their missing Health (two sources agree; one dump caps the scaling at 100% [VERIFY]). One dump reads 20% AS / 8% Omnivamp at 2, 35% / 10% at 4, 55% / 12% at 6 [VERIFY — single source]. Members: Katarina, Kayn, Camille, Briar, Viego, Yasuo, Yone, Smeech. Low-Health scaling rewards fighters who take a hit and keep swinging.
 
 ### Swiftstriker (units: 2/3/4/5) · CLASS
-Your team gains 10% Attack Speed, and Swiftstrikers stack more every 2 seconds, up to 5 times (two sources agree on the mechanic). One dump reads 5% per stack at 2, 8% at 3, 15% at 4, 22% at 5 [VERIFY — single source]. Members: Yunara, Ziggs, Ashe, Jax, Bard, Kayle, Locke, Zeri. Long fights pay: full stacks arrive around 10 seconds in, so it favors boards that survive the opening burst.
+Your team gains 10% Attack Speed, and Swiftstrikers stack more every 2 seconds, up to 5 times (two sources agree on the mechanic). One dump reads 5% per stack at 2, 8% at 3, 15% at 4, 22% at 5 [VERIFY — single source]. Members: Yunara, Ziggs, Ashe, Jax, Bard, Kayle, Locke, Zeri. Long fights pay: full stacks arrive around 10 seconds in.
 
 ### Trickshot (units: 2/3/4) · CLASS
-"Trickshots' attacks and Abilities ricochet. Each ricochet deals a percentage of the previous bounce's damage" (two sources agree). One dump reads 1 ricochet at 22% of previous damage at 2, 30% at 3, and 2 ricochets at 30% at 4 [VERIFY — single source]. Members: Gnar, Samira, Draven, Kai'Sa, Vayne, Twisted Fate. Clumped enemy boards multiply the value; spread ones shrink it.
+"Trickshots' attacks and Abilities ricochet. Each ricochet deals a percentage of the previous bounce's damage" (two sources agree). One dump reads 1 ricochet at 22% of previous damage at 2, 30% at 3, and 2 ricochets at 30% at 4 [VERIFY — single source]. Members: Gnar, Samira, Draven, Kai'Sa, Vayne, Twisted Fate. Clumped enemy boards multiply the value; spread boards shrink it.
 
 ## Solo Artists (19)
 
@@ -185,10 +185,10 @@ Remaining `[VERIFY]` flags are for effect numbers, not membership.
 | :--- | :--- | :--- | :--- |
 | Beach Pop | Band | 3/5/7 | Placeable instruments heal and empower adjacent allies [VERIFY] |
 | Classical | Band | 2/4/6 | Captivate enemies; Damage Amp ramps while they stay Captivated |
-| Collab | Band | 3/5 | Rotating champions gain AD/AP and copies via inspirations |
+| Collab | Band | 3/5 | Rotating champions gain AD/AP after 8 taken/dealt damage instances; every 7 inspirations grants copies |
 | EDM | Band | 2 | Upgrades Jax's and Vi's abilities |
 | Gu Feng | Band | 2/3/4 | Stats per player level; Scrolls, Level 11 path |
-| Heartsteel | Band | 1/3/5/7 | Team bonuses, Biases, Hearts cashouts |
+| Heartsteel | Band | 1/3/5/7 | Team bonuses and Bias selectors; no Hearts or cashouts |
 | Hyperpop | Band | 2/3/4/5 | Health/AS plus Hype rewards per star level |
 | Illbeats | Band | 2/3/4 | Spend Decibels on a stat mixer |
 | Jazz | Band | 2/3/4 | Health and Damage Amp per active non-unique trait |
