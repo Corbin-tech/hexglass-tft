@@ -221,13 +221,37 @@ pub fn update_and_delete_only_touch_real_owned_ids_test() {
 }
 
 pub fn my_comps_lists_rows_with_their_guides_test() {
+  let guide =
+    "\"guide\":{\"comp_id\":\"" <> comp_id <> "\",\"tips\":[\"Roll at 8.\"]}"
+  let embedded_guide = string.drop_end(row(), 2) <> "," <> guide <> "}]"
   let #(status, reply) =
     web.list_mine(
       signed_in_db(),
       cfg(),
-      sender([#("GET /rest/v1/comps?owner_id=eq.5f0c1d1e", #(200, row()))]),
+      fn(req) {
+        string.ends_with(req.url, "&select=*,guide:comp_guides(*)")
+        |> should.be_true
+        Ok(#(200, embedded_guide))
+      },
       1000,
     )
   status |> should.equal(200)
   json.to_string(reply) |> string.contains("Jazz Ahri") |> should.be_true
+  json.to_string(reply) |> string.contains("Roll at 8.") |> should.be_true
+}
+
+pub fn my_comps_uses_read_errors_for_rejected_requests_test() {
+  let #(status, reply) =
+    web.list_mine(
+      signed_in_db(),
+      cfg(),
+      sender([
+        #("GET /rest/v1/comps?owner_id=", #(400, "{\"code\":\"PGRST100\"}")),
+      ]),
+      1000,
+    )
+  status |> should.equal(502)
+  json.to_string(reply)
+  |> string.contains("Couldn't load comps")
+  |> should.be_true
 }
