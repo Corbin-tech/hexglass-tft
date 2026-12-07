@@ -6335,6 +6335,37 @@
    duplicate footer navigation one horizontally scrollable row and hiding the
    low-value legal/freshness lines until more height is available. */
 @media (max-height: 360px) {
+  .hg-shell:not(.hg-shell--hud) {
+    grid-template-rows: auto auto auto;
+    overflow-y: auto;
+  }
+
+  .hg-shell-body {
+    overflow: visible;
+  }
+
+  .hg-shell-body > :last-child {
+    flex: 0 0 auto;
+  }
+
+  .hg-view-frame {
+    display: block;
+  }
+
+  .hg-main,
+  .hg-comps-wrap,
+  .hg-comps-list {
+    overflow: visible;
+  }
+
+  .hg-main {
+    grid-template-rows: auto auto auto;
+  }
+
+  .hg-comps-wrap {
+    grid-template-rows: auto auto;
+  }
+
   .hg-footer {
     padding: 2px 8px;
     gap: 0;
