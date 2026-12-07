@@ -255,7 +255,15 @@ fn clean_code(raw: String) -> Result(String, Nil) {
 
 const bad_email = "Enter a valid email address."
 
-pub fn email_start(cfg: Config, sender: Sender, body: String) -> #(Int, Json) {
+/// Emails a sign-in link and code. The link finishes through the callback,
+/// so it gets a verifier like a Discord sign-in does.
+pub fn email_start(
+  conn: Connection,
+  cfg: Config,
+  sender: Sender,
+  body: String,
+  now: Int,
+) -> #(Int, Json) {
   use sb <- with_supabase(cfg)
   let dec = {
     use email <- decode.field("email", decode.string)
@@ -267,11 +275,26 @@ pub fn email_start(cfg: Config, sender: Sender, body: String) -> #(Int, Json) {
     |> result.try(clean_email)
   {
     Error(Nil) -> error(400, bad_email)
-    Ok(email) ->
-      case supabase.email_code_start(sender, sb, email) {
-        Ok(Nil) -> #(200, json.object([#("email", json.string(email))]))
-        Error(e) -> auth_error(e, "Couldn't send a code to that address.")
+    Ok(email) -> {
+      let verifier = supabase.new_verifier()
+      case account_store.put_pkce(conn, verifier, now) {
+        Error(_) -> error(500, storage_failed)
+        Ok(Nil) ->
+          case
+            supabase.email_code_start(
+              sender,
+              sb,
+              email,
+              redirect_url(cfg),
+              verifier,
+            )
+          {
+            Ok(Nil) -> #(200, json.object([#("email", json.string(email))]))
+            Error(e) ->
+              auth_error(e, "Couldn't send a sign-in email to that address.")
+          }
       }
+    }
   }
 }
 
@@ -473,9 +496,13 @@ pub fn handle_status(conn: Connection, cfg: Config) -> Response {
   reply(status(conn, cfg, supabase.live_sender, now_unix()))
 }
 
-pub fn handle_email_start(req: Request, cfg: Config) -> Response {
+pub fn handle_email_start(
+  req: Request,
+  conn: Connection,
+  cfg: Config,
+) -> Response {
   use body <- wisp.require_string_body(req)
-  reply(email_start(cfg, supabase.live_sender, body))
+  reply(email_start(conn, cfg, supabase.live_sender, body, now_unix()))
 }
 
 pub fn handle_email_verify(
@@ -504,7 +531,7 @@ pub fn handle_sign_out(conn: Connection, cfg: Config) -> Response {
   reply(sign_out(conn, cfg, supabase.live_sender))
 }
 
-/// The page the browser lands on after Discord. It contains fixed text only;
+/// The page the browser lands on after Discord or an emailed link. It contains fixed text only;
 /// nothing from the request is echoed.
 pub fn handle_callback(req: Request, conn: Connection, cfg: Config) -> Response {
   let code =

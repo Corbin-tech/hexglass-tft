@@ -174,22 +174,28 @@ fn parse_tokens(body: String) -> Result(Tokens, AuthError) {
   }
 }
 
-/// Emails a one-time code. A new address creates the account.
+/// Emails a sign-in link and one-time code. A new address creates the
+/// account. The link returns to `redirect_to` with a code that only
+/// `verifier` can trade for a session.
 pub fn email_code_start(
   sender: Sender,
   sb: Supabase,
   email: String,
+  redirect_to: String,
+  verifier: String,
 ) -> Result(Nil, AuthError) {
   let body =
     json.object([
       #("email", json.string(email)),
       #("create_user", json.bool(True)),
+      #("code_challenge", json.string(challenge_for(verifier))),
+      #("code_challenge_method", json.string("s256")),
     ])
   send(
     sender,
     Request(
       "POST",
-      sb.url <> "/auth/v1/otp",
+      sb.url <> "/auth/v1/otp?redirect_to=" <> uri.percent_encode(redirect_to),
       anon_headers(sb),
       json.to_string(body),
     ),
