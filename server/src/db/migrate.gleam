@@ -490,6 +490,14 @@ pub fn take_backup(
   use _ <- result.try(
     backup_into(conn, path) |> result.map_error(fn(e) { e.message }),
   )
+  use _ <- result.try(case scrub_backup(path) {
+    Ok(Nil) -> Ok(Nil)
+    Error(e) -> {
+      // Never keep a snapshot that may still hold sign-in tokens.
+      let _ = delete_file(path)
+      Error(e.message)
+    }
+  })
   use names <- result.try(list_names(dir))
   let stamps =
     names
@@ -501,6 +509,25 @@ pub fn take_backup(
     Nil
   })
   Ok(path)
+}
+
+/// Removes the community sign-in session from a snapshot, so backups never
+/// carry tokens. The second VACUUM rewrites the file without the freed pages.
+fn scrub_backup(path: String) -> Result(Nil, Error) {
+  use backup <- sqlight.with_connection(path)
+  use tables <- result.try(sqlight.query(
+    "SELECT name FROM sqlite_master WHERE type = 'table'
+       AND name IN ('account_session', 'account_pkce')",
+    backup,
+    [],
+    decode.at([0], decode.string),
+  ))
+  use _ <- result.try(
+    list.try_each(tables, fn(name) {
+      sqlight.exec("DELETE FROM " <> name, backup)
+    }),
+  )
+  sqlight.exec("VACUUM", backup)
 }
 
 /// Takes the weekly backup when one is due.
