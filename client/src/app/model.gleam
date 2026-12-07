@@ -270,6 +270,8 @@ pub type Msg {
   AccountSaveProfile
   AccountSignOut
   CompEditorMsg(comp_editor.Msg)
+  SaveMetaCompAsMine
+  SaveCollabBoard(CustomCollabComp)
   LcuSummonerFound(String, String, String)
   AcceptLcuOffer
   DismissLcuOffer

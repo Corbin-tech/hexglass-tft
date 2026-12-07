@@ -1,5 +1,6 @@
 import api/client as api
 import app/bookmarks
+import app/comp_copy
 import app/comp_editor
 import app/drafts
 import app/model.{
@@ -34,19 +35,19 @@ import app/model.{
   PickerQueryChanged, PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile,
   PlayerProfileLoaded, PlayerRegionSelected, PlayerRiotIdChanged,
   PopupPickAugment, PublishPlaybook, RemoveFilter, RetryExplorer,
-  ReviewCommentChanged, ReviewStageChanged, RouteHashChanged,
-  SaveCurrentBookmark, SelectAugmentsRarity, SelectAugmentsScope,
-  SelectAugmentsStage, SelectCollabSonaTrait, SelectCompsTierFilter,
-  SelectCompsXTier, SelectConditionalKind, SelectExplorerRegion,
-  SelectExplorerSubFilter, SelectFundamentalsMode, SelectFundamentalsSection,
-  SelectGameMode, SelectHudOpacity, SelectLeaderboardRegion, SelectMinSample,
-  SelectPatch, SelectPickerCategory, SelectPivot, SelectPositioningVariant,
-  SelectProfileQueue, SelectRankFloor, SelectScope, SelectSort, SelectViewMode,
-  SetLocalProfile, StatusLoaded, StudyGroup, SubmitCommandFilters,
-  TauriClickThroughSynced, TauriCollabPrefill, TauriOcrPrefill, TauriOcrSynced,
-  TauriOverlayConfig, ThemeGraphite, ThemeNocturne, ThemeObsidian,
-  ToggleBookmarkFollowLive, ToggleCleanSample, ToggleClickThrough,
-  ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
+  ReviewCommentChanged, ReviewStageChanged, RouteHashChanged, SaveCollabBoard,
+  SaveCurrentBookmark, SaveMetaCompAsMine, SelectAugmentsRarity,
+  SelectAugmentsScope, SelectAugmentsStage, SelectCollabSonaTrait,
+  SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
+  SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
+  SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
+  SelectLeaderboardRegion, SelectMinSample, SelectPatch, SelectPickerCategory,
+  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
+  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded,
+  StudyGroup, SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
+  TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
+  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
+  ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
   ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
   ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
   ToggleOcrOptIn, ToggleViewMode, TrustView,
@@ -1462,6 +1463,29 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     IdentityLoaded(Error(_)) -> #(model, effect.none())
+
+    SaveMetaCompAsMine ->
+      case model.selected_comp {
+        Some(comp) ->
+          open_editor_with(
+            model,
+            comp_copy.from_meta(
+              comp,
+              model.selected_comp_guide,
+              model.active_patch,
+            ),
+          )
+        None -> #(model, effect.none())
+      }
+    SaveCollabBoard(board) ->
+      open_editor_with(
+        model,
+        comp_copy.from_collab(board, model.active_patch, fn(name) {
+          model.catalog.items
+          |> list.find(fn(i) { i.name == name })
+          |> result.map(fn(i) { i.api_name })
+        }),
+      )
 
     CompEditorMsg(editor_msg) -> {
       let #(editor, action) =
@@ -3415,6 +3439,7 @@ pub fn view(model: Model) -> Element(Msg) {
               <> comp_hash(comp.comp_id, model.query.scope),
             last_copied: model.last_copied,
             on_copy: CopyText,
+            on_save_as_mine: SaveMetaCompAsMine,
           ))
         None ->
           comps.view(comps.CompsConfig(
@@ -3474,6 +3499,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_clear_units: ClearCollabUnits,
         on_adjust_inspirations: AdjustCollabInspirations,
         on_open_in_explorer: OpenCollabInExplorer,
+        on_save_board: SaveCollabBoard,
         share_url: page_base_url() <> collab_hash(model),
         last_copied: model.last_copied,
         on_copy: CopyText,
@@ -4739,4 +4765,19 @@ fn my_comps_loaded(res: Result(List(community.Comp), rsvp.Error)) -> Msg {
   CompEditorMsg(
     comp_editor.MineLoaded(result.map_error(res, api.identity_error_message)),
   )
+}
+
+/// Opens "My comps" on a new comp copied from another board.
+fn open_editor_with(
+  model: Model,
+  draft: community.Draft,
+) -> #(Model, Effect(Msg)) {
+  let #(next, fx) = update(model, SelectViewMode(MyComps))
+  let #(editor, _) =
+    comp_editor.update(
+      next.editor,
+      comp_editor.StartFrom(draft),
+      comp_editor_view.champions(next.catalog.units, next.catalog.traits),
+    )
+  #(Model(..next, editor:), fx)
 }

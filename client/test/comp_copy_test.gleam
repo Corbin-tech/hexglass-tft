@@ -1,0 +1,31 @@
+//// "Save as my comp": boards from elsewhere become valid editor drafts.
+
+import app/comp_copy
+import gleam/list
+import gleeunit/should
+import hexglass/collab_solver
+import hexglass/community
+
+pub fn a_collab_board_becomes_a_saveable_draft_test() {
+  let assert [board, ..] =
+    collab_solver.build_custom_comps([
+      "TFT19_Neeko", "TFT19_Kayn", "TFT19_Yunara",
+    ])
+  let draft =
+    comp_copy.from_collab(board, "19.1", fn(name) {
+      case name {
+        "Guinsoo's Rageblade" -> Ok("TFT_Item_GuinsoosRageblade")
+        _ -> Error(Nil)
+      }
+    })
+  community.problems(draft) |> should.equal([])
+  draft.core_unit_ids |> should.equal([board.primary_carry_id])
+  // Item names the catalog doesn't know are dropped, never saved as ids.
+  list.flat_map(draft.units, fn(u) { u.item_ids })
+  |> list.all(fn(id) { id == "TFT_Item_GuinsoosRageblade" })
+  |> should.be_true
+  list.all(draft.units, fn(u) {
+    list.contains(["", "carry", "tank", "support"], u.role)
+  })
+  |> should.be_true
+}
