@@ -162,10 +162,10 @@ pub fn the_comp_limit_is_explained_test() {
       signed_in_db(),
       cfg(),
       sender([
-        #("POST /rest/v1/comps?", #(
-          400,
-          "{\"code\":\"54000\",\"message\":\"comp limit reached\"}",
-        )),
+        #(
+          "POST /rest/v1/comps?",
+          #(400, "{\"code\":\"54000\",\"message\":\"comp limit reached\"}"),
+        ),
       ]),
       body(draft()),
       1000,
@@ -209,10 +209,10 @@ pub fn update_and_delete_only_touch_real_owned_ids_test() {
       conn,
       cfg(),
       sender([
-        #("DELETE /rest/v1/comps?id=eq." <> comp_id, #(
-          200,
-          "[{\"id\":\"" <> comp_id <> "\"}]",
-        )),
+        #(
+          "DELETE /rest/v1/comps?id=eq." <> comp_id,
+          #(200, "[{\"id\":\"" <> comp_id <> "\"}]"),
+        ),
       ]),
       comp_id,
       1000,

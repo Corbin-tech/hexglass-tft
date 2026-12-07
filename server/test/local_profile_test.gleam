@@ -13,7 +13,8 @@ import sqlight
 import web/handlers.{Context}
 import web/router
 
-const match_json = "{\"match_id\": \"NA1_ME_1\", \"patch\": \"19.1\", \"game_end_unix\": 1795702400,
+const match_json =
+  "{\"match_id\": \"NA1_ME_1\", \"patch\": \"19.1\", \"game_end_unix\": 1795702400,
   \"participants\": [{\"puuid\": \"real_me\", \"placement\": 2,
     \"units\": [{\"character_id\": \"TFT19_Ahri\", \"tier\": 2, \"itemNames\": []}],
     \"traits\": [{\"name\": \"TFT19_KDA\", \"tier_current\": 1}]}]}"

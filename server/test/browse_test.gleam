@@ -204,10 +204,13 @@ pub fn browse_reports_postgrest_rejections_as_read_failures_test() {
       cfg(),
       sender(
         [
-          #("GET /rest/v1/comps?", #(
-            300,
-            "{\"code\":\"PGRST201\",\"message\":\"Could not embed because more than one relationship was found for 'comps' and 'profiles'\"}",
-          )),
+          #(
+            "GET /rest/v1/comps?",
+            #(
+              300,
+              "{\"code\":\"PGRST201\",\"message\":\"Could not embed because more than one relationship was found for 'comps' and 'profiles'\"}",
+            ),
+          ),
         ],
         quiet,
       ),
@@ -227,14 +230,14 @@ pub fn a_signed_in_player_sees_their_likes_and_bookmarks_test() {
       sender(
         [
           #("GET /rest/v1/comps?", #(200, rows())),
-          #("GET /rest/v1/comp_likes", #(
-            200,
-            "[{\"comp_id\":\"" <> comp_b <> "\"}]",
-          )),
-          #("GET /rest/v1/comp_bookmarks", #(
-            200,
-            "[{\"comp_id\":\"" <> comp_a <> "\"}]",
-          )),
+          #(
+            "GET /rest/v1/comp_likes",
+            #(200, "[{\"comp_id\":\"" <> comp_b <> "\"}]"),
+          ),
+          #(
+            "GET /rest/v1/comp_bookmarks",
+            #(200, "[{\"comp_id\":\"" <> comp_a <> "\"}]"),
+          ),
         ],
         fn(req) { bearer(req) |> should.equal("Bearer access-1") },
       ),
@@ -313,10 +316,10 @@ pub fn trending_puts_this_weeks_likes_first_test() {
       sender(
         [
           #("GET /rest/v1/comps?", #(200, rows())),
-          #("POST /rest/v1/rpc/trending_comps", #(
-            200,
-            "[{\"comp_id\":\"" <> comp_b <> "\",\"recent_likes\":4}]",
-          )),
+          #(
+            "POST /rest/v1/rpc/trending_comps",
+            #(200, "[{\"comp_id\":\"" <> comp_b <> "\",\"recent_likes\":4}]"),
+          ),
         ],
         quiet,
       ),
@@ -407,10 +410,13 @@ pub fn liking_your_own_comp_is_refused_readably_test() {
       cfg(),
       sender(
         [
-          #("POST /rest/v1/comp_likes", #(
-            403,
-            "{\"code\":\"42501\",\"message\":\"new row violates row-level security policy\"}",
-          )),
+          #(
+            "POST /rest/v1/comp_likes",
+            #(
+              403,
+              "{\"code\":\"42501\",\"message\":\"new row violates row-level security policy\"}",
+            ),
+          ),
         ],
         quiet,
       ),
@@ -430,14 +436,17 @@ pub fn bookmarks_come_back_newest_first_test() {
       cfg(),
       sender(
         [
-          #("GET /rest/v1/comp_bookmarks?select=comp_id&order", #(
-            200,
-            "[{\"comp_id\":\""
-              <> comp_b
-              <> "\"},{\"comp_id\":\""
-              <> comp_a
-              <> "\"}]",
-          )),
+          #(
+            "GET /rest/v1/comp_bookmarks?select=comp_id&order",
+            #(
+              200,
+              "[{\"comp_id\":\""
+                <> comp_b
+                <> "\"},{\"comp_id\":\""
+                <> comp_a
+                <> "\"}]",
+            ),
+          ),
           #(
             "GET /rest/v1/comps?id=in.("
               <> comp_b
@@ -510,10 +519,13 @@ pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
       cfg(),
       sender(
         [
-          #("GET /rest/v1/rpc/shared_comp?target=" <> comp_b, #(
-            200,
-            "[" <> comp_row(comp_b, "Neeko Reroll", "TFT19_Neeko", 2) <> "]",
-          )),
+          #(
+            "GET /rest/v1/rpc/shared_comp?target=" <> comp_b,
+            #(
+              200,
+              "[" <> comp_row(comp_b, "Neeko Reroll", "TFT19_Neeko", 2) <> "]",
+            ),
+          ),
           #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
         ],
         quiet,
@@ -548,14 +560,14 @@ pub fn a_trending_comp_outside_the_most_liked_page_is_still_listed_test() {
       cfg(),
       sender(
         [
-          #("POST /rest/v1/rpc/trending_comps", #(
-            200,
-            "[{\"comp_id\":\"" <> rising <> "\",\"recent_likes\":4}]",
-          )),
-          #("GET /rest/v1/comps?id=in.(" <> rising <> ")", #(
-            200,
-            "[" <> comp_row(rising, "Rising Idea", "TFT19_Vi", 1) <> "]",
-          )),
+          #(
+            "POST /rest/v1/rpc/trending_comps",
+            #(200, "[{\"comp_id\":\"" <> rising <> "\",\"recent_likes\":4}]"),
+          ),
+          #(
+            "GET /rest/v1/comps?id=in.(" <> rising <> ")",
+            #(200, "[" <> comp_row(rising, "Rising Idea", "TFT19_Vi", 1) <> "]"),
+          ),
           #("GET /rest/v1/comps?", #(200, rows())),
         ],
         quiet,
@@ -581,16 +593,19 @@ pub fn a_link_only_comps_guide_is_read_through_its_share_code_test() {
       cfg(),
       sender(
         [
-          #("GET /rest/v1/rpc/shared_comp_guide?target=" <> comp_a, #(
-            200,
-            "[{\"comp_id\":\""
-              <> comp_a
-              <> "\",\"tempo_window\":\"Roll at 4-1\"}]",
-          )),
-          #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(
-            200,
-            "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]",
-          )),
+          #(
+            "GET /rest/v1/rpc/shared_comp_guide?target=" <> comp_a,
+            #(
+              200,
+              "[{\"comp_id\":\""
+                <> comp_a
+                <> "\",\"tempo_window\":\"Roll at 4-1\"}]",
+            ),
+          ),
+          #(
+            "GET /rest/v1/rpc/shared_comp?target=" <> comp_a,
+            #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]"),
+          ),
         ],
         quiet,
       ),
