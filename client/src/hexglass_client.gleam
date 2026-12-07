@@ -15,39 +15,40 @@ import app/model.{
   CatalogLoaded, ClearAllFilters, ClearCollabUnits, CloseAugmentLogger,
   CloseAugmentPopup, CloseCompGuide, CloseMatchReview, CloseOmnibox,
   CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
-  CommandInputChanged, CommandKeyDown, CompEditorMsg, CompGuideLoaded,
-  CompPositioningLoaded, CompactOverlayHud, CompsLoaded, CompsPatchReturned,
-  ConditionalComps, ConditionalCompsLoaded, ConditionalCompsLoadedForScope,
-  ConnectPlayer, CopyText, CycleTheme, DeleteBookmark, DismissLcuOffer,
-  DrillDownRow, ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
-  ExplorerWorkspace, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
-  HomeExploreTrend, HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown,
-  HudFocusResult, HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry,
-  HudSelectPivot, IdentityConnected, IdentityLoaded, LcuSummonerFound,
-  Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
-  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode, LoadMoreComps,
-  LoadMoreLeaderboard, LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown,
-  LoggerQueryChanged, LoggerSelectStage, MetaComps, Model, MyComps, NewsFeed,
-  NewsLoaded, OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer,
-  OpenAugmentLogger, OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide,
-  OpenCompInExplorer, OpenConditionalInExplorer, OpenFundamentalsSection,
-  OpenGroupScopeInExplorer, OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox,
-  PickerQueryChanged, PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile,
-  PlayerProfileLoaded, PlayerRegionSelected, PlayerRiotIdChanged,
-  PopupPickAugment, PublishPlaybook, RemoveFilter, RetryExplorer,
-  ReviewCommentChanged, ReviewStageChanged, RouteHashChanged, SaveCollabBoard,
-  SaveCurrentBookmark, SaveMetaCompAsMine, SelectAugmentsRarity,
-  SelectAugmentsScope, SelectAugmentsStage, SelectCollabSonaTrait,
-  SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
-  SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
-  SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
-  SelectLeaderboardRegion, SelectMinSample, SelectPatch, SelectPickerCategory,
-  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
-  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded,
-  StudyGroup, SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
-  TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
-  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
-  ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
+  CommandInputChanged, CommandKeyDown, CompEditorMsg, CompEditorReply,
+  CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud, CompsLoaded,
+  CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
+  ConditionalCompsLoadedForScope, ConnectPlayer, CopyText, CycleTheme,
+  DeleteBookmark, DismissLcuOffer, DrillDownRow, ExplorerLoaded,
+  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
+  Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
+  HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown, HudFocusResult,
+  HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot,
+  IdentityConnected, IdentityLoaded, LcuSummonerFound, Leaderboard,
+  LeaderboardLoaded, LeaderboardLoadedForRegion, LeaderboardSearchChanged,
+  LoadBookmark, LoadExplorerShareCode, LoadMoreComps, LoadMoreLeaderboard,
+  LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
+  LoggerSelectStage, MetaComps, Model, MyComps, NewsFeed, NewsLoaded,
+  OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
+  OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
+  OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
+  OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
+  PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
+  PlayerRegionSelected, PlayerRiotIdChanged, PopupPickAugment, PublishPlaybook,
+  RemoveFilter, RetryExplorer, ReviewCommentChanged, ReviewStageChanged,
+  RouteHashChanged, SaveCollabBoard, SaveCurrentBookmark, SaveMetaCompAsMine,
+  SelectAugmentsRarity, SelectAugmentsScope, SelectAugmentsStage,
+  SelectCollabSonaTrait, SelectCompsTierFilter, SelectCompsXTier,
+  SelectConditionalKind, SelectExplorerRegion, SelectExplorerSubFilter,
+  SelectFundamentalsMode, SelectFundamentalsSection, SelectGameMode,
+  SelectHudOpacity, SelectLeaderboardRegion, SelectMinSample, SelectPatch,
+  SelectPickerCategory, SelectPivot, SelectPositioningVariant,
+  SelectProfileQueue, SelectRankFloor, SelectScope, SelectSort, SelectViewMode,
+  SetLocalProfile, StatusLoaded, StudyGroup, SubmitCommandFilters,
+  TauriClickThroughSynced, TauriCollabPrefill, TauriOcrPrefill, TauriOcrSynced,
+  TauriOverlayConfig, ThemeGraphite, ThemeNocturne, ThemeObsidian,
+  ToggleBookmarkFollowLive, ToggleCleanSample, ToggleClickThrough,
+  ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
   ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
   ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
   ToggleOcrOptIn, ToggleViewMode, TrustView,
@@ -628,7 +629,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ),
         case next_mode {
           MetaComps -> fetch_current_comps(model)
-          MyComps -> api.fetch_my_comps(my_comps_loaded)
+          MyComps -> api.fetch_my_comps(my_comps_loaded(model.editor))
           ConditionalComps -> fetch_current_conditionals(model)
           Leaderboard -> {
             let region = model.leaderboard_region
@@ -1496,10 +1497,11 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         )
       #(Model(..model, editor:), case action {
         comp_editor.NoAction -> effect.none()
-        comp_editor.LoadMine -> api.fetch_my_comps(my_comps_loaded)
+        comp_editor.LoadMine -> api.fetch_my_comps(my_comps_loaded(editor))
         comp_editor.SaveComp(draft, comp_id) ->
           api.save_comp(draft, comp_id, fn(res) {
-            CompEditorMsg(
+            CompEditorReply(
+              editor.account_session,
               comp_editor.Saved(result.map_error(
                 res,
                 api.identity_error_message,
@@ -1508,14 +1510,25 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           })
         comp_editor.DeleteComp(comp_id) ->
           api.delete_comp(comp_id, fn(res) {
-            CompEditorMsg(comp_editor.Deleted(
-              res
-              |> result.replace(comp_id)
-              |> result.map_error(api.identity_error_message),
-            ))
+            CompEditorReply(
+              editor.account_session,
+              comp_editor.Deleted(
+                res
+                |> result.replace(comp_id)
+                |> result.map_error(api.identity_error_message),
+              ),
+            )
           })
       })
     }
+
+    // A reply to a request made before the account changed is dropped: it
+    // could put the previous account's comps back on screen.
+    CompEditorReply(account_session, reply) ->
+      case account_session == model.editor.account_session {
+        True -> update(model, CompEditorMsg(reply))
+        False -> #(model, effect.none())
+      }
 
     AccountLoaded(Ok(account)) -> {
       let was_signed_in = case model.account {
@@ -1528,6 +1541,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let same_account = case model.account {
         Some(a) if a.signed_in -> account.signed_in && a.email == account.email
         _ -> True
+      }
+      // Another account must not see the previous one's comps.
+      let editor = case same_account {
+        True -> model.editor
+        False ->
+          comp_editor.update(model.editor, comp_editor.AccountChanged, []).0
       }
       let step = case account.signed_in, model.account_step {
         // Still waiting on the browser: keep the prompt up.
@@ -1559,17 +1578,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           account_editing: False,
           account_busy: False,
           account_notice: notice,
-          // Another account must not see the previous one's comps.
-          editor: case same_account {
-            True -> model.editor
-            False ->
-              comp_editor.update(model.editor, comp_editor.AccountChanged, []).0
-          },
+          editor:,
         ),
         // The list is asked for here as well as on tab switches: a reload
         // on `#/my-comps` never selects the tab.
         case account.signed_in, model.mode {
-          True, MyComps -> api.fetch_my_comps(my_comps_loaded)
+          True, MyComps -> api.fetch_my_comps(my_comps_loaded(editor))
           _, _ -> effect.none()
         },
       )
@@ -4764,10 +4778,15 @@ fn verified_name(identity: domain.LocalIdentity) -> Option(String) {
   |> option.from_result
 }
 
-fn my_comps_loaded(res: Result(List(community.Comp), rsvp.Error)) -> Msg {
-  CompEditorMsg(
-    comp_editor.MineLoaded(result.map_error(res, api.identity_error_message)),
-  )
+fn my_comps_loaded(
+  editor: comp_editor.State,
+) -> fn(Result(List(community.Comp), rsvp.Error)) -> Msg {
+  fn(res) {
+    CompEditorReply(
+      editor.account_session,
+      comp_editor.MineLoaded(result.map_error(res, api.identity_error_message)),
+    )
+  }
 }
 
 /// Opens "My comps" on a new comp copied from another board.

@@ -1,8 +1,10 @@
 //// "Save as my comp": boards from elsewhere become valid editor drafts.
 
 import app/comp_copy
+import app/comp_editor
 import gleam/int
 import gleam/list
+import gleam/option
 import gleam/string
 import gleeunit/should
 import hexglass/collab_solver
@@ -41,4 +43,13 @@ pub fn a_collab_board_becomes_a_saveable_draft_test() {
     list.contains(["", "carry", "tank", "support"], u.role)
   })
   |> should.be_true
+}
+
+pub fn an_account_change_starts_a_new_editor_session_test() {
+  let before = comp_editor.init(19, "19.1")
+  let #(after, _) = comp_editor.update(before, comp_editor.AccountChanged, [])
+  // Replies carry the session they were asked in; a stale one no longer
+  // matches and is dropped by the shell.
+  after.account_session |> should.equal(before.account_session + 1)
+  after.mine |> should.equal(option.None)
 }

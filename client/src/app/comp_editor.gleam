@@ -52,6 +52,9 @@ pub type State {
     /// Problems are listed only after the first save attempt.
     show_problems: Bool,
     notice: Option(String),
+    /// Goes up each time the account changes, so a reply to a request the
+    /// previous account made can be told apart and dropped.
+    account_session: Int,
     confirm_delete: Option(String),
   )
 }
@@ -140,6 +143,7 @@ pub fn init(set_number: Int, patch: String) -> State {
     dirty: False,
     show_problems: False,
     notice: None,
+    account_session: 0,
     confirm_delete: None,
   )
 }
@@ -469,7 +473,13 @@ pub fn update(
       State(..state, notice: Some(message)),
       NoAction,
     )
-    AccountChanged -> #(init(d.set_number, d.patch), NoAction)
+    AccountChanged -> #(
+      State(
+        ..init(d.set_number, d.patch),
+        account_session: state.account_session + 1,
+      ),
+      NoAction,
+    )
     MineLoaded(Ok(comps)) -> #(
       State(..state, mine: Some(comps), loading: False),
       NoAction,
