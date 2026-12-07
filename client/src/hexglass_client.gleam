@@ -4873,6 +4873,11 @@ fn browse_effect(action: comp_browse.Action) -> Effect(Msg) {
     comp_browse.Load(request, query) -> api.fetch_browse(query, loaded(request))
     comp_browse.LoadBookmarks(request) ->
       api.fetch_comp_bookmarks(loaded(request))
+    comp_browse.LoadGroup(request) -> api.fetch_group_comps(loaded(request))
+    comp_browse.AddToGroup(comp_id) ->
+      api.set_group_comp(comp_id, True, group_changed)
+    comp_browse.RemoveFromGroup(comp_id) ->
+      api.set_group_comp(comp_id, False, group_changed)
     comp_browse.SetMark(mark, comp_id, on) ->
       api.set_comp_mark(
         case mark {
@@ -4891,6 +4896,12 @@ fn browse_effect(action: comp_browse.Action) -> Effect(Msg) {
         },
       )
   }
+}
+
+fn group_changed(res: Result(Nil, rsvp.Error)) -> Msg {
+  CompBrowseMsg(
+    comp_browse.GroupChanged(result.map_error(res, api.identity_error_message)),
+  )
 }
 
 /// The most liked public comp, for the Comps page.
