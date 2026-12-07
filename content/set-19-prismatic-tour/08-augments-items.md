@@ -110,12 +110,12 @@ None at launch; the catalog's cautious calls live in B.
 
 **SET 19 · UNLOCK FEEDERS**
 
-Augments feed both unlock systems — 32 locked champions, 5 Prismatic Quests:
+Augments feed both unlock systems — 36 locked champions, 5 Prismatic Quests:
 
 | Augment | Feeds | What it does |
 | --- | --- | --- |
 | Aim High | Locked 5-costs (11) | Recommended item on the first 2 buys of a unique unlockable 5-cost. |
-| Collab Encore | Sona (7-cost) quest | Speeds Collab inspirations toward Sona's Level 10 unlock (15 per catalog and Blitz; the app's notes say 20) [VERIFY]. |
+| Collab Encore | Sona (7-cost) quest | Speeds Collab inspirations toward Sona's Level 10 unlock (20 inspirations). |
 | Collab Crest | Sona (7-cost) quest | Hits 3 or 5 Collab a stage earlier, stacking inspirations sooner. |
 | K/DA Crown | K/DA verticals | K/DA Emblem + Ahri; opens 7/10 K/DA [VERIFY — Blitz pairs it with Neeko]. |
 | Heartsteel Crown | Heartsteel cashouts | Heartsteel Emblem + Ezreal; speeds 5/7 cashouts [VERIFY — Blitz pairs it with K'Sante]. |

@@ -41,10 +41,12 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 
 **Notes:** A backline assassin who arrives already positioned. K/DA star levels raise her numbers without extra items — see `03-traits.md` for the song breakpoints. Locked: field 3 unique K/DA or Renegade champions.
 
-### Galio — 3g · Classical / Frontman
-**Colossal Charge** — Passively, every 6 seconds Captivates the farthest enemy who is not already Captivated for 12 seconds. Active: heals 300/400/2000, then drains max Health from up to 3 nearby enemies over 3 seconds while gaining 15% Durability. [VERIFY]
+### Galio 🔒 — 3g · Jazz / Frontman
+**Blow Up a Storm** — Gain a 300/350/550 (+10% max Health) shield for 4 seconds, then stun for 1 second and deal 120/180/300 magic damage to the enemy that has dealt the most damage this combat.
 
-**Notes:** The Frontman who scales a Classical drain tank's uptime. Captivate chains keep enemy carries locked while the front line forms up around him — position him where the farthest enemy is the one you want disabled, not the one you want dead first.
+Locked: reach Level 7 with 2 of Bodyguard, Juggernaut or Frontman active.
+
+**Notes:** A Jazz Frontman whose anti-carry targeting rewards wide frontlines. He cannot be part of your true Stage 2 opener: open with other defensive-class pairs, then add him once the Level 7 unlock fires.
 
 ### Kai'Sa — 3g · K/DA / Swiftstriker
 **Rain of Blades** — Gains 80% Attack Speed with infinite range, summoning a sword with each attack and raining swords on the target afterwards. [VERIFY]
@@ -71,15 +73,17 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 
 **Notes:** A Frontman who grows through a fight instead of spiking once. Rock boards want him 2-starred early; his per-second damage rewards long combats rather than openers.
 
-### Syndra — 3g · Classical / Arcanist
-**Unmatched Power** — Not yet confirmed at time of writing.
+### Syndra 🔒 — 3g · Beach Pop / Choreographer
+**Serve's Up** — Spike a volleyball at the target, dealing 350/525/850 magic damage. It bounces to an enemy behind them with the least items, dealing 110/165/265 magic damage.
 
-**Notes:** The Classical board's AP carry, pairing with Jhin and Thresh for the band's 2/4/6 breakpoints, with Arcanist's team Ability Power underneath. Treat her as the band's AP option until launch data fills in her spell. Ability text not yet confirmed at time of writing.
+Locked: field 5 unique star levels of Beach Pop or Choreographer champions.
+
+**Notes:** A low-mana Beach Pop AP caster whose bounce punishes thin itemization. Beach Pop boards usually unlock her naturally as Taric, Zoe, Ashe and Renekton gain star levels.
 
 ### Tibbers 🔒 — 3g · Ionic Spark / Bodyguard
 **Bear Necessities** — Active deals 155/235/375/650 magic damage to the target and 50/75/125/215 magic damage to up to 2 other nearby enemies. While riding, Annie is invulnerable to damage and gains 3% Ability Power each second. [VERIFY]
 
-**Notes:** The Annie pair-piece — at combat start, Annie leaps onto her strongest bear, and the pair scales off her casts. Locked: equip 2 AP/mana items on Annie and cast 10 times across player combats.
+**Notes:** The Annie pair-piece — at combat start, Annie leaps onto her strongest bear, and the pair scales off her casts. Locked: field a 2-star Annie holding 1 item.
 
 ### Viego — 3g · Pentakill / Slayer
 **Kingslayer** — Not yet confirmed at time of writing.
@@ -103,7 +107,7 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 ### Alune 🔒 — 4g · Heartsteel / Manager / Prodigy
 **Card Draw** — At combat start, draws a card for each champion in the shop; if your shop has refreshed this round, gain loot based on the cards drawn.
 
-**Notes:** The Heartsteel cash-out manager — her draw engine reads your shop, not your board, so rolling feeds her. Locked: cash out a Heartsteel streak of 100+ Hearts.
+**Notes:** The Heartsteel cash-out manager — her draw engine reads your shop, not your board, so rolling feeds her. Locked: reach level 7 and field 4 unique Heartsteel or Prodigy champions.
 
 ### Aurora — 4g · Ionic Spark / Renegade
 **Polar Field** — While active, heals 100/130/225/335 each second; allies within the field heal 20/30/50/75 per tick, and enemies take 30/45/70/120 magic damage and are Captivated if they have less max Health than Nasus. [VERIFY]
@@ -163,7 +167,7 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 ### Vayne 🔒 — 4g · Beach Pop / Swiftstriker
 **Silver Bolts (demonic power)** — Passively, on cast or when hit, tumbles and gains Durability for a duration (cooldown applies). Active: gains demonic power, enhancing the next attacks to deal physical damage based on Attack Damage and the target's max Health. [VERIFY]
 
-**Notes:** The Beach Pop board's tank-shredder — empowered attacks scale with both her AD and the target's max Health, so she deletes the enemy front line while Swiftstriker keeps her tumbling. Locked: Level 7, field Rock for 3 combats. [VERIFY]
+**Notes:** The Beach Pop board's tank-shredder — empowered attacks scale with both her AD and the target's max Health, so she deletes the enemy front line while Swiftstriker keeps her tumbling. Locked: Level 7, field 5 unique star levels of Rock or Trickshot champions.
 
 ### Wukong 🔒 — 4g · Gu Feng / Frontman
 **Warrior's Clones** — Heals 483/558/2108 and sends out 6 clones in a 2-hex circle that quickly return; the clones steal 5 Armor and Magic Resist from enemies they pass through, dealing 30/45/2500 physical damage, and when they return, Wukong gains the stolen defenses. [VERIFY]
@@ -178,7 +182,7 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 ### Yasuo 🔒 — 4g · True Damage / Choreographer
 **Last Breath** — Dashes forward and thrusts through enemies in a line, dealing 180/270/1400 physical damage to enemies hit; every 3rd cast, knocks up the target and deals 400/600/2500 physical damage, then slams them down, dealing 210/315/2200 physical damage to enemies within 1/1/2 hexes. [VERIFY]
 
-**Notes:** The True Damage board's Choreographer — positioning decides which row his knock-up hits, and the A-Side/B-Side record flip changes what his damage earns. Locked: Level 7, 6 unique star levels of True Damage or Slayer champions. [VERIFY]
+**Notes:** The True Damage board's Choreographer — positioning decides which row his knock-up hits, and the A-Side/B-Side record flip changes what his damage earns. Locked: Level 7, 6 unique star levels of True Damage or Slayer champions.
 
 ### Yone — 4g · Heartsteel / Slayer
 **Soul Unbound** — Not yet confirmed at time of writing.
@@ -205,5 +209,5 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 ## Reading notes
 
 - Numbers are 19.1 PBE values; Riot flagged several abilities for launch hotfixes, and entries carry [VERIFY] where a number could not be confirmed across two sources.
-- Locked champions and their full 32-quest table: see `02-mechanics.md`.
+- Locked champions and their full 36-quest table: see `02-mechanics.md`.
 - Trait breakpoints for every band and class referenced here: see `03-traits.md`.

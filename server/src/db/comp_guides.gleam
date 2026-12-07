@@ -130,7 +130,7 @@ fn derived_guide(comp_id: String) -> CompGuide {
         ],
         unlock_notes: [],
         opener_tips: [
-          "Best Opener: 2 EDM + 2 Bodyguard (Jax, Lux, Gragas) with early fighter/bruiser slam to satisfy Vi's 3-item EDM unlock.",
+          "Best Opener: 2 EDM + 2 Bodyguard (Jax, Lux, Gragas) with an early fighter/bruiser slam; Vi is a regular 5-cost, not an unlockable.",
           "Tempo Check: Level to 6 on 3-2 to preserve winstreak HP into Stage 4.",
         ],
         holder_chains: [
@@ -165,10 +165,10 @@ fn derived_guide(comp_id: String) -> CompGuide {
           "Stage 1-2: Scout your lobby's randomized Collab champions immediately and lock in the shared trait web.",
           "Stage 3: Field 3+ Collab units early so combat damage triggers Inspiration stacks every round.",
           "Stage 4: Stabilize around your upgraded Collab carry and farm free champion copies from Inspiration procs.",
-          "Stage 5+: Push levels once stable; reaching Level 10 with 15+ Collab inspirations unlocks 7-cost Sona.",
+          "Stage 5+: Push levels once stable; reaching Level 10 with 20 Collab inspirations unlocks 7-cost Sona.",
         ],
         unlock_notes: [
-          "Sona (7-cost): Reach Level 10 and inspire Collab champions 15+ times in player combat.",
+          "Sona (7-cost): Reach Level 10 and inspire Collab champions 20 times in player combat.",
         ],
         opener_tips: [
           "Best Opener: Field 3 Collab units by 2-3 to start stacking Inspirations every player combat.",
@@ -200,12 +200,12 @@ fn derived_guide(comp_id: String) -> CompGuide {
         tips: [
           "Stage 2: Field 3 Heartsteel early to bank Hearts while slamming Spear of Shojin + Infinity Edge on Ezreal.",
           "Stage 3: Slow-roll above 50g at Level 6 for Ezreal 3* and upgraded Heartsteel frontline.",
-          "Stage 4: Cash out your 100+ Heart streak to unlock Alune and spike your Stage 4 board.",
+          "Stage 4: At Level 7, field 4 unique Heartsteel or Prodigy champions to unlock Alune and spike your board.",
           "Stage 5+: Push Level 8/9 for 7 Heartsteel and transfer spare AP/utility items to Yuumi or Alune.",
         ],
         unlock_notes: [],
         opener_tips: [
-          "Best Opener: 3 Heartsteel (Sett, Kayn, Ezreal) on 2-1 to stack Hearts for an early Alune cashout.",
+          "Best Opener: 3 Heartsteel (Sett, Kayn, Ezreal) on 2-1; hold Prodigy units so Alune's four-trait-unit unlock is ready at Level 7.",
           "Pivot Signal: If Ezreal is heavily contested (3+ players), stop rolling at 2* Ezreal and push Fast 8 for Alune/Yuumi.",
         ],
         holder_chains: [
@@ -214,7 +214,7 @@ fn derived_guide(comp_id: String) -> CompGuide {
         ],
         max_cap_tips: [
           "Level 8 -> 9 Cap: Add 7 Heartsteel or splash 2* 5-cost Frontmen + Encore support after hitting Ezreal 3*.",
-          "Cashout Discipline: Take a medium 100–160 Heart cashout at 40+ HP rather than greeding to 1 life.",
+          "Cashout Discipline: Take a medium Heartsteel cashout at 40+ HP rather than greeding to 1 life.",
         ],
       )
 
@@ -232,14 +232,14 @@ fn derived_guide(comp_id: String) -> CompGuide {
           "Negatron Cloak",
         ],
         tips: [
-          "Stage 2: Solo-frontline Taric for 3 player combats early to satisfy Vladimir's unlock condition.",
+          "Stage 2: Play Classical tempo and preserve HP; Vladimir's unlock cannot start before Level 8.",
           "Stage 3: Hold AP and bruiser/tank components while maintaining 50g economy.",
-          "Stage 4: Roll at Level 8 for Classical core and swap tank/AP items onto Vladimir.",
+          "Stage 4: At Level 8, field only one champion in the front two rows to unlock Vladimir, then roll for the Classical core.",
           "Stage 5+: Cap around 5-costs and utility shred/anti-heal on secondary casters.",
         ],
         unlock_notes: [],
         opener_tips: [
-          "Best Opener: Solo-frontline Taric (1g) with 2 Classical + 2 Hyperpop backline to unlock Vladimir by Stage 3.",
+          "Best Opener: Taric frontline with 2 Classical + 2 Hyperpop backline; do not grief early HP trying to complete Vladimir's Level-8 unlock.",
           "HP Preservation: Slam Warmog's or Gargoyle on Taric early — transfers cleanly to Vladimir.",
         ],
         holder_chains: [
@@ -288,14 +288,12 @@ fn derived_guide(comp_id: String) -> CompGuide {
   }
 
   let extra_candidates = case
-    carry == "tft19_vi",
     carry == "tft19_ezreal",
     carry == "tft19_vladimir"
   {
-    True, _, _ -> ["Vi"]
-    _, True, _ -> ["Alune"]
-    _, _, True -> ["Vladimir"]
-    _, _, _ -> []
+    True, _ -> ["Alune"]
+    _, True -> ["Vladimir"]
+    _, _ -> []
   }
 
   enrich_unlock_notes(base, extra_candidates)

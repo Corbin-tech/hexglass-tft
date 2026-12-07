@@ -53,8 +53,8 @@ and a champion — but they no longer open the top tier. One encounter note: **P
 ## Champion unlocks
 
 Unlocks return from Lore & Legends. A locked champion isn't in your shop until you finish its
-quest; from then on it's in your pool for the rest of the game. 32 of the 94 champions start
-locked — one 1-cost, five 2-costs, two 3-costs, nine 4-costs, eleven 5-costs and all four
+quest; from then on it's in your pool for the rest of the game. 36 of the 94 champions start
+locked — one 1-cost, seven 2-costs, four 3-costs, nine 4-costs, eleven 5-costs and all four
 7-costs — with quests ranging from trivial (2 items on a champion) to level 10.
 
 | Unit | Cost | Quest condition |
@@ -62,43 +62,43 @@ locked — one 1-cost, five 2-costs, two 3-costs, nine 4-costs, eleven 5-costs a
 | Kobuko | 1g | Field a 2-star Ziggs holding 1 item |
 | Ashe | 2g | Field a Beach Pop champion with 2 items |
 | Lulu | 2g | Have Hyperpop champions cast 10 times with the trait active |
+| Nasus | 2g | Equip 2 items on a Classical champion |
+| Renata Glasc | 2g | Equip 2 items on a Classical or Choreographer champion |
 | Samira | 2g | Equip 2 items on a Classical, Renegade or Trickshot champion |
 | Seraphine | 2g | Reroll 4 times before the stage-2 carousel |
 | Tristana | 2g | Get 5 kills with Hyperpop active |
 | Evelynn | 3g | Field 3 unique K/DA or Renegade champions |
+| Galio | 3g | Reach level 7 and have 2 Bodyguard, Juggernaut or Frontman traits active |
+| Syndra | 3g | Field 5 unique star levels of Beach Pop or Choreographer champions |
 | Tibbers | 3g | Field a 2-star Annie holding 1 item |
 | Alistar | 4g | Reach level 7; place a Chain Vest on a Caster or Marksman |
-| Alune | 4g | Cash out a Heartsteel streak of 100+ Hearts |
-| Jinx | 4g | Equip 3 items on an Ionic Spark or Hitmaker champion |
-| Kayle | 4g | Field 4 unique Pentakill or Swiftstriker champions |
-| Vayne | 4g | Field Rock for 3 combats |
-| Yasuo | 4g | Field 6 unique star levels of True Damage or Slayer champions |
-| Zac | 4g | Field 5 unique Beach Pop or Juggernaut champions |
+| Alune | 4g | Reach level 7 and field 4 unique Heartsteel or Prodigy champions |
+| Jinx | 4g | Reach level 7 and equip 3 items on an Ionic Spark or Hitmaker champion |
+| Kayle | 4g | Reach level 7 and field 4 unique Pentakill or Swiftstriker champions |
+| Vayne | 4g | Reach level 7 and field 5 unique star levels of Rock or Trickshot champions |
+| Yasuo | 4g | Reach level 7 and field 6 unique star levels of True Damage or Slayer champions |
+| Zac | 4g | Reach level 7 and field 5 unique Beach Pop or Juggernaut champions |
 | Thresh | 4g | Enemies spend 275 seconds Captivated by Classical |
 | Wukong | 4g | Allies deal 25,000 damage while you field Xayah |
 | Akali (K/DA) | 5g | Field 12 unique star levels of K/DA, without True Damage Akali unlocked |
-| Akali (TD) | 5g | Earn 350 True Damage Bling, without K/DA Akali unlocked |
+| Akali (TD) | 5g | Earn 320 True Damage Bling, without K/DA Akali unlocked |
 | Aphelios | 5g | Field a 2-star Alune or Yone |
-| Gwen | 5g | Field 5 Ionic Spark units and trigger 20 Ionic Spark shocks [VERIFY] |
-| Janna | 5g | Shield allies for 15,000 total damage across player combats [VERIFY] |
+| Gwen | 5g | Have Ionic Spark fans cheer 250 times |
+| Janna | 5g | Earn 25 gold of interest while fielding Xayah |
 | Lee Sin | 5g | Deal 40 player damage while fielding Xayah |
-| Mordekaiser | 5g | Reach 10 unique star levels of Pentakill |
-| Pyke | 5g | End a combat with 85 or more gold |
+| Mordekaiser | 5g | Field 9 unique star levels of Pentakill |
+| Pyke | 5g | Reach level 7 and end a combat with 85 or more gold |
 | Taliyah | 5g | Have a champion of each cost start in a Beach Pop hex |
 | Teemo | 5g | Collect 900 Hyperpop Hype |
-| Vladimir | 5g | Field a solo front-row Classical unit for 3 player combats [VERIFY] |
-| Vi | 5g | Equip 3 fighter/tank items on an EDM unit and reach level 8 |
-| Zeri | 5g | Reach 3.0+ attack speed on a Swiftstriker unit during player combat |
+| Vladimir | 5g | Reach level 8 with only 1 champion in your front two rows |
 | Smeech | 7g | Reach level 9 and activate 9 or more non-unique traits |
-| Sona | 7g | Reach level 10 and inspire Collab champions 15+ times in player combat |
+| Sona | 7g | Reach level 10 and inspire Collab champions 20 times in player combat |
 | Baron Nashor | 7g | Collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar |
-| Rakan | 7g | At level 8 or higher, win 4 combats in a row and lose 3 in a row |
+| Rakan | 7g | At level 8 or higher, win 4 combats in a row or lose 3 in a row |
 
-[VERIFY] The repo's curated unlock list (`set19_catalog.gleam`) covers 15 of these champions;
-the conditions above for Gwen, Janna and Vladimir differ substantively between the Blitz
-article and the repo catalog, and the Blitz article lists six further locked 5-costs (Aphelios,
-Lee Sin, Mordekaiser, Pyke, Taliyah, Teemo) that the repo catalog does not curate conditions
-for. Their table rows use the Blitz wording.
+The repo's unlock list (`set19_catalog.gleam`) covers all 36 launch unlockables. Vi and
+Zeri are ordinary 5-costs, not quest unlocks. Trackers still disagree on whether Rakan needs
+only one streak or both streaks; the app currently uses the less restrictive "or" reading.
 
 Riot lowers the 3-star odds of a high-cost unlock that few players in the lobby have opened.
 Unlocked units have the same number of copies as other units of their tier; units above 5 gold
@@ -116,11 +116,11 @@ No 6-costs this set. The four 7-costs, all locked, all quest-gated, one line eac
 
 - **Smeech** — reach level 9 and activate 9 or more non-unique traits. The Jazz engine: every
   active trait feeds Health and Damage Amp.
-- **Sona** — reach level 10 and inspire Collab champions 15+ times in player combat. The
+- **Sona** — reach level 10 and inspire Collab champions 20 times in player combat. The
   Producer: her Producer trait can roll any of 14 board traits for a lobby.
 - **Baron Nashor** — collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar.
   The One Monster Band: takes 2 team slots and steals enemy stats.
-- **Rakan** — at level 8 or higher, win 4 combats in a row and lose 3 in a row. The Boy Band:
+- **Rakan** — at level 8 or higher, win 4 combats in a row or lose 3 in a row. The Boy Band:
   fights alongside placeable clones.
 
 Full abilities for all four live in `06-units-5-7-cost.md`.

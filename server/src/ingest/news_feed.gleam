@@ -51,7 +51,7 @@ pub fn latest_news() -> NewsResponse {
         category: "SET 19",
         date_label: "Dec 2",
         pub_date: "2026-12-02",
-        summary: "94 champions, 32 unlockables, four 7-costs (Baron Nashor, Rakan, Smeech, Sona), and the per-game randomized Collab trait.",
+        summary: "94 champions, 36 unlockables, four 7-costs (Baron Nashor, Rakan, Smeech, Sona), and the per-game randomized Collab trait.",
         url: "https://teamfighttactics.leagueoflegends.com/en-us/news/media/tft-set-19-prismatic-tour-overview/",
       ),
       NewsItem(

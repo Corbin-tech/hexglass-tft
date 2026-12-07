@@ -19,7 +19,7 @@ Locked: 12 unique star levels of K/DA without Akali (TD) unlocked.
 ### Akali (TD) 🔒 — 5g · True Damage / Freestyle
 **Killin' Like Domino** — B-Side Passive: After every 4 takedowns, gain 1/1/10 Player Health. Active: Rapidly slash through the current target, dealing 520/780/9999 magic damage, increased by 50% against Tanks. While casting, gain 25% Durability and become untargetable by attacks. Afterwards, blink over the target and throw a bomb that deals 560/875/9999 magic damage split amongst all enemies within 2/2/8 hexes.
 
-Locked: Earn 320 True Damage Bling without Akali (K/DA) unlocked [VERIFY — Blitz and SenseOS read 350 Bling; the repo catalog lists a 12-star-levels condition].
+Locked: Earn 320 True Damage Bling without Akali (K/DA) unlocked.
 
 **Notes:** Freestyle pays differently on each side of the True Damage record — gold on the A-Side, player Health on the B-Side — and the B-Side passive above is the half that scales her dueling. Only one Akali per game: each quest stops counting once the other is unlocked.
 
@@ -38,14 +38,14 @@ Locked: 2-star Alune or Yone.
 ### Gwen 🔒 — 5g · Ionic Spark / Melodic Heart
 **Glimmer in the Night** — Passive: Attacks deal 60/90/1000 bonus magic damage to the target and 22/35/500 to other enemies in a cone. Dash to new targets. Active: Summon a massive pair of scissors over the battlefield. After a short delay, snip a horizontal line on the target, dealing 90/135/4000 magic damage to all enemies hit + 830/1300/8000 split between them. If 1 or fewer enemies are hit, refund 50/50/200 Mana.
 
-Locked: Ionic Spark fans cheer 250 times [VERIFY — the repo catalog lists "5 Ionic Spark units and 20 shocks" instead].
+Locked: Ionic Spark fans cheer 250 times.
 
 **Notes:** The Ionic Spark capstone; Melodic Heart wraps her in Mist at combat start so attacks can't target her (opening seconds [VERIFY]). The mana refund rewards thin boards — cut along a line that catches exactly one expensive enemy.
 
 ### Janna 🔒 — 5g · Windblessed / Gu Feng / Prodigy
 **Hymn of the Heaven's Gale** — Fire celestial dragons at up to 3 nearby enemies, each dealing 155/250/9999 magic damage. After 4/4/1 casts, the arena is enveloped by the Heaven's Gale, dealing 1950/3000/9000 magic damage to every enemy over 45 seconds.
 
-Locked: Earn 25 gold of interest while fielding Xayah [VERIFY — the repo catalog lists a 15,000-shield condition; Blitz, OP.GG and EmblemComp all list the interest quest].
+Locked: Earn 25 gold of interest while fielding Xayah.
 
 **Notes:** A utility triple-trait unit — Windblessed's combat-start tornado, Gu Feng's per-level stats and Prodigy mana regen in one body. The comp guide uses her as late utility alongside Akali (K/DA) or Sona caps. Gu Feng boards get her from the Xayah quest they're already working on (see `02-mechanics.md`).
 
@@ -112,19 +112,19 @@ Locked: Collect 900 Hyperpop Hype.
 ### Vi — 5g · EDM / Juggernaut
 **Drop the Beatdown** — Summon 2 giant hologram fists. Gain 300/400/2500 Shield for 2 seconds and grant 125/165/215 Shield to 2/2/10 nearby allies. Slam the target 5/5/40 times, each dealing 130/200/1500 physical damage to them and 35/55/500 damage to all other enemies within 2 hexes. EDM Upgrade: Slam one more time and heal 15% of damage dealt by this ability.
 
-**Notes:** The comp guide's EDM line runs a Jax → Zac → Vi fighter chain, transferring items the moment she lands at Level 8. Repo catalog also lists her as unlockable (3 fighter/tank items on an EDM unit at Level 8) [VERIFY — Blitz, OP.GG and EmblemComp list Vi as always available].
+**Notes:** The comp guide's EDM line runs a Jax → Zac → Vi fighter chain, transferring items the moment she lands at Level 8. She is always available, not an unlockable.
 
 ### Vladimir 🔒 — 5g · Classical / Arcanist
 **The Opera Phantom** — Passive: Gain 30/30/100% Omnivamp. Debuffed enemies are Captivated. Active: Deal 110/165/999 magic damage to the 3 nearest enemies and Captivate them for 3 seconds. Every 5/5/1th cast, drop a chandelier on the board. It deals 400/640/9999 magic damage to all enemies, reduced by 10% per hex they are away from the epicenter. Debuffs: Burn, Wound, Shred, Sunder, Mana Reave, Weaken, Slow, Vulnerable.
 
-Locked: Level 8; only 1 champion in your two front rows [VERIFY — the repo catalog lists a solo front-row Classical unit for 3 combats instead].
+Locked: reach Level 8 with only 1 champion in your two front rows.
 
 **Notes:** Omnivamp plus any-debuff-counts-as-Captivated makes him the Classical comp's survival piece, and the chandelier is board-wide damage that positions punish. His quest is a positioning commitment — run one frontliner — which the comp guide practices from Stage 2 with a solo Taric.
 
 ### Zeri — 5g · Goth / Swiftstriker
 **Lasers After Midnight** — Quickly dash around the arena, aiming 6 lasers at the current target. Lasers fire in rapid succession, each dealing 155/235/1500 physical damage to enemies hit and ignoring 40% of their Armor.
 
-**Notes:** Six armor-piercing lasers per cast scale with Swiftstriker's stacking attack speed; Goth has vampire bats steal Attack Damage from her first target each fight, per Riot's overview. Repo catalog also lists her as unlockable (3.0+ attack speed on a Swiftstriker unit) [VERIFY — Blitz, OP.GG and EmblemComp list Zeri as always available].
+**Notes:** Six armor-piercing lasers per cast scale with Swiftstriker's stacking attack speed; Goth has vampire bats steal Attack Damage from her first target each fight, per Riot's overview. She is always available, not an unlockable.
 
 SET 19 · SEVEN-COST CAPSTONES
 
@@ -159,7 +159,7 @@ Locked: Level 9; activate 9 or more non-unique traits [VERIFY — Blitz and Sens
 ### Sona 🔒 — 7g · Producer / Collab
 **feat. Sona** — Passive: Cannot attack; instead every 3 seconds, gain Mana, deal 120/180/1000 magic damage to the 3/3/10 nearest enemies, and 2/2/5 allies gain 40/65/9999 Shield for 3/3/10 seconds. Sona is Unstoppable. Active: Unleash a sonic wave across the battlefield, dealing 1750/2750/9999999 magic damage split between all enemies and Stunning them for 2/2/30 seconds. Allies gain 300/650/99999 Shield split amongst allies for 5/5/10 seconds.
 
-Locked: Level 10; Collab champions inspired 20 times in player combat [VERIFY — the repo catalog and Blitz list 15].
+Locked: Level 10; Collab champions inspired 20 times in player combat.
 
 **Notes:** Producer takes on the trait of a band you choose and converts all her bonus Attack Damage and Attack Speed into Ability Power, per Riot's overview — the full decision model is below. Her passive keeps shielding while she ramps to the board-wide stun.
 
@@ -167,7 +167,7 @@ SET 19 · COLLAB
 
 ## Producer Sona Deep Dive
 
-**The Collab engine.** Collab sits at 3/5/7 in the repo catalog [VERIFY — Blitz and EmblemComp list 3/5]; it grants Attack Damage and Ability Power and its members rotate every game — scout your lobby's Collab set at 2-1. A Collab champion becomes Inspired after taking or dealing damage 8 times; every 7 inspirations in player combat (the only ones that count) grant Collab champion copies. The unlock bar reads 15 in the repo catalog and Blitz, 20 on OP.GG and EmblemComp [VERIFY]; the Fast 10 plan below banks 20 either way.
+**The Collab engine.** Collab sits at 3/5; it grants Attack Damage and Ability Power and its members rotate every game — scout your lobby's Collab set at 2-1. A Collab champion becomes Inspired after taking or dealing damage 8 times; every 7 inspirations in player combat (the only ones that count) grant Collab champion copies. Sona's unlock requires 20 inspirations plus Level 10.
 
 **What Producer changes.** Sona gains the trait of one band you feature; the repo tracks 14 options: Arcanist, Choreographer, Encore, K/DA, Heartsteel, Ionic Spark, Pentakill, True Damage, Hyperpop, Classical, Beach Pop, Swiftstriker, Hitmaker, Manager. Pick rule: add a non-solo trait's +1 where one more unit crosses the next breakpoint. She converts bonus Attack Damage and Attack Speed into Ability Power, so attack-speed items are never wasted.
 

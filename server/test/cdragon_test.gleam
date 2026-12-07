@@ -5,7 +5,8 @@ import gleeunit/should
 import ingest/cdragon.{Gold, Prismatic, Silver}
 import sqlight
 
-const mini_json = "
+const mini_json =
+  "
 {
   \"champions\": [
     {\"apiName\": \"TFT18_Ahri\", \"name\": \"Ahri\", \"cost\": 4, \"icon\": \"ahri.tex\"}
@@ -93,9 +94,17 @@ pub fn set19_unlockables_and_collab_test() {
 
   cdragon.set19_unlock_condition("TFT19_Sona")
   |> should.equal(Some(
-    "Level 10 and inspire Collab champions 20 times in player combat",
+    "Reach Level 10 and inspire Collab champions 20 times in player combat.",
   ))
   cdragon.set19_unlock_condition("TFT19_Smeech")
-  |> should.equal(Some("Level 9 and activate 9 or more non-unique traits"))
+  |> should.equal(Some(
+    "Reach Level 9 and activate 9 or more non-unique traits.",
+  ))
+  cdragon.set19_unlock_condition("TFT19_Nasus")
+  |> should.equal(Some("Equip 2 items on a Classical champion."))
+  cdragon.set19_unlock_condition("TFT19_Galio")
+  |> should.equal(Some(
+    "Reach Level 7 and have 2 Bodyguard, Juggernaut or Frontman traits active.",
+  ))
   cdragon.set19_unlock_condition("TFT19_Ahri") |> should.equal(option.None)
 }

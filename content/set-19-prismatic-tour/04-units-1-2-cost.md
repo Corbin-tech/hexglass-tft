@@ -139,20 +139,24 @@ Locked: Hyperpop champions cast 10 times with the trait active.
 
 **Notes:** A two-target beam whose mana refund snowballs kills into recasts. Arcanist scales the split, and Ionic Spark is the band her quest path feeds. Tracker sources list her second trait as Prodigy rather than Arcanist [VERIFY].
 
-### Nasus — 2g · Rock / Bodyguard
+### Nasus 🔒 — 2g · Classical / Bodyguard
 **Patron of the Arts** — Create a magnificent 2 hex field that lasts 5 seconds. While active, heal 100/130/225 each second and allies within the field heal 20/30/50. Enemies take 30/45/70 magic damage and are Captivated if they have less max Health than Nasus.
 
-**Notes:** His field is the closest thing Classical has to a 2-cost engine, and the Captivate check — less max Health than Nasus — makes Health items do double duty. Tracker sources list him as Classical / Bodyguard rather than Rock / Bodyguard [VERIFY].
+Locked: equip 2 items on a Classical champion.
+
+**Notes:** His field is the closest thing Classical has to a 2-cost engine, and the Captivate check — less max Health than Nasus — makes Health items do double duty. Katarina is the clean early unlock holder.
 
 ### Qiyana — 2g · True Damage / Renegade
 **Shuffled Playlist** — Passive: Qiyana's ring changes color periodically, giving her Ability bonus effects. Active: Dash to strike enemies in a line, dealing 240/360/545 physical damage to the target and 120/180/273 to other enemies hit. Red: Deal 20% bonus damage. Green: Heal for 20% of damage dealt. Blue: Refund 10 Mana. Gold: Gain 1 gold and randomly use another effect.
 
 **Notes:** Renegade's crit pairing makes every ring color worth hitting, and the gold effect is spare change on top rather than a combat loop. A clean 2-cost carry for True Damage A-Side boards.
 
-### Renata Glasc — 2g · Manager / Arcanist
+### Renata Glasc 🔒 — 2g · Classical / Choreographer
 **Hostile Measures** — Fire a musical bar at the target, applying 2 stacks of Toxin. Toxin stacks deal 160/240/580 magic damage over 15 seconds. Additionally, apply 1 stack of Toxin to 2 nearby enemies, prioritizing unpoisoned enemies. Enemies are Captivated for 3 seconds upon Toxin application, increased to 6 seconds if their star level is less than Renata's.
 
-**Notes:** The Manager's Spotlight Hex plus her spread Toxin gives any board a second Captivate source for Classical. Tracker sources list her second trait as Choreographer rather than Arcanist [VERIFY].
+Locked: equip 2 items on a Classical or Choreographer champion.
+
+**Notes:** Her spread Toxin gives Classical boards a second Captivate source, and Choreographer adds front-line shielding or back-line damage amp. Katarina can hold the two unlock items before Renata enters the pool.
 
 ### Renekton — 2g · Rock / Frontman
 **Crocodile Rock** — Grow larger, gaining 180/230/325 max Health for the rest of combat. Then spin, dealing 100/145/240 physical damage to adjacent enemies [VERIFY: tftflow lists the spin at 176/282/486, which we could not reconcile with the launch-build values].

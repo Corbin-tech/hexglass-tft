@@ -10,7 +10,7 @@ Launch-day editorial: no Set 19 stats exist yet — decision rules, not data. Nu
 `SET 19 · THE SHAPE OF A GAME`
 
 Prismatic Tour is a music-bands set: 47 traits in three groups — 14 bands, 14 classes,
-19 Solo Artists (traits only one champion has). 32 of 94 champions start locked and join
+19 Solo Artists (traits only one champion has). 36 of 94 champions start locked and join
 your shop once their quest is done; Hyperpop (only Ziggs open) and Gu Feng (only Xayah)
 are built almost entirely on unlocks. Four quest-gated 7-cost capstones sit above the
 5-cost ceiling, all 25 Opening Encounters open a game, and five prismatic quest traits
@@ -37,26 +37,25 @@ to feed the count. Commit only at 65+ HP or with an XP/econ augment.
 
 ### EDM · Vi — Vertical
 **Level target:** stabilize 4-1 at Level 8; level to 6 on 3-2 to protect a winstreak.
-**Opener:** Jax, Lux, Zac, Gragas. **Items:** slam Warmog's on Jax. **Cap:** Vi (5g) at
-Level 8 — her quest wants 3 fighter/tank items on an EDM unit; items move Jax → Zac → Vi.
+**Opener:** Jax, Lux, Gragas plus a Juggernaut. **Items:** slam Warmog's on Jax. **Cap:**
+Vi (5g) is a regular shop unit at Level 8+, not a quest unlock; items move Jax → Zac → Vi.
 
 ### Collab · Sona — Slow Roll 6, cap at 10
 **Level target:** slow-roll at Level 6 from 3-2, cap at Level 10. **Opener:** field 3
 Collab units by 2-3 — the roster is randomized each game, so scout first. **Items:**
 AP/mana slams on your highest-star Collab carry. **Cap:** Sona (7g) unlocks at Level 10
-after 15 Collab inspirations; her Producer trait copies a band you choose.
+after 20 Collab inspirations; her Producer trait copies a band you choose.
 
 ### Heartsteel · Ezreal — Slow Roll 6
 **Level target:** slow-roll above 50g at Level 6 from 3-2 for Ezreal 3-star. **Opener:**
 Sett, Kayn, Ezreal — 3 Heartsteel banking Hearts from 2-1. **Items:** Spear of Shojin +
-Infinity Edge on Ezreal. **Cap:** cash out a 100+ Heart streak at 40+ HP to unlock
-Alune, then push 7 Heartsteel.
+Infinity Edge on Ezreal. **Cap:** at Level 7, field 4 unique Heartsteel or Prodigy
+champions to unlock Alune, then push 7 Heartsteel.
 
 ### Classical · Vladimir — Fast 9
 **Level target:** stabilize 4-2 at Level 8, cap at 9. **Opener:** Taric, Katarina,
 Seraphine, Amumu. **Items:** slam Warmog's on Taric — transfers to Vladimir. **Cap:**
-Vladimir (5g) unlocks off a solo front-row Classical unit held for 3 player combats
-(repo; Blitz adds Level 8 — [VERIFY]).
+Vladimir (5g) unlocks at Level 8 when only 1 champion is in your front two rows.
 
 ### Flex (no band committed)
 **Level target:** stabilize 4-2 at Level 8. **Opener:** strongest 2-star frontline plus a
@@ -72,15 +71,14 @@ Quests split into three speeds. **Self-completing:** item- and field-count quest
 finish inside a board you were building anyway — Ashe (2 items on a Beach Pop champion),
 Evelynn (3 unique K/DA or Renegade champions). Take the unit when it matches your board;
 don't bend the board for it. **One-component:** Kobuko (2-star Ziggs holding 1 item) and
-Tibbers (repo: 2 AP/mana items + 10 casts on Annie; Blitz: 2-star Annie + 1 item —
-[VERIFY]) — one early slam does both jobs. **Commitment:**
+Tibbers (2-star Annie holding 1 item) — one early slam does both jobs. **Commitment:**
 level-gated (seven 4-costs at Level 7, Smeech at 9, Sona at 10), streak-gated (Rakan: 4
 wins or 3 losses in a row at Level 8+ — repo "or", Blitz "and" — [VERIFY]), and
 damage-gated (Baron Nashor: all 5 Mystical Instruments plus 60,000 damage with
 Malzahar). Skip quests that demand a pivot (Alistar's Chain Vest on a caster or
 marksman). The Xayah-coupled 5-cost quests count only with Xayah fielded — Gu Feng lines
 only. The two Akali quests freeze once either unlocks — one per game; pick the one your
-board builds toward. Full 32-quest table: `02-mechanics.md`.
+board builds toward. Full 36-quest table: `02-mechanics.md`.
 
 ## Economy and leveling in Set 19
 
@@ -118,7 +116,7 @@ No — four 7-cost capstones instead (Smeech, Sona, Baron Nashor, Rakan), all fo
 locked.
 
 **Which champions start locked?**
-32 of 94: 1×1g, 5×2g, 2×3g, 9×4g, 11×5g (both Akalis counted), all four 7-costs.
+36 of 94: 1×1g, 7×2g, 4×3g, 9×4g, 11×5g (both Akalis counted), all four 7-costs.
 
 **What are Solo Artists?**
 The 19 traits only one champion has (Miss Fortune's 8-Bit, Amumu's Emo, Sona's

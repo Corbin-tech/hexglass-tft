@@ -20,7 +20,7 @@ flows — and what we'd actually chase on day one.
 | **PBE** | November 17 – December 1, 2026 |
 | **Champions** | 94 — 15×1g, 18×2g, 16×3g, 22×4g, 19×5g, 4×7g. No 6-costs. Akali ships twice (K/DA and True Damage) as separate champions |
 | **Traits** | 47 — 14 bands, 14 classes, 19 Solo Artists (one champion each) |
-| **Locked champions** | 32 of 94 start locked and join your shop mid-game once their quest is done |
+| **Locked champions** | 36 of 94 start locked and join your shop mid-game once their quest is done |
 | **Headliners** | Four 7-cost capstones: Smeech, Sona, Baron Nashor, Rakan — all locked, all quest-gated |
 | **Augments** | ~100 new (382 in the pool: 104 Silver / 152 Gold / 126 Prismatic) |
 
@@ -32,7 +32,7 @@ flows — and what we'd actually chase on day one.
 - **Prismatic Quests** — prismatic trait tiers no longer come from stacking emblems. Five quest
   traits (Heartsteel, K/DA, Pentakill, True Damage, Ionic Spark) offer their prismatic tier
   through quest augments you complete in-game.
-- **Champion unlocks return** — 32 champions start locked, from a 2-item Annie quest up to
+- **Champion unlocks return** — 36 champions start locked, from a 2-item Annie quest up to
   level-10 capstones. Complete the quest and the champion shows up in your next shop. Two bands
   (Hyperpop, Gu Feng) are built almost entirely on unlocks.
 - **25 Opening Encounters** — every game now opens with one, and 9 of them rewrite your augment
