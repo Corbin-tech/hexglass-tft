@@ -463,3 +463,112 @@ pub fn comp_decoder() -> Decoder(Comp) {
     updated_at:,
   ))
 }
+
+// ── Browse ──────────────────────────────────────────────────────────────────
+
+pub type Sort {
+  MostLiked
+  Trending
+  Newest
+  MostPlayed
+}
+
+pub fn sort_to_string(s: Sort) -> String {
+  case s {
+    MostLiked -> "liked"
+    Trending -> "trending"
+    Newest -> "new"
+    MostPlayed -> "played"
+  }
+}
+
+pub fn sort_from_string(raw: String) -> Sort {
+  case raw {
+    "trending" -> Trending
+    "new" -> Newest
+    "played" -> MostPlayed
+    _ -> MostLiked
+  }
+}
+
+/// Record of a comp in synced matches: boards that fielded every core
+/// champion. All zero when no synced game matches.
+pub type Played {
+  Played(games: Int, avg_place: Float, top4_rate: Float, win_rate: Float)
+}
+
+pub const never_played = Played(0, 0.0, 0.0, 0.0)
+
+/// Placements (1–8) of the boards that matched a comp.
+pub fn played_from_placements(placements: List(Int)) -> Played {
+  case list.length(placements) {
+    0 -> never_played
+    n -> {
+      let total = int.to_float(n)
+      let count = fn(keep: fn(Int) -> Bool) {
+        int.to_float(list.length(list.filter(placements, keep)))
+      }
+      Played(
+        games: n,
+        avg_place: int.to_float(list.fold(placements, 0, int.add)) /. total,
+        top4_rate: count(fn(p) { p <= 4 }) /. total,
+        win_rate: count(fn(p) { p == 1 }) /. total,
+      )
+    }
+  }
+}
+
+/// A comp in Browse: who made it, what the viewer has done with it, and how
+/// it has done in synced matches.
+pub type Listing {
+  Listing(
+    comp: Comp,
+    creator_handle: String,
+    creator_name: String,
+    liked: Bool,
+    bookmarked: Bool,
+    played: Played,
+  )
+}
+
+pub fn encode_listing(l: Listing) -> Json {
+  json.object([
+    #("comp", encode_comp(l.comp)),
+    #("creator_handle", json.string(l.creator_handle)),
+    #("creator_name", json.string(l.creator_name)),
+    #("liked", json.bool(l.liked)),
+    #("bookmarked", json.bool(l.bookmarked)),
+    #("games", json.int(l.played.games)),
+    #("avg_place", json.float(l.played.avg_place)),
+    #("top4_rate", json.float(l.played.top4_rate)),
+    #("win_rate", json.float(l.played.win_rate)),
+  ])
+}
+
+fn number() -> Decoder(Float) {
+  decode.one_of(decode.float, [decode.map(decode.int, int.to_float)])
+}
+
+pub fn listing_decoder() -> Decoder(Listing) {
+  use comp <- decode.field("comp", comp_decoder())
+  use creator_handle <- decode.optional_field(
+    "creator_handle",
+    "",
+    decode.string,
+  )
+  use creator_name <- decode.optional_field("creator_name", "", decode.string)
+  use liked <- decode.optional_field("liked", False, decode.bool)
+  use bookmarked <- decode.optional_field("bookmarked", False, decode.bool)
+  use games <- decode.optional_field("games", 0, decode.int)
+  use avg_place <- decode.optional_field("avg_place", 0.0, number())
+  use top4_rate <- decode.optional_field("top4_rate", 0.0, number())
+  use win_rate <- decode.optional_field("win_rate", 0.0, number())
+  decode.success(Listing(
+    comp:,
+    creator_handle:,
+    creator_name:,
+    liked:,
+    bookmarked:,
+    played: Played(games:, avg_place:, top4_rate:, win_rate:),
+  ))
+}
