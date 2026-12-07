@@ -929,7 +929,7 @@ fn sections() -> List(Section) {
               Txt("FAST 10 · COLLAB"),
               NumLeft("Push 10"),
               NumLeft("5g + 7g"),
-              Txt("Collab Sona · LVL 10 — 15+ inspirations"),
+              Txt("Collab Sona · LVL 10 — 20 inspirations"),
               Txt("Producer Sona + best 9 (10 slots)"),
             ],
             [
@@ -1028,7 +1028,7 @@ fn sections() -> List(Section) {
         ),
         TipList([
           "Patch 19.1 shop odds & shared pool sizes (94 champions): 1g = 30, 2g = 25, 3g = 18, 4g = 10, 5g / 7g Legendaries = 9. *Level 11 requires Gu Feng (4) Scroll of the Beast.",
-          "32 Unlockable Champions: finishing a unit's quest guarantees it in the rightmost shop slot on your next roll. Sold copies return to the pool; 4-/5-cost unlockables have reduced odds past 3 copies when few players have unlocked them.",
+          "36 Unlockable Champions: finishing a unit's quest guarantees it in the rightmost shop slot on your next roll. Sold copies return to the pool; 4-/5-cost unlockables have reduced odds past 3 copies when few players have unlocked them.",
         ]),
       ],
       links: [

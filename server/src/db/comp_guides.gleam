@@ -42,7 +42,7 @@ fn derived_guide(comp_id: String) -> CompGuide {
         comp_id:,
         archetype: Fast8,
         tempo_window: "Roll 4-2 @ Lvl 8",
-        starting_board: ["Lillia", "Evelynn", "Neeko", "Seraphine"],
+        starting_board: ["Lillia", "Gragas", "Neeko", "Annie"],
         item_holder: "Seraphine",
         item_priority: [
           "Tear of the Goddess",
@@ -60,8 +60,8 @@ fn derived_guide(comp_id: String) -> CompGuide {
           "K/DA Akali (5-cost): Field 12 unique star levels of K/DA without True Damage Akali unlocked.",
         ],
         opener_tips: [
-          "Best Opener: 3 K/DA + 2 Bodyguard (Lillia, Neeko, Evelynn, Seraphine) — stabilizes Stage 2–3 without rolling.",
-          "Flex Opener: 2 Hyperpop + 2 Arcanist (Zoe/Lulu + Annie) if you hit Tear + Rod early.",
+          "Best Opener: 3 K/DA plus Annie (Lillia, Gragas, Neeko, Annie) — stabilizes Stage 2–3 without rolling. Seraphine replaces Annie once unlocked.",
+          "Flex Opener: Zoe + Annie Arcanist tempo if you hit Tear + Rod early; do not plan around Hyperpop before Kobuko is unlocked.",
         ],
         holder_chains: [
           "AP Carry Chain: Zoe (1g) -> Seraphine (2g) -> Ahri (4g). Sell Seraphine on 4-2 so completed AP items never stall on a 2-cost.",
@@ -100,7 +100,7 @@ fn derived_guide(comp_id: String) -> CompGuide {
           "Econ Rule: Only commit Fast 9 if you have 65+ HP or an XP/econ augment entering Stage 4.",
         ],
         holder_chains: [
-          "AD Carry Chain: Ashe/Lucian (2g) -> Ezreal (2g) -> 4-cost AD Bridge -> Smeech (7g). Keep a spare Ezreal copy on bench for clean transfer.",
+          "AD Carry Chain: Lucian (2g) -> Ezreal (2g) -> 4-cost AD Bridge -> Smeech (7g). Keep a spare Ezreal copy on bench for clean transfer.",
           "Utility Chain: Bard (3g) holds Last Whisper / Red Buff through Stage 5+.",
         ],
         max_cap_tips: [
@@ -114,7 +114,7 @@ fn derived_guide(comp_id: String) -> CompGuide {
         comp_id:,
         archetype: Vertical,
         tempo_window: "Stabilize 4-1 @ Lvl 8",
-        starting_board: ["Jax", "Lux", "Zac", "Gragas"],
+        starting_board: ["Jax", "Lux", "Sett", "Gragas"],
         item_holder: "Jax",
         item_priority: [
           "Giant's Belt",
@@ -134,7 +134,7 @@ fn derived_guide(comp_id: String) -> CompGuide {
           "Tempo Check: Level to 6 on 3-2 to preserve winstreak HP into Stage 4.",
         ],
         holder_chains: [
-          "Fighter Chain: Jax (2g) -> Zac (4g) -> Vi (5g). Transfer fighter items immediately on hitting Vi at Level 8.",
+          "Fighter Chain: Jax or Sett (2g) -> Yorick (4g) -> Vi (5g). Transfer fighter items immediately on hitting Vi at Level 8.",
           "Utility Chain: Lux (2g) -> secondary caster holds Morellonomicon / Evenshroud.",
         ],
         max_cap_tips: [
@@ -223,8 +223,8 @@ fn derived_guide(comp_id: String) -> CompGuide {
         comp_id:,
         archetype: Fast9,
         tempo_window: "Stabilize 4-2 @ Lvl 8 -> Cap 9",
-        starting_board: ["Taric", "Katarina", "Seraphine", "Amumu"],
-        item_holder: "Seraphine",
+        starting_board: ["Taric", "Katarina", "Zoe", "Amumu"],
+        item_holder: "Zoe",
         item_priority: [
           "Giant's Belt",
           "Needlessly Large Rod",
@@ -239,11 +239,11 @@ fn derived_guide(comp_id: String) -> CompGuide {
         ],
         unlock_notes: [],
         opener_tips: [
-          "Best Opener: Taric frontline with 2 Classical + 2 Hyperpop backline; do not grief early HP trying to complete Vladimir's Level-8 unlock.",
+          "Best Opener: Taric frontline with Katarina and an Arcanist backline; do not grief early HP trying to complete Vladimir's Level-8 unlock.",
           "HP Preservation: Slam Warmog's or Gargoyle on Taric early — transfers cleanly to Vladimir.",
         ],
         holder_chains: [
-          "AP/Tank Chain: Taric (1g) / Seraphine (2g) -> Vladimir (5g) at Level 8/9.",
+          "AP/Tank Chain: Taric (1g) / Zoe (1g) -> Vladimir (5g) at Level 8/9.",
           "Utility Chain: Secondary Classical/Arcanist unit holds Ionic Spark + Morellonomicon.",
         ],
         max_cap_tips: [
