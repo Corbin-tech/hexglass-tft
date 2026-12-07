@@ -133,7 +133,8 @@ pub fn wrong_code_is_a_plain_error_test() {
 }
 
 pub fn bad_email_and_code_never_reach_the_service_test() {
-  let #(s1, _) = account.email_start(cfg(), sender([]), "{\"email\":\"nope\"}")
+  let #(s1, _) =
+    account.email_start(db(), cfg(), sender([]), "{\"email\":\"nope\"}", 1000)
   s1 |> should.equal(400)
   let #(s2, _) =
     account.email_verify(
@@ -375,4 +376,38 @@ pub fn late_writes_do_not_undo_a_sign_out_test() {
       account_store.Session(..s, handle: "Lumen"),
     )
   account_store.get(conn) |> should.equal(Ok(None))
+}
+
+pub fn emailed_link_signs_in_through_the_callback_test() {
+  let conn = db()
+  // The email request carries the callback address and the challenge, never
+  // the verifier.
+  let otp = fn(req: Request) {
+    let assert Ok(Some(verifier)) = account_store.pending_pkce(conn, 1000)
+    case
+      string.contains(req.url, "/auth/v1/otp?redirect_to=")
+      && string.contains(req.url, "api%2Faccount%2Fcallback")
+      && string.contains(req.body, supabase.challenge_for(verifier))
+      && !string.contains(req.body, verifier)
+    {
+      True -> Ok(#(200, "{}"))
+      False -> Error(Nil)
+    }
+  }
+  let #(status, _) =
+    account.email_start(conn, cfg(), otp, "{\"email\":\"a@example.com\"}", 1000)
+  status |> should.equal(200)
+
+  account.complete_browser_sign_in(
+    conn,
+    cfg(),
+    sender([
+      #("grant_type=pkce", #(200, session_json)),
+      #("/rest/v1/profiles", #(200, profile_json)),
+    ]),
+    "code-from-link",
+    1100,
+  )
+  |> should.equal(Ok(Nil))
+  let assert Ok(Some(_)) = account_store.get(conn)
 }

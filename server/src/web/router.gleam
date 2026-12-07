@@ -108,7 +108,7 @@ fn route(req: Request, ctx: Context) -> Response {
       handlers.handle_import_group_bundle(req, ctx)
     Get, ["api", "account"] -> account.handle_status(ctx.conn, ctx.config)
     Post, ["api", "account", "email", "start"] ->
-      account.handle_email_start(req, ctx.config)
+      account.handle_email_start(req, ctx.conn, ctx.config)
     Post, ["api", "account", "email", "verify"] ->
       account.handle_email_verify(req, ctx.conn, ctx.config)
     Post, ["api", "account", "discord", "start"] ->

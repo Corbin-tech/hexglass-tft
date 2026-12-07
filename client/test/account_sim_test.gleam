@@ -49,7 +49,7 @@ pub fn signed_out_offers_email_code_and_discord_test() {
     |> html
   string.contains(page, "HEXGLASS ACCOUNT") |> should.be_true
   string.contains(page, "account-email") |> should.be_true
-  string.contains(page, "EMAIL ME A CODE") |> should.be_true
+  string.contains(page, "EMAIL ME A LINK") |> should.be_true
   string.contains(page, "CONTINUE WITH DISCORD") |> should.be_true
   string.contains(page, "assword\"") |> should.be_false
 }
@@ -62,7 +62,7 @@ pub fn code_step_names_the_address_and_can_go_back_test() {
     )
     |> simulate.message(app_model.AccountCodeSent(Ok("a@example.com")))
   let page = html(sim)
-  string.contains(page, "Enter the code sent to a@example.com.")
+  string.contains(page, "We sent a sign-in email to a@example.com.")
   |> should.be_true
   string.contains(page, "account-code") |> should.be_true
   let back = sim |> simulate.message(app_model.AccountUseOtherEmail) |> html

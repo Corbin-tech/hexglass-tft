@@ -475,7 +475,7 @@ pub fn fetch_account(
   )
 }
 
-/// Emails a one-time code; answers with the cleaned-up address.
+/// Emails a sign-in link and code; answers with the cleaned-up address.
 pub fn account_email_start(
   email: String,
   on_response: fn(Result(String, rsvp.Error)) -> msg,
