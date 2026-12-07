@@ -5,18 +5,6 @@ import gleam/list
 import gleam/result
 import gleam/string
 
-pub type GroupPlaybook {
-  GroupPlaybook(
-    id: String,
-    title: String,
-    author: String,
-    comp_tag: String,
-    archetype: String,
-    notes: String,
-    key_units: List(String),
-  )
-}
-
 pub type GroupMember {
   GroupMember(
     game_name: String,
@@ -63,7 +51,6 @@ pub type StudyGroupState {
     group_name: String,
     invite_code: String,
     members: List(GroupMember),
-    playbooks: List(GroupPlaybook),
     pooled_augments: List(GroupAugmentStat),
     match_reviews: List(SharedMatchReview),
   )
@@ -118,26 +105,6 @@ pub fn initial_group_state() -> StudyGroupState {
         75.0,
         25.0,
         "Vertical Mecha Jhin",
-      ),
-    ],
-    playbooks: [
-      GroupPlaybook(
-        id: "pb_arcade_reroll",
-        title: "Lvl 6 Arcade Ezreal Reroll",
-        author: "HexPlayer",
-        comp_tag: "TFT19_Ezreal",
-        archetype: "Lvl 6 Reroll",
-        notes: "Hold Ezreal + Neeko on Stage 2; slow-roll 3-2 at 50g for Ezreal 3* before pushing 8 for Yuumi.",
-        key_units: ["Ezreal", "Neeko", "Yuumi", "Bard"],
-      ),
-      GroupPlaybook(
-        id: "pb_collab_sona",
-        title: "Collab 0/20 Sona Fast 10",
-        author: "Vespera",
-        comp_tag: "TFT19_Yuumi",
-        archetype: "Fast 9",
-        notes: "Slam mana items early to farm 20 Inspirations by Stage 5-1; pivot cap around 7-cost Sona.",
-        key_units: ["Yuumi", "Ahri", "Thresh", "Sona"],
       ),
     ],
     pooled_augments: [
@@ -212,43 +179,6 @@ pub fn is_seeded_roster(members: List(GroupMember)) -> Bool {
 
 pub fn sorted_ladder(members: List(GroupMember)) -> List(GroupMember) {
   list.sort(members, fn(a, b) { int.compare(b.lp, a.lp) })
-}
-
-pub fn add_playbook(
-  state: StudyGroupState,
-  title: String,
-  author: String,
-  comp_tag: String,
-  notes: String,
-) -> StudyGroupState {
-  let clean_title = string.trim(title)
-  case clean_title {
-    "" -> state
-    _ -> {
-      let id =
-        "pb_"
-        <> int.to_string(list.length(state.playbooks) + 1)
-        <> "_"
-        <> string.lowercase(string.replace(clean_title, " ", "_"))
-      let pb =
-        GroupPlaybook(
-          id:,
-          title: clean_title,
-          author: case string.trim(author) {
-            "" -> "HexPlayer"
-            a -> a
-          },
-          comp_tag: case string.trim(comp_tag) {
-            "" -> "TFT19_Ezreal"
-            t -> t
-          },
-          archetype: "Group Note",
-          notes: string.trim(notes),
-          key_units: [],
-        )
-      StudyGroupState(..state, playbooks: [pb, ..state.playbooks])
-    }
-  }
 }
 
 pub fn add_stage_note(

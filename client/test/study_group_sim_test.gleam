@@ -1,8 +1,7 @@
+import app/comp_browse
 import app/model.{
-  ExplorerWorkspace, OpenGroupScopeInExplorer, PlaybookNotesChanged,
-  PlaybookTitleChanged, PublishPlaybook, SelectViewMode, StudyGroup,
+  ExplorerWorkspace, OpenGroupScopeInExplorer, SelectViewMode, StudyGroup,
 } as app_model
-import gleam/list
 import gleam/string
 import gleeunit/should
 import hexglass/domain.{ByAugment, GroupSynced}
@@ -16,8 +15,6 @@ pub fn study_group_hub_publish_and_group_ledger_handoff_test() {
     simulate.start(hexglass_client.app(), Nil)
     |> simulate.message(SelectViewMode(StudyGroup))
 
-  let initial_count = list.length(simulate.model(sim).study_group.playbooks)
-
   let view = simulate.view(sim)
   query.has(in: view, matching: query.test_id("study-group-view"))
   |> should.be_true
@@ -26,18 +23,16 @@ pub fn study_group_hub_publish_and_group_ledger_handoff_test() {
   query.has(in: view, matching: query.test_id("study-pooled-augments"))
   |> should.be_true
 
-  let published =
-    sim
-    |> simulate.message(PlaybookTitleChanged("Fast 8 Mecha Ahri"))
-    |> simulate.message(PlaybookNotesChanged("Slam Blue Buff early."))
-    |> simulate.message(PublishPlaybook)
-
-  list.length(simulate.model(published).study_group.playbooks)
-  |> should.equal(initial_count + 1)
+  // The playbooks card is now the way into the group's shared comps.
+  query.has(in: view, matching: query.test_id("study-open-group-comps"))
+  |> should.be_true
+  let opened = simulate.message(sim, app_model.OpenGroupComps)
+  simulate.model(opened).mode |> should.equal(app_model.BrowseComps)
+  simulate.model(opened).browse.shelf |> should.equal(comp_browse.Group)
 
   // T-030: Collaborative match review board compare + stage note
   let annotated =
-    published
+    sim
     |> simulate.message(app_model.ReviewStageChanged("5-1"))
     |> simulate.message(app_model.ReviewCommentChanged(
       "Corner Yuumi opposite Thresh hook.",
@@ -73,7 +68,4 @@ pub fn study_inputs_have_accessible_names_test() {
   string.contains(html, "aria-label=\"Review stage (e.g. 3-2, 4-2)\"")
   |> should.be_true
   string.contains(html, "aria-label=\"Review note\"") |> should.be_true
-  string.contains(html, "aria-label=\"New playbook title\"") |> should.be_true
-  string.contains(html, "aria-label=\"Playbook tempo notes\"")
-  |> should.be_true
 }

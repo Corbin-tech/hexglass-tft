@@ -439,25 +439,15 @@ pub fn set19_augment_tiers_lookup_test() {
   list.length(augment_tiers.default_sample_offers()) |> should.equal(3)
 }
 
-pub fn study_group_ladder_and_playbook_test() {
+pub fn study_group_ladder_and_stage_note_test() {
   let g = study_group.initial_group_state()
   let ladder = study_group.sorted_ladder(g.members)
   let assert [top, ..] = ladder
   top.game_name |> should.equal("Nori")
 
-  let g2 =
-    study_group.add_playbook(
-      g,
-      "Fast 8 Mecha Ahri",
-      "HexPlayer",
-      "TFT19_Ahri",
-      "Hold Shojin on Lux opener.",
-    )
-  list.length(g2.playbooks) |> should.equal(list.length(g.playbooks) + 1)
-
   let g3 =
     study_group.add_stage_note(
-      g2,
+      g,
       "rev_na1_s19_001",
       "5-1",
       "HexPlayer",

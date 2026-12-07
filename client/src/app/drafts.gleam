@@ -5,8 +5,6 @@ import hexglass/domain.{type AugmentStage, Stage21, Stage32, Stage42}
 
 pub const logger_key = "hexglass_logger_draft"
 
-pub const playbook_key = "hexglass_playbook_draft"
-
 pub const review_key = "hexglass_review_draft"
 
 pub type LoggerDraft {

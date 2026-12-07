@@ -11,7 +11,6 @@
 // below the ~5 MB per-origin localStorage quota (UTF-16, so ~2 bytes a char).
 const DRAFT_LIMITS = new Map([
   ["hexglass_logger_draft", 16384],
-  ["hexglass_playbook_draft", 262144],
   ["hexglass_review_draft", 262144],
 ]);
 

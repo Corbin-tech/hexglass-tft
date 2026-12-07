@@ -26,6 +26,9 @@ pub type Config(msg) {
     items: List(ItemOption),
     traits: List(TraitOption),
     account: Option(AccountStatus),
+    /// The text last copied, to confirm a copied share code.
+    last_copied: String,
+    on_copy: fn(String) -> msg,
     wrap: fn(Msg) -> msg,
     on_open_profile: msg,
   )
@@ -192,6 +195,20 @@ fn view_row(cfg: Config(msg), comp: Comp) -> Element(msg) {
       ]),
       html.div([attribute.class("hg-ce-row-actions")], case confirming {
         False -> [
+          // Private comps can't be opened by anyone else, so no code.
+          case d.visibility {
+            community.Private -> element.none()
+            _ ->
+              primitives.action_button(
+                case cfg.last_copied == comp.id {
+                  True -> "COPIED"
+                  False -> "COPY SHARE CODE"
+                },
+                primitives.QuietAction,
+                "my-comp-share",
+                cfg.on_copy(comp.id),
+              )
+          },
           primitives.action_button(
             "EDIT",
             primitives.QuietAction,

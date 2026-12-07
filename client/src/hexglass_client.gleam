@@ -32,24 +32,23 @@ import app/model.{
   LoggerSelectStage, MetaComps, Model, MyComps, NewsFeed, NewsLoaded,
   OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
   OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
-  OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
-  OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
-  PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
-  PlayerRegionSelected, PlayerRiotIdChanged, PopupPickAugment, PublishPlaybook,
-  RemoveFilter, RetryExplorer, ReviewCommentChanged, ReviewStageChanged,
-  RouteHashChanged, SaveCollabBoard, SaveCurrentBookmark, SaveMetaCompAsMine,
-  SelectAugmentsRarity, SelectAugmentsScope, SelectAugmentsStage,
-  SelectCollabSonaTrait, SelectCompsTierFilter, SelectCompsXTier,
-  SelectConditionalKind, SelectExplorerRegion, SelectExplorerSubFilter,
-  SelectFundamentalsMode, SelectFundamentalsSection, SelectGameMode,
-  SelectHudOpacity, SelectLeaderboardRegion, SelectMinSample, SelectPatch,
-  SelectPickerCategory, SelectPivot, SelectPositioningVariant,
-  SelectProfileQueue, SelectRankFloor, SelectScope, SelectSort, SelectViewMode,
-  SetLocalProfile, StatusLoaded, StudyGroup, SubmitCommandFilters,
-  TauriClickThroughSynced, TauriCollabPrefill, TauriOcrPrefill, TauriOcrSynced,
-  TauriOverlayConfig, ThemeGraphite, ThemeNocturne, ThemeObsidian,
-  ToggleBookmarkFollowLive, ToggleCleanSample, ToggleClickThrough,
-  ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
+  OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupComps,
+  OpenGroupScopeInExplorer, OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox,
+  PickerQueryChanged, PlayerProfile, PlayerProfileLoaded, PlayerRegionSelected,
+  PlayerRiotIdChanged, PopupPickAugment, RemoveFilter, RetryExplorer,
+  ReviewCommentChanged, ReviewStageChanged, RouteHashChanged, SaveCollabBoard,
+  SaveCurrentBookmark, SaveMetaCompAsMine, SelectAugmentsRarity,
+  SelectAugmentsScope, SelectAugmentsStage, SelectCollabSonaTrait,
+  SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
+  SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
+  SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
+  SelectLeaderboardRegion, SelectMinSample, SelectPatch, SelectPickerCategory,
+  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
+  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded,
+  StudyGroup, SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
+  TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
+  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
+  ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
   ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
   ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
   ToggleOcrOptIn, ToggleViewMode, TrustView,
@@ -328,8 +327,6 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
     "" -> "HexPlayer#NA1"
     id -> id
   }
-  let #(playbook_title, playbook_notes) =
-    load_text_draft(drafts.playbook_key, #("", ""))
   let #(review_stage, review_comment) =
     load_text_draft(drafts.review_key, #("4-2", ""))
   let saved_logger =
@@ -467,8 +464,6 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       augment_popup_stage: Stage21,
       augment_popup_offers: [],
       study_group: study_group.initial_group_state(),
-      playbook_title_input: playbook_title,
-      playbook_notes_input: playbook_notes,
       review_stage_input: review_stage,
       review_comment_input: review_comment,
       hud_recipe_query: "",
@@ -1535,6 +1530,14 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       })
     }
 
+    // The study group's comps live on the Browse page's group shelf.
+    OpenGroupComps -> {
+      let #(model, nav) = update(model, SelectViewMode(BrowseComps))
+      let #(model, load) =
+        update(model, CompBrowseMsg(comp_browse.ShelfChosen(comp_browse.Group)))
+      #(model, effect.batch([nav, load]))
+    }
+
     CompBrowseMsg(browse_msg) -> {
       let #(browse, action) =
         comp_browse.update(
@@ -2233,42 +2236,6 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ),
         api.stage_augment_pick(pick, AugmentStaged),
       )
-    }
-
-    PlaybookTitleChanged(val) -> #(
-      Model(..model, playbook_title_input: val)
-        |> save_text_draft(drafts.playbook_key, val, model.playbook_notes_input),
-      effect.none(),
-    )
-
-    PlaybookNotesChanged(val) -> #(
-      Model(..model, playbook_notes_input: val)
-        |> save_text_draft(drafts.playbook_key, model.playbook_title_input, val),
-      effect.none(),
-    )
-
-    PublishPlaybook -> {
-      let author = option.unwrap(model.local_profile_name, "Local Player")
-      let updated =
-        study_group.add_playbook(
-          model.study_group,
-          model.playbook_title_input,
-          author,
-          "TFT19_Ezreal",
-          model.playbook_notes_input,
-        )
-      case updated == model.study_group {
-        True -> #(model, effect.none())
-        False -> #(
-          Model(
-            ..model,
-            study_group: updated,
-            playbook_title_input: "",
-            playbook_notes_input: "",
-          ),
-          effect.none(),
-        )
-      }
     }
 
     ReviewStageChanged(val) -> {
@@ -3491,6 +3458,8 @@ pub fn view(model: Model) -> Element(Msg) {
     BrowseComps -> comp_browse_view.view(browse_config(model))
     MyComps ->
       comp_editor_view.view(comp_editor_view.Config(
+        last_copied: model.last_copied,
+        on_copy: CopyText,
         state: model.editor,
         units: model.catalog.units,
         items: model.catalog.items,
@@ -3686,13 +3655,9 @@ pub fn view(model: Model) -> Element(Msg) {
     StudyGroup ->
       study_group_hub.view(study_group_hub.StudyGroupConfig(
         group: model.study_group,
-        title_input: model.playbook_title_input,
-        notes_input: model.playbook_notes_input,
         review_stage_input: model.review_stage_input,
         review_comment_input: model.review_comment_input,
-        on_title_input: PlaybookTitleChanged,
-        on_notes_input: PlaybookNotesChanged,
-        on_publish_playbook: PublishPlaybook,
+        on_open_group_comps: OpenGroupComps,
         on_review_stage_input: ReviewStageChanged,
         on_review_comment_input: ReviewCommentChanged,
         on_add_stage_note: AddMatchStageNote,
@@ -4541,7 +4506,7 @@ fn view_hub_subnav(model: Model) -> Element(Msg) {
             ),
           ]),
           html.span([attribute.class("num hg-muted")], [
-            html.text("PERSONAL REVIEW, MATCH HISTORY & STUDY PLAYBOOKS"),
+            html.text("PERSONAL REVIEW, MATCH HISTORY & GROUP COMPS"),
           ]),
         ],
       )

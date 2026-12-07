@@ -486,8 +486,6 @@ pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
     )
   names(reply) |> should.equal(["Neeko Reroll"])
 }
-||||||| fa3a4e4
-
 
 pub fn a_name_with_punctuation_still_finds_the_comp_test() {
   let path =
