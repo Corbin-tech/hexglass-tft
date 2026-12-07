@@ -206,7 +206,10 @@ fn has_valid_api_token(req: Request, expected: String) -> Bool {
   }
 }
 
-fn request_has_valid_configured_token(req: Request, cfg: config.Config) -> Bool {
+fn request_has_valid_configured_token(
+  req: Request,
+  cfg: config.Config,
+) -> Bool {
   case cfg.api_token {
     Some(expected) -> has_valid_api_token(req, expected)
     None -> False

@@ -300,8 +300,7 @@ fn parse_trait(rest: String) -> Result(ExplorerFilter, Nil) {
   case string.split(rest, ":") {
     [id, tier_str] if id != "" ->
       case int.parse(tier_str) {
-        Ok(tier) if tier >= 1 ->
-          Ok(HasTrait(id, min_tier: tier, max_tier: None))
+        Ok(tier) if tier >= 1 -> Ok(HasTrait(id, min_tier: tier, max_tier: None))
         _ -> Error(Nil)
       }
     [id] if id != "" -> Ok(HasTrait(id, min_tier: 1, max_tier: None))
