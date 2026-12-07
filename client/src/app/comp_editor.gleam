@@ -229,7 +229,9 @@ pub fn board_traits(
   })
 }
 
-fn fold_counts(groups: dict.Dict(String, List(String))) -> List(#(String, Int)) {
+fn fold_counts(
+  groups: dict.Dict(String, List(String)),
+) -> List(#(String, Int)) {
   dict.to_list(groups) |> list.map(fn(g) { #(g.0, list.length(g.1)) })
 }
 

@@ -256,7 +256,10 @@ fn small_portrait(cfg: Config(msg), u: CompUnit) -> Element(msg) {
 
 // ── Editor ──────────────────────────────────────────────────────────────────
 
-fn view_editor(cfg: Config(msg), comp_id: Option(String)) -> List(Element(msg)) {
+fn view_editor(
+  cfg: Config(msg),
+  comp_id: Option(String),
+) -> List(Element(msg)) {
   let state = cfg.state
   let problems = editor.problems(state, champions(cfg.units, cfg.traits))
   [
