@@ -426,3 +426,63 @@ pub fn browse_is_off_without_a_comp_service_test() {
     browse.browse(db(), config.local(), sender([], quiet), filters(), 1000)
   reply.0 |> should.equal(503)
 }
+
+pub fn a_link_only_comp_joins_the_group_shelf_by_share_code_test() {
+  let conn = db()
+  let shared =
+    sender(
+      [
+        #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(
+          200,
+          "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 9) <> "]",
+        )),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+      ],
+      quiet,
+    )
+  browse.add_group_comp(conn, cfg(), shared, comp_a, 1000).0
+  |> should.equal(200)
+  // Adding it twice is fine and keeps one copy.
+  browse.add_group_comp(conn, cfg(), shared, comp_a, 1001).0
+  |> should.equal(200)
+  // A private or deleted comp is refused and never stored.
+  browse.add_group_comp(conn, cfg(), shared, comp_b, 1002).0
+  |> should.equal(404)
+  browse.add_group_comp(conn, cfg(), shared, "not-a-code", 1003).0
+  |> should.equal(400)
+  names(browse.group_comps(conn, cfg(), shared, 1004))
+  |> should.equal(["Jazz Ahri"])
+
+  browse.remove_group_comp(conn, comp_a).0 |> should.equal(200)
+  names(browse.group_comps(conn, cfg(), shared, 1005)) |> should.equal([])
+}
+
+pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
+  let conn = db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 1), ('"
+        <> comp_b
+        <> "', 2)",
+      conn,
+    )
+  let reply =
+    browse.group_comps(
+      conn,
+      cfg(),
+      sender(
+        [
+          #("GET /rest/v1/rpc/shared_comp?target=" <> comp_b, #(
+            200,
+            "[" <> comp_row(comp_b, "Neeko Reroll", "TFT19_Neeko", 2) <> "]",
+          )),
+          #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+        ],
+        quiet,
+      ),
+      1000,
+    )
+  names(reply) |> should.equal(["Neeko Reroll"])
+}
