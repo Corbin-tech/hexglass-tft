@@ -1,4 +1,4 @@
-//// The Hexglass community account: sign in by emailed code or Discord, pick
+//// The Hexglass community account: sign in by emailed link, code or Discord, pick
 //// a handle, sign out. The card is hidden when accounts are not set up.
 
 import gleam/option.{type Option, None, Some}
@@ -103,7 +103,7 @@ fn view_sign_in(cfg: AccountConfig(msg)) -> Element(msg) {
     EnterEmail ->
       element.fragment([
         note(
-          "Sign in to create and save comps. No password: we email you a one-time code.",
+          "Sign in to create and save comps. No password: we email you a sign-in link.",
         ),
         html.form(
           [
@@ -121,7 +121,7 @@ fn view_sign_in(cfg: AccountConfig(msg)) -> Element(msg) {
               ),
               "",
             ),
-            primitives.submit_button("EMAIL ME A CODE", "account-send-code"),
+            primitives.submit_button("EMAIL ME A LINK", "account-send-code"),
             primitives.action_button(
               "CONTINUE WITH DISCORD",
               primitives.QuietAction,
@@ -133,7 +133,11 @@ fn view_sign_in(cfg: AccountConfig(msg)) -> Element(msg) {
       ])
     EnterCode(email) ->
       element.fragment([
-        note("Enter the code sent to " <> email <> "."),
+        note(
+          "We sent a sign-in email to "
+          <> email
+          <> ". Open its link on this computer, then press I'VE SIGNED IN. If the email shows a code, enter it instead.",
+        ),
         html.form(
           [
             attribute.class("hg-profile-connect-form"),
@@ -151,6 +155,12 @@ fn view_sign_in(cfg: AccountConfig(msg)) -> Element(msg) {
               "",
             ),
             primitives.submit_button("SIGN IN", "account-verify-code"),
+            primitives.action_button(
+              "I'VE SIGNED IN",
+              primitives.QuietAction,
+              "account-check-link",
+              cfg.on_check_signed_in,
+            ),
             primitives.action_button(
               "USE A DIFFERENT EMAIL",
               primitives.QuietAction,
