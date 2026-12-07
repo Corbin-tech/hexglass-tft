@@ -450,6 +450,95 @@ pub fn connect_identity(
   )
 }
 
+// ── Community account ──────────────────────────────────────────────────────
+
+fn account_post(
+  path: String,
+  body: json.Json,
+  decoder: decode.Decoder(a),
+  on_response: fn(Result(a, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  transport.post(
+    api_base() <> "/api/account" <> path,
+    body,
+    transport.expect_json(decoder, on_response),
+  )
+}
+
+pub fn fetch_account(
+  on_response: fn(Result(domain.AccountStatus, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  transport.get(
+    api_base() <> "/api/account",
+    transport.expect_json(codec.account_status_decoder(), on_response),
+  )
+}
+
+/// Emails a one-time code; answers with the cleaned-up address.
+pub fn account_email_start(
+  email: String,
+  on_response: fn(Result(String, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  account_post(
+    "/email/start",
+    json.object([#("email", json.string(email))]),
+    decode.at(["email"], decode.string),
+    on_response,
+  )
+}
+
+pub fn account_email_verify(
+  email: String,
+  code: String,
+  on_response: fn(Result(domain.AccountStatus, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  account_post(
+    "/email/verify",
+    json.object([#("email", json.string(email)), #("code", json.string(code))]),
+    codec.account_status_decoder(),
+    on_response,
+  )
+}
+
+/// Answers with the Discord sign-in page to open in the browser.
+pub fn account_discord_start(
+  on_response: fn(Result(String, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  account_post(
+    "/discord/start",
+    json.object([]),
+    decode.at(["url"], decode.string),
+    on_response,
+  )
+}
+
+pub fn account_update_profile(
+  handle: String,
+  display_name: String,
+  on_response: fn(Result(domain.AccountStatus, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  account_post(
+    "/profile",
+    json.object([
+      #("handle", json.string(handle)),
+      #("display_name", json.string(display_name)),
+    ]),
+    codec.account_status_decoder(),
+    on_response,
+  )
+}
+
+pub fn account_sign_out(
+  on_response: fn(Result(domain.AccountStatus, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  account_post(
+    "/signout",
+    json.object([]),
+    codec.account_status_decoder(),
+    on_response,
+  )
+}
+
 /// A readable message for a failed identity call.
 pub fn identity_error_message(err: rsvp.Error) -> String {
   case err {

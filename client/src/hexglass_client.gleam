@@ -3,27 +3,30 @@ import app/bookmarks
 import app/drafts
 import app/model.{
   type Model, type Msg, type Theme, type ViewMode, AcceptLcuOffer,
-  AddGuidedFilter, AddGuidedHolderFamily, AddMatchStageNote,
-  AdjustCollabInspirations, AugmentStaged, AugmentTiersLoaded,
-  AugmentTiersLoadedForQuery, AugmentsView, BookmarkDeleted,
-  BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded, CatalogLoaded,
-  ClearAllFilters, ClearCollabUnits, CloseAugmentLogger, CloseAugmentPopup,
-  CloseCompGuide, CloseMatchReview, CloseOmnibox, CollabBuilder,
-  CollabCostFilterSelected, CollabSearchChanged, CommandInputChanged,
-  CommandKeyDown, CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud,
-  CompsLoaded, CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
-  ConditionalCompsLoadedForScope, ConnectPlayer, CopyText, CycleTheme,
-  DeleteBookmark, DismissLcuOffer, DrillDownRow, ExplorerLoaded,
-  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
-  Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
-  HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown, HudFocusResult,
-  HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot,
-  IdentityConnected, IdentityLoaded, LcuSummonerFound, Leaderboard,
-  LeaderboardLoaded, LeaderboardLoadedForRegion, LeaderboardSearchChanged,
-  LoadBookmark, LoadExplorerShareCode, LoadMoreComps, LoadMoreLeaderboard,
-  LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
-  LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded, OmniboxJumpUnit,
-  OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
+  AccountCheckSignedIn, AccountCodeChanged, AccountCodeSent, AccountDiscord,
+  AccountDiscordUrl, AccountEdit, AccountEmailChanged, AccountHandleChanged,
+  AccountLoaded, AccountNameChanged, AccountSaveProfile, AccountSendCode,
+  AccountSignOut, AccountUseOtherEmail, AccountVerifyCode, AddGuidedFilter,
+  AddGuidedHolderFamily, AddMatchStageNote, AdjustCollabInspirations,
+  AugmentStaged, AugmentTiersLoaded, AugmentTiersLoadedForQuery, AugmentsView,
+  BookmarkDeleted, BookmarkLabelChanged, BookmarkSaved, BookmarksLoaded,
+  CatalogLoaded, ClearAllFilters, ClearCollabUnits, CloseAugmentLogger,
+  CloseAugmentPopup, CloseCompGuide, CloseMatchReview, CloseOmnibox,
+  CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
+  CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
+  CompactOverlayHud, CompsLoaded, CompsPatchReturned, ConditionalComps,
+  ConditionalCompsLoaded, ConditionalCompsLoadedForScope, ConnectPlayer,
+  CopyText, CycleTheme, DeleteBookmark, DismissLcuOffer, DrillDownRow,
+  ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
+  ExplorerWorkspace, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
+  HomeExploreTrend, HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown,
+  HudFocusResult, HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry,
+  HudSelectPivot, IdentityConnected, IdentityLoaded, LcuSummonerFound,
+  Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
+  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode, LoadMoreComps,
+  LoadMoreLeaderboard, LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown,
+  LoggerQueryChanged, LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded,
+  OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
   OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
   OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
   OpenLeaderboardPlayer, OpenMatchReview, OpenOmnibox, PickerQueryChanged,
@@ -83,6 +86,7 @@ import ui/glyphs.{
 }
 import ui/mascot
 import ui/primitives
+import views/account_card
 import views/augment_logger
 import views/augment_popup
 import views/augment_tiers
@@ -206,6 +210,9 @@ pub fn main() {
   let assert Ok(_) = lustre.start(app(), "#app", Nil)
   Nil
 }
+
+@external(javascript, "./interaction_ffi.mjs", "open_external")
+fn open_external(url: String) -> Nil
 
 fn global_keys_effect() -> Effect(Msg) {
   effect.from(fn(dispatch) {
@@ -351,6 +358,15 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       profile_queue: domain.AllModes,
       identity: None,
       identity_notice: None,
+      account: None,
+      account_step: account_card.EnterEmail,
+      account_email: "",
+      account_code: "",
+      account_handle: "",
+      account_name: "",
+      account_editing: False,
+      account_busy: False,
+      account_notice: None,
       lcu_offer: None,
       explorer_share_input: "",
       explorer_dsl_error: None,
@@ -512,6 +528,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       }),
       api.fetch_news(NewsLoaded),
       api.fetch_identity(IdentityLoaded),
+      api.fetch_account(AccountLoaded),
       fetch_current_augment_tiers(model),
       fetch_current_player(model),
       api.fetch_bookmarks(BookmarksLoaded),
@@ -1438,6 +1455,156 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     IdentityLoaded(Error(_)) -> #(model, effect.none())
+
+    AccountLoaded(Ok(account)) -> {
+      let was_signed_in = case model.account {
+        Some(a) -> a.signed_in
+        None -> False
+      }
+      let step = case account.signed_in, model.account_step {
+        // Still waiting on the browser: keep the prompt up.
+        False, account_card.WaitingForBrowser if model.account_busy ->
+          account_card.WaitingForBrowser
+        True, _ -> account_card.EnterEmail
+        False, step -> step
+      }
+      let notice = case account.signed_in, model.account_step {
+        False, account_card.WaitingForBrowser if model.account_busy ->
+          Some("Not signed in yet. Finish in your browser, then try again.")
+        True, _ if !was_signed_in && model.account_busy -> Some("Signed in.")
+        _, _ -> None
+      }
+      #(
+        Model(
+          ..model,
+          account: Some(account),
+          account_step: step,
+          account_code: "",
+          account_handle: case account.needs_handle {
+            True -> ""
+            False -> account.handle
+          },
+          account_name: case account.needs_handle {
+            True -> ""
+            False -> account.display_name
+          },
+          account_editing: False,
+          account_busy: False,
+          account_notice: notice,
+        ),
+        effect.none(),
+      )
+    }
+    AccountLoaded(Error(err)) -> #(
+      Model(
+        ..model,
+        account_busy: False,
+        account_notice: case model.account_busy {
+          True -> Some(api.identity_error_message(err))
+          False -> model.account_notice
+        },
+      ),
+      effect.none(),
+    )
+    AccountEmailChanged(v) -> #(Model(..model, account_email: v), effect.none())
+    AccountCodeChanged(v) -> #(Model(..model, account_code: v), effect.none())
+    AccountHandleChanged(v) -> #(
+      Model(..model, account_handle: v),
+      effect.none(),
+    )
+    AccountNameChanged(v) -> #(Model(..model, account_name: v), effect.none())
+    AccountSendCode ->
+      case model.account_busy || string.trim(model.account_email) == "" {
+        True -> #(model, effect.none())
+        False -> #(
+          Model(..model, account_busy: True, account_notice: None),
+          api.account_email_start(model.account_email, AccountCodeSent),
+        )
+      }
+    AccountCodeSent(Ok(email)) -> #(
+      Model(
+        ..model,
+        account_busy: False,
+        account_step: account_card.EnterCode(email),
+        account_code: "",
+        account_notice: None,
+      ),
+      effect.none(),
+    )
+    AccountCodeSent(Error(err)) -> #(
+      Model(
+        ..model,
+        account_busy: False,
+        account_notice: Some(api.identity_error_message(err)),
+      ),
+      effect.none(),
+    )
+    AccountVerifyCode ->
+      case model.account_step, model.account_busy {
+        account_card.EnterCode(email), False -> #(
+          Model(..model, account_busy: True, account_notice: None),
+          api.account_email_verify(email, model.account_code, AccountLoaded),
+        )
+        _, _ -> #(model, effect.none())
+      }
+    AccountUseOtherEmail -> #(
+      Model(
+        ..model,
+        account_step: account_card.EnterEmail,
+        account_code: "",
+        account_busy: False,
+        account_notice: None,
+      ),
+      effect.none(),
+    )
+    AccountDiscord ->
+      case model.account_busy {
+        True -> #(model, effect.none())
+        False -> #(
+          Model(..model, account_busy: True, account_notice: None),
+          api.account_discord_start(AccountDiscordUrl),
+        )
+      }
+    AccountDiscordUrl(Ok(url)) -> #(
+      Model(
+        ..model,
+        account_busy: False,
+        account_step: account_card.WaitingForBrowser,
+      ),
+      effect.from(fn(_) { open_external(url) }),
+    )
+    AccountDiscordUrl(Error(err)) -> #(
+      Model(
+        ..model,
+        account_busy: False,
+        account_notice: Some(api.identity_error_message(err)),
+      ),
+      effect.none(),
+    )
+    AccountCheckSignedIn -> #(
+      Model(..model, account_busy: True, account_notice: None),
+      api.fetch_account(AccountLoaded),
+    )
+    AccountEdit -> #(
+      Model(..model, account_editing: True, account_notice: None),
+      effect.none(),
+    )
+    AccountSaveProfile ->
+      case model.account_busy {
+        True -> #(model, effect.none())
+        False -> #(
+          Model(..model, account_busy: True, account_notice: None),
+          api.account_update_profile(
+            model.account_handle,
+            model.account_name,
+            AccountLoaded,
+          ),
+        )
+      }
+    AccountSignOut -> #(
+      Model(..model, account_busy: True, account_notice: None),
+      api.account_sign_out(AccountLoaded),
+    )
 
     IdentityConnected(Ok(identity)) -> #(
       Model(
@@ -3297,31 +3464,56 @@ pub fn view(model: Model) -> Element(Msg) {
             on_explore_unit: OmniboxJumpUnit,
           ))
         None ->
-          player_profile.view(player_profile.ProfileConfig(
-            riot_id_input: model.player_riot_id,
-            region: model.player_region,
-            profile: model.player_profile,
-            loading: model.player_loading,
-            error: case model.error == model.dismissed_error {
-              True -> None
-              False -> model.error
-            },
-            on_riot_id_input: PlayerRiotIdChanged,
-            on_select_region: PlayerRegionSelected,
-            on_connect: ConnectPlayer,
-            local_profile: model.local_profile_name,
-            on_set_local: SetLocalProfile,
-            on_explore_unit: OmniboxJumpUnit,
-            on_review_match: OpenMatchReview,
-            on_open_manual_section: OpenFundamentalsSection,
-            queue: model.profile_queue,
-            on_select_queue: SelectProfileQueue,
-            identity: model.identity,
-            identity_notice: model.identity_notice,
-            lcu_offer: model.lcu_offer,
-            on_accept_lcu: AcceptLcuOffer,
-            on_dismiss_lcu: DismissLcuOffer,
-          ))
+          element.fragment([
+            player_profile.view(player_profile.ProfileConfig(
+              riot_id_input: model.player_riot_id,
+              region: model.player_region,
+              profile: model.player_profile,
+              loading: model.player_loading,
+              error: case model.error == model.dismissed_error {
+                True -> None
+                False -> model.error
+              },
+              on_riot_id_input: PlayerRiotIdChanged,
+              on_select_region: PlayerRegionSelected,
+              on_connect: ConnectPlayer,
+              local_profile: model.local_profile_name,
+              on_set_local: SetLocalProfile,
+              on_explore_unit: OmniboxJumpUnit,
+              on_review_match: OpenMatchReview,
+              on_open_manual_section: OpenFundamentalsSection,
+              queue: model.profile_queue,
+              on_select_queue: SelectProfileQueue,
+              identity: model.identity,
+              identity_notice: model.identity_notice,
+              lcu_offer: model.lcu_offer,
+              on_accept_lcu: AcceptLcuOffer,
+              on_dismiss_lcu: DismissLcuOffer,
+            )),
+            account_card.view(account_card.AccountConfig(
+              account: model.account,
+              step: model.account_step,
+              email_input: model.account_email,
+              code_input: model.account_code,
+              handle_input: model.account_handle,
+              name_input: model.account_name,
+              editing: model.account_editing,
+              busy: model.account_busy,
+              notice: model.account_notice,
+              on_email_input: AccountEmailChanged,
+              on_code_input: AccountCodeChanged,
+              on_handle_input: AccountHandleChanged,
+              on_name_input: AccountNameChanged,
+              on_send_code: AccountSendCode,
+              on_verify_code: AccountVerifyCode,
+              on_use_other_email: AccountUseOtherEmail,
+              on_discord: AccountDiscord,
+              on_check_signed_in: AccountCheckSignedIn,
+              on_edit: AccountEdit,
+              on_save_profile: AccountSaveProfile,
+              on_sign_out: AccountSignOut,
+            )),
+          ])
       }
     StudyGroup ->
       study_group_hub.view(study_group_hub.StudyGroupConfig(

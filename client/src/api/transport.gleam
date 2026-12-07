@@ -27,8 +27,7 @@ pub fn expect_json(
     let decoded = {
       use response <- result.try(received)
       case response.status, response.get_header(response, "content-type") {
-        status, Ok("application/json")
-        | status, Ok("application/json;" <> _)
+        status, Ok("application/json") | status, Ok("application/json;" <> _)
           if status >= 200 && status < 300
         ->
           json.parse(response.body, decoder) |> result.map_error(rsvp.JsonError)
@@ -45,11 +44,7 @@ pub fn get(url: String, handler: Handler(msg)) -> Effect(msg) {
   send(url, "GET", "", handler)
 }
 
-pub fn post(
-  url: String,
-  body: json.Json,
-  handler: Handler(msg),
-) -> Effect(msg) {
+pub fn post(url: String, body: json.Json, handler: Handler(msg)) -> Effect(msg) {
   send(url, "POST", json.to_string(body), handler)
 }
 

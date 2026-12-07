@@ -329,11 +329,7 @@ fn option_id(index: Int) -> String {
   "hg-omnibox-option-" <> int.to_string(index)
 }
 
-fn view_option(
-  item: SearchOption(msg),
-  index: Int,
-  active: Int,
-) -> Element(msg) {
+fn view_option(item: SearchOption(msg), index: Int, active: Int) -> Element(msg) {
   let selected = index == active
   html.button(
     [

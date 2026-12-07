@@ -449,9 +449,8 @@ pub fn item_icon_url(name: String) -> String {
     "dragonsclaw" | "tftitemdragonsclaw" | "dadragonsclaw" -> "DA_DragonsClaw"
     "edgeofnight" | "tftitemguardianangel" | "daedgeofnight" -> "DA_EdgeOfNight"
     "evenshroud" | "tftitemspectralgauntlet" | "daevenshroud" -> "DA_Evenshroud"
-    "gargoylestoneplate"
-    | "tftitemgargoylestoneplate"
-    | "dagargoylestoneplate" -> "DA_GargoyleStoneplate"
+    "gargoylestoneplate" | "tftitemgargoylestoneplate" | "dagargoylestoneplate" ->
+      "DA_GargoyleStoneplate"
     "giantslayer" | "tftitemmadredsbloodrazor" | "dagiantslayer" ->
       "DA_GiantSlayer"
     "guardbreaker"
@@ -529,18 +528,16 @@ pub fn item_icon_url(name: String) -> String {
     | "dabloodthirsterradiant" -> "DA_BloodthirsterRadiant"
     "radiantbluebuff" | "tft5itembluebuffradiant" | "dabluebuffradiant" ->
       "DA_BlueBuffRadiant"
-    "radiantbramblevest"
-    | "tft5itembramblevestradiant"
-    | "dabramblevestradiant" -> "DA_BrambleVestRadiant"
+    "radiantbramblevest" | "tft5itembramblevestradiant" | "dabramblevestradiant" ->
+      "DA_BrambleVestRadiant"
     "radiantcrownguard"
     | "prismaticcrownguard"
     | "tft5itemcrownguardradiant"
     | "dacrownguardradiant" -> "DA_CrownguardRadiant"
     "radiantdeathblade" | "tft5itemdeathbladeradiant" | "dadeathbladeradiant" ->
       "DA_DeathbladeRadiant"
-    "radiantdragonsclaw"
-    | "tft5itemdragonsclawradiant"
-    | "dadragonsclawradiant" -> "DA_DragonsClawRadiant"
+    "radiantdragonsclaw" | "tft5itemdragonsclawradiant" | "dadragonsclawradiant" ->
+      "DA_DragonsClawRadiant"
     "radiantedgeofnight"
     | "tft5itemguardianangelradiant"
     | "daedgeofnightradiant" -> "DA_EdgeOfNightRadiant"
@@ -578,21 +575,18 @@ pub fn item_icon_url(name: String) -> String {
     | "radiantrunaanshurricane"
     | "tft5itemrunaanshurricaneradiant"
     | "dakrakensfuryradiant" -> "DA_KrakensFury_Radiant"
-    "radiantlastwhisper"
-    | "tft5itemlastwhisperradiant"
-    | "dalastwhisperradiant" -> "DA_LastWhisperRadiant"
+    "radiantlastwhisper" | "tft5itemlastwhisperradiant" | "dalastwhisperradiant" ->
+      "DA_LastWhisperRadiant"
     "radiantmorellonomicon"
     | "tft5itemmorellonomiconradiant"
     | "damorellonomiconradiant" -> "DA_MorellonomiconRadiant"
-    "radiantnashorstooth"
-    | "tft5itemleviathanradiant"
-    | "danashorstoothradiant" -> "DA_NashorsToothRadiant"
+    "radiantnashorstooth" | "tft5itemleviathanradiant" | "danashorstoothradiant" ->
+      "DA_NashorsToothRadiant"
     "radiantprotectorsvow"
     | "tft5itemfrozenheartradiant"
     | "daprotectorsvowradiant" -> "DA_ProtectorsVowRadiant"
-    "radiantquicksilver"
-    | "tft5itemquicksilverradiant"
-    | "daquicksilverradiant" -> "DA_QuicksilverRadiant"
+    "radiantquicksilver" | "tft5itemquicksilverradiant" | "daquicksilverradiant" ->
+      "DA_QuicksilverRadiant"
     "radiantrabadonsdeathcap"
     | "tft5itemrabadonsdeathcapradiant"
     | "darabadonsdeathcapradiant" -> "DA_RabadonsDeathcap_Radiant"
@@ -609,9 +603,8 @@ pub fn item_icon_url(name: String) -> String {
     | "radiantnightharvester"
     | "tft5itemnightharvesterradiant"
     | "dasteadfastheartradiant" -> "DA_SteadfastHeartRadiant"
-    "radiantsteraksgage"
-    | "tft5itemsteraksgageradiant"
-    | "dasteraksgageradiant" -> "DA_SteraksGageRadiant"
+    "radiantsteraksgage" | "tft5itemsteraksgageradiant" | "dasteraksgageradiant" ->
+      "DA_SteraksGageRadiant"
     "radiantsunfirecape" | "tft5itemredbuffradiant" | "dasunfirecaperadiant" ->
       "DA_SunfireCape_Radiant"
     "radiantthiefsgloves"
@@ -639,9 +632,8 @@ pub fn item_icon_url(name: String) -> String {
       "DA_Artifact_CappaJuice"
     "dawncore" | "tftitemartifactdawncore" | "daartifactdawncore" ->
       "DA_Artifact_Dawncore"
-    "deathsdefiance"
-    | "tft4itemornndeathsdefiance"
-    | "daartifactdeathsdefiance" -> "DA_Artifact_DeathsDefiance"
+    "deathsdefiance" | "tft4itemornndeathsdefiance" | "daartifactdeathsdefiance" ->
+      "DA_Artifact_DeathsDefiance"
     "eternalpact" | "tftitemartifacteternalpact" | "daartifacteternalpact" ->
       "DA_Artifact_EternalPact"
     "fishbones" | "tftitemartifactfishbones" | "daartifactfishbones" ->
@@ -649,12 +641,10 @@ pub fn item_icon_url(name: String) -> String {
     "flickerblades"
     | "tftitemartifactflickerblades"
     | "daartifactnavoriflickerblade" -> "DA_Artifact_NavoriFlickerblade"
-    "forbiddenidol"
-    | "tftitemartifactforbiddenidol"
-    | "daartifactforbiddenidol" -> "DA_Artifact_ForbiddenIdol"
-    "gamblersblade"
-    | "tftitemartifactgamblersblade"
-    | "daartifactgamblersblade" -> "DA_Artifact_GamblersBlade"
+    "forbiddenidol" | "tftitemartifactforbiddenidol" | "daartifactforbiddenidol" ->
+      "DA_Artifact_ForbiddenIdol"
+    "gamblersblade" | "tftitemartifactgamblersblade" | "daartifactgamblersblade" ->
+      "DA_Artifact_GamblersBlade"
     "goldcollector" | "tft4itemornnthecollector" | "daartifactgoldcollector" ->
       "DA_Artifact_GoldCollector"
     "hellfirehatchet"
@@ -674,9 +664,8 @@ pub fn item_icon_url(name: String) -> String {
     "lightshieldcrest"
     | "tftitemartifactlightshieldcrest"
     | "daartifactlightshieldcrest" -> "DA_Artifact_LightshieldCrest"
-    "ludenstempest"
-    | "tftitemartifactludenstempest"
-    | "daartifactludenstempest" -> "DA_Artifact_LudensTempest"
+    "ludenstempest" | "tftitemartifactludenstempest" | "daartifactludenstempest" ->
+      "DA_Artifact_LudensTempest"
     "manazane" | "tft4itemornnmuramana" | "daartifactmanazane" ->
       "DA_Artifact_Manazane"
     "mittens" | "tftitemartifactmittens" | "daartifactmittens" ->
@@ -707,23 +696,20 @@ pub fn item_icon_url(name: String) -> String {
       "DA_Artifact_VoidGauntlet"
     "witsend" | "tftitemartifactwitsend" | "daartifactwitsend" ->
       "DA_Artifact_WitsEnd"
-    "zhonyasparadox"
-    | "tft4itemornnzhonyasparadox"
-    | "daartifactzhonyasparadox" -> "DA_Artifact_ZhonyasParadox"
+    "zhonyasparadox" | "tft4itemornnzhonyasparadox" | "daartifactzhonyasparadox" ->
+      "DA_Artifact_ZhonyasParadox"
     // Set 19 Trait Emblems (all 20 — official Data Dragon 16.23.1 emblem PNGs)
     "arcanistemblem" | "tft19itemarcanistemblemitem" | "daarcanist19emblem" ->
       "DA_Arcanist19_Emblem"
     "beachpopemblem" | "tft19itembeachpopemblemitem" | "daoceansong19emblem" ->
       "DA_Oceansong19_Emblem"
-    "bodyguardemblem"
-    | "tft19itembodyguardemblemitem"
-    | "dabodyguard19emblem" -> "DA_Bodyguard19_Emblem"
+    "bodyguardemblem" | "tft19itembodyguardemblemitem" | "dabodyguard19emblem" ->
+      "DA_Bodyguard19_Emblem"
     "choreographeremblem"
     | "tft19itemchoreographeremblemitem"
     | "dachoreographer19emblem" -> "DA_Choreographer19_Emblem"
-    "classicalemblem"
-    | "tft19itemclassicalemblemitem"
-    | "davirtuosos19emblem" -> "DA_Virtuosos19_Emblem"
+    "classicalemblem" | "tft19itemclassicalemblemitem" | "davirtuosos19emblem" ->
+      "DA_Virtuosos19_Emblem"
     "frontmanemblem" | "tft19itemfrontmanemblemitem" | "dafrontman19emblem" ->
       "DA_Frontman19_Emblem"
     "heartsteelemblem"
@@ -745,9 +731,8 @@ pub fn item_icon_url(name: String) -> String {
       "DA_KDA19_Emblem"
     "manageremblem" | "tft19itemmanageremblemitem" | "damanager19emblem" ->
       "DA_Manager19_Emblem"
-    "pentakillemblem"
-    | "tft19itempentakillemblemitem"
-    | "dapentakill19emblem" -> "DA_Pentakill19_Emblem"
+    "pentakillemblem" | "tft19itempentakillemblemitem" | "dapentakill19emblem" ->
+      "DA_Pentakill19_Emblem"
     "renegadeemblem" | "tft19itemrenegadeemblemitem" | "darenegade19emblem" ->
       "DA_Renegade19_Emblem"
     "rockemblem" | "tft19itemrockemblemitem" | "dademonvision19emblem" ->
