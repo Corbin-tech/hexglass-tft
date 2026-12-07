@@ -509,7 +509,7 @@ fn with_shared_guide(sender: Sender, viewer: Viewer, comp: Comp) -> Comp {
 }
 
 /// The comps on the study group shelf, newest first. A comp that was
-/// deleted or made private since it was added is left out.
+/// deleted or made private since it was added is taken off the shelf.
 pub fn group_comps(
   conn: Connection,
   cfg: Config,
@@ -520,10 +520,43 @@ pub fn group_comps(
   case group_comps_store.list(conn) {
     Error(_) -> web.error(500, "Couldn't read the group's comps.")
     Ok(ids) -> {
+      let ids = list.filter(ids, web.valid_id)
+      // Public comps and the player's own come back in one read, guides
+      // included; only link-only comps are then asked for one at a time.
+      let listed_rows = case ids {
+        [] -> []
+        _ ->
+          fetch_rows(
+            sender,
+            viewer,
+            "comps?id=in.("
+              <> string.join(ids, ",")
+              <> ")&is_hidden=eq.false&"
+              <> web.select
+              <> ","
+              <> string.replace(creator_select, "!inner", ""),
+          )
+          |> result.unwrap([])
+      }
       let rows =
-        ids
-        |> list.filter(web.valid_id)
-        |> list.try_map(shared_rows(sender, viewer, _))
+        list.try_map(ids, fn(id) {
+          case list.find(listed_rows, fn(row) { row.comp.id == id }) {
+            Ok(row) -> Ok([row])
+            Error(Nil) -> {
+              use rows <- result.map(shared_rows(sender, viewer, id))
+              // The comp service says it is gone or private: drop the
+              // code so it stops taking up room on the shelf.
+              case rows {
+                [] -> {
+                  let _ = group_comps_store.remove(conn, id)
+                  Nil
+                }
+                _ -> Nil
+              }
+              rows
+            }
+          }
+        })
       case rows {
         Error(failure) -> failure
         Ok(rows) -> listed(listings(conn, sender, viewer, list.flatten(rows)))

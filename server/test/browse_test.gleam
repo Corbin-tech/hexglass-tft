@@ -562,3 +562,39 @@ pub fn a_link_only_comps_guide_is_read_through_its_share_code_test() {
     )
   string.contains(json.to_string(reply.1), "Roll at 4-1") |> should.be_true
 }
+
+pub fn the_shelf_reads_listed_comps_at_once_and_drops_dead_codes_test() {
+  let conn = db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 20), ('"
+        <> comp_b
+        <> "', 10)",
+      conn,
+    )
+  let shared =
+    sender(
+      [
+        #("GET /rest/v1/comps?id=in.(" <> comp_a <> "," <> comp_b <> ")", #(
+          200,
+          "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]",
+        )),
+        // Asking for the listed comp one at a time would fail the read.
+        #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(500, "{}")),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+      ],
+      quiet,
+    )
+  names(browse.group_comps(conn, cfg(), shared, 1000))
+  |> should.equal(["Jazz Ahri"])
+  // The dead code no longer counts towards the shelf limit.
+  sqlight.query(
+    "SELECT comp_id FROM group_comps",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok([comp_a]))
+}
