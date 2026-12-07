@@ -83,6 +83,8 @@ pub type Msg {
   CancelDelete
   ConfirmDelete
   MineLoaded(Result(List(Comp), String))
+  /// A different account (or none) is now signed in.
+  AccountChanged
   Saved(Result(#(Comp, Option(String)), String))
   Deleted(Result(String, String))
 }
@@ -467,6 +469,7 @@ pub fn update(
       State(..state, notice: Some(message)),
       NoAction,
     )
+    AccountChanged -> #(init(d.set_number, d.patch), NoAction)
     MineLoaded(Ok(comps)) -> #(
       State(..state, mine: Some(comps), loading: False),
       NoAction,

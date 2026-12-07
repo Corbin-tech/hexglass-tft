@@ -146,3 +146,16 @@ pub fn champion_search_matches_names_cheapest_first_test() {
   |> list.map(fn(c) { c.name })
   |> should.equal(["Zed"])
 }
+
+pub fn switching_account_drops_the_open_comp_and_list_test() {
+  let s =
+    run(start(), [
+      editor.AddChampion("TFT19_Ahri"),
+      editor.NameChanged("Private board"),
+      editor.MineLoaded(Ok([])),
+      editor.AccountChanged,
+    ])
+  s.screen |> should.equal(editor.Listing)
+  s.draft.name |> should.equal("")
+  s.mine |> should.equal(None)
+}

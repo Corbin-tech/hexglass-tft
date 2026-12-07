@@ -1498,6 +1498,10 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         Some(a) -> a.signed_in
         None -> False
       }
+      let same_account = case model.account {
+        Some(a) -> a.signed_in == account.signed_in && a.email == account.email
+        None -> True
+      }
       let step = case account.signed_in, model.account_step {
         // Still waiting on the browser: keep the prompt up.
         False, account_card.WaitingForBrowser if model.account_busy ->
@@ -1528,8 +1532,19 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           account_editing: False,
           account_busy: False,
           account_notice: notice,
+          // Another account must not see the previous one's comps.
+          editor: case same_account {
+            True -> model.editor
+            False ->
+              comp_editor.update(model.editor, comp_editor.AccountChanged, []).0
+          },
         ),
-        effect.none(),
+        // The list is asked for here as well as on tab switches: a reload
+        // on `#/my-comps` never selects the tab.
+        case account.signed_in, model.mode {
+          True, MyComps -> api.fetch_my_comps(my_comps_loaded)
+          _, _ -> effect.none()
+        },
       )
     }
     AccountLoaded(Error(err)) -> #(
