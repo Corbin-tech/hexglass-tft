@@ -184,7 +184,7 @@ pub fn visitors_browse_with_the_publishable_key_test() {
           req.url,
           "&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey!inner(handle,display_name)",
         )
-    |> should.be_true
+        |> should.be_true
       }),
       filters(),
       1000,
@@ -466,10 +466,12 @@ pub fn a_link_only_comp_joins_the_group_shelf_by_share_code_test() {
   let shared =
     sender(
       [
-        #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(
-          200,
-          "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 9) <> "]",
-        )),
+        #(
+          "GET /rest/v1/rpc/shared_comp?target="
+            <> comp_a
+            <> "&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey(handle,display_name)",
+          #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 9) <> "]"),
+        ),
         #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
       ],
       quiet,
@@ -611,10 +613,14 @@ pub fn the_shelf_reads_listed_comps_at_once_and_drops_dead_codes_test() {
   let shared =
     sender(
       [
-        #("GET /rest/v1/comps?id=in.(" <> comp_a <> "," <> comp_b <> ")", #(
-          200,
-          "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]",
-        )),
+        #(
+          "GET /rest/v1/comps?id=in.("
+            <> comp_a
+            <> ","
+            <> comp_b
+            <> ")&is_hidden=eq.false&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey(handle,display_name)",
+          #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]"),
+        ),
         // Asking for the listed comp one at a time would fail the read.
         #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(500, "{}")),
         #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
