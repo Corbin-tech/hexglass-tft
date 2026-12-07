@@ -164,7 +164,7 @@ pub fn the_comp_limit_is_explained_test() {
       sender([
         #("POST /rest/v1/comps?", #(
           400,
-          "{\"code\":\"P0001\",\"message\":\"You can create up to 20 comps a day.\"}",
+          "{\"code\":\"54000\",\"message\":\"comp limit reached\"}",
         )),
       ]),
       body(draft()),
