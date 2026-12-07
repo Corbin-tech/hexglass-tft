@@ -112,7 +112,16 @@ pub fn from_collab(
           collab_solver.Frontline -> "tank"
           collab_solver.Utility -> "support"
         },
-        star_target: 0,
+        // Same targets the board card shows: 3★ for a reroll carry, 2★
+        // for any other carry.
+        star_target: case
+          u.unit_id == comp.primary_carry_id,
+          string.contains(comp.archetype_label, "REROLL")
+        {
+          True, True -> 3
+          True, False -> 2
+          False, _ -> 0
+        },
         item_ids: u.bis_items
           |> list.filter_map(item_id)
           |> list.take(community.max_items_per_unit),
