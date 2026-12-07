@@ -229,10 +229,7 @@ fn units_of(
   |> list.map(fn(entry) { entry.1 })
 }
 
-pub fn lookup_key(
-  riot_id: String,
-  region: String,
-) -> #(String, String, String) {
+pub fn lookup_key(riot_id: String, region: String) -> #(String, String, String) {
   let #(name, tag) = split_riot_id(riot_id)
   let region = case string.trim(region) {
     "" -> "NA1"

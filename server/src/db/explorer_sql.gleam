@@ -581,8 +581,7 @@ fn sort_column_to_sql(sort: SortColumn) -> String {
   }
 }
 
-const same_unit_instance =
-  "i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id AND i.unit_idx = u.unit_idx"
+const same_unit_instance = "i.match_id = u.match_id AND i.puuid = u.puuid AND i.unit_id = u.unit_id AND i.unit_idx = u.unit_idx"
 
 fn holder_pivot_source(
   item_id: String,
@@ -755,10 +754,7 @@ fn unit_constraints(
   #(all_clauses, all_params)
 }
 
-fn holder_items(
-  unit_id: String,
-  filters: List(ExplorerFilter),
-) -> List(String) {
+fn holder_items(unit_id: String, filters: List(ExplorerFilter)) -> List(String) {
   let unit_id = string.lowercase(unit_id)
   filters
   |> list.filter_map(fn(filter) {

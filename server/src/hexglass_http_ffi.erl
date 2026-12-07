@@ -1,5 +1,5 @@
 -module(hexglass_http_ffi).
--export([get_env/1, http_get/3, now_unix/0, sync_start/1, sync_running/0, sync_last/0]).
+-export([get_env/1, http_get/3, http_send/5, now_unix/0, sync_start/1, sync_running/0, sync_last/0]).
 
 %% Current unix time in seconds (used for sync-cache freshness stamps).
 now_unix() ->
@@ -29,6 +29,42 @@ http_get(UrlBin, HeadersList, TimeoutMs) ->
             {ok, {Status, NormHeaders, Body}};
         {error, Reason} ->
             {error, list_to_binary(io_lib:format("~p", [Reason]))}
+    end.
+
+%% Sends a JSON request (POST / PATCH / GET) with the given headers and body.
+%% HTTPS always verifies the peer certificate and hostname against the OS
+%% trust store. Redirects are not followed.
+%% Returns {ok, {StatusCode, BodyBinary}} | {error, ReasonBinary}.
+http_send(MethodBin, UrlBin, HeadersList, Body, TimeoutMs) ->
+    _ = application:ensure_all_started(inets),
+    _ = application:ensure_all_started(ssl),
+    Url = binary_to_list(UrlBin),
+    ErlHeaders = [{binary_to_list(K), binary_to_list(V)} || {K, V} <- HeadersList],
+    Method = case MethodBin of
+        <<"POST">> -> post;
+        <<"PATCH">> -> patch;
+        <<"DELETE">> -> delete;
+        _ -> get
+    end,
+    Request = case Method of
+        get -> {Url, ErlHeaders};
+        delete -> {Url, ErlHeaders};
+        _ -> {Url, ErlHeaders, "application/json", Body}
+    end,
+    SslOpts = [{verify, verify_peer},
+               {cacerts, public_key:cacerts_get()},
+               {depth, 5},
+               {customize_hostname_check,
+                [{match_fun, public_key:pkix_verify_hostname_match_fun(https)}]}],
+    HttpOpts = [{timeout, TimeoutMs}, {connect_timeout, 5000},
+                {autoredirect, false}, {ssl, SslOpts}],
+    try httpc:request(Method, Request, HttpOpts, [{body_format, binary}]) of
+        {ok, {{_HttpVer, Status, _Reason}, _RespHeaders, RespBody}} ->
+            {ok, {Status, RespBody}};
+        {error, _Reason} ->
+            {error, <<"network">>}
+    catch
+        _:_ -> {error, <<"network">>}
     end.
 
 

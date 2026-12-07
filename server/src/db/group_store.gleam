@@ -379,10 +379,7 @@ pub fn leave_group(
   |> result.replace(Nil)
 }
 
-fn remember_member(
-  conn: Connection,
-  header: BundleHeader,
-) -> Result(Nil, Error) {
+fn remember_member(conn: Connection, header: BundleHeader) -> Result(Nil, Error) {
   use _ <- result.try(sqlight.query(
     "INSERT INTO groups (id, name, secret_version, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET secret_version = excluded.secret_version",

@@ -46,7 +46,15 @@ pub type Config {
     /// (`HEXGLASS_GROUP_SECRET_VERSION`, default 1). Rotating the secret
     /// with a new version removes members who do not get the new one.
     group_secret_version: Int,
+    /// Community sign-in: the Supabase project URL (`HEXGLASS_SUPABASE_URL`,
+    /// https only) and its publishable key (`HEXGLASS_SUPABASE_ANON_KEY`).
+    /// Both unset = accounts are off. The service-role key is never read.
+    supabase: Option(Supabase),
   )
+}
+
+pub type Supabase {
+  Supabase(url: String, anon_key: String)
 }
 
 pub type Lookup =
@@ -76,6 +84,10 @@ pub const env_group_sync_secret = "HEXGLASS_GROUP_SYNC_SECRET"
 
 pub const env_group_secret_version = "HEXGLASS_GROUP_SECRET_VERSION"
 
+pub const env_supabase_url = "HEXGLASS_SUPABASE_URL"
+
+pub const env_supabase_anon_key = "HEXGLASS_SUPABASE_ANON_KEY"
+
 /// The strict local-first default used by tests and offline tooling.
 pub fn local() -> Config {
   Config(
@@ -88,6 +100,7 @@ pub fn local() -> Config {
     api_token: None,
     group_sync_secret: None,
     group_secret_version: 1,
+    supabase: None,
   )
 }
 
@@ -177,7 +190,42 @@ pub fn from_lookup(lookup: Lookup) -> Config {
         }
       None -> 1
     },
+    supabase: parse_supabase(
+      optional_non_empty(lookup(env_supabase_url)),
+      optional_non_empty(lookup(env_supabase_anon_key)),
+    ),
   )
+}
+
+/// Accounts need both values, and the URL must be a bare https origin so a
+/// session token is never sent in clear text or to an unexpected path.
+pub fn parse_supabase(
+  url: Option(String),
+  anon_key: Option(String),
+) -> Option(Supabase) {
+  case url, anon_key {
+    Some(raw), Some(key) -> {
+      let origin = case string.ends_with(raw, "/") {
+        True -> string.drop_end(raw, 1)
+        False -> raw
+      }
+      case origin {
+        "https://" <> host ->
+          case
+            host != ""
+            && !string.contains(host, "/")
+            && !string.contains(host, "@")
+            && !string.contains(host, "?")
+            && !string.contains(host, "#")
+          {
+            True -> Some(Supabase(url: origin, anon_key: key))
+            False -> None
+          }
+        _ -> None
+      }
+    }
+    _, _ -> None
+  }
 }
 
 fn optional_non_empty(raw: Result(String, Nil)) -> Option(String) {

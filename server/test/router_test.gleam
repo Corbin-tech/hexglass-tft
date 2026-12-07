@@ -44,6 +44,7 @@ fn trusted_ctx() -> Context {
       api_token: None,
       group_sync_secret: None,
       group_secret_version: 1,
+      supabase: None,
     ),
   )
 }
@@ -57,6 +58,7 @@ fn trusted_authed_ctx(token: String, group_secret: String) -> Context {
       api_token: Some(token),
       group_sync_secret: Some(group_secret),
       group_secret_version: 1,
+      supabase: None,
     ),
   )
 }
@@ -396,6 +398,7 @@ pub fn verify_group_sync_uses_server_secret_not_caller_secret_test() {
         ..unset_ctx.config,
         group_sync_secret: Some("server-secret"),
         group_secret_version: 1,
+        supabase: None,
       ),
     )
   router.handle_request(
@@ -421,4 +424,36 @@ pub fn verify_group_sync_uses_server_secret_not_caller_secret_test() {
     ok_ctx,
   ).status
   |> should.equal(403)
+}
+
+// --- Community account routes ---
+
+pub fn sign_in_return_is_allowed_cross_site_but_only_on_loopback_test() {
+  let ctx = test_ctx()
+  // The browser arrives from the provider: cross-site, foreign referer.
+  let req =
+    testing.get("/api/account/callback?code=abc", [
+      #("sec-fetch-site", "cross-site"),
+      #("referer", "https://discord.com/"),
+    ])
+  // Reaches the handler (400: no sign-in pending), not the origin guard (403).
+  router.handle_request(req, ctx).status |> should.equal(400)
+
+  let rebinding =
+    testing.get("/api/account/callback?code=abc", [
+      #("host", "evil.example:4180"),
+    ])
+  router.handle_request(rebinding, ctx).status |> should.equal(403)
+}
+
+pub fn cross_site_account_status_is_still_blocked_test() {
+  let ctx = test_ctx()
+  let req = testing.get("/api/account", [#("sec-fetch-site", "cross-site")])
+  router.handle_request(req, ctx).status |> should.equal(403)
+}
+
+pub fn account_status_is_unconfigured_by_default_test() {
+  let ctx = test_ctx()
+  let resp = router.handle_request(testing.get("/api/account", []), ctx)
+  resp.status |> should.equal(200)
 }

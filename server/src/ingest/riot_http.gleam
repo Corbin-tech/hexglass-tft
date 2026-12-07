@@ -212,10 +212,7 @@ pub fn league_entries_url(
   <> int.to_string(safe_page)
 }
 
-pub fn league_entries_by_puuid_url(
-  platform: Platform,
-  puuid: String,
-) -> String {
+pub fn league_entries_by_puuid_url(platform: Platform, puuid: String) -> String {
   "https://"
   <> platform_to_host(platform)
   <> "/tft/league/v1/by-puuid/"
@@ -324,9 +321,7 @@ pub fn fetch_grandmaster_league(
   riot_get(grandmaster_league_url(platform))
 }
 
-pub fn fetch_master_league(
-  platform: Platform,
-) -> Result(String, RiotHttpError) {
+pub fn fetch_master_league(platform: Platform) -> Result(String, RiotHttpError) {
   riot_get(master_league_url(platform))
 }
 

@@ -1,4 +1,6 @@
+import gleam/list
 import gleam/option.{type Option}
+import gleam/string
 
 pub type AugmentStage {
   Stage21
@@ -752,4 +754,43 @@ pub type LocalIdentity {
     display_name: String,
     accounts: List(IdentityAccount),
   )
+}
+
+/// The community account signed in on this machine. Session tokens never
+/// leave the local server, so this is everything the app knows about it.
+pub type AccountStatus {
+  AccountStatus(
+    /// False when the server has no community project configured.
+    configured: Bool,
+    signed_in: Bool,
+    email: String,
+    handle: String,
+    display_name: String,
+    /// True until the player replaces the placeholder handle.
+    needs_handle: Bool,
+  )
+}
+
+pub fn signed_out_account(configured: Bool) -> AccountStatus {
+  AccountStatus(
+    configured:,
+    signed_in: False,
+    email: "",
+    handle: "",
+    display_name: "",
+    needs_handle: False,
+  )
+}
+
+/// Handles are 3–24 letters, digits or underscores (matches the database).
+pub fn account_handle_valid(handle: String) -> Bool {
+  let len = string.length(handle)
+  len >= 3
+  && len <= 24
+  && list.all(string.to_graphemes(handle), fn(g) {
+    string.contains(
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_",
+      g,
+    )
+  })
 }
