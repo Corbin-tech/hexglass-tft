@@ -39,6 +39,7 @@ export function register_tauri_overlay_events(
   onCollabPrefill,
   onClickThrough,
   onOverlayConfig,
+  onGameEnd,
 ) {
   const tauri = tauriInternals();
   if (!tauri || listenersRegistered) {
@@ -55,6 +56,7 @@ export function register_tauri_overlay_events(
     listen("overlay:click_through", (ev) => {
       onClickThrough(Boolean(ev && ev.payload));
     });
+    listen("overlay:game_end", () => onGameEnd());
   }
 
   const invoke = tauri.core && tauri.core.invoke;

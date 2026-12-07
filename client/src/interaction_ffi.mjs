@@ -30,3 +30,14 @@ export function open_external(url) {
     // Ignore in headless/non-DOM test environments.
   }
 }
+
+export function now_unix() {
+  return Math.floor(Date.now() / 1000);
+}
+
+export function augment_session_id() {
+  const entropy = crypto.getRandomValues(new Uint32Array(2));
+  return "aug_" + Date.now().toString(36) + "_" + [...entropy].map(
+    (value) => value.toString(16).padStart(8, "0"),
+  ).join("");
+}

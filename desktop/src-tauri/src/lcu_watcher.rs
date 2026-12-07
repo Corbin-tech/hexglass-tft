@@ -225,15 +225,19 @@ fn build_lcu_client() -> Result<reqwest::blocking::Client, reqwest::Error> {
 /// running) it only re-checks the file every `POLL_INTERVAL`.
 /// `on_summoner` is called once per newly logged-in client account (T-131);
 /// the app shows a connect offer and connects only if the user agrees.
-pub fn spawn<F>(on_summoner: F)
+pub fn spawn<F, G>(on_summoner: F, on_game_end: G)
 where
     F: Fn(CurrentSummoner) + Send + 'static,
+    G: Fn() + Send + 'static,
 {
     std::thread::spawn(move || {
         let lcu = match build_lcu_client() {
             Ok(client) => client,
             Err(err) => {
-                eprintln!("[hexglass][lcu_watcher] failed to build LCU HTTP client: {}", err);
+                eprintln!(
+                    "[hexglass][lcu_watcher] failed to build LCU HTTP client: {}",
+                    err
+                );
                 return;
             }
         };
@@ -245,7 +249,10 @@ where
         {
             Ok(client) => client,
             Err(err) => {
-                eprintln!("[hexglass][lcu_watcher] failed to build API HTTP client: {}", err);
+                eprintln!(
+                    "[hexglass][lcu_watcher] failed to build API HTTP client: {}",
+                    err
+                );
                 return;
             }
         };
@@ -275,6 +282,7 @@ where
                 Some(_) => {}
             }
             if tracker.observe_poll(poll) {
+                on_game_end();
                 let api = api.clone();
                 let url = url.clone();
                 let token = api_token.clone();
@@ -315,7 +323,9 @@ mod tests {
         assert_eq!(s.tag_line, "NA1");
         assert_eq!(s.puuid, "abc");
         assert!(parse_current_summoner(r#"{"gameName":"Hex","tagLine":"NA1"}"#).is_none());
-        assert!(parse_current_summoner(r#"{"puuid":"abc","gameName":"","tagLine":"NA1"}"#).is_none());
+        assert!(
+            parse_current_summoner(r#"{"puuid":"abc","gameName":"","tagLine":"NA1"}"#).is_none()
+        );
         assert!(parse_current_summoner("not json").is_none());
     }
 

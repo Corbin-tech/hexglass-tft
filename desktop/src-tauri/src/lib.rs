@@ -200,18 +200,26 @@ pub fn run() {
             // T-131: offer the client's logged-in account to the overlay; the
             // user decides whether to connect it.
             let summoner_handle = app.handle().clone();
-            lcu_watcher::spawn(move |found| {
-                if let Some(win) = summoner_handle.get_webview_window("overlay") {
-                    let _ = win.emit(
-                        "overlay:lcu_summoner",
-                        serde_json::json!({
-                            "game_name": found.game_name,
-                            "tag_line": found.tag_line,
-                            "puuid": found.puuid,
-                        }),
-                    );
-                }
-            });
+            let game_end_handle = app.handle().clone();
+            lcu_watcher::spawn(
+                move |found| {
+                    if let Some(win) = summoner_handle.get_webview_window("overlay") {
+                        let _ = win.emit(
+                            "overlay:lcu_summoner",
+                            serde_json::json!({
+                                "game_name": found.game_name,
+                                "tag_line": found.tag_line,
+                                "puuid": found.puuid,
+                            }),
+                        );
+                    }
+                },
+                move || {
+                    if let Some(win) = game_end_handle.get_webview_window("overlay") {
+                        let _ = win.emit("overlay:game_end", true);
+                    }
+                },
+            );
             let window = app
                 .get_webview_window("overlay")
                 .ok_or("Hexglass overlay webview window 'overlay' missing from tauri.conf.json")?;
@@ -281,8 +289,7 @@ pub fn run() {
                 })?;
 
             // Alt+Shift+A: Opt-in user-triggered pure-pixel augment OCR pre-fill
-            let ocr_shortcut =
-                Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyA);
+            let ocr_shortcut = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyA);
             let win_ocr = window.clone();
             app.global_shortcut()
                 .on_shortcut(ocr_shortcut, move |_app, _sc, ev| {
@@ -333,7 +340,8 @@ pub fn run() {
                     let _ = win_collab.set_ignore_cursor_events(false);
                     let _ = win_collab.show();
                     let _ = win_collab.set_focus();
-                    let _ = win_collab.emit("overlay:collab_prefill", [r.x, r.y, r.width, r.height]);
+                    let _ =
+                        win_collab.emit("overlay:collab_prefill", [r.x, r.y, r.width, r.height]);
                 })?;
 
             Ok(())

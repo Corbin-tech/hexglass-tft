@@ -52,6 +52,9 @@ pub fn augment_logger_2_1_to_4_2_keyboard_sequence_test() {
   let assert [pick1] = m1.session_picks
   pick1.stage |> should.equal(Stage21)
   pick1.picked_augment_id |> should.equal("tft19_augment_pandorasitems")
+  pick1.session_id |> should.equal(m1.session_id)
+  { pick1.captured_at_unix > 0 } |> should.be_true
+  { m1.session_id != "session_live_1" } |> should.be_true
   list.contains(pick1.offered_augment_ids, "tft19_augment_cursedcrown")
   |> should.be_true
 
@@ -139,4 +142,25 @@ pub fn hud_recipe_lookup_and_escape_close_test() {
 
   simulate.model(escaped).logger_open |> should.be_false
   list.length(simulate.model(escaped).session_picks) |> should.equal(0)
+}
+
+pub fn game_end_rotates_augment_session_and_clears_picks_test() {
+  let search_input =
+    query.element(matching: query.test_id("logger-search-input"))
+  let picked =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(OpenAugmentLogger)
+    |> simulate.input(on: search_input, value: "pan")
+    |> simulate.event(on: search_input, name: "keydown", data: [
+      #("key", json.string("Enter")),
+    ])
+
+  let before = simulate.model(picked)
+  list.length(before.session_picks) |> should.equal(1)
+
+  let after = simulate.message(picked, model.TauriGameEnded)
+  let model_after = simulate.model(after)
+  model_after.session_picks |> should.equal([])
+  { model_after.session_id != before.session_id } |> should.be_true
+  model_after.logger_stage |> should.equal(Stage21)
 }

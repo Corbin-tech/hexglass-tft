@@ -146,6 +146,12 @@ fn explorer_row_focus() -> #(fn() -> Nil, fn() -> Nil)
 @external(javascript, "./interaction_ffi.mjs", "bookmark_id")
 fn bookmark_id() -> String
 
+@external(javascript, "./interaction_ffi.mjs", "now_unix")
+fn now_unix() -> Int
+
+@external(javascript, "./interaction_ffi.mjs", "augment_session_id")
+fn augment_session_id() -> String
+
 @external(javascript, "./interaction_ffi.mjs", "delay")
 fn delay(milliseconds: Int, callback: fn() -> Nil) -> Nil
 
@@ -184,6 +190,7 @@ fn register_tauri_overlay_events(
   on_collab_prefill: fn() -> Nil,
   on_click_through: fn(Bool) -> Nil,
   on_overlay_config: fn(Int, Bool, Bool) -> Nil,
+  on_game_end: fn() -> Nil,
 ) -> Nil
 
 @external(javascript, "./tauri_event_ffi.mjs", "register_lcu_summoner")
@@ -250,6 +257,7 @@ fn tauri_events_effect() -> Effect(Msg) {
       fn(port, click_through, ocr_enabled) {
         dispatch(TauriOverlayConfig(port, click_through, ocr_enabled))
       },
+      fn() { dispatch(model.TauriGameEnded) },
     )
     register_lcu_summoner(fn(game, tag, puuid) {
       dispatch(LcuSummonerFound(game, tag, puuid))
@@ -474,7 +482,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       logger_unpicked: logger.unpicked,
       logger_has_draft: result.is_ok(saved_logger),
       logger_draft_revision: 0,
-      session_id: "session_live_1",
+      session_id: augment_session_id(),
       session_picks: [],
       fundamentals_section: initial_fund_section,
       fundamentals_mode: "topics",
@@ -713,10 +721,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           }
         MetaComps, _ ->
           case hash_query_param(raw, "comp"), model.selected_comp {
-            Some(id), Some(open) if open.comp_id == id -> #(
-              model,
-              effect.none(),
-            )
+            Some(id), Some(open) if open.comp_id == id -> #(model, effect.none())
             Some(id), _ -> {
               let #(m, fx) = case model.mode == MetaComps {
                 True -> #(model, effect.none())
@@ -2220,7 +2225,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           stage: model.augment_popup_stage,
           picked_augment_id: picked_id,
           offered_augment_ids: offers,
-          captured_at_unix: 0,
+          captured_at_unix: now_unix(),
         )
       let next_picks = list.append(model.session_picks, [pick])
       #(
@@ -2399,7 +2404,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           stage: model.logger_stage,
           picked_augment_id: picked_id,
           offered_augment_ids: offers,
-          captured_at_unix: 0,
+          captured_at_unix: now_unix(),
         )
       let next_picks = list.append(model.session_picks, [pick])
       let next_stage = augment_logger.next_stage(next_picks)
@@ -2517,6 +2522,17 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     TauriOcrSynced(enabled) -> #(
       Model(..model, ocr_opt_in: enabled),
+      effect.none(),
+    )
+
+    model.TauriGameEnded -> #(
+      Model(
+        ..model,
+        session_id: augment_session_id(),
+        session_picks: [],
+        logger_stage: Stage21,
+        augment_popup_stage: Stage21,
+      ),
       effect.none(),
     )
 
@@ -4119,7 +4135,8 @@ pub fn parse_hash_section(raw: String) -> Option(String) {
 /// the app falls back to Home.
 pub const unknown_route_notice_text = "Unknown route — opened Home"
 
-pub const draft_not_saved_notice_text = "This draft is too long to keep after a reload. Shorten it to save it locally."
+pub const draft_not_saved_notice_text =
+  "This draft is too long to keep after a reload. Shorten it to save it locally."
 
 /// True when `raw` names a view Hexglass ships: an empty hash, or a first
 /// segment that round-trips through the slug table. Unknown slugs (`#/nope`)
@@ -4267,7 +4284,12 @@ fn theme_label(theme: Theme) -> String {
   }
 }
 
-fn nav_tab(glyph: Glyph, label: String, active: Bool, msg: Msg) -> Element(Msg) {
+fn nav_tab(
+  glyph: Glyph,
+  label: String,
+  active: Bool,
+  msg: Msg,
+) -> Element(Msg) {
   let cls = case active {
     True -> "hg-tab hg-tab--glyph hg-tab--active"
     False -> "hg-tab hg-tab--glyph"
@@ -4627,7 +4649,8 @@ fn view_topbar(model: Model) -> Element(Msg) {
 
 // ── T-149: Explorer views as URLs ─────────────────────────────────────────
 
-const invalid_share_code_message = "Invalid share code: expected an HG2|… code or an Explorer link"
+const invalid_share_code_message =
+  "Invalid share code: expected an HG2|… code or an Explorer link"
 
 /// The `code` query value of a `#/explorer?code=…` hash (or of a full link
 /// that contains one), percent-decoded.
