@@ -991,7 +991,10 @@ fn find_trait_slug(needle: String, catalog: CatalogMetadata) -> Option(String) {
   }
 }
 
-fn find_augment_slug(needle: String, catalog: CatalogMetadata) -> Option(String) {
+fn find_augment_slug(
+  needle: String,
+  catalog: CatalogMetadata,
+) -> Option(String) {
   case needle == "" {
     True -> None
     False ->
@@ -1834,7 +1837,10 @@ fn view_trends_strip(cfg: ViewConfig(msg)) -> Element(msg) {
   }
 }
 
-fn view_trend_row(row: StatBucket, on_drill: fn(String) -> msg) -> Element(msg) {
+fn view_trend_row(
+  row: StatBucket,
+  on_drill: fn(String) -> msg,
+) -> Element(msg) {
   html.button(
     [
       attribute.class("hg-played-row"),

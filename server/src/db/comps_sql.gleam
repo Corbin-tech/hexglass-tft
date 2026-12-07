@@ -352,7 +352,10 @@ pub fn list_comps_for_mode(
   }
 }
 
-fn group_by_key(rows: List(a), key_fn: fn(a) -> String) -> Dict(String, List(a)) {
+fn group_by_key(
+  rows: List(a),
+  key_fn: fn(a) -> String,
+) -> Dict(String, List(a)) {
   list.fold(rows, dict.new(), fn(acc, row) {
     let key = key_fn(row)
     let existing = dict.get(acc, key) |> result.unwrap([])
@@ -1166,7 +1169,10 @@ fn lookup_trait_meta(
   }
 }
 
-fn lookup_item_meta(tables: LookupTables, item_id: String) -> #(String, String) {
+fn lookup_item_meta(
+  tables: LookupTables,
+  item_id: String,
+) -> #(String, String) {
   let lower = string.lowercase(item_id)
   case dict.get(tables.catalog_items, lower) {
     Ok(i) -> #(i.name, i.icon)

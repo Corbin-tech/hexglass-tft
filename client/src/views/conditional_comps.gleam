@@ -208,7 +208,10 @@ fn count_metric(value: String, label: String) -> Element(msg) {
   ])
 }
 
-fn view_card(comp: ConditionalComp, cfg: ConditionalConfig(msg)) -> Element(msg) {
+fn view_card(
+  comp: ConditionalComp,
+  cfg: ConditionalConfig(msg),
+) -> Element(msg) {
   // Artifact and emblem lines are triggered by an item we can draw; augment
   // triggers have no item art, so they show as text only.
   let trigger_icon = case comp.condition_kind {
