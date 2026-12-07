@@ -1,5 +1,6 @@
 import gleam/json
 import gleam/list
+import gleam/string
 import gleeunit/should
 import hexglass/community.{CompUnit, Draft}
 
@@ -63,6 +64,24 @@ pub fn problems_match_the_database_rules_test() {
     Draft(..d, units: [CompUnit("TFT19_Ahri", "carry", 2, ["a", "b", "c", "d"])]),
   )
   |> should.equal([community.TooManyItems])
+}
+
+pub fn guide_budget_counts_codepoints_across_all_list_sections_test() {
+  let d = draft()
+  let line = string.repeat("é", 100)
+  let g =
+    community.Guide(
+      ..d.guide,
+      tips: list.repeat(line, 12),
+      item_priority: list.repeat(line, 12),
+      max_cap_tips: list.repeat(line, 6),
+    )
+  community.problems(Draft(..d, guide: g)) |> should.equal([])
+  community.problems(
+    Draft(..d, guide: community.Guide(..g, opener_tips: ["x"])),
+  )
+  |> list.map(community.problem_text)
+  |> should.equal(["Guide sections together are limited to 6000 characters."])
 }
 
 pub fn tidy_drops_blank_guide_lines_test() {

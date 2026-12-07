@@ -19,6 +19,8 @@ pub const name_max = 60
 
 pub const max_guide_lines = 12
 
+pub const max_guide_chars = 6000
+
 pub const max_short_text = 200
 
 pub type Visibility {
@@ -157,6 +159,7 @@ pub type Problem {
   BadArchetype
   GuideLineTooLong
   GuideTooManyLines
+  GuideTooLong
 }
 
 /// Plain-language text for a problem, shown beside the editor's Save button.
@@ -187,6 +190,10 @@ pub fn problem_text(p: Problem) -> String {
       "Each guide section holds at most "
       <> int.to_string(max_guide_lines)
       <> " lines."
+    GuideTooLong ->
+      "Guide sections together are limited to "
+      <> int.to_string(max_guide_chars)
+      <> " characters."
   }
 }
 
@@ -203,6 +210,7 @@ pub fn problems(d: Draft) -> List(Problem) {
     d.guide.holder_chains,
     d.guide.max_cap_tips,
   ]
+  let lines = guide_lines(d.guide)
   [
     #(name_len < name_min || name_len > name_max, NameLength),
     #(list.key_find(archetypes, d.archetype) == Error(Nil), BadArchetype),
@@ -224,15 +232,21 @@ pub fn problems(d: Draft) -> List(Problem) {
       CoreNotOnBoard,
     ),
     #(
-      list.any(
-        [d.guide.tempo_window, d.guide.item_holder, ..guide_lines(d.guide)],
-        fn(line) { string.length(line) > max_short_text },
-      ),
+      list.any([d.guide.tempo_window, d.guide.item_holder, ..lines], fn(line) {
+        string.length(line) > max_short_text
+      }),
       GuideLineTooLong,
     ),
     #(
       list.any(sections, fn(s) { list.length(s) > max_guide_lines }),
       GuideTooManyLines,
+    ),
+    #(
+      list.fold(lines, 0, fn(total, line) {
+        total + list.length(string.to_utf_codepoints(line))
+      })
+        > max_guide_chars,
+      GuideTooLong,
     ),
   ]
   |> list.filter_map(fn(pair) {
