@@ -93,7 +93,7 @@ fn view_filters(cfg: Config(msg)) -> Element(msg) {
     html.div([attribute.class("hg-cb-filter-row")], [
       primitives.filter_field(
         "SHOW",
-        html.div([attribute.class("hg-tab-group")], [
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
           primitives.choice_button(
             "ALL COMPS",
             everyone,
@@ -114,7 +114,7 @@ fn view_filters(cfg: Config(msg)) -> Element(msg) {
           primitives.filter_field(
             "SORT",
             html.div(
-              [attribute.class("hg-tab-group")],
+              [attribute.class("hg-scope-group hg-segmented")],
               list.map(sorts, fn(s) {
                 primitives.choice_button(
                   s.1,
@@ -134,7 +134,7 @@ fn view_filters(cfg: Config(msg)) -> Element(msg) {
           primitives.filter_field(
             "PLAYSTYLE",
             html.div(
-              [attribute.class("hg-tab-group")],
+              [attribute.class("hg-scope-group hg-segmented")],
               list.map(community.archetypes, fn(a) {
                 primitives.choice_button(
                   string.uppercase(a.1),
