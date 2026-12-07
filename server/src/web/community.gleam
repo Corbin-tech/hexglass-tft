@@ -52,6 +52,19 @@ fn db_error(err: AuthError) -> #(Int, Json) {
   }
 }
 
+pub fn db_read_error(err: AuthError) -> #(Int, Json) {
+  case err {
+    Network -> error(502, "Couldn't reach the comp service. Try again.")
+    BadResponse -> error(502, "The comp service sent an unexpected reply.")
+    Rejected(status: 401, ..) -> error(401, "Sign in again to load comps.")
+    Rejected(status: 403, ..) ->
+      error(403, "You don't have access to these comps.")
+    Rejected(status: 429, ..) ->
+      error(429, "Too many requests. Wait a minute and try again.")
+    Rejected(..) -> error(502, "Couldn't load comps. Try again.")
+  }
+}
+
 /// Comp ids are UUIDs; anything else never reaches a database URL.
 pub fn valid_id(id: String) -> Bool {
   string.length(id) == 36
@@ -66,6 +79,7 @@ fn with_session(
   cfg: Config,
   sender: Sender,
   now: Int,
+  on_offline: fn(AuthError) -> #(Int, Json),
   next: fn(Supabase, Session) -> #(Int, Json),
 ) -> #(Int, Json) {
   case account.enabled(cfg) {
@@ -74,7 +88,7 @@ fn with_session(
       case account.current(conn, sender, sb, now) {
         Error(Nil) -> error(500, "Couldn't read the session on this machine.")
         Ok(account.SignedOut) -> error(401, "Sign in to create comps.")
-        Ok(account.Offline(_)) -> db_error(Network)
+        Ok(account.Offline(_)) -> on_offline(Network)
         Ok(account.Current(s)) -> next(sb, s)
       }
   }
@@ -182,7 +196,7 @@ pub fn list_mine(
   sender: Sender,
   now: Int,
 ) -> #(Int, Json) {
-  use sb, s <- with_session(conn, cfg, sender, now)
+  use sb, s <- with_session(conn, cfg, sender, now, db_read_error)
   case
     supabase.rest(
       sender,
@@ -197,14 +211,14 @@ pub fn list_mine(
       "",
     )
   {
-    Error(e) -> db_error(e)
+    Error(e) -> db_read_error(e)
     Ok(body) ->
       case json.parse(body, decode.list(community.comp_decoder())) {
         Ok(comps) -> #(
           200,
           json.object([#("comps", json.array(comps, community.encode_comp))]),
         )
-        Error(_) -> db_error(BadResponse)
+        Error(_) -> db_read_error(BadResponse)
       }
   }
 }
@@ -216,7 +230,7 @@ pub fn create(
   body: String,
   now: Int,
 ) -> #(Int, Json) {
-  use sb, s <- with_session(conn, cfg, sender, now)
+  use sb, s <- with_session(conn, cfg, sender, now, db_error)
   case parse_draft(body) {
     Error(resp) -> resp
     Ok(draft) ->
@@ -246,7 +260,7 @@ pub fn update(
   body: String,
   now: Int,
 ) -> #(Int, Json) {
-  use sb, s <- with_session(conn, cfg, sender, now)
+  use sb, s <- with_session(conn, cfg, sender, now, db_error)
   case valid_id(comp_id), parse_draft(body) {
     False, _ -> error(404, "Comp not found.")
     _, Error(resp) -> resp
@@ -304,7 +318,7 @@ pub fn delete(
   comp_id: String,
   now: Int,
 ) -> #(Int, Json) {
-  use sb, s <- with_session(conn, cfg, sender, now)
+  use sb, s <- with_session(conn, cfg, sender, now, db_error)
   case valid_id(comp_id) {
     False -> error(404, "Comp not found.")
     True ->
