@@ -683,9 +683,7 @@ pub fn positioning_provenance_to_string(p: PositioningProvenance) -> String {
   }
 }
 
-pub fn positioning_provenance_from_string(
-  raw: String,
-) -> PositioningProvenance {
+pub fn positioning_provenance_from_string(raw: String) -> PositioningProvenance {
   case raw {
     "consensus" -> ConsensusData
     _ -> TemplateOnly

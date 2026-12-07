@@ -307,10 +307,7 @@ pub fn benjamini_hochberg(
 
 /// Returns entity IDs from Explorer `StatBucket` rows whose placement delta
 /// survives Benjamini-Hochberg FDR control at level `q` (default 0.05).
-pub fn bh_significant_buckets(
-  rows: List(StatBucket),
-  q: Float,
-) -> List(String) {
+pub fn bh_significant_buckets(rows: List(StatBucket), q: Float) -> List(String) {
   rows
   |> list.filter(fn(r) { r.sample_size >= 5 })
   |> list.map(fn(r) {
