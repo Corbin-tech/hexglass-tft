@@ -141,13 +141,7 @@ pub fn initial_group_state() -> StudyGroupState {
       ),
     ],
     pooled_augments: [
-      GroupAugmentStat(
-        "tft19_augment_collabencore",
-        "Collab Encore",
-        18,
-        3.11,
-        -0.58,
-      ),
+      GroupAugmentStat("tft19_augment_levelup", "Level Up!", 18, 3.11, -0.58),
       GroupAugmentStat(
         "tft19_augment_portableforge",
         "Portable Forge",

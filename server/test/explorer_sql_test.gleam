@@ -888,7 +888,7 @@ pub fn by_augment_rows_use_display_names_test() {
       "INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
        VALUES ('M1', 'p', '19.1', 0, 2, 'local_personal', 1);
        INSERT INTO match_augments (match_id, puuid, stage, augment_id, was_picked)
-       VALUES ('M1', 'p', '2-1', 'tft19_augment_spoilsofwari', 1);",
+       VALUES ('M1', 'p', '2-1', 'tft19_augment_itemgrabbag', 1);",
       conn,
     )
   let assert Ok(resp) =
@@ -905,8 +905,8 @@ pub fn by_augment_rows_use_display_names_test() {
       ),
     )
   let assert [row] = resp.rows
-  row.entity_id |> should.equal("tft19_augment_spoilsofwari")
-  row.display_name |> should.equal("Spoils of War I")
+  row.entity_id |> should.equal("tft19_augment_itemgrabbag")
+  row.display_name |> should.equal("Item Grab Bag")
 }
 
 // UX-1 (b): lowercase DSL tokens match mixed-case ledger IDs.

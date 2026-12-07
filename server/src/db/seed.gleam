@@ -322,7 +322,7 @@ fn seed_catalog(conn: Connection) -> Result(Nil, Error) {
     <> "{\"apiName\":\"TFT19_Ahri\",\"name\":\"Ahri\",\"cost\":4,\"traits\":[\"K/DA\",\"Choreographer\"],\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT19_Yuumi\",\"name\":\"Yuumi\",\"cost\":4,\"traits\":[\"Illbeats\",\"Encore\"],\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT19_Ezreal\",\"name\":\"Ezreal\",\"cost\":2,\"traits\":[\"Heartsteel\",\"Encore\"],\"icon\":\"\"},"
-    <> "{\"apiName\":\"TFT19_Neeko\",\"name\":\"Neeko\",\"cost\":1,\"traits\":[\"K/DA\",\"Encore\"],\"icon\":\"\"}"
+    <> "{\"apiName\":\"TFT19_Neeko\",\"name\":\"Neeko\",\"cost\":1,\"traits\":[\"K/DA\",\"Encore\",\"Prodigy\"],\"icon\":\"\"}"
     <> "],\"traits\":["
     <> "{\"apiName\":\"TFT19_Collab\",\"name\":\"Collab\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT19_KDA\",\"name\":\"K/DA\",\"icon\":\"\"},"
@@ -340,10 +340,10 @@ fn seed_catalog(conn: Connection) -> Result(Nil, Error) {
     <> "{\"apiName\":\"TFT_Item_PowerGauntlet\",\"name\":\"Striker's Flail\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT_Item_Leviathan\",\"name\":\"Nashor's Tooth\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT19_Augment_PandorasItems\",\"name\":\"Pandora's Items\",\"icon\":\"\"},"
-    <> "{\"apiName\":\"TFT19_Augment_CyberneticUplinkIII\",\"name\":\"Cybernetic Uplink III\",\"icon\":\"\"},"
+    <> "{\"apiName\":\"TFT19_Augment_CyberneticUplink\",\"name\":\"Cybernetic Uplink\",\"icon\":\"\"},"
     <> "{\"apiName\":\"TFT19_Augment_HealingOrbsII\",\"name\":\"Healing Orbs II\",\"icon\":\"\"},"
-    <> "{\"apiName\":\"TFT19_Augment_BuriedTreasuresII\",\"name\":\"Buried Treasures II\",\"icon\":\"\"},"
-    <> "{\"apiName\":\"TFT19_Augment_SpoilsOfWarI\",\"name\":\"Spoils of War I\",\"icon\":\"\"}"
+    <> "{\"apiName\":\"TFT19_Augment_BuriedTreasuresIII\",\"name\":\"Buried Treasures III\",\"icon\":\"\"},"
+    <> "{\"apiName\":\"TFT19_Augment_ItemGrabBag\",\"name\":\"Item Grab Bag\",\"icon\":\"\"}"
     <> "]}"
   cdragon.save_cached_catalog(
     conn,
@@ -652,12 +652,12 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       [
         "TFT_Item_SpearOfShojin",
         "TFT_Item_JeweledGauntlet",
-        "TFT_Item_Leviathan",
+        "TFT_Item_PowerGauntlet",
       ],
       [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
       "tft19_augment_pandorasitems",
       "tft19_augment_healingorbsii",
-      "tft19_augment_cyberneticuplinkiii",
+      "tft19_augment_cyberneticuplink",
     ),
     #(
       "NA1_S19_02",
@@ -672,8 +672,8 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       ],
       [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
       "tft19_augment_pandorasitems",
-      "tft19_augment_buriedtreasuresii",
-      "tft19_augment_cyberneticuplinkiii",
+      "tft19_augment_buriedtreasuresiii",
+      "tft19_augment_cyberneticuplink",
     ),
     #(
       "NA1_S19_03",
@@ -682,14 +682,14 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       jazz,
       "TFT19_Smeech",
       [
-        "TFT_Item_GuinsoosRageblade",
-        "TFT_Item_InfinityEdge",
-        "TFT_Item_PowerGauntlet",
+        "TFT_Item_SteraksGage",
+        "TFT_Item_Bloodthirster",
+        "TFT_Item_TitansResolve",
       ],
       [#("TFT19_Jazz", 4), #("TFT19_EDM", 2), #("TFT19_Classical", 2)],
-      "tft19_augment_spoilsofwari",
+      "tft19_augment_itemgrabbag",
       "tft19_augment_healingorbsii",
-      "tft19_augment_cyberneticuplinkiii",
+      "tft19_augment_cyberneticuplink",
     ),
     #(
       "NA1_S19_04",
@@ -698,14 +698,14 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       jazz,
       "TFT19_Smeech",
       [
-        "TFT_Item_GuinsoosRageblade",
-        "TFT_Item_InfinityEdge",
-        "TFT_Item_WarmogsArmor",
+        "TFT_Item_SteraksGage",
+        "TFT_Item_Bloodthirster",
+        "TFT_Item_TitansResolve",
       ],
       [#("TFT19_Jazz", 4), #("TFT19_EDM", 2), #("TFT19_Classical", 2)],
       "tft19_augment_pandorasitems",
       "tft19_augment_healingorbsii",
-      "tft19_augment_buriedtreasuresii",
+      "tft19_augment_buriedtreasuresiii",
     ),
     #(
       "NA1_S19_05",
@@ -714,13 +714,13 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       edm,
       "TFT19_Vi",
       [
-        "TFT_Item_WarmogsArmor",
-        "TFT_Item_InfinityEdge",
-        "TFT_Item_PowerGauntlet",
+        "TFT_Item_SteraksGage",
+        "TFT_Item_Bloodthirster",
+        "TFT_Item_TitansResolve",
       ],
-      [#("TFT19_EDM", 4), #("TFT19_Juggernaut", 4)],
-      "tft19_augment_spoilsofwari",
-      "tft19_augment_buriedtreasuresii",
+      [#("TFT19_EDM", 2), #("TFT19_Juggernaut", 4)],
+      "tft19_augment_itemgrabbag",
+      "tft19_augment_buriedtreasuresiii",
       "tft19_augment_healingorbsii",
     ),
     #(
@@ -732,12 +732,12 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       [
         "TFT_Item_SpearOfShojin",
         "TFT_Item_JeweledGauntlet",
-        "TFT_Item_Leviathan",
+        "TFT_Item_PowerGauntlet",
       ],
       [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
       "tft19_augment_pandorasitems",
       "tft19_augment_healingorbsii",
-      "tft19_augment_cyberneticuplinkiii",
+      "tft19_augment_cyberneticuplink",
     ),
     #(
       "NA1_S19_07",
@@ -746,13 +746,13 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       classical,
       "TFT19_Vladimir",
       [
+        "TFT_Item_BlueBuff",
         "TFT_Item_JeweledGauntlet",
-        "TFT_Item_SpearOfShojin",
-        "TFT_Item_WarmogsArmor",
+        "TFT_Item_RabadonsDeathcap",
       ],
       [#("TFT19_Classical", 6), #("TFT19_Arcanist", 2)],
-      "tft19_augment_spoilsofwari",
-      "tft19_augment_buriedtreasuresii",
+      "tft19_augment_itemgrabbag",
+      "tft19_augment_buriedtreasuresiii",
       "tft19_augment_healingorbsii",
     ),
     #(
@@ -762,14 +762,14 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       edm,
       "TFT19_Vi",
       [
-        "TFT_Item_WarmogsArmor",
-        "TFT_Item_GuinsoosRageblade",
-        "TFT_Item_InfinityEdge",
+        "TFT_Item_SteraksGage",
+        "TFT_Item_Bloodthirster",
+        "TFT_Item_TitansResolve",
       ],
-      [#("TFT19_EDM", 4), #("TFT19_Juggernaut", 4)],
-      "tft19_augment_buriedtreasuresii",
+      [#("TFT19_EDM", 2), #("TFT19_Juggernaut", 4)],
+      "tft19_augment_buriedtreasuresiii",
       "tft19_augment_healingorbsii",
-      "tft19_augment_spoilsofwari",
+      "tft19_augment_itemgrabbag",
     ),
     #(
       "NA1_S19_09",
@@ -778,13 +778,13 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       hs,
       "TFT19_Ezreal",
       [
+        "TFT_Item_BlueBuff",
         "TFT_Item_InfinityEdge",
         "TFT_Item_PowerGauntlet",
-        "TFT_Item_SpearOfShojin",
       ],
       [#("TFT19_Heartsteel", 7), #("TFT19_Encore", 2), #("TFT19_Slayer", 2)],
       "tft19_augment_pandorasitems",
-      "tft19_augment_cyberneticuplinkiii",
+      "tft19_augment_cyberneticuplink",
       "tft19_augment_healingorbsii",
     ),
     #(
@@ -796,12 +796,12 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       [
         "TFT_Item_SpearOfShojin",
         "TFT_Item_JeweledGauntlet",
-        "TFT_Item_Leviathan",
+        "TFT_Item_PowerGauntlet",
       ],
       [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
       "tft19_augment_pandorasitems",
       "tft19_augment_healingorbsii",
-      "tft19_augment_buriedtreasuresii",
+      "tft19_augment_buriedtreasuresiii",
     ),
     #(
       "NA1_S19_11",
@@ -810,14 +810,14 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       collab,
       "TFT19_Sona",
       [
-        "TFT_Item_SpearOfShojin",
-        "TFT_Item_GuinsoosRageblade",
+        "TFT_Item_BlueBuff",
+        "TFT_Item_AdaptiveHelm",
         "TFT_Item_JeweledGauntlet",
       ],
       [#("TFT19_Collab", 5), #("TFT19_Encore", 2)],
-      "tft19_augment_spoilsofwari",
-      "tft19_augment_buriedtreasuresii",
-      "tft19_augment_cyberneticuplinkiii",
+      "tft19_augment_itemgrabbag",
+      "tft19_augment_buriedtreasuresiii",
+      "tft19_augment_cyberneticuplink",
     ),
     #(
       "NA1_S19_12",
@@ -826,14 +826,14 @@ fn seed_matches(conn: Connection) -> Result(Nil, Error) {
       collab,
       "TFT19_Sona",
       [
-        "TFT_Item_SpearOfShojin",
-        "TFT_Item_GuinsoosRageblade",
+        "TFT_Item_BlueBuff",
+        "TFT_Item_AdaptiveHelm",
         "TFT_Item_JeweledGauntlet",
       ],
       [#("TFT19_Collab", 5), #("TFT19_Encore", 2), #("TFT19_Frontman", 2)],
       "tft19_augment_pandorasitems",
       "tft19_augment_healingorbsii",
-      "tft19_augment_cyberneticuplinkiii",
+      "tft19_augment_cyberneticuplink",
     ),
   ]
 
@@ -921,7 +921,7 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           [
             "TFT_Item_SpearOfShojin",
             "TFT_Item_JeweledGauntlet",
-            "TFT_Item_Leviathan",
+            "TFT_Item_PowerGauntlet",
           ],
           [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
         ),
@@ -963,7 +963,7 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           [
             "TFT_Item_SpearOfShojin",
             "TFT_Item_JeweledGauntlet",
-            "TFT_Item_Leviathan",
+            "TFT_Item_PowerGauntlet",
           ],
           [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
         ),
@@ -977,7 +977,7 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           [
             "TFT_Item_SpearOfShojin",
             "TFT_Item_WarmogsArmor",
-            "TFT_Item_Leviathan",
+            "TFT_Item_PowerGauntlet",
           ],
           [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
         ),
@@ -989,9 +989,9 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           hs,
           "TFT19_Ezreal",
           [
+            "TFT_Item_BlueBuff",
             "TFT_Item_InfinityEdge",
             "TFT_Item_PowerGauntlet",
-            "TFT_Item_SpearOfShojin",
           ],
           [#("TFT19_Heartsteel", 7), #("TFT19_Encore", 2), #("TFT19_Slayer", 2)],
         ),
@@ -1003,9 +1003,9 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           hs,
           "TFT19_Ezreal",
           [
+            "TFT_Item_BlueBuff",
             "TFT_Item_InfinityEdge",
             "TFT_Item_PowerGauntlet",
-            "TFT_Item_SpearOfShojin",
           ],
           [#("TFT19_Heartsteel", 7), #("TFT19_Encore", 2), #("TFT19_Slayer", 2)],
         ),
@@ -1045,9 +1045,9 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           hs,
           "TFT19_Ezreal",
           [
+            "TFT_Item_BlueBuff",
             "TFT_Item_InfinityEdge",
             "TFT_Item_PowerGauntlet",
-            "TFT_Item_SpearOfShojin",
           ],
           [#("TFT19_Heartsteel", 7), #("TFT19_Encore", 2), #("TFT19_Slayer", 2)],
         ),
@@ -1059,9 +1059,9 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           jazz,
           "TFT19_Smeech",
           [
-            "TFT_Item_GuinsoosRageblade",
-            "TFT_Item_InfinityEdge",
-            "TFT_Item_PowerGauntlet",
+            "TFT_Item_SteraksGage",
+            "TFT_Item_Bloodthirster",
+            "TFT_Item_TitansResolve",
           ],
           [#("TFT19_Jazz", 4), #("TFT19_EDM", 2), #("TFT19_Classical", 2)],
         ),
@@ -1073,9 +1073,9 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           jazz,
           "TFT19_Smeech",
           [
-            "TFT_Item_GuinsoosRageblade",
-            "TFT_Item_InfinityEdge",
-            "TFT_Item_WarmogsArmor",
+            "TFT_Item_SteraksGage",
+            "TFT_Item_Bloodthirster",
+            "TFT_Item_TitansResolve",
           ],
           [#("TFT19_Jazz", 4), #("TFT19_EDM", 2), #("TFT19_Classical", 2)],
         ),
@@ -1115,9 +1115,9 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           jazz,
           "TFT19_Smeech",
           [
-            "TFT_Item_GuinsoosRageblade",
-            "TFT_Item_InfinityEdge",
-            "TFT_Item_WarmogsArmor",
+            "TFT_Item_SteraksGage",
+            "TFT_Item_Bloodthirster",
+            "TFT_Item_TitansResolve",
           ],
           [#("TFT19_Jazz", 4), #("TFT19_EDM", 2), #("TFT19_Classical", 2)],
         ),
@@ -1129,8 +1129,8 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           collab,
           "TFT19_Sona",
           [
-            "TFT_Item_SpearOfShojin",
-            "TFT_Item_GuinsoosRageblade",
+            "TFT_Item_BlueBuff",
+            "TFT_Item_AdaptiveHelm",
             "TFT_Item_JeweledGauntlet",
           ],
           [#("TFT19_Collab", 5), #("TFT19_Encore", 2), #("TFT19_Frontman", 2)],
@@ -1143,8 +1143,8 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           collab,
           "TFT19_Sona",
           [
-            "TFT_Item_SpearOfShojin",
-            "TFT_Item_GuinsoosRageblade",
+            "TFT_Item_BlueBuff",
+            "TFT_Item_AdaptiveHelm",
             "TFT_Item_JeweledGauntlet",
           ],
           [#("TFT19_Collab", 5), #("TFT19_Encore", 2), #("TFT19_Frontman", 2)],
@@ -1171,9 +1171,9 @@ fn seed_public_if_empty(conn: Connection) -> Result(Nil, Error) {
           collab,
           "TFT19_Sona",
           [
-            "TFT_Item_SpearOfShojin",
-            "TFT_Item_GuinsoosRageblade",
-            "TFT_Item_Leviathan",
+            "TFT_Item_BlueBuff",
+            "TFT_Item_AdaptiveHelm",
+            "TFT_Item_JeweledGauntlet",
           ],
           [#("TFT19_Collab", 5), #("TFT19_Encore", 2), #("TFT19_Frontman", 2)],
         ),
@@ -1273,7 +1273,7 @@ fn seed_group_if_empty(conn: Connection) -> Result(Nil, Error) {
           [
             "TFT_Item_SpearOfShojin",
             "TFT_Item_JeweledGauntlet",
-            "TFT_Item_Leviathan",
+            "TFT_Item_PowerGauntlet",
           ],
           [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
           "tft19_augment_pandorasitems",
@@ -1286,9 +1286,9 @@ fn seed_group_if_empty(conn: Connection) -> Result(Nil, Error) {
           hs,
           "TFT19_Ezreal",
           [
+            "TFT_Item_BlueBuff",
             "TFT_Item_InfinityEdge",
             "TFT_Item_PowerGauntlet",
-            "TFT_Item_SpearOfShojin",
           ],
           [#("TFT19_Heartsteel", 7), #("TFT19_Encore", 2)],
           "tft19_augment_pandorasitems",
@@ -1301,12 +1301,12 @@ fn seed_group_if_empty(conn: Connection) -> Result(Nil, Error) {
           collab,
           "TFT19_Sona",
           [
-            "TFT_Item_SpearOfShojin",
-            "TFT_Item_GuinsoosRageblade",
+            "TFT_Item_BlueBuff",
+            "TFT_Item_AdaptiveHelm",
             "TFT_Item_JeweledGauntlet",
           ],
           [#("TFT19_Collab", 5), #("TFT19_Encore", 2)],
-          "tft19_augment_cyberneticuplinkiii",
+          "tft19_augment_cyberneticuplink",
         ),
         #(
           "NA1_GRP19_04",
@@ -1316,9 +1316,9 @@ fn seed_group_if_empty(conn: Connection) -> Result(Nil, Error) {
           jazz,
           "TFT19_Smeech",
           [
-            "TFT_Item_GuinsoosRageblade",
-            "TFT_Item_InfinityEdge",
-            "TFT_Item_PowerGauntlet",
+            "TFT_Item_SteraksGage",
+            "TFT_Item_Bloodthirster",
+            "TFT_Item_TitansResolve",
           ],
           [#("TFT19_Jazz", 4), #("TFT19_EDM", 2)],
           "tft19_augment_healingorbsii",
@@ -1331,9 +1331,9 @@ fn seed_group_if_empty(conn: Connection) -> Result(Nil, Error) {
           hs,
           "TFT19_Ezreal",
           [
+            "TFT_Item_BlueBuff",
             "TFT_Item_InfinityEdge",
             "TFT_Item_PowerGauntlet",
-            "TFT_Item_SpearOfShojin",
           ],
           [#("TFT19_Heartsteel", 7), #("TFT19_Encore", 2)],
           "tft19_augment_pandorasitems",
@@ -1348,7 +1348,7 @@ fn seed_group_if_empty(conn: Connection) -> Result(Nil, Error) {
           [
             "TFT_Item_SpearOfShojin",
             "TFT_Item_JeweledGauntlet",
-            "TFT_Item_Leviathan",
+            "TFT_Item_PowerGauntlet",
           ],
           [#("TFT19_KDA", 7), #("TFT19_Bodyguard", 2)],
           "tft19_augment_healingorbsii",

@@ -913,8 +913,8 @@ fn sections() -> List(Section) {
               Txt("2-COST REROLL · LVL 6"),
               NumLeft("L6 · 2g 40%"),
               NumLeft("2g 3★"),
-              Txt("Heartsteel Ezreal · LVL 6 REROLL"),
-              Txt("3★ Ezreal + 7 Heartsteel / Alune"),
+              Txt("Encore Ezreal · LVL 6 REROLL"),
+              Txt("3★ Ezreal + 4 Encore / Galio"),
             ],
             [
               Txt("3-COST REROLL · LVL 7"),
@@ -927,8 +927,8 @@ fn sections() -> List(Section) {
               Txt("FAST 8"),
               NumLeft("Roll 4-2 at L8"),
               NumLeft("4g 2★"),
-              Txt("K/DA Ahri · FAST 8"),
-              Txt("2★ 4-costs + K/DA Akali"),
+              Txt("Choreographer Ahri · FAST 8"),
+              Txt("2★ 4-costs + Alune / Smeech cap"),
             ],
             [
               Txt("FAST 9"),
@@ -941,7 +941,7 @@ fn sections() -> List(Section) {
               Txt("FAST 10 · COLLAB"),
               NumLeft("Push 10"),
               NumLeft("5g + 7g"),
-              Txt("Collab Sona · LVL 10 — 15+ inspirations"),
+              Txt("Collab Sona · LVL 10 — 20 inspirations"),
               Txt("Producer Sona + best 9 (10 slots)"),
             ],
             [

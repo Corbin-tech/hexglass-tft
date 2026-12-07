@@ -68,11 +68,11 @@ pub fn augment_logger_2_1_to_4_2_keyboard_sequence_test() {
   m2.logger_stage |> should.equal(Stage42)
   list.length(m2.session_picks) |> should.equal(2)
 
-  // Stage 4-2: Open logger (auto-selects 4-2), Enter logs Cybernetic Uplink III
+  // Stage 4-2: Open logger (auto-selects 4-2), Enter logs Cybernetic Uplink
   let after_4_2 =
     after_3_2
     |> simulate.message(OpenAugmentLogger)
-    |> simulate.input(on: search_input, value: "uplink iii")
+    |> simulate.input(on: search_input, value: "uplink")
     |> simulate.event(on: search_input, name: "keydown", data: [
       #("key", json.string("Enter")),
     ])
@@ -81,7 +81,7 @@ pub fn augment_logger_2_1_to_4_2_keyboard_sequence_test() {
   list.length(m3.session_picks) |> should.equal(3)
   let assert [_, _, pick3] = m3.session_picks
   pick3.stage |> should.equal(Stage42)
-  pick3.picked_augment_id |> should.equal("tft19_augment_cyberneticuplinkiii")
+  pick3.picked_augment_id |> should.equal("tft19_augment_cyberneticuplink")
 }
 
 pub fn augment_logger_results_live_region_and_stage_group_test() {

@@ -982,24 +982,37 @@ fn pad_carry_bis_to_3(
 
 fn role_default_bis_ids(tables: LookupTables, unit_id: String) -> List(String) {
   case dict.get(tables.collab_units, string.lowercase(unit_id)) {
-    Ok(u) ->
-      case u.role {
-        collab_solver.AdCarry -> [
-          "TFT_Item_InfinityEdge",
-          "TFT_Item_PowerGauntlet",
-          "TFT_Item_GuinsoosRageblade",
-        ]
-        collab_solver.Frontline -> [
-          "TFT_Item_WarmogsArmor",
-          "TFT_Item_GargoyleStoneplate",
-          "TFT_Item_NightHarvester",
-        ]
-        _ -> [
-          "TFT_Item_SpearOfShojin",
-          "TFT_Item_JeweledGauntlet",
-          "TFT_Item_PowerGauntlet",
-        ]
+    Ok(u) -> {
+      let champion_defaults =
+        u.bis_items
+        |> list.filter_map(fn(item_name) {
+          tables.set19_items
+          |> dict.values
+          |> list.find(fn(item) { item.name == item_name })
+          |> result.map(fn(item) { item.api_name })
+        })
+      case champion_defaults {
+        [] ->
+          case u.role {
+            collab_solver.AdCarry -> [
+              "TFT_Item_InfinityEdge",
+              "TFT_Item_PowerGauntlet",
+              "TFT_Item_GuinsoosRageblade",
+            ]
+            collab_solver.Frontline -> [
+              "TFT_Item_WarmogsArmor",
+              "TFT_Item_GargoyleStoneplate",
+              "TFT_Item_NightHarvester",
+            ]
+            _ -> [
+              "TFT_Item_SpearOfShojin",
+              "TFT_Item_JeweledGauntlet",
+              "TFT_Item_PowerGauntlet",
+            ]
+          }
+        ids -> ids
       }
+    }
     Error(_) -> [
       "TFT_Item_SpearOfShojin",
       "TFT_Item_GuinsoosRageblade",

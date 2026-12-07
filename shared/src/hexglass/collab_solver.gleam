@@ -61,11 +61,67 @@ fn c(
   traits: List(String),
   role: UnitRole,
 ) -> CollabCandidate {
-  let bis = case role {
-    ApCarry -> ["Spear of Shojin", "Jeweled Gauntlet", "Nashor's Tooth"]
-    AdCarry -> ["Guinsoo's Rageblade", "Infinity Edge", "Last Whisper"]
-    Frontline -> ["Warmog's Armor", "Gargoyle Stoneplate", "Spirit Visage"]
-    Utility -> ["Spear of Shojin", "Morellonomicon", "Void Staff"]
+  let bis = case id {
+    "TFT19_Ahri" -> ["Spear of Shojin", "Jeweled Gauntlet", "Striker's Flail"]
+    "TFT19_Alune" -> ["Spear of Shojin", "Jeweled Gauntlet", "Blue Buff"]
+    "TFT19_Aphelios" -> [
+      "Guinsoo's Rageblade",
+      "Infinity Edge",
+      "Kraken's Fury",
+    ]
+    "TFT19_Ashe" -> ["Deathblade", "Hand of Justice", "Infinity Edge"]
+    "TFT19_Evelynn" -> [
+      "Jeweled Gauntlet", "Hand of Justice", "Spear of Shojin",
+    ]
+    "TFT19_Ezreal" -> ["Blue Buff", "Infinity Edge", "Striker's Flail"]
+    "TFT19_Jax" -> ["Bloodthirster", "Spear of Shojin", "Titan's Resolve"]
+    "TFT19_Jhin" -> ["Infinity Edge", "Last Whisper", "Deathblade"]
+    "TFT19_Jinx" -> ["Guinsoo's Rageblade", "Infinity Edge", "Last Whisper"]
+    "TFT19_Mordekaiser" -> [
+      "Bloodthirster",
+      "Guinsoo's Rageblade",
+      "Hand of Justice",
+    ]
+    "TFT19_Neeko" -> ["Blue Buff", "Nashor's Tooth", "Striker's Flail"]
+    "TFT19_Qiyana" -> ["Hand of Justice", "Edge of Night", "Deathblade"]
+    "TFT19_RenataGlasc" -> [
+      "Archangel's Staff",
+      "Hextech Gunblade",
+      "Blue Buff",
+    ]
+    "TFT19_Renekton" -> ["Infinity Edge", "Hand of Justice", "Bloodthirster"]
+    "TFT19_Smeech" -> ["Sterak's Gage", "Bloodthirster", "Titan's Resolve"]
+    "TFT19_Sona" -> ["Blue Buff", "Adaptive Helm", "Jeweled Gauntlet"]
+    "TFT19_Taliyah" -> [
+      "Spear of Shojin",
+      "Jeweled Gauntlet",
+      "Striker's Flail",
+    ]
+    "TFT19_Teemo" -> ["Blue Buff", "Jeweled Gauntlet", "Nashor's Tooth"]
+    "TFT19_Vayne" -> ["Guinsoo's Rageblade", "Kraken's Fury", "Infinity Edge"]
+    "TFT19_Xayah" -> ["Infinity Edge", "Spear of Shojin", "Last Whisper"]
+    "TFT19_Zeri" -> ["Infinity Edge", "Spear of Shojin", "Last Whisper"]
+    "TFT19_LeeSin" -> ["Sterak's Gage", "Bloodthirster", "Edge of Night"]
+    "TFT19_Janna" -> ["Spear of Shojin", "Morellonomicon", "Jeweled Gauntlet"]
+    "TFT19_Viego" -> ["Hand of Justice", "Bloodthirster", "Striker's Flail"]
+    "TFT19_Vladimir" -> [
+      "Hextech Gunblade",
+      "Jeweled Gauntlet",
+      "Spear of Shojin",
+    ]
+    "TFT19_Yone" -> ["Bloodthirster", "Titan's Resolve", "Deathblade"]
+    "TFT19_Ziggs" -> [
+      "Guinsoo's Rageblade",
+      "Jeweled Gauntlet",
+      "Striker's Flail",
+    ]
+    _ ->
+      case role {
+        ApCarry -> ["Spear of Shojin", "Jeweled Gauntlet", "Nashor's Tooth"]
+        AdCarry -> ["Guinsoo's Rageblade", "Infinity Edge", "Last Whisper"]
+        Frontline -> ["Warmog's Armor", "Gargoyle Stoneplate", "Spirit Visage"]
+        Utility -> ["Spear of Shojin", "Morellonomicon", "Void Staff"]
+      }
   }
   CollabCandidate(
     unit_id: id,
@@ -116,7 +172,7 @@ pub fn set19_collab_pool() -> List(CollabCandidate) {
     c("TFT19_Ezreal", "Ezreal", 2, ["Heartsteel", "Encore"], AdCarry),
     c("TFT19_Gragas", "Gragas", 2, ["K/DA", "Juggernaut"], Frontline),
     c("TFT19_Illaoi", "Illaoi", 2, ["Illbeats", "Frontman"], Frontline),
-    c("TFT19_Jax", "Jax", 2, ["EDM", "Bodyguard", "Swiftstriker"], Frontline),
+    c("TFT19_Jax", "Jax", 2, ["EDM", "Bodyguard", "Swiftstriker"], AdCarry),
     c("TFT19_Karthus", "Karthus", 2, ["Pentakill", "Arcanist"], ApCarry),
     c("TFT19_Lucian", "Lucian", 2, ["Jazz", "Hitmaker", "Encore"], AdCarry),
     c("TFT19_Lulu", "Lulu", 2, ["Hyperpop", "Choreographer"], Utility),
@@ -130,7 +186,7 @@ pub fn set19_collab_pool() -> List(CollabCandidate) {
       ["Classical", "Choreographer"],
       Utility,
     ),
-    c("TFT19_Renekton", "Renekton", 2, ["Beach Pop", "Frontman"], Frontline),
+    c("TFT19_Renekton", "Renekton", 2, ["Beach Pop", "Frontman"], AdCarry),
     c(
       "TFT19_Samira",
       "Samira",
@@ -138,7 +194,7 @@ pub fn set19_collab_pool() -> List(CollabCandidate) {
       ["Classical", "Renegade", "Trickshot"],
       AdCarry,
     ),
-    c("TFT19_Seraphine", "Seraphine", 2, ["Indie", "Choreographer"], Utility),
+    c("TFT19_Seraphine", "Seraphine", 2, ["Indie"], Utility),
     c("TFT19_Tristana", "Tristana", 2, ["Hyperpop", "Hitmaker"], AdCarry),
     // 3-cost (16)
     c("TFT19_Amumu", "Amumu", 3, ["Emo"], Frontline),
@@ -201,7 +257,7 @@ pub fn set19_collab_pool() -> List(CollabCandidate) {
     c("TFT19_Janna", "Janna", 5, ["Windblessed", "Gu Feng", "Prodigy"], Utility),
     c("TFT19_LeeSin", "Lee Sin", 5, ["Gu Feng"], AdCarry),
     c("TFT19_MissFortune", "Miss Fortune", 5, ["8-Bit", "Hitmaker"], AdCarry),
-    c("TFT19_Mordekaiser", "Mordekaiser", 5, ["Pentakill"], Frontline),
+    c("TFT19_Mordekaiser", "Mordekaiser", 5, ["Pentakill"], AdCarry),
     c("TFT19_Nidalee", "Nidalee", 5, ["Mariachi", "Choreographer"], ApCarry),
     c("TFT19_Nunu", "Nunu & Willump", 5, ["Disco", "Frontman"], Frontline),
     c("TFT19_Pyke", "Pyke", 5, ["Rock", "Renegade"], AdCarry),
@@ -217,9 +273,9 @@ pub fn set19_collab_pool() -> List(CollabCandidate) {
 
 pub fn sona_capstone() -> CollabCandidate {
   CollabCandidate("TFT19_Sona", "Sona", 7, ["Producer", "Collab"], ApCarry, [
-    "Spear of Shojin",
-    "Guinsoo's Rageblade",
-    "Archangel's Staff",
+    "Blue Buff",
+    "Adaptive Helm",
+    "Jeweled Gauntlet",
   ])
 }
 
@@ -297,38 +353,19 @@ pub fn sona_producer_options() -> List(String) {
   ]
 }
 
-/// Returns tailored 3-item BiS for 7-cost Sona based on her active Producer trait.
-pub fn sona_bis_for_trait(producer_trait: String) -> List(String) {
-  case producer_trait {
-    "Arcanist" | "K/DA" | "Classical" -> [
-      "Spear of Shojin",
-      "Jeweled Gauntlet",
-      "Archangel's Staff",
-    ]
-    "Hyperpop" | "Choreographer" | "Manager" -> [
-      "Spear of Shojin",
-      "Guinsoo's Rageblade",
-      "Nashor's Tooth",
-    ]
-    "Swiftstriker" | "Hitmaker" | "Encore" -> [
-      "Guinsoo's Rageblade",
-      "Spear of Shojin",
-      "Void Staff",
-    ]
-    "True Damage" | "Pentakill" | "Heartsteel" | "Ionic Spark" | "Beach Pop" -> [
-      "Spear of Shojin",
-      "Nashor's Tooth",
-      "Jeweled Gauntlet",
-    ]
-    _ -> ["Spear of Shojin", "Guinsoo's Rageblade", "Archangel's Staff"]
-  }
+/// Best-in-slot for 7-cost Sona. Blue Buff is the clean cast-cycle item,
+/// Adaptive Helm is the premium mana/frontline flex, and Jeweled Gauntlet is
+/// the highest-value damage conversion; Producer's AD/AS-to-AP conversion makes
+/// attack-speed items acceptable filler rather than core BiS.
+pub fn sona_bis_for_trait(_producer_trait: String) -> List(String) {
+  ["Blue Buff", "Adaptive Helm", "Jeweled Gauntlet"]
 }
 
 /// Concise stage-by-stage coaching tips for reaching Level 10 and unlocking 7-cost Sona.
 pub fn fast10_sona_tips() -> List(String) {
   [
     "Stage 2: Field 3 Collab units immediately at 2-1 to start stacking 20 combat inspirations while holding 10g-50g interest breakpoints.",
-    "Stage 3: Slam flexible AP/mana items (Spear of Shojin, Guinsoo's Rageblade, Nashor's Tooth) on an early holder to preserve 65+ HP without rolling.",
+    "Stage 3: Slam flexible mana/AP items (Blue Buff, Adaptive Helm, Jeweled Gauntlet) on the fastest Collab caster to preserve HP and keep inspirations moving.",
     "Stage 4: Roll lightly on 4-2 at Level 8 only to stabilize 2* frontline and a 4-cost carry; stop once you win fights and resume banking to 50g.",
     "Stage 5+: Push Level 9 on 5-1/5-2 and Level 10 once Sona hits 20 inspirations; transfer carry items to 7-cost Sona and flex her Producer trait.",
   ]
@@ -348,14 +385,14 @@ pub fn best_collab_augments() -> List(CollabAugmentTip) {
       "Uncapped interest turns a Stage 2-3 Collab streak directly into a Stage 5-2 Level 10 spike.",
     ),
     CollabAugmentTip(
-      "Collab Crest",
-      "Gold",
-      "Hits 3 or 5 Collab one stage earlier to stack 20 inspirations with a stronger frontline.",
+      "Shopping Spree",
+      "Prismatic",
+      "Level-up refreshes let you stabilize at 8 without destroying the Level 10 bank.",
     ),
     CollabAugmentTip(
-      "Rich Get Richer+",
-      "Gold",
-      "Instant 70g interest cap funds both Level 8 stabilization and the Level 10 push.",
+      "Birthday Present",
+      "Prismatic",
+      "Free upgraded champions each level preserve HP while you tunnel on XP and inspirations.",
     ),
     CollabAugmentTip(
       "Patient Study",
@@ -365,7 +402,7 @@ pub fn best_collab_augments() -> List(CollabAugmentTip) {
     CollabAugmentTip(
       "Pandora's Items",
       "Silver",
-      "Guarantees exact Sona Producer BiS (Shojin + Rageblade/Nashor's/JG) plus Shred/Anti-Heal.",
+      "Guarantees exact Sona Producer BiS (Blue Buff + Adaptive Helm/Jeweled Gauntlet) plus shred or anti-heal.",
     ),
   ]
 }
@@ -454,7 +491,7 @@ pub fn evaluate_collab_viability(
                 )
                 False -> #(
                   "C",
-                  "Fragile Collab lobby — only commit with an Econ augment or Collab Crest.",
+                  "Fragile Collab lobby — only commit with an Econ/XP augment or a very fast early inspiration start.",
                 )
               }
           }
@@ -469,7 +506,7 @@ pub fn evaluate_collab_viability(
             True ->
               "1 early Collab unit available; prioritize Econ to hit 3 Collab by Stage 3."
             False ->
-              "No 1g-2g Collab units — hard to stack 20 inspirations early without Collab Crest."
+              "No 1g-2g Collab units — hard to stack 20 inspirations early; demand an Econ/XP augment before committing."
           }
       }
       let r2 = case overlap_traits {

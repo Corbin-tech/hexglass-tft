@@ -83,14 +83,14 @@ pub fn fundamentals_leveling_archetype_and_odds_tables_render_test() {
   |> should.be_true
   query.has(in: view, matching: query.test_id("fund-table-archetypes"))
   |> should.be_true
-  query.has(in: view, matching: query.text("K/DA Ahri · FAST 8"))
+  query.has(in: view, matching: query.text("Choreographer Ahri · FAST 8"))
   |> should.be_true
   query.has(
     in: view,
     matching: query.text("Jazz Smeech · FAST 9 — 9 traits unlock Smeech"),
   )
   |> should.be_true
-  query.has(in: view, matching: query.text("Heartsteel Ezreal · LVL 6 REROLL"))
+  query.has(in: view, matching: query.text("Encore Ezreal · LVL 6 REROLL"))
   |> should.be_true
 
   query.has(in: view, matching: query.test_id("fund-odds-table"))

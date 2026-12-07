@@ -137,7 +137,7 @@ pub fn authored_comps_report_measured_or_zero_stats_test() {
       "INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at)
        VALUES ('E1', 'p', '19.1', 0, 2, 'local_personal', 1);
        INSERT INTO match_unit_items (match_id, puuid, unit_id, item_id, slot_idx)
-       VALUES ('E1', 'p', 'TFT19_Ezreal', 'TFT_Item_Artifact_RapidFirecannon', 0);",
+       VALUES ('E1', 'p', 'TFT19_Smeech', 'TFT_Item_Artifact_RapidFirecannon', 0);",
       conn,
     )
   let assert Ok(resp) =
@@ -146,13 +146,13 @@ pub fn authored_comps_report_measured_or_zero_stats_test() {
       domain.LocalPersonal,
       None,
     )
-  let assert Ok(ezreal) =
-    list.find(resp.comps, fn(c) { c.comp_id == "cond_artifact_ezreal_rfc" })
-  ezreal.sample_size |> should.equal(1)
-  ezreal.avg_place |> should.equal(2.0)
-  let assert Ok(leona) =
-    list.find(resp.comps, fn(c) { c.comp_id == "cond_artifact_leona_moguls" })
-  leona.sample_size |> should.equal(0)
-  leona.avg_place |> should.equal(0.0)
-  leona.top4_rate |> should.equal(0.0)
+  let assert Ok(smeech) =
+    list.find(resp.comps, fn(c) { c.comp_id == "cond_artifact_smeech_rfc" })
+  smeech.sample_size |> should.equal(1)
+  smeech.avg_place |> should.equal(2.0)
+  let assert Ok(mundo) =
+    list.find(resp.comps, fn(c) { c.comp_id == "cond_artifact_mundo_moguls" })
+  mundo.sample_size |> should.equal(0)
+  mundo.avg_place |> should.equal(0.0)
+  mundo.top4_rate |> should.equal(0.0)
 }

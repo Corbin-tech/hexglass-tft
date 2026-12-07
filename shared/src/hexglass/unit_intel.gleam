@@ -24,9 +24,9 @@ fn seven_cost_roster() -> List(CollabCandidate) {
   [
     collab_solver.sona_capstone(),
     CollabCandidate("TFT19_Smeech", "Smeech", 7, ["Jazz", "Slayer"], AdCarry, [
-      "Guinsoo's Rageblade",
-      "Infinity Edge",
-      "Last Whisper",
+      "Sterak's Gage",
+      "Bloodthirster",
+      "Titan's Resolve",
     ]),
     CollabCandidate(
       "TFT19_BaronNashor",
@@ -104,11 +104,7 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
         ApCarry -> #(
           "AP CARRY",
           [
-            #("Spell Crit Trio", [
-              "Spear of Shojin",
-              "Jeweled Gauntlet",
-              "Hand of Justice",
-            ]),
+            #("Champion BiS", unit.bis_items),
             #("Mana Loop Trio", [
               "Spear of Shojin",
               "Nashor's Tooth",
@@ -124,11 +120,7 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
         AdCarry -> #(
           "AD CARRY",
           [
-            #("Crit Synergy Trio", [
-              "Infinity Edge",
-              "Last Whisper",
-              "Giant Slayer",
-            ]),
+            #("Champion BiS", unit.bis_items),
             #("Scaling Tempo Trio", [
               "Guinsoo's Rageblade",
               "Infinity Edge",
@@ -136,7 +128,10 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
             ]),
           ],
           [
-            #("Rapid Firecannon", "+1 attack range that grows on each kill"),
+            #(
+              "Fishbones",
+              "Attacks random targets with +2 range to stress backlines",
+            ),
             #("Gold Collector", "Execute threshold + extra gold snowball"),
             #("Death's Defiance", "Anti-burst bleed + omnivamp for AD carries"),
           ],
@@ -144,11 +139,7 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
         Frontline -> #(
           "FRONTLINE",
           [
-            #("Main Tank Trio", [
-              "Warmog's Armor",
-              "Gargoyle Stoneplate",
-              "Spirit Visage",
-            ]),
+            #("Champion BiS", unit.bis_items),
             #("Anti-Burst Trio", [
               "Bramble Vest",
               "Dragon's Claw",
@@ -164,11 +155,7 @@ pub fn analyze(unit_id_or_name: String) -> Option(UnitIntel) {
         Utility -> #(
           "UTILITY",
           [
-            #("Shred & Burn Trio", [
-              "Spear of Shojin",
-              "Morellonomicon",
-              "Void Staff",
-            ]),
+            #("Champion BiS", unit.bis_items),
             #("Support Tempo Trio", [
               "Blue Buff",
               "Adaptive Helm",
