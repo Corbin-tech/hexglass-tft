@@ -73,6 +73,14 @@ values
 select pg_temp.expect_rows($$select 1 from public.comps where name = 'Sona public' and unit_ids = '{TFT19_Sona,TFT19_Braum}'$$, 1, 'name trimmed, unit_ids derived');
 select pg_temp.expect_rows($$select 1 from public.comps where owner_id = auth.uid()$$, 3, 'owner defaulted');
 
+-- A solo carry has no shared trait; the editor sends an empty trait id.
+update public.comps
+set primary_trait_id = '', units = '[{"unit_id":"TFT19_Sona"}]', traits = '[]'
+where name = 'Sona private';
+select pg_temp.expect_rows(
+  $$select 1 from public.comps where name = 'Sona private' and primary_trait_id = '' and unit_ids = '{TFT19_Sona}'$$,
+  1, 'solo carry without a shared trait saves');
+
 -- Client cannot set protected columns or another owner.
 select pg_temp.expect_fail(
   $$insert into public.comps (owner_id,name,set_number,patch,archetype,primary_trait_id,primary_carry_id,units,core_unit_ids)
@@ -136,7 +144,43 @@ reset role;
 select id as unlisted_id from public.comps where name = 'Sona unlisted' \gset
 select id as private_id from public.comps where name = 'Sona private' \gset
 insert into public.comp_guides (comp_id, tips) values (:'unlisted_id', '{"Unlisted tip"}'), (:'private_id', '{"Private tip"}');
+select to_jsonb(c) as publish_draft from public.comps c where c.id = :'private_id' \gset
+select to_jsonb(g) as publish_guide from public.comp_guides g where g.comp_id = :'private_id' \gset
 set role authenticated;
+select set_config('request.jwt.claim.sub', :'alice', false);
+select pg_temp.expect_fail(format(
+  $$select public.update_comp_and_guide(%L, %L::jsonb || '{"visibility":"public"}', %L::jsonb || '{"tips":null}')$$,
+  :'private_id', :'publish_draft', :'publish_guide'
+), 'publish rolls back if the guide fails');
+select pg_temp.expect_rows(format(
+  $$select 1 from public.comps where id = %L and visibility = 'private'$$, :'private_id'
+), 1, 'failed guide update leaves the comp private');
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.expect_rows(format(
+  $$select 1 from public.shared_comp_guide(%L)$$, :'private_id'
+), 0, 'the old guide stays private after failed publication');
+select pg_temp.expect_fail(format(
+  $$select public.update_comp_and_guide(%L, %L, %L)$$, :'private_id', :'publish_draft', :'publish_guide'
+), 'anon cannot call update RPC');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'alice', false);
+select pg_temp.expect_rows(format(
+  $$select 1 from public.update_comp_and_guide(%L, %L::jsonb || '{"visibility":"public"}', %L::jsonb || '{"tips":["New public guide"]}')$$,
+  :'private_id', :'publish_draft', :'publish_guide'
+), 1, 'owner publishes comp and guide');
+select set_config('request.jwt.claim.sub', :'bob', false);
+select pg_temp.expect_rows(format(
+  $$select 1 from public.comp_guides where comp_id = %L and tips = '{"New public guide"}'$$, :'private_id'
+), 1, 'visitor reads the new guide after publication');
+select pg_temp.expect_rows(format(
+  $$select 1 from public.update_comp_and_guide(%L, %L, %L)$$, :'private_id', :'publish_draft', :'publish_guide'
+), 0, 'non-owner cannot update via RPC');
+select set_config('request.jwt.claim.sub', :'alice', false);
+select public.update_comp_and_guide(:'private_id', :'publish_draft', :'publish_guide');
+select set_config('request.jwt.claim.sub', :'bob', false);
 select pg_temp.expect_rows(format($$select 1 from public.shared_comp(%L)$$, :'unlisted_id'), 1, 'unlisted comp by id');
 select pg_temp.expect_rows(format($$select 1 from public.shared_comp_guide(%L)$$, :'unlisted_id'), 1, 'unlisted guide by id');
 select pg_temp.expect_rows(format($$select 1 from public.shared_comp(%L)$$, :'private_id'), 0, 'private comp by id');
@@ -215,11 +259,21 @@ select pg_temp.expect_fail(
     values ('One too many',19,'19.1','flex','t','TFT19_Sona','[{"unit_id":"TFT19_Sona"}]','{TFT19_Sona}')$$,
   'daily comp limit');
 
+delete from public.comps where name = 'Bulk 17';
+select pg_temp.expect_fail(
+  $$insert into public.comps (name,set_number,patch,archetype,primary_trait_id,primary_carry_id,units,core_unit_ids)
+    values ('Replacement',19,'19.1','flex','t','TFT19_Sona','[{"unit_id":"TFT19_Sona"}]','{TFT19_Sona}')$$,
+  'deletion does not refund a daily creation');
+select pg_temp.expect_fail($$select * from public.comp_creation_quota$$, 'quota history is private');
+
 -- Deleting the account removes everything it owned.
 reset role;
 delete from auth.users where id = :'alice';
 select pg_temp.expect_rows($$select 1 from public.comps$$, 0, 'cascade comps');
 select pg_temp.expect_rows($$select 1 from public.comp_guides$$, 0, 'cascade guides');
 select pg_temp.expect_rows($$select 1 from public.comp_reports$$, 0, 'cascade reports');
+select pg_temp.expect_rows(format(
+  $$select 1 from public.comp_creation_quota where owner_id = %L$$, :'alice'
+), 0, 'cascade creation quota');
 
 select 'ALL ACCESS RULE TESTS PASSED' as result;
