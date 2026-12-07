@@ -73,6 +73,14 @@ values
 select pg_temp.expect_rows($$select 1 from public.comps where name = 'Sona public' and unit_ids = '{TFT19_Sona,TFT19_Braum}'$$, 1, 'name trimmed, unit_ids derived');
 select pg_temp.expect_rows($$select 1 from public.comps where owner_id = auth.uid()$$, 3, 'owner defaulted');
 
+-- A solo carry has no shared trait; the editor sends an empty trait id.
+update public.comps
+set primary_trait_id = '', units = '[{"unit_id":"TFT19_Sona"}]', traits = '[]'
+where name = 'Sona private';
+select pg_temp.expect_rows(
+  $$select 1 from public.comps where name = 'Sona private' and primary_trait_id = '' and unit_ids = '{TFT19_Sona}'$$,
+  1, 'solo carry without a shared trait saves');
+
 -- Client cannot set protected columns or another owner.
 select pg_temp.expect_fail(
   $$insert into public.comps (owner_id,name,set_number,patch,archetype,primary_trait_id,primary_carry_id,units,core_unit_ids)
