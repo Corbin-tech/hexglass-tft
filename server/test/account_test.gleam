@@ -209,7 +209,7 @@ pub fn discord_start_returns_a_pkce_url_test() {
   )
   |> should.be_true
   // The verifier itself is never in the URL, only its hash.
-  let assert Ok(Some(verifier)) = account_store.take_pkce(conn, 1000)
+  let assert Ok(Some(verifier)) = account_store.pending_pkce(conn, 1000)
   text |> string.contains(verifier) |> should.be_false
   text |> string.contains(supabase.challenge_for(verifier)) |> should.be_true
 }
@@ -249,6 +249,18 @@ pub fn callback_rejects_a_stale_or_refused_sign_in_test() {
   account.complete_browser_sign_in(conn, cfg(), refused, "attacker-code", 2001)
   |> should.equal(Error(Nil))
   account_store.get(conn) |> should.equal(Ok(None))
+  // The refused request did not cancel the sign-in in progress.
+  account.complete_browser_sign_in(
+    conn,
+    cfg(),
+    sender([
+      #("grant_type=pkce", #(200, session_json)),
+      #("/rest/v1/profiles", #(200, profile_json)),
+    ]),
+    "real-code",
+    2002,
+  )
+  |> should.equal(Ok(Nil))
 }
 
 pub fn handle_rules_and_taken_handle_test() {
@@ -343,4 +355,24 @@ pub fn supabase_config_requires_a_bare_https_origin_test() {
   |> should.equal(None)
   config.parse_supabase(Some("https://p.supabase.co"), None)
   |> should.equal(None)
+}
+
+pub fn accounts_are_off_when_bound_to_the_network_test() {
+  account.enabled(config.Config(..cfg(), host: "0.0.0.0"))
+  |> should.equal(None)
+  account.enabled(cfg()) |> should.be_some
+}
+
+pub fn late_writes_do_not_undo_a_sign_out_test() {
+  let conn = db()
+  signed_in(conn)
+  let assert Ok(Some(s)) = account_store.get(conn)
+  let assert Ok(Nil) = account_store.clear(conn)
+  // A profile save or token refresh that finishes after the sign-out.
+  let assert Ok(Nil) =
+    account_store.update_existing(
+      conn,
+      account_store.Session(..s, handle: "Lumen"),
+    )
+  account_store.get(conn) |> should.equal(Ok(None))
 }

@@ -73,6 +73,30 @@ pub fn put(conn: Connection, s: Session) -> Result(Nil, Error) {
   |> result.replace(Nil)
 }
 
+/// Updates the stored session only while that same account is still signed
+/// in. A refresh or profile save that finishes after a sign-out therefore
+/// cannot bring the session back.
+pub fn update_existing(conn: Connection, s: Session) -> Result(Nil, Error) {
+  sqlight.query(
+    "UPDATE account_session
+        SET email = ?, access_token = ?, refresh_token = ?, expires_at = ?,
+            handle = ?, display_name = ?
+      WHERE id = 1 AND user_id = ?",
+    conn,
+    [
+      sqlight.text(s.email),
+      sqlight.text(s.access_token),
+      sqlight.text(s.refresh_token),
+      sqlight.int(s.expires_at),
+      sqlight.text(s.handle),
+      sqlight.text(s.display_name),
+      sqlight.text(s.user_id),
+    ],
+    decode.success(Nil),
+  )
+  |> result.replace(Nil)
+}
+
 pub fn clear(conn: Connection) -> Result(Nil, Error) {
   sqlight.exec("DELETE FROM account_session", conn)
 }
@@ -95,9 +119,9 @@ pub fn put_pkce(
 /// Seconds a browser sign-in may take before its verifier is discarded.
 pub const pkce_ttl_seconds = 600
 
-/// Returns and deletes the pending verifier (single use). `None` when there
-/// is none or it is older than `pkce_ttl_seconds`.
-pub fn take_pkce(conn: Connection, now: Int) -> Result(Option(String), Error) {
+/// The pending verifier, left in place. `None` when there is none or it is
+/// older than `pkce_ttl_seconds` (an expired one is deleted).
+pub fn pending_pkce(conn: Connection, now: Int) -> Result(Option(String), Error) {
   let dec = {
     use verifier <- decode.field(0, decode.string)
     use created_at <- decode.field(1, decode.int)
@@ -109,10 +133,21 @@ pub fn take_pkce(conn: Connection, now: Int) -> Result(Option(String), Error) {
     [],
     dec,
   ))
-  use _ <- result.try(sqlight.exec("DELETE FROM account_pkce", conn))
   case rows {
     [#(verifier, created_at), ..] if now - created_at <= pkce_ttl_seconds ->
       Ok(Some(verifier))
-    _ -> Ok(None)
+    [] -> Ok(None)
+    _ -> sqlight.exec("DELETE FROM account_pkce", conn) |> result.replace(None)
   }
+}
+
+/// Spends `verifier`: true only for the one caller that removed it.
+pub fn spend_pkce(conn: Connection, verifier: String) -> Result(Bool, Error) {
+  sqlight.query(
+    "DELETE FROM account_pkce WHERE id = 1 AND verifier = ? RETURNING id",
+    conn,
+    [sqlight.text(verifier)],
+    decode.success(Nil),
+  )
+  |> result.map(fn(rows) { rows != [] })
 }
