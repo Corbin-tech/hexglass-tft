@@ -148,7 +148,7 @@ pub fn init(set_number: Int, patch: String) -> State {
   )
 }
 
-fn section_lines(g: Guide, s: GuideSection) -> List(String) {
+pub fn section_lines(g: Guide, s: GuideSection) -> List(String) {
   case s {
     StartingBoard -> g.starting_board
     ItemPriority -> g.item_priority

@@ -609,3 +609,44 @@ pub fn identity_error_from_body(body: String, fallback: String) -> String {
     Error(_) -> fallback
   }
 }
+
+fn listings_decoder() -> decode.Decoder(List(community.Listing)) {
+  decode.at(["comps"], decode.list(community.listing_decoder()))
+}
+
+/// Public community comps; `query` holds the sort and any filters.
+pub fn fetch_browse(
+  query: List(#(String, String)),
+  on_response: fn(Result(List(community.Listing), rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  transport.get(
+    api_base() <> "/api/community/comps?" <> uri.query_to_string(query),
+    transport.expect_json(listings_decoder(), on_response),
+  )
+}
+
+/// The signed-in player's bookmarked comps.
+pub fn fetch_comp_bookmarks(
+  on_response: fn(Result(List(community.Listing), rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  transport.get(
+    api_base() <> "/api/community/bookmarks",
+    transport.expect_json(listings_decoder(), on_response),
+  )
+}
+
+/// Adds or removes the player's like (`kind` "like") or bookmark
+/// ("bookmark") on a comp.
+pub fn set_comp_mark(
+  kind: String,
+  comp_id: String,
+  on: Bool,
+  on_response: fn(Result(Nil, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let url = api_base() <> "/api/community/comps/" <> comp_id <> "/" <> kind
+  let handler = transport.expect_json(decode.success(Nil), on_response)
+  case on {
+    True -> transport.post(url, json.object([]), handler)
+    False -> transport.delete(url, json.object([]), handler)
+  }
+}
