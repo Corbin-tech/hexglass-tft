@@ -595,6 +595,8 @@ pub fn featured(cfg: Config(msg), on_browse: msg) -> Element(msg) {
             ),
           ]),
           card(cfg, l, "div"),
+          // A refused like or bookmark (signed out, your own comp) says why.
+          notice(cfg.state),
         ],
       )
   }
