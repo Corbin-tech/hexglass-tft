@@ -523,8 +523,8 @@ pub fn group_comps(
       let ids = list.filter(ids, web.valid_id)
       // Public comps and the player's own come back in one read, guides
       // included; only link-only comps are then asked for one at a time.
-      let listed_rows = case ids {
-        [] -> []
+      let batch = case ids {
+        [] -> Ok([])
         _ ->
           fetch_rows(
             sender,
@@ -536,27 +536,31 @@ pub fn group_comps(
               <> ","
               <> string.replace(creator_select, "!inner", ""),
           )
-          |> result.unwrap([])
       }
-      let rows =
+      let rows = {
+        use listed_rows <- result.try(batch)
         list.try_map(ids, fn(id) {
           case list.find(listed_rows, fn(row) { row.comp.id == id }) {
             Ok(row) -> Ok([row])
             Error(Nil) -> {
               use rows <- result.map(shared_rows(sender, viewer, id))
               // The comp service says it is gone or private: drop the
-              // code so it stops taking up room on the shelf.
-              case rows {
-                [] -> {
+              // code so it stops taking up room on the shelf. A visitor
+              // (signed out, or a session that could not refresh) cannot
+              // see the player's own private comps, so only a signed-in
+              // read may drop a code.
+              case rows, viewer.session {
+                [], Some(_) -> {
                   let _ = group_comps_store.remove(conn, id)
                   Nil
                 }
-                _ -> Nil
+                _, _ -> Nil
               }
               rows
             }
           }
         })
+      }
       case rows {
         Error(failure) -> failure
         Ok(rows) -> listed(listings(conn, sender, viewer, list.flatten(rows)))
