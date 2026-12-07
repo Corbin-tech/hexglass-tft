@@ -270,10 +270,16 @@ pub fn update(
           sender,
           sb,
           s.access_token,
-          "PATCH",
-          "comps?id=eq." <> comp_id <> "&select=*",
-          "return=representation",
-          json.to_string(json.object(community.draft_columns(draft))),
+          "POST",
+          "rpc/update_comp_and_guide",
+          "",
+          json.to_string(
+            json.object([
+              #("target", json.string(comp_id)),
+              #("comp_data", json.object(community.draft_columns(draft))),
+              #("guide_data", json.object(guide_columns(draft.guide))),
+            ]),
+          ),
         )
       {
         Error(e) -> db_error(e)
@@ -281,7 +287,19 @@ pub fn update(
           case one_comp(reply) {
             // No row came back: it is not this player's comp, or it is gone.
             Error(_) -> error(404, "Comp not found.")
-            Ok(comp) -> finish(sender, sb, s.access_token, comp, draft)
+            Ok(comp) ->
+              saved(
+                community.Comp(
+                  ..comp,
+                  draft: community.Draft(
+                    ..comp.draft,
+                    guide: community.Guide(
+                      ..draft.guide,
+                      written_for_patch: comp.draft.patch,
+                    ),
+                  ),
+                ),
+              )
           }
       }
   }

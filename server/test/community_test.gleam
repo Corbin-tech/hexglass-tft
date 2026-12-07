@@ -189,7 +189,7 @@ pub fn update_and_delete_only_touch_real_owned_ids_test() {
     web.update(
       conn,
       cfg(),
-      sender([#("PATCH /rest/v1/comps?id=eq." <> comp_id, #(200, "[]"))]),
+      sender([#("POST /rest/v1/rpc/update_comp_and_guide", #(200, "[]"))]),
       comp_id,
       body(draft()),
       1000,
@@ -218,6 +218,32 @@ pub fn update_and_delete_only_touch_real_owned_ids_test() {
       1000,
     )
   ok |> should.equal(200)
+}
+
+pub fn publishing_sends_the_comp_and_guide_in_one_request_test() {
+  let conn = signed_in_db()
+  let #(status, reply) =
+    web.update(
+      conn,
+      cfg(),
+      fn(req) {
+        req.method |> should.equal("POST")
+        string.ends_with(req.url, "/rest/v1/rpc/update_comp_and_guide")
+        |> should.be_true
+        string.contains(req.body, "\"target\":\"" <> comp_id <> "\"")
+        |> should.be_true
+        string.contains(req.body, "\"visibility\":\"public\"")
+        |> should.be_true
+        string.contains(req.body, "\"tips\":[\"Roll at 8.\"]")
+        |> should.be_true
+        Ok(#(200, row()))
+      },
+      comp_id,
+      body(draft()),
+      1000,
+    )
+  status |> should.equal(200)
+  json.to_string(reply) |> string.contains("Roll at 8.") |> should.be_true
 }
 
 pub fn my_comps_lists_rows_with_their_guides_test() {
