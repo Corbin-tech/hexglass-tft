@@ -465,7 +465,7 @@ fn shared_rows(
   comp_id: String,
 ) -> Result(List(Row), #(Int, Json)) {
   // `shared_comp` also returns link-only comps, which table reads never do.
-  fetch_rows(
+  use rows <- result.map(fetch_rows(
     sender,
     viewer,
     "rpc/shared_comp?target="
@@ -474,7 +474,38 @@ fn shared_rows(
       <> web.select
       <> ","
       <> string.replace(creator_select, "!inner", ""),
-  )
+  ))
+  list.map(rows, fn(row) {
+    case row.comp.draft.guide == community.empty_guide() {
+      False -> row
+      True -> Row(..row, comp: with_shared_guide(sender, viewer, row.comp))
+    }
+  })
+}
+
+/// A link-only comp's guide can't be read from the guides table by anyone
+/// but its author, so it is asked for through `shared_comp_guide`.
+fn with_shared_guide(sender: Sender, viewer: Viewer, comp: Comp) -> Comp {
+  let guide =
+    supabase.rest(
+      sender,
+      viewer.sb,
+      viewer.token,
+      "GET",
+      "rpc/shared_comp_guide?target=" <> comp.id,
+      "",
+      "",
+    )
+    |> result.replace_error(Nil)
+    |> result.try(fn(body) {
+      json.parse(body, decode.list(community.guide_decoder()))
+      |> result.replace_error(Nil)
+    })
+  case guide {
+    Ok([guide, ..]) ->
+      community.Comp(..comp, draft: community.Draft(..comp.draft, guide:))
+    _ -> comp
+  }
 }
 
 /// The comps on the study group shelf, newest first. A comp that was

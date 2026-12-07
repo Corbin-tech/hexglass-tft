@@ -529,3 +529,36 @@ pub fn a_trending_comp_outside_the_most_liked_page_is_still_listed_test() {
     )
   names(reply) |> should.equal(["Rising Idea", "Jazz Ahri", "Neeko Reroll"])
 }
+
+pub fn a_link_only_comps_guide_is_read_through_its_share_code_test() {
+  let conn = db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 10)",
+      conn,
+    )
+  let reply =
+    browse.group_comps(
+      conn,
+      cfg(),
+      sender(
+        [
+          #("GET /rest/v1/rpc/shared_comp_guide?target=" <> comp_a, #(
+            200,
+            "[{\"comp_id\":\""
+              <> comp_a
+              <> "\",\"tempo_window\":\"Roll at 4-1\"}]",
+          )),
+          #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(
+            200,
+            "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]",
+          )),
+        ],
+        quiet,
+      ),
+      1000,
+    )
+  string.contains(json.to_string(reply.1), "Roll at 4-1") |> should.be_true
+}
