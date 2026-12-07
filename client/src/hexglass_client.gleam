@@ -1522,9 +1522,12 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         Some(a) -> a.signed_in
         None -> False
       }
+      // Signing in from signed-out keeps the editor: a board copied before
+      // signing in belongs to nobody else, and signing out already cleared
+      // anything the previous account had open.
       let same_account = case model.account {
-        Some(a) -> a.signed_in == account.signed_in && a.email == account.email
-        None -> True
+        Some(a) if a.signed_in -> account.signed_in && a.email == account.email
+        _ -> True
       }
       let step = case account.signed_in, model.account_step {
         // Still waiting on the browser: keep the prompt up.

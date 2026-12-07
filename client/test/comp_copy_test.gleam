@@ -1,7 +1,9 @@
 //// "Save as my comp": boards from elsewhere become valid editor drafts.
 
 import app/comp_copy
+import gleam/int
 import gleam/list
+import gleam/string
 import gleeunit/should
 import hexglass/collab_solver
 import hexglass/community
@@ -20,6 +22,17 @@ pub fn a_collab_board_becomes_a_saveable_draft_test() {
     })
   community.problems(draft) |> should.equal([])
   draft.core_unit_ids |> should.equal([board.primary_carry_id])
+  // The carry keeps the star target the board card shows.
+  let reroll = case string.contains(board.archetype_label, "REROLL") {
+    True -> 3
+    False -> 2
+  }
+  list.map(draft.units, fn(u) {
+    #(u.unit_id == board.primary_carry_id, u.star_target)
+  })
+  |> list.unique
+  |> list.sort(fn(a, b) { int.compare(a.1, b.1) })
+  |> should.equal([#(False, 0), #(True, reroll)])
   // Item names the catalog doesn't know are dropped, never saved as ids.
   list.flat_map(draft.units, fn(u) { u.item_ids })
   |> list.all(fn(id) { id == "TFT_Item_GuinsoosRageblade" })
