@@ -117,7 +117,9 @@ pub fn put_pkce(
 }
 
 /// Seconds a browser sign-in may take before its verifier is discarded.
-pub const pkce_ttl_seconds = 600
+/// Matches how long an emailed sign-in link stays valid, so a link the
+/// service still accepts is never refused here.
+pub const pkce_ttl_seconds = 3600
 
 /// The pending verifier, left in place. `None` when there is none or it is
 /// older than `pkce_ttl_seconds` (an expired one is deleted).

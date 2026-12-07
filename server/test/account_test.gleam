@@ -239,7 +239,7 @@ pub fn callback_rejects_a_stale_or_refused_sign_in_test() {
   let conn = db()
   let exchange = sender([#("grant_type=pkce", #(200, session_json))])
   let _ = account.discord_start(conn, cfg(), 1000)
-  account.complete_browser_sign_in(conn, cfg(), exchange, "code", 1000 + 601)
+  account.complete_browser_sign_in(conn, cfg(), exchange, "code", 1000 + 3601)
   |> should.equal(Error(Nil))
 
   let _ = account.discord_start(conn, cfg(), 2000)
