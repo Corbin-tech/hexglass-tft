@@ -337,10 +337,10 @@ pub fn comp_guides_include_early_game_unlock_callouts_test() {
   list.any(ez.unlock_notes, fn(n) { string.contains(n, "Alune") })
   |> should.be_true
 
-  // EDM Vi includes Vi unlock
+  // Vi is a regular 5-cost, so the EDM guide must not invent an unlock quest.
   let vi = comp_guides.guide_for_comp("TFT19_EDM::TFT19_Vi")
   list.any(vi.unlock_notes, fn(n) { string.contains(n, "Vi (5-cost)") })
-  |> should.be_true
+  |> should.be_false
 }
 
 pub fn meta_comps_exclude_artifacts_radiants_and_emblems_test() {

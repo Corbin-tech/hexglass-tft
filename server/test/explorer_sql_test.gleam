@@ -14,7 +14,7 @@ import hexglass/domain.{
 }
 import hexglass/query_parser
 import hexglass/stats
-import ingest/riot_match.{RiotMatchPayload, RiotParticipant, RiotUnit}
+import ingest/riot_match.{RiotMatchPayload, RiotUnit}
 import sqlight
 
 fn ingest_ezreal_copies(
@@ -28,7 +28,7 @@ fn ingest_ezreal_copies(
     riot_match.ingest_and_reconcile(
       conn,
       RiotMatchPayload(match_id, "19.1", 100, 1100, [
-        RiotParticipant(
+        riot_match.RiotParticipant(
           "p1",
           placement,
           [
@@ -36,6 +36,7 @@ fn ingest_ezreal_copies(
             RiotUnit("ezreal", 1, second, None),
           ],
           [],
+          riot_match.unknown_participant_stats(),
         ),
       ]),
       "p1",
@@ -53,7 +54,13 @@ pub fn explorer_holders_count_each_unit_once_per_item_holding_board_test() {
       riot_match.ingest_and_reconcile(
         conn,
         RiotMatchPayload(id, "19.1", 100, 1100, [
-          RiotParticipant("p1", placement, units, []),
+          riot_match.RiotParticipant(
+            "p1",
+            placement,
+            units,
+            [],
+            riot_match.unknown_participant_stats(),
+          ),
         ]),
         "p1",
         AllRanks,

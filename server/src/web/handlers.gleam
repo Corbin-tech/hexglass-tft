@@ -697,6 +697,7 @@ pub fn live_sync_run(
           #("tier_used", json.string(report.tier_used)),
           #("players_scanned", json.int(report.players_scanned)),
           #("matches_fetched", json.int(report.matches_fetched)),
+          #("already_ingested", json.int(report.already_ingested)),
           #("participants_ingested", json.int(report.participants_ingested)),
           #("skipped_non_set19", json.int(report.skipped_non_set19)),
           #("rate_limited", json.bool(report.rate_limited)),
@@ -877,7 +878,10 @@ fn resolve_player_puuid(
 }
 
 /// T-090: ranked TFT tier and LP from league-v1, never estimated.
-fn ranked_standing(puuid: String, region: String) -> Result(#(String, Int), Nil) {
+fn ranked_standing(
+  puuid: String,
+  region: String,
+) -> Result(#(String, Int), Nil) {
   let platform = riot_http.platform_from_string(region)
   let entry = {
     use queue <- decode.field("queueType", decode.string)

@@ -11,6 +11,13 @@ CREATE TABLE IF NOT EXISTS matches (
   source_scope TEXT NOT NULL,
   played_at    INTEGER NOT NULL,
   queue_id     INTEGER NOT NULL DEFAULT 1100,
+  -- Match-v1 participant tempo telemetry. NULL on rows ingested before v10.
+  gold_left    INTEGER,
+  last_round   INTEGER,
+  level        INTEGER,
+  time_eliminated REAL,
+  players_eliminated INTEGER,
+  total_damage_to_players INTEGER,
   -- T-093: 1 = demo seed row. Aggregates use demo rows only while their
   -- scope has no real rows.
   is_demo      INTEGER NOT NULL DEFAULT 0,

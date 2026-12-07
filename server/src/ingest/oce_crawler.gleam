@@ -1,5 +1,6 @@
 import gleam/dynamic/decode
 import gleam/erlang/process
+import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -34,6 +35,7 @@ pub type LiveSyncReport {
     tier_used: String,
     players_scanned: Int,
     matches_fetched: Int,
+    already_ingested: Int,
     participants_ingested: Int,
     skipped_non_set19: Int,
     rate_limited: Bool,
@@ -239,6 +241,9 @@ pub fn sync_live_region_with_options(
         collect_match_ids(platform, puuids, match_limit, [], False, 0)
 
       let unique_ids = list.unique(match_ids)
+      let complete_ids = fully_ingested_match_ids(conn, unique_ids)
+      let pending_ids =
+        list.filter(unique_ids, fn(id) { !list.contains(complete_ids, id) })
       let #(fetched, ingested, skipped, hit_rate_limit_matches) =
         fetch_and_ingest_matches(
           conn,
@@ -250,7 +255,7 @@ pub fn sync_live_region_with_options(
               False -> domain.AllRanks
             }
           },
-          unique_ids,
+          pending_ids,
           0,
           0,
           0,
@@ -263,6 +268,7 @@ pub fn sync_live_region_with_options(
         tier_used: tier_label,
         players_scanned: list.length(puuids),
         matches_fetched: fetched,
+        already_ingested: list.length(complete_ids),
         participants_ingested: ingested,
         skipped_non_set19: skipped,
         rate_limited: hit_rate_limit_matches,
@@ -358,6 +364,52 @@ fn fetch_tier_puuids(
   }
 }
 
+/// Match IDs whose eight participant rows are already stored. Filtering
+/// these before Match-v1 detail fetches is what makes repeated syncs cheap:
+/// idempotent database writes alone do not save the much scarcer Riot API
+/// request budget.
+fn fully_ingested_match_ids(
+  conn: Connection,
+  match_ids: List(String),
+) -> List(String) {
+  case match_ids {
+    [] -> []
+    _ -> {
+      let placeholders = string.join(list.map(match_ids, fn(_) { "?" }), ", ")
+      case
+        sqlight.query(
+          "SELECT match_id FROM matches WHERE match_id IN ("
+            <> placeholders
+            <> ") GROUP BY match_id HAVING COUNT(DISTINCT puuid) >= 8",
+          on: conn,
+          with: list.map(match_ids, sqlight.text),
+          expecting: decode.at([0], decode.string),
+        )
+      {
+        Ok(ids) -> ids
+        Error(_) -> []
+      }
+    }
+  }
+}
+
+/// Development keys are capped at 100 requests per 120 seconds. A conservative
+/// floor keeps long crawls inside that budget instead of sprinting into a 429
+/// after the first ~90 matches. Production-key deployments can lower it.
+pub const default_request_interval_ms = 1300
+
+fn throttle_request() -> Nil {
+  let ms = case riot_http.get_env("HEXGLASS_RIOT_MIN_INTERVAL_MS") {
+    Ok(raw) ->
+      case int.parse(string.trim(raw)) {
+        Ok(n) if n >= 0 -> n
+        _ -> default_request_interval_ms
+      }
+    Error(_) -> default_request_interval_ms
+  }
+  process.sleep(ms)
+}
+
 fn collect_match_ids(
   platform: riot_http.Platform,
   puuids: List(String),
@@ -369,7 +421,8 @@ fn collect_match_ids(
   case puuids, rate_limited {
     [], _ -> #(acc, rate_limited)
     _, True -> #(acc, True)
-    [puuid, ..rest], False ->
+    [puuid, ..rest], False -> {
+      throttle_request()
       case riot_http.fetch_match_ids(platform, puuid, count) {
         Error(riot_http.RateLimited(secs)) ->
           case can_retry(retries_used) {
@@ -405,6 +458,7 @@ fn collect_match_ids(
               collect_match_ids(platform, rest, count, acc, False, retries_used)
           }
       }
+    }
   }
 }
 
@@ -422,7 +476,8 @@ fn fetch_and_ingest_matches(
   case match_ids, rate_limited {
     [], _ -> #(fetched, ingested, skipped, rate_limited)
     _, True -> #(fetched, ingested, skipped, True)
-    [match_id, ..rest], False ->
+    [match_id, ..rest], False -> {
+      throttle_request()
       case riot_http.fetch_match_by_id(platform, match_id) {
         Error(riot_http.RateLimited(secs)) ->
           case can_retry(retries_used) {
@@ -511,6 +566,7 @@ fn fetch_and_ingest_matches(
               }
           }
       }
+    }
   }
 }
 

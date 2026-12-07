@@ -36,6 +36,15 @@ pub fn live_payload_decodes_as_set19_active_patch_test() {
   payload.patch |> should.equal(domain.set19_active_patch)
 }
 
+pub fn live_payload_decodes_participant_telemetry_test() {
+  let #(_, payload) = live_payload()
+  let assert [first, ..] = payload.participants
+  first.stats.gold_left |> should.equal(1)
+  first.stats.last_round |> should.equal(35)
+  first.stats.level |> should.equal(10)
+  { first.stats.time_eliminated >. 2103.0 } |> should.be_true
+}
+
 pub fn unreal_game_version_falls_back_to_active_patch_test() {
   riot_match.extract_patch_from_version("TFT Unreal Version ?.?.?.?")
   |> should.equal(domain.set19_active_patch)
@@ -107,6 +116,14 @@ pub fn live_payload_ingests_normalized_ids_test() {
       expecting: decode.at([0], decode.int),
     )
   raw_count |> should.equal(0)
+  let assert Ok([telemetry]) =
+    sqlight.query(
+      "SELECT COUNT(*) FROM matches WHERE gold_left IS NOT NULL AND last_round IS NOT NULL AND level IS NOT NULL AND time_eliminated IS NOT NULL",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  telemetry |> should.equal(8)
 }
 
 // T-096: only the seed player gets the seed tier; the rest of the lobby is
