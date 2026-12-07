@@ -595,7 +595,10 @@ fn view_positioning(
   )
 }
 
-fn positioning_variant_tab(cfg: DetailConfig(msg), name: String) -> Element(msg) {
+fn positioning_variant_tab(
+  cfg: DetailConfig(msg),
+  name: String,
+) -> Element(msg) {
   let is_active = cfg.positioning_variant == name
   let cls = case is_active {
     True -> "hg-tab hg-tab--active"
