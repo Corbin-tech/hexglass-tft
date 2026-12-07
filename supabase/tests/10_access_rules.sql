@@ -107,6 +107,17 @@ select pg_temp.expect_fail(
 -- One guide per comp.
 insert into public.comp_guides (comp_id, tips, written_for_patch)
   select id, '{"Slam Blue Buff"}', '19.1' from public.comps where name = 'Sona public';
+insert into public.comp_guides (comp_id, tips, written_for_patch)
+  select id, '{"Slam Blue Buff early"}', '19.1' from public.comps where name = 'Sona public'
+  on conflict (comp_id) do update
+    set comp_id = excluded.comp_id, tips = excluded.tips, written_for_patch = excluded.written_for_patch;
+select pg_temp.expect_rows(
+  $$select 1 from public.comp_guides where tips = '{"Slam Blue Buff early"}'$$,
+  1, 'owner upsert edits guide');
+select id as other_owned_id from public.comps where name = 'Sona private' \gset
+select pg_temp.expect_fail(
+  format($$update public.comp_guides set comp_id = %L$$, :'other_owned_id'),
+  'owner cannot move guide to another owned comp');
 select pg_temp.expect_fail(
   $$insert into public.comp_guides (comp_id) select id from public.comps where name = 'Sona public'$$,
   'second guide');
@@ -138,6 +149,11 @@ select pg_temp.expect_rows($$select 1 from public.comp_bookmarks$$, 0, 'bob cann
 select pg_temp.expect_affected($$update public.comps set name = 'Hijacked'$$, 0, 'bob edits alice comps');
 select pg_temp.expect_affected($$delete from public.comps$$, 0, 'bob deletes alice comps');
 select pg_temp.expect_affected($$update public.comp_guides set tips = '{x}'$$, 0, 'bob edits alice guide');
+select pg_temp.expect_fail(
+  $$insert into public.comp_guides (comp_id, tips)
+    select id, '{x}' from public.comps where name = 'Sona public'
+    on conflict (comp_id) do update set comp_id = excluded.comp_id, tips = excluded.tips$$,
+  'bob cannot upsert alice guide');
 select pg_temp.expect_fail(
   $$insert into public.comp_guides (comp_id) select id from public.comps where name = 'Sona public'$$,
   'bob writes guide on alice comp');
