@@ -105,6 +105,7 @@ pub fn a_saved_comp_is_edited_in_place_and_a_guide_warning_keeps_text_test() {
       editor.AddChampion("TFT19_Ahri"),
       editor.NameChanged("Jazz Ahri"),
       editor.GuideSectionChanged(editor.Tips, "Roll at 8."),
+      editor.TempoChanged("Level 8 at 4-2"),
     ])
   let draft = editor.current_draft(s, champions())
   let stored =
@@ -123,8 +124,10 @@ pub fn a_saved_comp_is_edited_in_place_and_a_guide_warning_keeps_text_test() {
   editor.section_text(warned, editor.Tips) |> should.equal("Roll at 8.")
   warned.dirty |> should.be_true
   // Saving again updates the same comp instead of creating a second.
-  let assert editor.SaveComp(_, Some("c1")) =
+  let assert editor.SaveComp(retry, Some("c1")) =
     editor.update(warned, editor.Save, champions()).1
+  retry.guide.tempo_window |> should.equal("Level 8 at 4-2")
+  retry.guide.tips |> should.equal(["Roll at 8."])
 }
 
 pub fn delete_asks_first_test() {

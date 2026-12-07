@@ -420,21 +420,28 @@ pub fn update(
         )
         _, _, _ -> #(State(..state, show_problems: True), NoAction)
       }
-    Saved(Ok(#(comp, warning))) -> #(
-      State(
-        ..open(state, comp.draft, Some(comp.id), False),
-        selected: state.selected,
-        mine: Some(put_comp(option.unwrap(state.mine, []), comp)),
-        // A comp saved without its guide keeps the typed guide on screen.
-        guide_text: case warning {
-          Some(_) -> state.guide_text
-          None -> guide_to_text(comp.draft.guide)
-        },
-        dirty: warning != None,
-        notice: Some(option.unwrap(warning, "Saved.")),
-      ),
-      NoAction,
-    )
+    Saved(Ok(#(comp, warning))) -> {
+      // A comp saved without its guide keeps the typed guide on screen, so
+      // saving again sends it.
+      let saved_draft = case warning {
+        Some(_) -> Draft(..comp.draft, guide: d.guide)
+        None -> comp.draft
+      }
+      #(
+        State(
+          ..open(state, saved_draft, Some(comp.id), False),
+          selected: state.selected,
+          mine: Some(put_comp(option.unwrap(state.mine, []), comp)),
+          guide_text: case warning {
+            Some(_) -> state.guide_text
+            None -> guide_to_text(comp.draft.guide)
+          },
+          dirty: warning != None,
+          notice: Some(option.unwrap(warning, "Saved.")),
+        ),
+        NoAction,
+      )
+    }
     Saved(Error(message)) -> #(
       State(..state, saving: False, notice: Some(message)),
       NoAction,
