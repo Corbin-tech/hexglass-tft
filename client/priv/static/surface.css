@@ -6059,6 +6059,7 @@
     gap: 4px;
     max-height: 264px;
     overflow-y: auto;
+    scrollbar-color: var(--border-strong) var(--bg-inset);
     padding: 4px;
     background: var(--bg-inset);
     border: 1px solid var(--border-subtle);
