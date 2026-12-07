@@ -270,6 +270,9 @@ pub type Msg {
   AccountSaveProfile
   AccountSignOut
   CompEditorMsg(comp_editor.Msg)
+  /// A reply from the comp service, with the editor's `account_session`
+  /// at the time the request was sent.
+  CompEditorReply(account_session: Int, reply: comp_editor.Msg)
   SaveMetaCompAsMine
   SaveCollabBoard(CustomCollabComp)
   LcuSummonerFound(String, String, String)
