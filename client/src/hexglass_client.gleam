@@ -1468,7 +1468,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         comp_editor.update(
           model.editor,
           editor_msg,
-          comp_editor_view.champions(model.catalog.units),
+          comp_editor_view.champions(model.catalog.units, model.catalog.traits),
         )
       #(Model(..model, editor:), case action {
         comp_editor.NoAction -> effect.none()
@@ -3380,6 +3380,7 @@ pub fn view(model: Model) -> Element(Msg) {
         state: model.editor,
         units: model.catalog.units,
         items: model.catalog.items,
+        traits: model.catalog.traits,
         account: model.account,
         wrap: CompEditorMsg,
         on_open_profile: SelectViewMode(PlayerProfile),

@@ -2,11 +2,12 @@
 //// The editor is one page in three parts — board, details, guide — with the
 //// problems that block saving listed beside the Save button.
 
-import api/client.{type ItemOption, type UnitOption}
+import api/client.{type ItemOption, type TraitOption, type UnitOption}
 import app/comp_editor.{type Msg, type State} as editor
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import hexglass/community.{type Comp, type CompUnit}
 import hexglass/domain.{type AccountStatus}
@@ -23,19 +24,28 @@ pub type Config(msg) {
     state: State,
     units: List(UnitOption),
     items: List(ItemOption),
+    traits: List(TraitOption),
     account: Option(AccountStatus),
     wrap: fn(Msg) -> msg,
     on_open_profile: msg,
   )
 }
 
-pub fn champions(units: List(UnitOption)) -> List(editor.Champion) {
+/// The catalog lists a champion's traits by display name; comps store
+/// trait ids, so names are swapped for ids here.
+pub fn champions(
+  units: List(UnitOption),
+  traits: List(TraitOption),
+) -> List(editor.Champion) {
   list.map(units, fn(u) {
     editor.Champion(
       id: u.api_name,
       name: u.name,
       cost: u.cost,
-      traits: u.traits,
+      traits: list.filter_map(u.traits, fn(name) {
+        list.find(traits, fn(t) { t.name == name })
+        |> result.map(fn(t) { t.api_name })
+      }),
     )
   })
 }
@@ -248,7 +258,7 @@ fn small_portrait(cfg: Config(msg), u: CompUnit) -> Element(msg) {
 
 fn view_editor(cfg: Config(msg), comp_id: Option(String)) -> List(Element(msg)) {
   let state = cfg.state
-  let problems = editor.problems(state, champions(cfg.units))
+  let problems = editor.problems(state, champions(cfg.units, cfg.traits))
   [
     html.div([attribute.class("hg-ce-head")], [
       html.h1([attribute.class("hg-detail-title")], [
@@ -323,7 +333,10 @@ fn view_board(cfg: Config(msg)) -> Element(msg) {
   let d = state.draft
   let on_board = list.map(d.units, fn(u) { u.unit_id })
   let matches =
-    editor.matching_champions(champions(cfg.units), state.champion_query)
+    editor.matching_champions(
+      champions(cfg.units, cfg.traits),
+      state.champion_query,
+    )
   html.div(
     [
       attribute.class("hg-detail-card"),
