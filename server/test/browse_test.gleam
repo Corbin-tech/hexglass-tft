@@ -184,7 +184,7 @@ pub fn visitors_browse_with_the_publishable_key_test() {
           req.url,
           "&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey!inner(handle,display_name)",
         )
-    |> should.be_true
+        |> should.be_true
       }),
       filters(),
       1000,
