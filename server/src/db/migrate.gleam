@@ -143,8 +143,8 @@ CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puui
 /// challenges (T-131); v4 = migration checksums and the cache split (T-132);
 /// v5 = study groups, members, retired members and bundle chain (T-133);
 /// v6 = which local profiles belong to which groups; v7 = drop the icon
-/// challenges.
-pub const schema_version = 7
+/// challenges; v8 = community account session.
+pub const schema_version = 8
 
 /// One migration. `sql` is what its checksum covers (T-132): migrations are
 /// immutable once released, and a recorded checksum that no longer matches
@@ -174,6 +174,7 @@ pub fn migrations() -> List(Migration) {
     Migration(7, "drop_icon_challenges", v7_sql, fn(c) {
       sqlight.exec(v7_sql, c)
     }),
+    Migration(8, "account_session", v8_sql, fn(c) { sqlight.exec(v8_sql, c) }),
   ]
 }
 
@@ -490,6 +491,14 @@ pub fn take_backup(
   use _ <- result.try(
     backup_into(conn, path) |> result.map_error(fn(e) { e.message }),
   )
+  use _ <- result.try(case scrub_backup(path) {
+    Ok(Nil) -> Ok(Nil)
+    Error(e) -> {
+      // Never keep a snapshot that may still hold sign-in tokens.
+      let _ = delete_file(path)
+      Error(e.message)
+    }
+  })
   use names <- result.try(list_names(dir))
   let stamps =
     names
@@ -501,6 +510,25 @@ pub fn take_backup(
     Nil
   })
   Ok(path)
+}
+
+/// Removes the community sign-in session from a snapshot, so backups never
+/// carry tokens. The second VACUUM rewrites the file without the freed pages.
+fn scrub_backup(path: String) -> Result(Nil, Error) {
+  use backup <- sqlight.with_connection(path)
+  use tables <- result.try(sqlight.query(
+    "SELECT name FROM sqlite_master WHERE type = 'table'
+       AND name IN ('account_session', 'account_pkce')",
+    backup,
+    [],
+    decode.at([0], decode.string),
+  ))
+  use _ <- result.try(
+    list.try_each(tables, fn(name) {
+      sqlight.exec("DELETE FROM " <> name, backup)
+    }),
+  )
+  sqlight.exec("VACUUM", backup)
 }
 
 /// Takes the weekly backup when one is due.
@@ -523,6 +551,28 @@ pub fn weekly_backup_due(names: List(String), now: Int) -> Bool {
     Ok(t) -> now - t >= 7 * 24 * 3600
   }
 }
+
+const v8_sql =
+  "
+-- The signed-in community account on this machine (at most one), and the
+-- one pending browser sign-in. Tokens stay in this local file; they are
+-- never sent to the app's web view.
+CREATE TABLE IF NOT EXISTS account_session (
+  id            INTEGER PRIMARY KEY CHECK (id = 1),
+  user_id       TEXT NOT NULL,
+  email         TEXT NOT NULL,
+  access_token  TEXT NOT NULL,
+  refresh_token TEXT NOT NULL,
+  expires_at    INTEGER NOT NULL,
+  handle        TEXT NOT NULL DEFAULT '',
+  display_name  TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS account_pkce (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  verifier   TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+"
 
 const v7_sql =
   "

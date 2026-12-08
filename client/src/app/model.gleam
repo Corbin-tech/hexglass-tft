@@ -19,6 +19,7 @@ import hexglass/domain.{
 }
 import hexglass/study_group.{type StudyGroupState}
 import rsvp
+import views/account_card
 import views/filter_picker.{type FilterCategory}
 import views/hud_strip.{type HudModuleToggle, type HudModules, type HudOpacity}
 import views/leaderboard.{type LeaderboardQueue, type LeaderboardSort}
@@ -79,6 +80,16 @@ pub type Model {
     /// T-131: the active local profile and its connected accounts.
     identity: Option(domain.LocalIdentity),
     identity_notice: Option(String),
+    /// The community account and its sign-in form state.
+    account: Option(domain.AccountStatus),
+    account_step: account_card.AccountStep,
+    account_email: String,
+    account_code: String,
+    account_handle: String,
+    account_name: String,
+    account_editing: Bool,
+    account_busy: Bool,
+    account_notice: Option(String),
     /// The League client's logged-in account the desktop found:
     /// (game name, tag, puuid).
     lcu_offer: Option(#(String, String, String)),
@@ -239,6 +250,21 @@ pub type Msg {
   SelectProfileQueue(domain.GameMode)
   IdentityLoaded(Result(domain.LocalIdentity, rsvp.Error))
   IdentityConnected(Result(domain.LocalIdentity, rsvp.Error))
+  AccountLoaded(Result(domain.AccountStatus, rsvp.Error))
+  AccountEmailChanged(String)
+  AccountCodeChanged(String)
+  AccountHandleChanged(String)
+  AccountNameChanged(String)
+  AccountSendCode
+  AccountCodeSent(Result(String, rsvp.Error))
+  AccountVerifyCode
+  AccountUseOtherEmail
+  AccountDiscord
+  AccountDiscordUrl(Result(String, rsvp.Error))
+  AccountCheckSignedIn
+  AccountEdit
+  AccountSaveProfile
+  AccountSignOut
   LcuSummonerFound(String, String, String)
   AcceptLcuOffer
   DismissLcuOffer

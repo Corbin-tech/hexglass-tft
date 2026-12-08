@@ -1314,3 +1314,31 @@ fn identity_account_decoder() -> Decoder(domain.IdentityAccount) {
       )
   }
 }
+
+pub fn encode_account_status(a: domain.AccountStatus) -> Json {
+  json.object([
+    #("configured", json.bool(a.configured)),
+    #("signed_in", json.bool(a.signed_in)),
+    #("email", json.string(a.email)),
+    #("handle", json.string(a.handle)),
+    #("display_name", json.string(a.display_name)),
+    #("needs_handle", json.bool(a.needs_handle)),
+  ])
+}
+
+pub fn account_status_decoder() -> Decoder(domain.AccountStatus) {
+  use configured <- decode.field("configured", decode.bool)
+  use signed_in <- decode.field("signed_in", decode.bool)
+  use email <- decode.optional_field("email", "", decode.string)
+  use handle <- decode.optional_field("handle", "", decode.string)
+  use display_name <- decode.optional_field("display_name", "", decode.string)
+  use needs_handle <- decode.optional_field("needs_handle", False, decode.bool)
+  decode.success(domain.AccountStatus(
+    configured:,
+    signed_in:,
+    email:,
+    handle:,
+    display_name:,
+    needs_handle:,
+  ))
+}

@@ -7,6 +7,7 @@ import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import web/account
 import web/handlers.{type Context}
 import wisp.{type Request, type Response}
 
@@ -104,6 +105,19 @@ fn route(req: Request, ctx: Context) -> Response {
       handlers.handle_verify_group_sync(req, ctx)
     Post, ["api", "group", "import"] ->
       handlers.handle_import_group_bundle(req, ctx)
+    Get, ["api", "account"] -> account.handle_status(ctx.conn, ctx.config)
+    Post, ["api", "account", "email", "start"] ->
+      account.handle_email_start(req, ctx.conn, ctx.config)
+    Post, ["api", "account", "email", "verify"] ->
+      account.handle_email_verify(req, ctx.conn, ctx.config)
+    Post, ["api", "account", "discord", "start"] ->
+      account.handle_discord_start(ctx.conn, ctx.config)
+    Get, ["api", "account", "callback"] ->
+      account.handle_callback(req, ctx.conn, ctx.config)
+    Post, ["api", "account", "profile"] ->
+      account.handle_update_profile(req, ctx.conn, ctx.config)
+    Post, ["api", "account", "signout"] ->
+      account.handle_sign_out(ctx.conn, ctx.config)
     Get, ["rss.xml"] -> handlers.handle_rss(req)
     // Unknown /api paths keep the JSON error contract every other API
     // error uses; the bare wisp 404 body is for non-API requests only.
@@ -127,6 +141,7 @@ fn is_write_route(req: Request) -> Bool {
     Post, ["api", "augments", "stage"] -> True
     Post, ["api", "sync", "live"] -> True
     Post, ["api", "sync", "cdragon"] -> True
+    Post, ["api", "account", ..] -> True
     _, _ -> False
   }
 }
@@ -215,9 +230,14 @@ fn request_has_valid_configured_token(
 /// - Non-safe methods (`POST`, `DELETE`) require an explicit trusted `Origin`
 ///   header unless authenticated with a valid `HEXGLASS_API_TOKEN`.
 fn origin_allowed(req: Request, cfg: config.Config) -> Bool {
-  case sec_fetch_is_cross_site(req) {
-    True -> False
-    False ->
+  case sec_fetch_is_cross_site(req), is_sign_in_return(req, cfg) {
+    // The browser arrives here from the sign-in provider, so the request is
+    // cross-site by design. It is only accepted in local mode on a loopback
+    // host, and the handler acts only on a code that matches the one-time
+    // verifier this server issued.
+    _, True -> host_is_loopback(req, cfg.port)
+    True, False -> False
+    False, False ->
       case cfg.trusted_origins {
         [] ->
           host_is_loopback(req, cfg.port)
@@ -239,6 +259,13 @@ fn origin_allowed(req: Request, cfg: config.Config) -> Bool {
               }
           }
       }
+  }
+}
+
+fn is_sign_in_return(req: Request, cfg: config.Config) -> Bool {
+  case req.method, wisp.path_segments(req), cfg.trusted_origins {
+    Get, ["api", "account", "callback"], [] -> True
+    _, _, _ -> False
   }
 }
 
