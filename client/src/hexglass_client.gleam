@@ -5,7 +5,7 @@ import app/comp_copy
 import app/comp_editor
 import app/drafts
 import app/model.{
-  type Model, type Msg, type Theme, type ViewMode, AcceptLcuOffer,
+  type Model, type Msg, type Theme, type ViewMode, AboutView, AcceptLcuOffer,
   AccountCheckSignedIn, AccountCodeChanged, AccountCodeSent, AccountDiscord,
   AccountDiscordUrl, AccountEdit, AccountEmailChanged, AccountHandleChanged,
   AccountLoaded, AccountNameChanged, AccountSaveProfile, AccountSendCode,
@@ -92,6 +92,7 @@ import ui/glyphs.{
 }
 import ui/mascot
 import ui/primitives
+import views/about
 import views/account_card
 import views/augment_logger
 import views/augment_popup
@@ -3421,6 +3422,7 @@ pub fn view(model: Model) -> Element(Msg) {
 
   let body = case model.mode {
     TrustView -> trust.view()
+    AboutView -> about.view(SelectViewMode(TrustView))
     HomeView ->
       home.view(home.HomeConfig(
         active_patch: model.active_patch,
@@ -3869,6 +3871,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_open_fundamentals: SelectViewMode(Fundamentals),
         on_open_explorer: SelectViewMode(ExplorerWorkspace),
         on_open_trust: SelectViewMode(TrustView),
+        on_open_about: SelectViewMode(AboutView),
       ))
   }
 
@@ -3927,6 +3930,7 @@ fn route_heading(mode: ViewMode) -> String {
     Fundamentals -> "Fundamentals"
     ExplorerWorkspace -> "Explorer"
     TrustView -> "Trust and methodology"
+    AboutView -> "About Hexglass"
     CompactOverlayHud -> "HUD"
   }
 }
@@ -4065,6 +4069,7 @@ pub fn route_to_slug(mode: ViewMode) -> String {
     Fundamentals -> "fundamentals"
     ExplorerWorkspace -> "explorer"
     TrustView -> "trust"
+    AboutView -> "about"
     CompactOverlayHud -> "hud"
   }
 }
@@ -4084,6 +4089,7 @@ pub fn parse_route(raw: String) -> ViewMode {
     "fundamentals" -> Fundamentals
     "explorer" -> ExplorerWorkspace
     "trust" -> TrustView
+    "about" -> AboutView
     "hud" -> CompactOverlayHud
     _ -> HomeView
   }
@@ -4334,6 +4340,7 @@ fn view_nav_more(model: Model) -> Element(Msg) {
     #(GlyphStudy, "STUDY", "study", StudyGroup),
     #(GlyphFundamentals, "FIELD MANUAL", "field-manual", Fundamentals),
     #(GlyphHud, "TRUST", "trust", TrustView),
+    #(GlyphHud, "ABOUT", "about", AboutView),
   ]
   let here = list.any(items, fn(i) { i.3 == model.mode })
   let cls = case here || model.nav_more_open {
@@ -4571,6 +4578,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
         NewsFeed -> "HEXGLASS // NEWS"
         Fundamentals -> "HEXGLASS // FIELD MANUAL"
         TrustView -> "HEXGLASS // TRUST"
+        AboutView -> "HEXGLASS // ABOUT"
         ExplorerWorkspace -> "HEXGLASS // EXPLORER"
         CompactOverlayHud -> "HEXGLASS // HUD"
       }

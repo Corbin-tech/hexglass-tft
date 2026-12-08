@@ -231,6 +231,7 @@ pub fn every_route_is_linked_from_topbar_or_footer_test() {
     #("fundamentals", ["nav-field-manual", "footer-link-fundamentals"]),
     #("explorer", ["nav-explorer", "footer-link-explorer"]),
     #("trust", ["nav-trust", "footer-link-trust"]),
+    #("about", ["nav-about", "footer-link-about"]),
   ]
   list.each(links, fn(entry) {
     let #(slug, ids) = entry
@@ -261,4 +262,16 @@ pub fn trust_page_renders_test() {
   string.contains(html, "trust-method") |> should.be_true
   string.contains(html, "trust-comparison") |> should.be_true
   string.contains(html, "As of 2026-12-02") |> should.be_true
+}
+
+// The about page renders from #/about and links to the trust page.
+pub fn about_page_renders_test() {
+  hexglass_client.parse_route("about") |> should.equal(app_model.AboutView)
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.RouteHashChanged("#/about"))
+    |> simulate.view
+    |> element.to_string
+  string.contains(html, "about-page") |> should.be_true
+  string.contains(html, "about-open-trust") |> should.be_true
 }

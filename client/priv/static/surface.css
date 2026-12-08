@@ -4382,6 +4382,16 @@
   flex-shrink: 0;
 }
 
+.hg-about-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hg-about a {
+  color: var(--accent-brass);
+}
+
 .hg-trust-table th[scope="row"] {
   text-align: left;
   white-space: nowrap;
