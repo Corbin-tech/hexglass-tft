@@ -426,7 +426,8 @@ pub fn liking_your_own_comp_is_refused_readably_test() {
       1000,
     )
   reply.0 |> should.equal(403)
-  string.contains(json.to_string(reply.1), "your own comp") |> should.be_true
+  string.contains(json.to_string(reply.1), "can't like this comp")
+  |> should.be_true
 }
 
 pub fn bookmarks_come_back_newest_first_test() {
@@ -712,4 +713,15 @@ pub fn a_failed_shelf_read_keeps_every_code_test() {
     expecting: decode.at([0], decode.string),
   )
   |> should.equal(Ok([comp_a]))
+}
+
+pub fn a_malformed_bookmarks_reply_is_an_error_not_an_empty_list_test() {
+  let reply =
+    browse.bookmarks(
+      signed_in(db()),
+      cfg(),
+      sender([#("GET /rest/v1/comp_bookmarks", #(200, "{\"oops\":1}"))], quiet),
+      1000,
+    )
+  reply.0 |> should.equal(502)
 }

@@ -368,6 +368,8 @@ fn fetch_tier_puuids(
 /// these before Match-v1 detail fetches is what makes repeated syncs cheap:
 /// idempotent database writes alone do not save the much scarcer Riot API
 /// request budget.
+/// shortcut: matches stored before schema v10 are not fetched again, so
+/// their tempo columns stay NULL. Upgrade if tempo stats need history.
 fn fully_ingested_match_ids(
   conn: Connection,
   match_ids: List(String),

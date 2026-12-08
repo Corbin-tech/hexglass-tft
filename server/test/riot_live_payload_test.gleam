@@ -8,7 +8,7 @@ import gleam/bit_array
 import gleam/dynamic
 import gleam/dynamic/decode
 import gleam/list
-import gleam/option.{None}
+import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import hexglass/domain
@@ -39,10 +39,22 @@ pub fn live_payload_decodes_as_set19_active_patch_test() {
 pub fn live_payload_decodes_participant_telemetry_test() {
   let #(_, payload) = live_payload()
   let assert [first, ..] = payload.participants
-  first.stats.gold_left |> should.equal(1)
-  first.stats.last_round |> should.equal(35)
-  first.stats.level |> should.equal(10)
-  { first.stats.time_eliminated >. 2103.0 } |> should.be_true
+  first.stats.gold_left |> should.equal(Some(1))
+  first.stats.last_round |> should.equal(Some(35))
+  first.stats.level |> should.equal(Some(10))
+  let assert Some(time_eliminated) = first.stats.time_eliminated
+  { time_eliminated >. 2103.0 } |> should.be_true
+}
+
+pub fn absent_participant_telemetry_decodes_as_unknown_test() {
+  let assert Ok(payload) =
+    riot_match.decode_match_json(
+      "{\"match_id\":\"NA1_1\",\"patch\":\"19.1\",\"game_end_unix\":1,\"participants\":[{\"puuid\":\"p\",\"placement\":1,\"units\":[],\"traits\":[],\"time_eliminated\":2000}]}",
+    )
+  let assert [only] = payload.participants
+  only.stats.level |> should.equal(None)
+  only.stats.gold_left |> should.equal(None)
+  only.stats.time_eliminated |> should.equal(Some(2000.0))
 }
 
 pub fn unreal_game_version_falls_back_to_active_patch_test() {

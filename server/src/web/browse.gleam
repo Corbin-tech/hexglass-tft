@@ -201,9 +201,9 @@ fn row_decoder() -> decode.Decoder(Row) {
   decode.success(Row(comp:, handle: creator.0, name: creator.1))
 }
 
-fn id_list(body: String) -> List(String) {
+fn id_list(body: String) -> Result(List(String), supabase.AuthError) {
   json.parse(body, decode.list(decode.at(["comp_id"], decode.string)))
-  |> result.unwrap([])
+  |> result.replace_error(supabase.BadResponse)
 }
 
 /// Comp ids the player has liked or bookmarked; empty for visitors and on
@@ -221,7 +221,7 @@ fn marks(sender: Sender, viewer: Viewer, table: String) -> List(String) {
         "",
         "",
       )
-      |> result.map(id_list)
+      |> result.try(id_list)
       |> result.unwrap([])
   }
 }
@@ -231,15 +231,19 @@ fn listings(
   sender: Sender,
   viewer: Viewer,
   rows: List(Row),
-) -> List(Listing) {
+) -> Result(List(Listing), #(Int, Json)) {
   let liked = marks(sender, viewer, "comp_likes")
   let bookmarked = marks(sender, viewer, "comp_bookmarks")
-  let placements =
+  use placements <- result.map(
     community_stats_sql.placements(
       conn,
       list.map(rows, fn(r) { r.comp.draft.core_unit_ids }),
     )
-    |> result.unwrap(list.map(rows, fn(_) { [] }))
+    |> result.replace_error(web.error(
+      500,
+      "Couldn't read your local match history.",
+    )),
+  )
   list.map2(rows, placements, fn(r, p) {
     Listing(
       comp: r.comp,
@@ -280,7 +284,7 @@ fn trending_ids(sender: Sender, viewer: Viewer) -> Result(List(String), Nil) {
     "",
     "{\"days\":7,\"max_rows\":50}",
   )
-  |> result.map(id_list)
+  |> result.try(id_list)
   |> result.replace_error(Nil)
 }
 
@@ -325,24 +329,30 @@ pub fn browse(
           }
         })
         |> list.reverse
-      let items = listings(conn, sender, viewer, rows)
-      listed(case filters.sort {
-        community.MostPlayed ->
-          list.sort(items, fn(a, b) {
-            int.compare(b.played.games, a.played.games)
-          })
-        community.Trending ->
-          case trending {
-            // Comps liked this week first, in trend order; the rest keep
-            // their most-liked order. `list.sort` is stable.
-            Ok(ids) ->
+      case listings(conn, sender, viewer, rows) {
+        Error(failure) -> failure
+        Ok(items) ->
+          listed(case filters.sort {
+            community.MostPlayed ->
               list.sort(items, fn(a, b) {
-                int.compare(position(ids, a.comp.id), position(ids, b.comp.id))
+                int.compare(b.played.games, a.played.games)
               })
-            Error(Nil) -> items
-          }
-        _ -> items
-      })
+            community.Trending ->
+              case trending {
+                // Comps liked this week first, in trend order; the rest keep
+                // their most-liked order. `list.sort` is stable.
+                Ok(ids) ->
+                  list.sort(items, fn(a, b) {
+                    int.compare(
+                      position(ids, a.comp.id),
+                      position(ids, b.comp.id),
+                    )
+                  })
+                Error(Nil) -> items
+              }
+            _ -> items
+          })
+      }
     }
   }
 }
@@ -371,8 +381,9 @@ pub fn bookmarks(
     Error(e) -> web.db_read_error(e)
     Ok(body) ->
       case id_list(body) {
-        [] -> listed([])
-        ids ->
+        Error(e) -> web.db_read_error(e)
+        Ok([]) -> listed([])
+        Ok(ids) ->
           case
             fetch_rows(
               sender,
@@ -387,11 +398,18 @@ pub fn bookmarks(
           {
             Error(failure) -> failure
             Ok(rows) ->
-              listings(conn, sender, viewer, rows)
-              |> list.sort(fn(a, b) {
-                int.compare(position(ids, a.comp.id), position(ids, b.comp.id))
-              })
-              |> listed
+              case listings(conn, sender, viewer, rows) {
+                Error(failure) -> failure
+                Ok(items) ->
+                  items
+                  |> list.sort(fn(a, b) {
+                    int.compare(
+                      position(ids, a.comp.id),
+                      position(ids, b.comp.id),
+                    )
+                  })
+                  |> listed
+              }
           }
       }
   }
@@ -452,7 +470,7 @@ pub fn set_mark(
         // The database refuses likes on your own comp and on comps you
         // can't open.
         Error(supabase.Rejected(code: "42501", ..)), Like ->
-          web.error(403, "You can't like your own comp.")
+          web.error(403, "You can't like this comp.")
         Error(e), _ -> web.db_error(e)
       }
     }
@@ -563,7 +581,11 @@ pub fn group_comps(
       }
       case rows {
         Error(failure) -> failure
-        Ok(rows) -> listed(listings(conn, sender, viewer, list.flatten(rows)))
+        Ok(rows) ->
+          case listings(conn, sender, viewer, list.flatten(rows)) {
+            Error(failure) -> failure
+            Ok(items) -> listed(items)
+          }
       }
     }
   }
