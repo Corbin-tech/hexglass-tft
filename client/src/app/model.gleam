@@ -4,6 +4,7 @@
 
 import api/client.{type AugmentOption, type CatalogMetadata} as api
 import app/bookmarks.{type Deletion}
+import app/comp_editor
 import app/drafts.{type LoggerDraft}
 import gleam/dict.{type Dict}
 import gleam/option.{type Option}
@@ -28,6 +29,7 @@ pub type ViewMode {
   HomeView
   AugmentsView
   MetaComps
+  MyComps
   ConditionalComps
   CollabBuilder
   Leaderboard
@@ -90,6 +92,8 @@ pub type Model {
     account_editing: Bool,
     account_busy: Bool,
     account_notice: Option(String),
+    /// "My comps": the saved list and the comp being edited.
+    editor: comp_editor.State,
     /// The League client's logged-in account the desktop found:
     /// (game name, tag, puuid).
     lcu_offer: Option(#(String, String, String)),
@@ -265,6 +269,12 @@ pub type Msg {
   AccountEdit
   AccountSaveProfile
   AccountSignOut
+  CompEditorMsg(comp_editor.Msg)
+  /// A reply from the comp service, with the editor's `account_session`
+  /// at the time the request was sent.
+  CompEditorReply(account_session: Int, reply: comp_editor.Msg)
+  SaveMetaCompAsMine
+  SaveCollabBoard(CustomCollabComp)
   LcuSummonerFound(String, String, String)
   AcceptLcuOffer
   DismissLcuOffer

@@ -27,6 +27,7 @@ pub type CollabConfig(msg) {
     on_clear_units: msg,
     on_adjust_inspirations: fn(Int) -> msg,
     on_open_in_explorer: fn(CustomCollabComp) -> msg,
+    on_save_board: fn(CustomCollabComp) -> msg,
     /// T-151: the link that restores this board, the text most recently
     /// copied, and a notice for a link that could not be read.
     share_url: String,
@@ -576,6 +577,12 @@ fn view_generated_comp(
           primitives.QuietAction,
           "collab-explore-" <> comp.id,
           cfg.on_open_in_explorer(comp),
+        ),
+        primitives.action_button(
+          "SAVE BOARD",
+          primitives.QuietAction,
+          "collab-save-" <> comp.id,
+          cfg.on_save_board(comp),
         ),
       ]),
       html.div([attribute.class("hg-collab-comp-body")], [

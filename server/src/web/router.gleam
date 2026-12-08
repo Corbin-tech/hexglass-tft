@@ -8,6 +8,7 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
 import web/account
+import web/community
 import web/handlers.{type Context}
 import wisp.{type Request, type Response}
 
@@ -118,6 +119,14 @@ fn route(req: Request, ctx: Context) -> Response {
       account.handle_update_profile(req, ctx.conn, ctx.config)
     Post, ["api", "account", "signout"] ->
       account.handle_sign_out(ctx.conn, ctx.config)
+    Get, ["api", "community", "comps", "mine"] ->
+      community.handle_list_mine(ctx.conn, ctx.config)
+    Post, ["api", "community", "comps"] ->
+      community.handle_create(req, ctx.conn, ctx.config)
+    Post, ["api", "community", "comps", comp_id] ->
+      community.handle_update(req, ctx.conn, ctx.config, comp_id)
+    Delete, ["api", "community", "comps", comp_id] ->
+      community.handle_delete(ctx.conn, ctx.config, comp_id)
     Get, ["rss.xml"] -> handlers.handle_rss(req)
     // Unknown /api paths keep the JSON error contract every other API
     // error uses; the bare wisp 404 body is for non-API requests only.
@@ -142,6 +151,8 @@ fn is_write_route(req: Request) -> Bool {
     Post, ["api", "sync", "live"] -> True
     Post, ["api", "sync", "cdragon"] -> True
     Post, ["api", "account", ..] -> True
+    Post, ["api", "community", ..] -> True
+    Delete, ["api", "community", ..] -> True
     _, _ -> False
   }
 }

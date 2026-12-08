@@ -1,5 +1,7 @@
 import api/client as api
 import app/bookmarks
+import app/comp_copy
+import app/comp_editor
 import app/drafts
 import app/model.{
   type Model, type Msg, type Theme, type ViewMode, AcceptLcuOffer,
@@ -13,19 +15,20 @@ import app/model.{
   CatalogLoaded, ClearAllFilters, ClearCollabUnits, CloseAugmentLogger,
   CloseAugmentPopup, CloseCompGuide, CloseMatchReview, CloseOmnibox,
   CollabBuilder, CollabCostFilterSelected, CollabSearchChanged,
-  CommandInputChanged, CommandKeyDown, CompGuideLoaded, CompPositioningLoaded,
-  CompactOverlayHud, CompsLoaded, CompsPatchReturned, ConditionalComps,
-  ConditionalCompsLoaded, ConditionalCompsLoadedForScope, ConnectPlayer,
-  CopyText, CycleTheme, DeleteBookmark, DismissLcuOffer, DrillDownRow,
-  ExplorerLoaded, ExplorerLoadedWithSeq, ExplorerShareInputChanged,
-  ExplorerWorkspace, Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed,
-  HomeExploreTrend, HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown,
-  HudFocusResult, HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry,
-  HudSelectPivot, IdentityConnected, IdentityLoaded, LcuSummonerFound,
-  Leaderboard, LeaderboardLoaded, LeaderboardLoadedForRegion,
-  LeaderboardSearchChanged, LoadBookmark, LoadExplorerShareCode, LoadMoreComps,
-  LoadMoreLeaderboard, LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown,
-  LoggerQueryChanged, LoggerSelectStage, MetaComps, Model, NewsFeed, NewsLoaded,
+  CommandInputChanged, CommandKeyDown, CompEditorMsg, CompEditorReply,
+  CompGuideLoaded, CompPositioningLoaded, CompactOverlayHud, CompsLoaded,
+  CompsPatchReturned, ConditionalComps, ConditionalCompsLoaded,
+  ConditionalCompsLoadedForScope, ConnectPlayer, CopyText, CycleTheme,
+  DeleteBookmark, DismissLcuOffer, DrillDownRow, ExplorerLoaded,
+  ExplorerLoadedWithSeq, ExplorerShareInputChanged, ExplorerWorkspace,
+  Fundamentals, FundamentalsQueryChanged, GlobalEscapePressed, HomeExploreTrend,
+  HomeView, HudBackspace, HudCarrySearchChanged, HudDrillDown, HudFocusResult,
+  HudHighlightCarry, HudRecipeQueryChanged, HudSelectCarry, HudSelectPivot,
+  IdentityConnected, IdentityLoaded, LcuSummonerFound, Leaderboard,
+  LeaderboardLoaded, LeaderboardLoadedForRegion, LeaderboardSearchChanged,
+  LoadBookmark, LoadExplorerShareCode, LoadMoreComps, LoadMoreLeaderboard,
+  LoggerAddUnpicked, LoggerCommitPick, LoggerKeyDown, LoggerQueryChanged,
+  LoggerSelectStage, MetaComps, Model, MyComps, NewsFeed, NewsLoaded,
   OmniboxJumpUnit, OmniboxQueryChanged, OpenAugmentInExplorer, OpenAugmentLogger,
   OpenAugmentPopup, OpenCollabInExplorer, OpenCompGuide, OpenCompInExplorer,
   OpenConditionalInExplorer, OpenFundamentalsSection, OpenGroupScopeInExplorer,
@@ -33,18 +36,19 @@ import app/model.{
   PlaybookNotesChanged, PlaybookTitleChanged, PlayerProfile, PlayerProfileLoaded,
   PlayerRegionSelected, PlayerRiotIdChanged, PopupPickAugment, PublishPlaybook,
   RemoveFilter, RetryExplorer, ReviewCommentChanged, ReviewStageChanged,
-  RouteHashChanged, SaveCurrentBookmark, SelectAugmentsRarity,
-  SelectAugmentsScope, SelectAugmentsStage, SelectCollabSonaTrait,
-  SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
-  SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
-  SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
-  SelectLeaderboardRegion, SelectMinSample, SelectPatch, SelectPickerCategory,
-  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
-  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded,
-  StudyGroup, SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
-  TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
-  ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
-  ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
+  RouteHashChanged, SaveCollabBoard, SaveCurrentBookmark, SaveMetaCompAsMine,
+  SelectAugmentsRarity, SelectAugmentsScope, SelectAugmentsStage,
+  SelectCollabSonaTrait, SelectCompsTierFilter, SelectCompsXTier,
+  SelectConditionalKind, SelectExplorerRegion, SelectExplorerSubFilter,
+  SelectFundamentalsMode, SelectFundamentalsSection, SelectGameMode,
+  SelectHudOpacity, SelectLeaderboardRegion, SelectMinSample, SelectPatch,
+  SelectPickerCategory, SelectPivot, SelectPositioningVariant,
+  SelectProfileQueue, SelectRankFloor, SelectScope, SelectSort, SelectViewMode,
+  SetLocalProfile, StatusLoaded, StudyGroup, SubmitCommandFilters,
+  TauriClickThroughSynced, TauriCollabPrefill, TauriOcrPrefill, TauriOcrSynced,
+  TauriOverlayConfig, ThemeGraphite, ThemeNocturne, ThemeObsidian,
+  ToggleBookmarkFollowLive, ToggleCleanSample, ToggleClickThrough,
+  ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
   ToggleExplorerSidebar, ToggleExplorerTrends, ToggleFilterPicker,
   ToggleHudChrome, ToggleHudExplorerDrawer, ToggleHudModule, ToggleNavMore,
   ToggleOcrOptIn, ToggleViewMode, TrustView,
@@ -59,6 +63,7 @@ import gleam/result
 import gleam/string
 import gleam/uri
 import hexglass/codec
+import hexglass/community
 import hexglass/domain.{
   type ExplorerFilter, type ExplorerQuery, type MetaComp, type PivotDimension,
   AllRanks, ArtifactDependent, ByAugment, ByCarryTrio, ByHolder, ByItem, ByTrait,
@@ -79,6 +84,7 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
 import lustre/event
+import rsvp
 import ui/glyphs.{
   type Glyph, GlyphCollab, GlyphComps, GlyphExplorer, GlyphFundamentals,
   GlyphHome, GlyphHud, GlyphItems, GlyphLadder, GlyphNews, GlyphOffMeta,
@@ -92,6 +98,7 @@ import views/augment_popup
 import views/augment_tiers
 import views/collab_builder
 import views/comp_detail
+import views/comp_editor as comp_editor_view
 import views/comps
 import views/conditional_comps
 import views/explorer
@@ -359,6 +366,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       identity: None,
       identity_notice: None,
       account: None,
+      editor: comp_editor.init(19, domain.set19_active_patch),
       account_step: account_card.EnterEmail,
       account_email: "",
       account_code: "",
@@ -621,6 +629,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ),
         case next_mode {
           MetaComps -> fetch_current_comps(model)
+          MyComps -> api.fetch_my_comps(my_comps_loaded(model.editor))
           ConditionalComps -> fetch_current_conditionals(model)
           Leaderboard -> {
             let region = model.leaderboard_region
@@ -1453,10 +1462,88 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     IdentityLoaded(Error(_)) -> #(model, effect.none())
 
+    SaveMetaCompAsMine ->
+      case model.selected_comp {
+        Some(comp) ->
+          open_editor_with(
+            model,
+            comp_copy.from_meta(
+              comp,
+              model.selected_comp_guide,
+              model.active_patch,
+            ),
+          )
+        None -> #(model, effect.none())
+      }
+    SaveCollabBoard(board) ->
+      open_editor_with(
+        model,
+        comp_copy.from_collab(board, model.active_patch, fn(name) {
+          model.catalog.items
+          |> list.find(fn(i) { i.name == name })
+          |> result.map(fn(i) { i.api_name })
+        }),
+      )
+
+    CompEditorMsg(editor_msg) -> {
+      let #(editor, action) =
+        comp_editor.update(
+          model.editor,
+          editor_msg,
+          comp_editor_view.champions(model.catalog.units, model.catalog.traits),
+        )
+      #(Model(..model, editor:), case action {
+        comp_editor.NoAction -> effect.none()
+        comp_editor.LoadMine -> api.fetch_my_comps(my_comps_loaded(editor))
+        comp_editor.SaveComp(draft, comp_id) ->
+          api.save_comp(draft, comp_id, fn(res) {
+            CompEditorReply(
+              editor.account_session,
+              comp_editor.Saved(result.map_error(
+                res,
+                api.identity_error_message,
+              )),
+            )
+          })
+        comp_editor.DeleteComp(comp_id) ->
+          api.delete_comp(comp_id, fn(res) {
+            CompEditorReply(
+              editor.account_session,
+              comp_editor.Deleted(
+                res
+                |> result.replace(comp_id)
+                |> result.map_error(api.identity_error_message),
+              ),
+            )
+          })
+      })
+    }
+
+    // A reply to a request made before the account changed is dropped: it
+    // could put the previous account's comps back on screen.
+    CompEditorReply(account_session, reply) ->
+      case account_session == model.editor.account_session {
+        True -> update(model, CompEditorMsg(reply))
+        False -> #(model, effect.none())
+      }
+
     AccountLoaded(Ok(account)) -> {
       let was_signed_in = case model.account {
         Some(a) -> a.signed_in
         None -> False
+      }
+      // Signing in from signed-out keeps the editor: a board copied before
+      // signing in belongs to nobody else, and signing out already cleared
+      // anything the previous account had open.
+      let same_account = case model.account {
+        Some(a) if a.signed_in -> account.signed_in && a.email == account.email
+        _ -> True
+      }
+      // Another account must not see the previous one's comps.
+      let editor = case same_account {
+        True -> model.editor
+        False ->
+          comp_editor.update(model.editor, comp_editor.AccountChanged, []).0
       }
       let step = case account.signed_in, model.account_step {
         // Still waiting on the browser: keep the prompt up.
@@ -1488,8 +1575,14 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           account_editing: False,
           account_busy: False,
           account_notice: notice,
+          editor:,
         ),
-        effect.none(),
+        // The list is asked for here as well as on tab switches: a reload
+        // on `#/my-comps` never selects the tab.
+        case account.signed_in, model.mode {
+          True, MyComps -> api.fetch_my_comps(my_comps_loaded(editor))
+          _, _ -> effect.none()
+        },
       )
     }
     AccountLoaded(Error(err)) -> #(
@@ -3335,6 +3428,16 @@ pub fn view(model: Model) -> Element(Msg) {
         on_select_scope: SelectAugmentsScope,
         on_open_in_explorer: OpenAugmentInExplorer,
       ))
+    MyComps ->
+      comp_editor_view.view(comp_editor_view.Config(
+        state: model.editor,
+        units: model.catalog.units,
+        items: model.catalog.items,
+        traits: model.catalog.traits,
+        account: model.account,
+        wrap: CompEditorMsg,
+        on_open_profile: SelectViewMode(PlayerProfile),
+      ))
     MetaComps ->
       case model.selected_comp {
         Some(comp) ->
@@ -3350,6 +3453,7 @@ pub fn view(model: Model) -> Element(Msg) {
               <> comp_hash(comp.comp_id, model.query.scope),
             last_copied: model.last_copied,
             on_copy: CopyText,
+            on_save_as_mine: SaveMetaCompAsMine,
           ))
         None ->
           comps.view(comps.CompsConfig(
@@ -3409,6 +3513,7 @@ pub fn view(model: Model) -> Element(Msg) {
         on_clear_units: ClearCollabUnits,
         on_adjust_inspirations: AdjustCollabInspirations,
         on_open_in_explorer: OpenCollabInExplorer,
+        on_save_board: SaveCollabBoard,
         share_url: page_base_url() <> collab_hash(model),
         last_copied: model.last_copied,
         on_copy: CopyText,
@@ -3765,6 +3870,7 @@ fn route_heading(mode: ViewMode) -> String {
     HomeView -> "Home"
     AugmentsView -> "Augment tier list"
     MetaComps -> "Meta comps"
+    MyComps -> "My comps"
     ConditionalComps -> "Off-meta comps"
     CollabBuilder -> "Collab board builder"
     Leaderboard -> "Ladder"
@@ -3901,6 +4007,7 @@ pub fn route_to_slug(mode: ViewMode) -> String {
     HomeView -> "home"
     AugmentsView -> "augments"
     MetaComps -> "comps"
+    MyComps -> "my-comps"
     ConditionalComps -> "off-meta"
     CollabBuilder -> "collab"
     Leaderboard -> "ladder"
@@ -3918,6 +4025,7 @@ pub fn parse_route(raw: String) -> ViewMode {
   case string.lowercase(string.trim(raw)) {
     "augments" -> AugmentsView
     "comps" -> MetaComps
+    "my-comps" -> MyComps
     "off-meta" -> ConditionalComps
     "collab" -> CollabBuilder
     "ladder" -> Leaderboard
@@ -4278,7 +4386,7 @@ fn subnav_tab(
 
 fn view_hub_subnav(model: Model) -> Element(Msg) {
   case model.mode {
-    MetaComps | ConditionalComps | CollabBuilder | AugmentsView ->
+    MetaComps | MyComps | ConditionalComps | CollabBuilder | AugmentsView ->
       html.nav(
         [
           attribute.class("hg-hub-subnav"),
@@ -4317,6 +4425,13 @@ fn view_hub_subnav(model: Model) -> Element(Msg) {
               "nav-augments",
               model.mode == AugmentsView,
               SelectViewMode(AugmentsView),
+            ),
+            subnav_tab(
+              GlyphComps,
+              "MY COMPS",
+              "nav-my-comps",
+              model.mode == MyComps,
+              SelectViewMode(MyComps),
             ),
           ]),
           html.span([attribute.class("num hg-muted")], [
@@ -4385,6 +4500,7 @@ fn view_topbar(model: Model) -> Element(Msg) {
         HomeView -> "HEXGLASS // HOME"
         AugmentsView -> "HEXGLASS // AUGMENTS"
         MetaComps -> "HEXGLASS // COMPS"
+        MyComps -> "HEXGLASS // MY COMPS"
         ConditionalComps -> "HEXGLASS // OFF-META"
         CollabBuilder -> "HEXGLASS // COLLAB"
         Leaderboard -> "HEXGLASS // LADDER"
@@ -4397,7 +4513,8 @@ fn view_topbar(model: Model) -> Element(Msg) {
         CompactOverlayHud -> "HEXGLASS // HUD"
       }
       let comps_hub_active = case model.mode {
-        MetaComps | ConditionalComps | CollabBuilder | AugmentsView -> True
+        MetaComps | MyComps | ConditionalComps | CollabBuilder | AugmentsView ->
+          True
         _ -> False
       }
       let profile_hub_active = case model.mode {
@@ -4663,4 +4780,30 @@ fn verified_name(identity: domain.LocalIdentity) -> Option(String) {
   |> list.find(fn(a) { a.unlocks_private })
   |> result.map(fn(a) { a.game_name <> "#" <> a.tag_line })
   |> option.from_result
+}
+
+fn my_comps_loaded(
+  editor: comp_editor.State,
+) -> fn(Result(List(community.Comp), rsvp.Error)) -> Msg {
+  fn(res) {
+    CompEditorReply(
+      editor.account_session,
+      comp_editor.MineLoaded(result.map_error(res, api.identity_error_message)),
+    )
+  }
+}
+
+/// Opens "My comps" on a new comp copied from another board.
+fn open_editor_with(
+  model: Model,
+  draft: community.Draft,
+) -> #(Model, Effect(Msg)) {
+  let #(next, fx) = update(model, SelectViewMode(MyComps))
+  let #(editor, _) =
+    comp_editor.update(
+      next.editor,
+      comp_editor.StartFrom(draft),
+      comp_editor_view.champions(next.catalog.units, next.catalog.traits),
+    )
+  #(Model(..next, editor:), fx)
 }

@@ -294,6 +294,25 @@ fn profile_decoder() -> decode.Decoder(Profile) {
   decode.success(Profile(handle:, display_name:))
 }
 
+/// One call to the database API as the signed-in user. `path` starts after
+/// `/rest/v1/` and must already be percent-encoded; `prefer` is "" for none.
+/// Row access is decided by the database's own rules, not here.
+pub fn rest(
+  sender: Sender,
+  sb: Supabase,
+  access_token: String,
+  method: String,
+  path: String,
+  prefer: String,
+  body: String,
+) -> Result(String, AuthError) {
+  let headers = case prefer {
+    "" -> user_headers(sb, access_token)
+    p -> [#("prefer", p), ..user_headers(sb, access_token)]
+  }
+  send(sender, Request(method, sb.url <> "/rest/v1/" <> path, headers, body))
+}
+
 fn profile_url(sb: Supabase, user_id: String) -> String {
   sb.url
   <> "/rest/v1/profiles?id=eq."

@@ -28,6 +28,8 @@ pub type DetailConfig(msg) {
     share_url: String,
     last_copied: String,
     on_copy: fn(String) -> msg,
+    /// Opens the comp editor on a copy of this comp.
+    on_save_as_mine: msg,
   )
 }
 
@@ -96,6 +98,12 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
             primitives.QuietAction,
             "comp-detail-copy-link",
             cfg.on_copy(cfg.share_url),
+          ),
+          primitives.action_button(
+            "SAVE AS MY COMP",
+            primitives.QuietAction,
+            "comp-detail-save-as-mine",
+            cfg.on_save_as_mine,
           ),
           icons.tier_badge(comp.tier),
           // h2: the comp name is the page heading of the detail view.
