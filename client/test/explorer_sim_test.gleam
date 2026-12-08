@@ -1229,6 +1229,14 @@ pub fn dsl_tab_autocomplete_completes_unit_and_item_tokens_test() {
   )
   |> should.be_true
 
+  let backwards =
+    sim
+    |> simulate.event(on: dsl_input, name: "keydown", data: [
+      #("key", json.string("Tab")),
+      #("shiftKey", json.bool(True)),
+    ])
+  simulate.model(backwards).command_input |> should.equal("+ah")
+
   let completed =
     sim
     |> simulate.event(on: dsl_input, name: "keydown", data: [

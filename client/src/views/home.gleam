@@ -7,7 +7,7 @@ import gleam/string
 import hexglass/domain.{
   type CompsResponse, type ExplorerResponse, type LeaderboardEntry,
   type LeaderboardResponse, type MetaComp, type NewsItem, type NewsResponse,
-  type PivotDimension, ByItem, ByUnit,
+  type PivotDimension, type StatBucket, ByHolder, ByItem, ByUnit,
 }
 import lustre/attribute
 import lustre/element.{type Element}
@@ -28,16 +28,23 @@ pub type HomeConfig(msg) {
     active_patch: String,
     demo_data: Bool,
     loading: Bool,
+    explorer_error: Option(String),
+    comps_loading: Bool,
+    comps_error: Option(String),
+    news_loading: Bool,
+    news_error: Option(String),
     leaderboard_loading: Bool,
     leaderboard_error: Option(String),
     error_controls: primitives.ErrorControls(msg),
     catalog: CatalogMetadata,
+    failed_art: List(String),
     loaded_pivot: PivotDimension,
     response: ExplorerResponse,
     comps_response: CompsResponse,
     leaderboard_response: LeaderboardResponse,
     news_response: NewsResponse,
-    on_retry_ladder: msg,
+    on_retry: msg,
+    on_art_error: fn(String) -> msg,
     on_open_comps: msg,
     on_open_explorer: msg,
     on_open_profile: msg,
@@ -61,10 +68,41 @@ fn abs_delta(f: Float) -> Float {
 pub fn view(cfg: HomeConfig(msg)) -> Element(msg) {
   html.main([attribute.class("hg-main hg-home")], [
     view_hero(cfg),
+    view_fetch_error(cfg),
     view_kpi_strip(cfg),
     view_home_grid(cfg),
     view_snapshot_grid(cfg),
   ])
+}
+
+fn view_fetch_error(cfg: HomeConfig(msg)) -> Element(msg) {
+  let failures =
+    [
+      #("games and trends", cfg.explorer_error),
+      #("comps", cfg.comps_error),
+      #("ladder", cfg.leaderboard_error),
+      #("news", cfg.news_error),
+    ]
+    |> list.filter_map(fn(entry) {
+      case entry.1 {
+        Some(error) -> Ok(#(entry.0, error))
+        None -> Error(Nil)
+      }
+    })
+  case failures {
+    [] -> element.none()
+    [#(_, first_error), ..] ->
+      html.div([], [
+        html.p([attribute.class("hg-home-empty")], [
+          html.text(
+            "Couldn't load "
+            <> string.join(list.map(failures, fn(failure) { failure.0 }), ", ")
+            <> ".",
+          ),
+        ]),
+        primitives.error_strip(first_error, cfg.on_retry, cfg.error_controls),
+      ])
+  }
 }
 
 fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
@@ -188,34 +226,36 @@ fn hero_cta(
 
 fn view_kpi_strip(cfg: HomeConfig(msg)) -> Element(msg) {
   let comps_indexed = list.length(cfg.comps_response.comps)
-  let hydrating = cfg.loading && cfg.response.baseline_games == 0
-  let empty_cohort = cfg.response.baseline_games == 0
+  let games_unavailable =
+    cfg.explorer_error != None
+    || { cfg.loading && cfg.response.baseline_games == 0 }
+  let empty_cohort = games_unavailable || cfg.response.baseline_games == 0
+  let comps_unavailable =
+    cfg.comps_error != None || { cfg.comps_loading && comps_indexed == 0 }
   html.section(
     [
       attribute.class("hg-kpi-strip"),
       attribute.attribute("aria-label", "Match statistics summary"),
       attribute.attribute("data-test-id", "home-kpi-strip"),
     ],
-    case hydrating {
-      True -> [
-        kpi_tile("GAMES TRACKED", "—"),
-        kpi_tile("BASELINE AVG PLACE", "—"),
-        kpi_tile("BASELINE TOP 4", "—"),
-        kpi_tile("COMPS INDEXED", "—"),
-      ]
-      False -> [
-        kpi_tile("GAMES TRACKED", int.to_string(cfg.response.baseline_games)),
-        kpi_tile("BASELINE AVG PLACE", case empty_cohort {
-          True -> "—"
-          False -> primitives.format_2dp(cfg.response.baseline_avg_place)
-        }),
-        kpi_tile("BASELINE TOP 4", case empty_cohort {
-          True -> "—"
-          False -> primitives.format_2dp(cfg.response.baseline_top4_rate) <> "%"
-        }),
-        kpi_tile("COMPS INDEXED", int.to_string(comps_indexed)),
-      ]
-    },
+    [
+      kpi_tile("GAMES TRACKED", case games_unavailable {
+        True -> "—"
+        False -> int.to_string(cfg.response.baseline_games)
+      }),
+      kpi_tile("BASELINE AVG PLACE", case empty_cohort {
+        True -> "—"
+        False -> primitives.format_2dp(cfg.response.baseline_avg_place)
+      }),
+      kpi_tile("BASELINE TOP 4", case empty_cohort {
+        True -> "—"
+        False -> primitives.format_2dp(cfg.response.baseline_top4_rate) <> "%"
+      }),
+      kpi_tile("COMPS INDEXED", case comps_unavailable {
+        True -> "—"
+        False -> int.to_string(comps_indexed)
+      }),
+    ],
   )
 }
 
@@ -273,12 +313,14 @@ fn view_top_comps_card(cfg: HomeConfig(msg)) -> Element(msg) {
           [html.text("VIEW ALL")],
         ),
       ]),
-      case top_comps {
-        [] ->
+      case cfg.comps_error, cfg.comps_loading, top_comps {
+        Some(_), _, _ -> snapshot_message("Comps couldn’t be loaded.")
+        None, True, [] -> snapshot_message("Loading comps…")
+        None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No comps indexed yet — Lumen is listening."),
           ])
-        comps ->
+        None, _, comps ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(comps, fn(comp) {
@@ -370,32 +412,19 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
           [html.text("EXPLORE")],
         ),
       ]),
-      case trending {
-        [] ->
+      case cfg.explorer_error, cfg.loading, trending {
+        Some(_), _, _ ->
+          snapshot_message("Games and trends couldn’t be loaded.")
+        None, True, [] -> snapshot_message("Loading trends…")
+        None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No match data to show yet."),
           ])
-        rows ->
+        None, _, rows ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(row) {
-              let unit_cost = case
-                list.find(cfg.catalog.units, fn(u) {
-                  string.lowercase(u.api_name)
-                  == string.lowercase(row.entity_id)
-                })
-              {
-                Ok(u) -> u.cost
-                Error(_) -> 0
-              }
-              let thumb = case cfg.loaded_pivot {
-                ByUnit ->
-                  html.span([attribute.class("hg-home-unit-thumb")], [
-                    icons.unit_portrait(row.display_name, "", unit_cost, 1),
-                  ])
-                ByItem -> icons.item_icon(row.display_name, "")
-                _ -> element.none()
-              }
+              let #(name, thumb) = trend_presentation(cfg, row)
               html.button(
                 [
                   attribute.class(
@@ -411,7 +440,7 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
                 [
                   thumb,
                   html.span([attribute.class("hg-home-comp-name")], [
-                    html.text(row.display_name),
+                    html.text(name),
                   ]),
                   primitives.delta_badge(row.delta),
                   html.span([attribute.class("num hg-home-trend-n")], [
@@ -425,6 +454,59 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
       },
     ],
   )
+}
+
+fn trend_presentation(
+  cfg: HomeConfig(msg),
+  row: StatBucket,
+) -> #(String, Element(msg)) {
+  case cfg.loaded_pivot {
+    ByUnit | ByHolder(_) -> {
+      let #(name, cost) = case
+        list.find(cfg.catalog.units, fn(unit) {
+          string.lowercase(unit.api_name) == string.lowercase(row.entity_id)
+        })
+      {
+        Ok(unit) -> #(unit.name, unit.cost)
+        Error(_) -> #(trend_display_name(row), 0)
+      }
+      let url = icons.unit_image_url(name)
+      #(
+        name,
+        html.span([attribute.class("hg-home-unit-thumb")], [
+          icons.unit_portrait_with_fallback(
+            name,
+            case list.contains(cfg.failed_art, url) {
+              True -> ""
+              False -> url
+            },
+            cost,
+            cfg.on_art_error(url),
+          ),
+        ]),
+      )
+    }
+    ByItem -> {
+      let name = trend_display_name(row)
+      #(name, icons.item_icon(name, ""))
+    }
+    _ -> #(trend_display_name(row), element.none())
+  }
+}
+
+fn trend_display_name(row: StatBucket) -> String {
+  case string.split_once(row.display_name, "_") {
+    Ok(#(prefix, name)) if name != "" ->
+      case string.starts_with(string.lowercase(prefix), "tft") {
+        True -> string.replace(name, "_", " ")
+        False -> row.display_name
+      }
+    _ -> row.display_name
+  }
+}
+
+fn snapshot_message(message: String) -> Element(msg) {
+  html.p([attribute.class("hg-home-empty")], [html.text(message)])
 }
 
 fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
@@ -449,8 +531,7 @@ fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.leaderboard_error, cfg.leaderboard_loading, leaders {
-        Some(err), _, [] ->
-          primitives.error_strip(err, cfg.on_retry_ladder, cfg.error_controls)
+        Some(_), _, _ -> snapshot_message("Ladder couldn’t be loaded.")
         None, True, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("Loading regional Challenger standings..."),
@@ -544,12 +625,14 @@ fn view_news_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
           [html.text("ALL NEWS")],
         ),
       ]),
-      case items {
-        [] ->
+      case cfg.news_error, cfg.news_loading, items {
+        Some(_), _, _ -> snapshot_message("News couldn’t be loaded.")
+        None, True, [] -> snapshot_message("Loading news…")
+        None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No patch updates loaded yet."),
           ])
-        rows ->
+        None, _, rows ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(item) { home_news_row(item, cfg.on_open_news) }),

@@ -1,3 +1,4 @@
+import gleam/dynamic/decode
 import gleam/int
 import gleam/list
 import gleam/string
@@ -6,6 +7,7 @@ import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/svg
+import lustre/event
 
 pub type AugmentBadgeTier {
   SilverBadge
@@ -258,7 +260,27 @@ pub fn unit_portrait(
     True -> string.trim(icon_url)
     False -> unit_image_url(name)
   }
+  view_unit_portrait(name, resolved_url, cost, star_level, [])
+}
 
+pub fn unit_portrait_with_fallback(
+  name: String,
+  url: String,
+  cost: Int,
+  on_image_error: msg,
+) -> Element(msg) {
+  view_unit_portrait(name, url, cost, 1, [
+    event.on("error", decode.success(on_image_error)),
+  ])
+}
+
+fn view_unit_portrait(
+  name: String,
+  resolved_url: String,
+  cost: Int,
+  star_level: Int,
+  img_attributes: List(attribute.Attribute(msg)),
+) -> Element(msg) {
   let media = case resolved_url {
     "" ->
       html.span([attribute.class("hg-unit-fallback")], [
@@ -277,6 +299,7 @@ pub fn unit_portrait(
         attribute.alt(name),
         attribute.attribute("loading", "lazy"),
         attribute.attribute("decoding", "async"),
+        ..img_attributes
       ])
     }
   }
