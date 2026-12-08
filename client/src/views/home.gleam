@@ -382,7 +382,11 @@ fn home_comp_row(comp: MetaComp, on_open: fn(MetaComp) -> msg) -> Element(msg) {
   html.button(
     [
       attribute.class(
-        "hg-home-comp-row " <> primitives.low_sample_row_class(comp.sample_size),
+        "hg-home-comp-row "
+        <> case comp.sample_size {
+          0 -> ""
+          n -> primitives.low_sample_row_class(n)
+        },
       ),
       attribute.attribute("data-test-id", "home-comp-" <> comp.comp_id),
       event.on_click(on_open(comp)),
@@ -391,18 +395,25 @@ fn home_comp_row(comp: MetaComp, on_open: fn(MetaComp) -> msg) -> Element(msg) {
       icons.tier_badge(comp.tier),
       html.span([attribute.class("hg-home-unit-thumb")], [carry_portrait]),
       html.span([attribute.class("hg-home-comp-name")], [html.text(comp.name)]),
-      html.span([attribute.class("hg-home-comp-stats")], [
-        html.span([attribute.class("num")], [
-          html.text("AVG " <> primitives.format_2dp(comp.avg_place)),
-        ]),
-        html.span([attribute.class("num")], [
-          html.text("TOP4 " <> primitives.format_2dp(comp.top4_rate) <> "%"),
-        ]),
-        html.span([attribute.class("num")], [
-          html.text("N " <> int.to_string(comp.sample_size)),
-        ]),
-        primitives.low_n_badge(comp.sample_size),
-      ]),
+      case comp.sample_size {
+        0 ->
+          html.span([attribute.class("hg-home-comp-stats hg-muted")], [
+            html.text("No stats yet"),
+          ])
+        _ ->
+          html.span([attribute.class("hg-home-comp-stats")], [
+            html.span([attribute.class("num")], [
+              html.text("AVG " <> primitives.format_2dp(comp.avg_place)),
+            ]),
+            html.span([attribute.class("num")], [
+              html.text("TOP4 " <> primitives.format_2dp(comp.top4_rate) <> "%"),
+            ]),
+            html.span([attribute.class("num")], [
+              html.text("N " <> int.to_string(comp.sample_size)),
+            ]),
+            primitives.low_n_badge(comp.sample_size),
+          ])
+      },
     ],
   )
 }

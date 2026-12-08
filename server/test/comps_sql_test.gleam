@@ -297,11 +297,12 @@ pub fn comps_http_endpoint_roundtrip_test() {
 
   let body = testing.string_body(resp)
   let assert Ok(decoded) = json.parse(body, codec.comps_response_decoder())
-  decoded.total_games |> should.equal(12)
-  { list.length(decoded.comps) >= 3 } |> should.be_true
+  // The endpoint serves the curated list; demo seed rows carry no stats.
+  decoded.total_games |> should.equal(0)
+  list.length(decoded.comps) |> should.equal(25)
 
   let guide_req =
-    testing.get("/api/comps/guide?comp_id=TFT19_Jazz::TFT19_Smeech", [])
+    testing.get("/api/comps/guide?comp_id=curated::sona-max-cap", [])
   let guide_resp = router.handle_request(guide_req, ctx)
   guide_resp.status |> should.equal(200)
   let assert Ok(guide) =

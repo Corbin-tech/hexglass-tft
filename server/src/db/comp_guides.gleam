@@ -2,6 +2,7 @@ import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import hexglass/curated_comps
 import hexglass/domain.{
   type CompArchetype, type CompGuide, CompGuide, Fast8, Fast9, Flex, SlowRoll5,
   SlowRoll6, SlowRoll7, Vertical,
@@ -13,6 +14,13 @@ import hexglass/set19_catalog
 /// early-game unlockables, opener patterns, item-holder chains, and max-cap
 /// Level 9/10 transition tables) for any comp.
 pub fn guide_for_comp(comp_id: String) -> CompGuide {
+  case curated_comps.find(comp_id) {
+    Ok(comp) -> comp.guide
+    Error(Nil) -> derived_guide(comp_id)
+  }
+}
+
+fn derived_guide(comp_id: String) -> CompGuide {
   // Authored guides are written for one carry, so match the comp's carry
   // (the part after "::"). Matching on the trait sent e.g. K/DA Gragas
   // reroll to the fast-8 K/DA Ahri guide. Other comps get the flex guide,

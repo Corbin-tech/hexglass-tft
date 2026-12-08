@@ -11,6 +11,7 @@ import gleam/result
 import gleam/string
 import hexglass/collab_solver
 import hexglass/comp_roles
+import hexglass/curated_comps.{type CuratedComp}
 import hexglass/domain.{
   type BisItemStat, type CompTrait, type CompUnit, type CompsResponse,
   type DataScope, type ItemInsight, type MetaComp, type RankTier, BisItemStat,
@@ -1217,4 +1218,203 @@ fn humanize_id(raw: String) -> String {
         Error(_) -> raw
       }
   }
+}
+
+// --- Curated comps ---
+
+type CoreUnitRow {
+  CoreUnitRow(match_key: String, placement: Int, unit_id: String)
+}
+
+/// The curated comp list. Lineups, tiers and unit items come from
+/// `hexglass/curated_comps`; placement stats are measured from real (never
+/// demo) matches in the given scope whose board fields every core unit of the
+/// comp. A comp with no such games has `sample_size` 0.
+pub fn list_curated_comps(
+  conn: Connection,
+  patch: Option(String),
+  rank_floor: RankTier,
+  scope: DataScope,
+  mode: domain.GameMode,
+) -> Result(CompsResponse, Error) {
+  let base_clauses = [
+    "m.source_scope = ?",
+    scoped_queries.visible_rows_sql("m"),
+    "m.rank_tier >= ?",
+    "m.is_demo = 0",
+  ]
+  let base_params = [
+    sqlight.text(domain.scope_to_string(scope)),
+    sqlight.int(domain.rank_tier_to_int(rank_floor)),
+  ]
+  let #(c1, p1) = case patch {
+    Some(p) -> #(
+      list.append(base_clauses, ["m.patch = ?"]),
+      list.append(base_params, [sqlight.text(p)]),
+    )
+    None -> #(base_clauses, base_params)
+  }
+  let #(clauses, params) = case domain.game_mode_to_queue_id(mode) {
+    Some(qid) -> #(
+      list.append(c1, ["m.queue_id = ?"]),
+      list.append(p1, [sqlight.int(qid)]),
+    )
+    None -> #(c1, p1)
+  }
+  let where_sql = "WHERE " <> string.join(clauses, " AND ")
+
+  use totals <- result.try(sqlight.query(
+    "SELECT COUNT(*) FROM matches m " <> where_sql,
+    on: conn,
+    with: params,
+    expecting: decode.at([0], decode.int),
+  ))
+  let total_games = case totals {
+    [n, ..] -> n
+    [] -> 0
+  }
+
+  let comps = curated_comps.all()
+  let core_ids =
+    comps
+    |> list.flat_map(fn(c) { c.core })
+    |> list.unique
+  let placeholders = string.join(list.map(core_ids, fn(_) { "?" }), ", ")
+  let core_dec = {
+    use match_id <- decode.field(0, decode.string)
+    use puuid <- decode.field(1, decode.string)
+    use placement <- decode.field(2, decode.int)
+    use unit_id <- decode.field(3, decode.string)
+    decode.success(CoreUnitRow(
+      match_key: match_id <> "|" <> puuid,
+      placement:,
+      unit_id:,
+    ))
+  }
+  use core_rows <- result.try(case total_games {
+    0 -> Ok([])
+    _ ->
+      sqlight.query(
+        "SELECT u.match_id, u.puuid, m.placement, u.unit_id "
+          <> "FROM match_units u JOIN matches m "
+          <> "ON m.match_id = u.match_id AND m.puuid = u.puuid "
+          <> where_sql
+          <> " AND u.unit_id IN ("
+          <> placeholders
+          <> ")",
+        on: conn,
+        with: list.append(params, list.map(core_ids, sqlight.text)),
+        expecting: core_dec,
+      )
+  })
+  // One entry per board: its placement and the core-pool units it fields.
+  let boards =
+    core_rows
+    |> list.group(fn(r) { r.match_key })
+    |> dict.values
+    |> list.filter_map(fn(rows) {
+      case rows {
+        [first, ..] ->
+          Ok(#(first.placement, list.map(rows, fn(r) { r.unit_id })))
+        [] -> Error(Nil)
+      }
+    })
+
+  let tables = build_lookup_tables(load_catalog_or_empty(conn))
+  Ok(CompsResponse(
+    total_games:,
+    comps: list.map(comps, fn(c) {
+      let placements =
+        list.filter_map(boards, fn(board) {
+          case list.all(c.core, fn(id) { list.contains(board.1, id) }) {
+            True -> Ok(board.0)
+            False -> Error(Nil)
+          }
+        })
+      curated_meta_comp(c, placements, total_games, tables)
+    }),
+  ))
+}
+
+fn curated_meta_comp(
+  c: CuratedComp,
+  placements: List(Int),
+  total_games: Int,
+  tables: LookupTables,
+) -> MetaComp {
+  let sample_size = list.length(placements)
+  let sum_place = int.sum(placements)
+  let avg_place = case sample_size > 0 {
+    True -> int.to_float(sum_place) /. int.to_float(sample_size)
+    False -> stats.lobby_prior_mean
+  }
+  MetaComp(
+    comp_id: c.comp_id,
+    name: c.name,
+    tier: c.tier,
+    sample_size:,
+    avg_place:,
+    shrunk_place: stats.bayesian_shrunk_place(
+      sum_place,
+      sample_size,
+      stats.lobby_prior_mean,
+      comp_prior_weight,
+    ),
+    top4_rate: stats.rate_pct(
+      list.count(placements, fn(p) { p <= 4 }),
+      sample_size,
+    ),
+    win_rate: stats.rate_pct(
+      list.count(placements, fn(p) { p == 1 }),
+      sample_size,
+    ),
+    play_rate: stats.rate_pct(sample_size, total_games),
+    primary_trait_id: c.primary_trait_id,
+    primary_carry_id: c.primary_carry_id,
+    // Primary trait first: consumers label a comp by its first trait.
+    traits: list.append(
+      list.filter(c.traits, fn(t) { t.0 == c.primary_trait_id }),
+      list.filter(c.traits, fn(t) { t.0 != c.primary_trait_id }),
+    )
+      |> list.map(fn(t) {
+        let #(_, icon_path) = lookup_trait_meta(tables, t.0)
+        CompTrait(
+          trait_id: t.0,
+          display_name: set19_catalog.trait_display_name(t.0),
+          icon_path:,
+          tier_level: t.1,
+        )
+      }),
+    units: list.map(c.units, fn(unit) {
+      let #(display_name, icon_path, cost) =
+        lookup_unit_meta(tables, unit.unit_id)
+      CompUnit(
+        unit_id: unit.unit_id,
+        display_name:,
+        icon_path:,
+        cost:,
+        avg_star: int.to_float(int.max(unit.star_target, 1)),
+        is_carry: unit.role == "ad_carry" || unit.role == "ap_carry",
+        bis_items: list.map(unit.item_ids, fn(item_id) {
+          let #(item_name, item_icon) = lookup_item_meta(tables, item_id)
+          BisItemStat(
+            item_id:,
+            display_name: item_name,
+            icon_path: item_icon,
+            sample_size: 0,
+            avg_place: 0.0,
+            delta: 0.0,
+          )
+        }),
+        star_target: unit.star_target,
+        is_tank: unit.role == "tank",
+        role: unit.role,
+      )
+    }),
+    tank_bis: [],
+    utility_items: [],
+    utility_holder: "",
+    force_conditions: [],
+    thiefs_gloves: None,
+  )
 }

@@ -197,8 +197,8 @@ pub fn comps_view_tier_filter_and_bis_drawer_test() {
   string.contains(html_force, "UNCONTESTED") |> should.be_true
 }
 
-/// The BiS drawer header prints the real filtered item count (never the old
-/// hardcoded "(3)"), and stateful toolbar chips carry aria-pressed.
+/// The details drawer heads each unit's items by role, and stateful toolbar
+/// chips carry aria-pressed.
 pub fn bis_drawer_header_count_is_real_and_toggles_carry_aria_test() {
   let sim =
     simulate.start(hexglass_client.app(), Nil)
@@ -209,9 +209,9 @@ pub fn bis_drawer_header_count_is_real_and_toggles_carry_aria_test() {
     ))
 
   let html = simulate.view(sim) |> element.to_string
-  // Arcanist Ahri carries exactly one regular BiS item.
-  string.contains(html, "CARRY BIS (1)") |> should.be_true
-  string.contains(html, "CARRY BIS (3)") |> should.be_false
+  // The drawer names whose items they are, without a hardcoded count.
+  string.contains(html, "CARRY ITEMS") |> should.be_true
+  string.contains(html, "CARRY BIS (") |> should.be_false
 
   // Stateful toolbar chips expose their pressed state to assistive tech.
   string.contains(html, "aria-pressed=\"true\"") |> should.be_true
@@ -236,7 +236,7 @@ pub fn open_comp_in_explorer_handoff_test() {
   unit_id |> should.equal("TFT18_Ahri")
 }
 
-pub fn comps_view_strips_artifacts_radiants_and_emblems_test() {
+pub fn comps_view_keeps_creator_items_and_filters_measured_lists_test() {
   let dirty_comps =
     CompsResponse(total_games: 10, comps: [
       MetaComp(
@@ -352,10 +352,10 @@ pub fn comps_view_strips_artifacts_radiants_and_emblems_test() {
   string.contains(html, "Spear of Shojin") |> should.be_true
   string.contains(html, "Warmog") |> should.be_true
   string.contains(html, "Morellonomicon") |> should.be_true
-  // Artifacts, Radiant items, and Emblems are stripped from card + BiS drawer
-  string.contains(html, "Lich Bane") |> should.be_false
-  string.contains(html, "Spear of Hirana") |> should.be_false
-  string.contains(html, "K/DA Emblem") |> should.be_false
+  // Items on a unit are the comp creator's picks, so they show as chosen.
+  string.contains(html, "Lich Bane") |> should.be_true
+  string.contains(html, "K/DA Emblem") |> should.be_true
+  // Measured tank and utility lists still drop artifacts.
   string.contains(html, "Mogul's Mail") |> should.be_false
   string.contains(html, "Zhonya") |> should.be_false
 }

@@ -187,7 +187,7 @@ pub fn handle_comps(req: Request, ctx: Context) -> Response {
   let cache_key = comps_cache.key(patch, rank_floor, scope, mode)
   case
     comps_cache.memoize_ok(cache_key, fn() {
-      comps_sql.list_comps_for_mode(ctx.conn, patch, rank_floor, scope, mode)
+      comps_sql.list_curated_comps(ctx.conn, patch, rank_floor, scope, mode)
       |> result.map(fn(resp) {
         codec.encode_comps_response(resp) |> json.to_string
       })
