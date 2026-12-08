@@ -158,23 +158,43 @@ fn guide(
 
 const smeech_unlock = "Smeech: activate 9 non-unique traits at level 9."
 
-const alune_unlock = "Alune: field 4 different Heartsteel or Prodigy champions."
+const alune_unlock =
+  "Alune: at level 7, field 4 unique Heartsteel or Prodigy champions."
+
+const ashe_unlock = "Ashe: equip 2 items on a Beach Pop champion."
+
+const teemo_unlock = "Teemo: collect 900 Hyperpop Hype."
+
+const tristana_unlock = "Tristana: get 5 kills with Hyperpop active."
 
 const seraphine_unlock = "Seraphine: reroll 4 times before the Stage 2 carousel."
 
 const pyke_unlock = "Pyke: end a combat with 85+ gold at level 7 or higher."
 
-const zac_unlock = "Zac: field 5 different Beach Pop or Juggernaut champions."
+const zac_unlock =
+  "Zac: at level 7, field 5 unique Beach Pop or Juggernaut champions."
 
 const kayle_unlock =
-  "Kayle: field 4 different Pentakill or Swiftstriker champions."
+  "Kayle: at level 7, field 4 unique Pentakill or Swiftstriker champions."
 
 const kda_akali_unlock =
   "K/DA Akali: field 12 different star levels of K/DA (before True Damage Akali is unlocked)."
 
 const evelynn_unlock = "Evelynn: field 3 different K/DA or Renegade champions."
 
-const vlad_unlock = "Vladimir: field exactly 1 champion in your front two rows."
+const vlad_unlock =
+  "Vladimir: at level 8, field only 1 champion in your front two rows."
+
+const galio_unlock =
+  "Galio: at level 7, have 2 of Bodyguard, Juggernaut or Frontman active."
+
+const nasus_unlock = "Nasus: equip 2 items on a Classical champion."
+
+const renata_unlock =
+  "Renata Glasc: equip 2 items on a Classical or Choreographer champion."
+
+const syndra_unlock =
+  "Syndra: field 5 unique star levels of Beach Pop or Choreographer champions."
 
 const ap_components = [
   "Tear of the Goddess",
@@ -209,7 +229,7 @@ pub fn all() -> List(CuratedComp) {
         #("Manager", 2),
         #("Swiftstriker", 2),
       ],
-      ["Sona", "Zeri", "DrMundo"],
+      ["Sona"],
       [
         u("Sona", "ap_carry", 0, ["BlueBuff", "JeweledGauntlet", "AdaptiveHelm"]),
         u("Zeri", "ad_carry", 0, ad_caster),
@@ -225,25 +245,26 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2, then 10 for Sona",
-        ["Bard", "Galio", "KSante", "Swain"],
+        ["Bard", "Lillia", "Jax", "Illaoi"],
         "Your Collab units",
         ad_caster_components,
         [
           "Stage 2: play your strongest board around the Collab champions you were offered and keep health high.",
           "Stage 3: keep 3+ Collab champions on the board every player combat; each one counts toward Sona once per fight.",
-          "Stage 4: level to 8 and roll only until Zeri and the Jazz frontline are two-star.",
+          "Stage 4: activate two defensive classes at level 7 to unlock Galio, then roll at 8 only until Zeri and the Jazz frontline are two-star.",
           "Stage 5+: go 9 for Smeech, then 10. Sona replaces your weakest Collab unit.",
         ],
         [
+          galio_unlock,
           "Sona: Collab champions inspire 20 times in player combat, and you reach level 10. 5 Collab units finish in 4 rounds; 3 take 7.",
           smeech_unlock,
         ],
         [
-          "Any win-streak board with 3 Collab units. Jazz + Bodyguard is the easiest shell to carry forward.",
+          "Only angle this from a strong Collab rollout, an econ augment or a win streak. Jazz + Bodyguard is the easiest shell to carry forward.",
         ],
         [
           "AD: Collab carry -> Zeri. Tank: any Bodyguard -> Dr. Mundo.",
-          "Save Tear and Rod for Sona; she wants two mana items.",
+          "Save Tear and Rod for Sona; she wants two mana items and cannot use Spear of Shojin.",
         ],
         [
           "Level 10 board: Sona, Zeri, Dr. Mundo, Smeech plus the 3 Jazz / 3 K/DA shell.",
@@ -285,7 +306,7 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2",
-        ["Ziggs", "Zoe", "Galio", "Swain"],
+        ["Ziggs", "Zoe", "Annie", "Swain"],
         "Ziggs, Zoe or Karthus",
         ap_components,
         [
@@ -294,7 +315,7 @@ pub fn all() -> List(CuratedComp) {
           "Stage 4: roll at 8 for Ahri 2 and Leona 2. Play Lucian or Bard in the slot Viego takes later.",
           "Stage 5+: go 9, add Viego and Smeech. The board is fixed; do not swap units.",
         ],
-        [smeech_unlock, "Optional - " <> alune_unlock],
+        [galio_unlock, smeech_unlock, "Optional - " <> alune_unlock],
         ["2 Arcanist + 2 Frontman with any AP item holder."],
         [
           "AP: Ziggs or Zoe -> Karthus -> Ahri. Second AP set goes on Mel.",
@@ -335,7 +356,7 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2",
-        ["Jax", "Bard", "Galio", "Lucian"],
+        ["Jax", "Bard", "Illaoi", "Lucian"],
         "Ziggs, Lucian or Ezreal",
         ad_caster_components,
         [
@@ -345,11 +366,12 @@ pub fn all() -> List(CuratedComp) {
           "Stage 5+: go 9 for Dr. Mundo, Vi and Smeech.",
         ],
         [
+          galio_unlock,
           smeech_unlock <> " Hold Sett and Gragas to reach 9 traits.",
           "Vladimir variant - " <> vlad_unlock,
         ],
         [
-          "Jax + Bard + Galio + any AD holder. Only commit if you are streaking by 2-5.",
+          "Jax + Bard + Illaoi + any AD holder. Only commit if you are streaking by 2-5.",
         ],
         [
           "AD: Lucian or Ezreal -> Zeri. Tank: Galio -> Dr. Mundo.",
@@ -399,7 +421,7 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 7 early in Stage 3, 8 on 4-2, 9 on 5-2",
-        ["Annie", "Braum", "Galio", "Lucian"],
+        ["Annie", "Braum", "Illaoi", "Lucian"],
         "Yunara or Ziggs",
         ad_components,
         [
@@ -410,6 +432,7 @@ pub fn all() -> List(CuratedComp) {
         ],
         [
           "Jinx: field a 3-item Ionic Spark or Hitmaker champion at level 7.",
+          galio_unlock,
           smeech_unlock,
         ],
         ["Annie + Braum front, Yunara or Ziggs holding items."],
@@ -470,7 +493,7 @@ pub fn all() -> List(CuratedComp) {
         ap_components,
         [
           "Stage 2: hold cheap Heartsteel units. They are your Alune unlock.",
-          "Stage 3: field 4 Heartsteel or Prodigy champions and have Alune unlocked by 4-1.",
+          "Stage 3: field 4 unique Heartsteel or Prodigy champions; Alune can enter the shop once you are level 7.",
           "Stage 4: roll at 8 for Alune plus a second carry: Ahri, Yone or Mel, whichever you hit.",
           "Stage 5+: go 9 and add Dr. Mundo and Nunu.",
         ],
@@ -519,16 +542,19 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2",
-        ["Nasus", "RenataGlasc", "Galio", "Lucian"],
-        "Nasus, Renata Glasc or Samira",
+        ["Katarina", "Qiyana", "Lillia", "Lucian"],
+        "Katarina, Samira or Lucian",
         ad_components,
         [
-          "Stage 2: get Classical active early. Thresh's unlock is a timer that starts now.",
-          "Stage 3: keep a Classical unit alive and casting. Tank items on Nasus or mana items on Renata speed it up.",
+          "Stage 2: put two items on Katarina; that one Classical holder unlocks both Nasus and Renata Glasc.",
+          "Stage 3: keep a Classical unit alive and casting. Thresh's unlock is a timer that starts now.",
           "Stage 4: roll at 8 for Jhin 2. Thresh should be unlocked by now.",
           "Stage 5+: go 9 for Vladimir and Smeech.",
         ],
         [
+          nasus_unlock,
+          renata_unlock,
+          galio_unlock,
           "Thresh: enemies spend 275 seconds Captivated by Classical units. Plan for it from Stage 2.",
           vlad_unlock,
           smeech_unlock,
@@ -578,7 +604,7 @@ pub fn all() -> List(CuratedComp) {
       guide(
         SlowRoll5,
         "Slow roll at level 5 above 50 gold",
-        ["Neeko", "Lillia", "Gragas", "Seraphine"],
+        ["Neeko", "Lillia", "Gragas", "Annie"],
         "Neeko and Lillia",
         ap_components,
         [
@@ -589,7 +615,7 @@ pub fn all() -> List(CuratedComp) {
         ],
         [seraphine_unlock, kda_akali_unlock, evelynn_unlock],
         [
-          "Neeko + Lillia + Gragas from the first shop. Skip the line without early copies.",
+          "Neeko + Lillia + Gragas from the first shop; Annie holds the fourth slot until Seraphine is unlocked.",
         ],
         [
           "Items never move: AP on Neeko, tank on Gragas, then a second AP set on Seraphine.",
@@ -642,12 +668,12 @@ pub fn all() -> List(CuratedComp) {
         ad_components,
         [
           "Stage 2: play Rock or Trickshot units and slam AD items. Vayne's unlock counts their star levels.",
-          "Stage 3: hold spare Juggernaut and Beach Pop units, then field 5 on a PvE round to unlock Zac.",
+          "Stage 3: hold spare Juggernaut and Beach Pop units, then field 5 unique champions to unlock Zac.",
           "Stage 4: roll at 8 for Vayne 2 and Yorick 2.",
           "Stage 5+: sit above 85 gold once for Pyke on the way to 9, then add Twisted Fate.",
         ],
         [
-          "Vayne: field 5 different star levels of Rock or Trickshot.",
+          "Vayne: at level 7, field 5 unique star levels of Rock or Trickshot champions.",
           zac_unlock,
           pyke_unlock,
         ],
@@ -695,18 +721,18 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2",
-        ["Olaf", "Gnar", "Bard", "Galio"],
+        ["Olaf", "Gnar", "Bard", "Illaoi"],
         "Gnar, Yunara or Karthus",
         ["Recurve Bow", "Needlessly Large Rod", "Sparring Gloves"],
         [
           "Stage 2: open Swiftstriker or Pentakill. Both count toward Kayle.",
-          "Stage 3: field 4 different Pentakill or Swiftstriker champions to unlock Kayle before 4-1.",
+          "Stage 3: field 4 unique Pentakill or Swiftstriker champions at level 7 to unlock Kayle before 4-1.",
           "Stage 4: roll at 8 for Kayle 2 and Yorick 2.",
           "Stage 5+: go 9 and add Yone to reach 9 traits for Smeech.",
         ],
-        [kayle_unlock, smeech_unlock],
+        [galio_unlock, kayle_unlock, smeech_unlock],
         [
-          "Olaf + Gnar + Bard + Galio covers both the unlock and the Jazz shell.",
+          "Olaf + Gnar + Bard + Illaoi covers the opener; two defensive class pairs unlock Galio at level 7.",
         ],
         [
           "AP attack speed: Yunara or Karthus -> Kayle. Tank: Olaf -> Yorick.",
@@ -750,11 +776,11 @@ pub fn all() -> List(CuratedComp) {
       guide(
         SlowRoll5,
         "Slow roll at level 5 above 50 gold",
-        ["Ziggs", "Swain", "Lulu", "Seraphine"],
+        ["Ziggs", "Swain", "Zoe", "Annie"],
         "Ziggs, then Kobuko",
         ["Recurve Bow", "Needlessly Large Rod", "Sparring Gloves"],
         [
-          "Stage 2: reroll 4 times on 2-1 or 2-2 for Seraphine. Ziggs 2 with one item by 2-2 unlocks Kobuko.",
+          "Stage 2: reroll 4 times on 2-1 or 2-2 for Seraphine. Ziggs 2 with one item by 2-2 unlocks Kobuko; only then can Hyperpop itself activate.",
           "Stage 3: slow roll at level 5 for Ziggs 3 and Kobuko 3. Lulu and Tristana unlock on the way.",
           "Stage 4: level to 6 and 7 once the one-costs are done, and add Teemo.",
           "Stage 5+: level 8 for a second Frontman or Arcanist pair.",
@@ -763,6 +789,8 @@ pub fn all() -> List(CuratedComp) {
           seraphine_unlock,
           "Kobuko: field a 2-star Ziggs holding 1 item. If this is later than 2-3, leave the line.",
           "Lulu: Hyperpop champions cast 10 times with the trait active.",
+          tristana_unlock,
+          teemo_unlock,
         ],
         [
           "Ziggs pair by 2-1. Guinsoo's on Ziggs is the item that makes this work.",
@@ -813,13 +841,13 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2",
-        ["Zoe", "Taric", "Renekton", "Samira"],
-        "Zoe or Samira",
+        ["Zoe", "Taric", "Renekton", "Lucian"],
+        "Zoe or Lucian",
         ["B.F. Sword", "Tear of the Goddess", "Spatula"],
         [
           "Stage 2: only commit with a Beach Pop emblem or Spatula, and when nobody else is on Beach Pop.",
           "Stage 3: take one econ augment. You must end a fight above 85 gold at level 7 for Pyke.",
-          "Stage 4: at level 8 leave one unit in the front two rows for a round to unlock Vladimir, then roll.",
+          "Stage 4: at level 8 field only one unit in the front two rows to unlock Vladimir, then roll.",
           "Stage 5+: place one unit of each cost on Beach Pop hexes for Taliyah and go 9.",
         ],
         [
@@ -828,9 +856,9 @@ pub fn all() -> List(CuratedComp) {
           "Taliyah: start combat with a champion of each cost on a Beach Pop hex.",
           zac_unlock,
         ],
-        ["Zoe + Taric + Renekton with Samira holding AD."],
+        ["Zoe + Taric + Renekton with Lucian holding AD."],
         [
-          "AD bruiser: Samira -> Graves. AP: Zoe -> Vladimir (or Yuumi with the emblem).",
+          "AD bruiser: Lucian -> Graves. AP: Zoe -> Vladimir (or Yuumi with the emblem).",
           "The Beach Pop emblem goes on your AP carry.",
         ],
         [
@@ -870,17 +898,17 @@ pub fn all() -> List(CuratedComp) {
       guide(
         SlowRoll7,
         "Slow roll at level 7 above 50 gold",
-        ["Bard", "Jax", "Galio", "Swain"],
+        ["Bard", "Jax", "Illaoi", "Swain"],
         "Bard, or Karthus until you find him",
         ["Sparring Gloves", "Recurve Bow", "Needlessly Large Rod"],
         [
           "Stage 2: only enter with an early Bard or Amumu pair and his best items in hand.",
-          "Stage 3: level to 6 on 3-2 and 7 on 3-5 while keeping 50 gold.",
+          "Stage 3: level to 6 on 3-2 and 7 on 3-5. Activate two of Bodyguard, Juggernaut or Frontman there to unlock Galio.",
           "Stage 4: slow roll at 7 for Bard 3 and Amumu 3.",
           "Stage 5+: level to 8 and add Mel for a second damage source.",
         ],
-        [],
-        ["Bard + Jax (Swiftstriker) with Galio and Swain in front."],
+        [galio_unlock],
+        ["Bard + Jax (Swiftstriker) with Illaoi and Swain in front."],
         [
           "Items never move: AP attack-speed set on Bard, tank set on Amumu, Morello on Mel.",
         ],
@@ -970,17 +998,19 @@ pub fn all() -> List(CuratedComp) {
       guide(
         SlowRoll6,
         "Slow roll at level 6 above 50 gold",
-        ["RenataGlasc", "Nasus", "Lillia", "Kennen"],
-        "Renata Glasc and Nasus",
+        ["Katarina", "Lillia", "Kennen", "Jax"],
+        "Katarina until Nasus and Renata unlock",
         ["Tear of the Goddess", "Needlessly Large Rod", "B.F. Sword"],
         [
-          "Stage 2: needs a reason to play it: an Archangel's or Gunblade augment, a Bodyguard emblem, or many early copies.",
+          "Stage 2: put two items on Katarina; because she is Classical, that unlocks both Nasus and Renata Glasc. Sell her after they enter the pool.",
           "Stage 3: level to 6 on 3-2 and slow roll for Renata 3, Nasus 3 and Jax 3.",
           "Stage 4: level to 7 when two of the three are done; add K'Sante and Leona for 6 Bodyguard.",
           "Stage 5+: level to 8 and add the best utility unit you find.",
         ],
-        [],
-        ["Renata + Nasus (Classical) behind Lillia and Kennen (Bodyguard)."],
+        [nasus_unlock, renata_unlock],
+        [
+          "Katarina item holder into Renata + Nasus (Classical) behind Lillia and Kennen (Bodyguard).",
+        ],
         [
           "Items never move. Renata scales through long fights, so give her Archangel's first.",
           "Bodyguard emblem goes on Renata Glasc.",
@@ -1035,13 +1065,13 @@ pub fn all() -> List(CuratedComp) {
         ["Recurve Bow", "Spatula", "Chain Vest"],
         [
           "Stage 2: play cheap Pentakill units and keep them. Mordekaiser's unlock counts their star levels.",
-          "Stage 3: field 4 Pentakill or Swiftstriker champions for Kayle; emblem holders count.",
+          "Stage 3: at level 7, field 4 unique Pentakill or Swiftstriker champions for Kayle; emblem holders count.",
           "Stage 4: roll at 8 for Kayle 2, Yorick 2 and two-star low-cost Pentakill units.",
           "Stage 5+: unlock Mordekaiser, go 9 and move the melee items onto him.",
         ],
         [
           kayle_unlock,
-          "Mordekaiser: field 9 different star levels of Pentakill.",
+          "Mordekaiser: field 9 unique star levels of Pentakill.",
         ],
         [
           "Olaf + Gnar + Karthus. A Pentakill emblem means you skip a weak unit at 7.",
@@ -1097,9 +1127,9 @@ pub fn all() -> List(CuratedComp) {
         ad_components,
         [
           "Stage 2: field 3 Ionic Spark as early as you can. Gwen's unlock is a cheer timer.",
-          "Stage 3: give a 2-star Annie one item on a PvE round for Tibbers; a 3-item Spark unit at level 7 unlocks Jinx.",
+          "Stage 3: give a 2-star Annie one item for Tibbers; a 3-item Spark unit at level 7 unlocks Jinx.",
           "Stage 4: roll at 8 for Jinx 2 and Shyvana 2.",
-          "Stage 5+: go 9, add Gwen and Miss Fortune for 7 Ionic Spark.",
+          "Stage 5+: go 9 and add Gwen. The Ionic Spark emblem on Miss Fortune or Leona is what takes the board to 7.",
         ],
         [
           "Gwen: Ionic Spark fans cheer 250 times. More Spark units on board means more cheers.",
@@ -1168,7 +1198,11 @@ pub fn all() -> List(CuratedComp) {
           "Stage 4: roll at 8 for Ahri 2 and Leona 2, finishing Evelynn 3 and Kai'Sa 3 along the way.",
           "Stage 5+: K/DA Akali unlocks at 12 star levels. Go 9 for Garen and Samira.",
         ],
-        [evelynn_unlock, kda_akali_unlock],
+        [
+          evelynn_unlock,
+          kda_akali_unlock,
+          "Samira: equip 2 items on a Classical, Renegade or Trickshot champion. Kai'Sa's item set completes this naturally.",
+        ],
         ["Lillia + Neeko + Gragas + Kai'Sa. Skip it without early K/DA copies."],
         [
           "AP: Neeko -> Ahri. AD: Kai'Sa holds her own set. Avoid Guinsoo's on Kai'Sa.",
@@ -1217,9 +1251,9 @@ pub fn all() -> List(CuratedComp) {
           "Stage 2: reroll 4 times on 2-3 at level 4 for Seraphine, then rebuild to 50 gold.",
           "Stage 3: level to 6 on 3-2 and slow roll for Karthus 3 and Annie 3.",
           "Stage 4: level to 7, then 8 when the two-costs are done; add Yorick and Zac.",
-          "Stage 5+: leave Zac without items until the three-stars are finished. His unlock adds Ashe to your shop.",
+          "Stage 5+: leave Zac without items until the three-stars are finished. He is a frontline cap, not a roll target.",
         ],
-        [seraphine_unlock, zac_unlock <> " Needs level 7."],
+        [seraphine_unlock, zac_unlock],
         [
           "Annie + Gragas + Olaf in front of Karthus. Needs many early Karthus or Annie copies.",
         ],
@@ -1272,18 +1306,22 @@ pub fn all() -> List(CuratedComp) {
       guide(
         SlowRoll6,
         "Slow roll at level 6 above 50 gold",
-        ["Qiyana", "Samira", "Nasus", "Kennen"],
-        "Qiyana from her first copy",
+        ["Qiyana", "Katarina", "Kennen", "Draven"],
+        "Katarina, then Qiyana",
         ["B.F. Sword", "Sparring Gloves", "Negatron Cloak"],
         [
-          "Stage 2: play Qiyana with Nasus and Kennen in front and put AD items straight on her.",
-          "Stage 3: level to 6 on 3-2 and slow roll for Qiyana 3, then Samira 3 and Nasus 3.",
+          "Stage 2: play Qiyana with Katarina and Kennen. Put two items on Katarina; because she is Classical, that unlocks both Nasus and Samira.",
+          "Stage 3: sell Katarina, move the items, level to 6 on 3-2 and slow roll for Qiyana 3, then Samira 3 and Nasus 3.",
           "Stage 4: level to 7 and 8; add Ekko, Braum and Aurora for 4 Renegade.",
           "Stage 5+: add Pyke at 9 if you banked 85 gold once.",
         ],
-        [pyke_unlock],
         [
-          "Qiyana + Samira + Nasus + Kennen. Edge of Night on Qiyana is the key item.",
+          pyke_unlock,
+          nasus_unlock,
+          "Samira: equip 2 items on a Classical, Renegade or Trickshot champion.",
+        ],
+        [
+          "Qiyana + Katarina + Kennen opener. Edge of Night on Qiyana is the key item.",
         ],
         [
           "Items never move from Qiyana. Tank items wait on Nasus and move to Ekko at level 7.",
@@ -1325,17 +1363,19 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2",
-        ["Qiyana", "Taric", "Evelynn", "Olaf"],
-        "Qiyana (AD) and Evelynn (AP)",
+        ["Qiyana", "Taric", "Lillia", "Neeko"],
+        "Qiyana (AD), then Evelynn (AP) once unlocked",
         ["Tear of the Goddess", "Needlessly Large Rod", "B.F. Sword"],
         [
-          "Stage 2: Qiyana and Evelynn hold items behind Taric. Three Renegade or K/DA units unlock Evelynn.",
-          "Stage 3: collect Juggernaut and Beach Pop units and field 5 on a PvE round for Zac.",
+          "Stage 2: Qiyana holds AD behind Taric. Play Lillia and Neeko with her so 3 unique K/DA or Renegade units unlock Evelynn.",
+          "Stage 3: collect Juggernaut and Beach Pop units and field 5 for Zac.",
           "Stage 4: roll at 8 for Aurora 2, Graves 2 and Zac.",
           "Stage 5+: go 9 for Vi and Pyke.",
         ],
         [evelynn_unlock, zac_unlock, pyke_unlock],
-        ["Qiyana + Evelynn + Taric + any Juggernaut."],
+        [
+          "Qiyana + Lillia + Neeko + Taric unlock Evelynn without griefing the frontline.",
+        ],
         [
           "AP: Evelynn -> Aurora. AD bruiser: Qiyana -> Graves. Tank: Taric -> Zac.",
           "Renegade emblem goes on Zac or Yorick.",
@@ -1442,10 +1482,15 @@ pub fn all() -> List(CuratedComp) {
         [
           "Stage 2: play a Heartsteel + Bodyguard opener and econ. The Gu Feng units are all 4- and 5-costs.",
           "Stage 3: level to 7 on 3-5. Four Heartsteel or Prodigy units unlock Alune as a bridge.",
-          "Stage 4: roll at 8 for Xayah 2 and Wukong 2.",
-          "Stage 5+: go 9 for Lee Sin, Janna and Miss Fortune. The board keeps improving with each 5-cost.",
+          "Stage 4: roll at 8 for Xayah 2. Once she is on board, her damage quest unlocks Wukong and interest/player-damage quests unlock Janna and Lee Sin.",
+          "Stage 5+: go 9 for Lee Sin, Janna and Miss Fortune after Xayah has had rounds to progress those quests.",
         ],
-        [alune_unlock],
+        [
+          alune_unlock,
+          "Wukong: allies deal 25,000 damage while fielding Xayah.",
+          "Janna: earn 25 gold of interest while fielding Xayah.",
+          "Lee Sin: deal 40 player damage while fielding Xayah.",
+        ],
         ["K'Sante + Sett in front with an AD caster holding Xayah's items."],
         [
           "AD: Lucian or Ezreal -> Xayah. Tank: K'Sante -> Wukong.",
@@ -1500,10 +1545,11 @@ pub fn all() -> List(CuratedComp) {
           "Stage 2: Kennen in front, AD items on any back-line unit until you find Senna.",
           "Stage 3: level to 7 and collect Senna and Ekko copies without rolling below 30 gold.",
           "Stage 4: roll at 8 for Yasuo 2, Senna 3 and Ekko 2.",
-          "Stage 5+: True Damage Akali unlocks from star levels. Go 9 for Dr. Mundo and Miss Fortune.",
+          "Stage 5+: True Damage Akali unlocks from 320 Bling. Go 9 for Dr. Mundo and Miss Fortune.",
         ],
         [
-          "True Damage Akali: field 12 different star levels of True Damage (before K/DA Akali is unlocked).",
+          "True Damage Akali: earn 320 True Damage Bling before K/DA Akali is unlocked.",
+          "Yasuo: at level 7, field 6 unique star levels of True Damage or Slayer champions.",
         ],
         [
           "Kennen + Ekko + Senna. A True Damage emblem makes 5 reachable before Akali.",
@@ -1560,17 +1606,17 @@ pub fn all() -> List(CuratedComp) {
       guide(
         Fast9,
         "Level 8 on 4-2, 9 on 5-2",
-        ["Illaoi", "Lucian", "Galio", "Bard"],
+        ["Illaoi", "Lucian", "Sett", "Bard"],
         "Ziggs or any Arcanist",
         ap_components,
         [
-          "Stage 2: Illaoi with Galio in front, Lucian and Bard behind for 2 Jazz.",
+          "Stage 2: Illaoi with Sett in front, Lucian and Bard behind for 2 Jazz.",
           "Stage 3: level to 7 on 3-5; keep Illaoi copies, she is a cheap three-star tank.",
           "Stage 4: roll at 8 for Yuumi 2 and Yorick 2.",
           "Stage 5+: go 9 for Twisted Fate and Dr. Mundo, 10 if the lobby allows.",
         ],
-        [],
-        ["Illaoi + Galio + Lucian + Bard."],
+        [galio_unlock],
+        ["Illaoi + Sett + Lucian + Bard."],
         [
           "AP: Ziggs -> Yuumi. Tank: Illaoi keeps her items.",
           "Illbeats emblem goes on Yorick or Leona.",
@@ -1613,27 +1659,30 @@ pub fn all() -> List(CuratedComp) {
       guide(
         SlowRoll6,
         "Slow roll at level 6 above 50 gold",
-        ["Ziggs", "Taric", "Annie", "Lulu"],
-        "Ziggs (AP) and any Swiftstriker (AD) until Ashe",
+        ["Ziggs", "Taric", "Annie", "Renekton"],
+        "Any Beach Pop unit, then Ashe",
         ad_components,
         [
-          "Stage 2: Ziggs 2 with one item unlocks Kobuko, which leads to Lulu. Annie and Taric hold the front.",
-          "Stage 3: collect Juggernaut and Beach Pop units and field 5 at level 7 for Zac; his unlock opens Ashe.",
-          "Stage 4: slow roll for Ashe 3, Annie 3 and Lulu 3.",
+          "Stage 2: put two items on any Beach Pop champion to unlock Ashe, then move AD items onto her copies.",
+          "Stage 3: slow roll at level 6 for Ashe 3 and Annie 3. Hyperpop casts unlock Lulu along the way.",
+          "Stage 4: finish Ashe 3 before leveling. At level 7, field 5 unique Beach Pop or Juggernaut champions for Zac.",
           "Stage 5+: level to 8 for Yorick and a second Zac copy.",
         ],
         [
+          ashe_unlock,
           zac_unlock,
-          "Ashe: becomes available after Zac is unlocked.",
           "Lulu: Hyperpop champions cast 10 times with the trait active.",
+          syndra_unlock,
         ],
-        ["Ziggs + Taric + Annie + any Juggernaut."],
         [
-          "AD: any Swiftstriker -> Ashe. AP: Ziggs -> Lulu. Tank items stay on Annie.",
+          "Ziggs + Taric + Annie + Renekton: Beach Pop, Juggernaut and Hyperpop are all online.",
+        ],
+        [
+          "AD: any Beach Pop holder -> Ashe. AP: Ziggs -> Lulu. Tank items stay on Annie.",
           "Juggernaut emblem goes on Taric.",
         ],
         [
-          "Ashe arrives late for a reroll carry, so keep 50 gold until Zac is unlocked.",
+          "Ashe is available as soon as her two-item Beach Pop quest is done; do not wait for Zac to roll for her.",
         ],
       ),
     ),

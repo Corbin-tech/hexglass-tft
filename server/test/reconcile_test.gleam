@@ -341,7 +341,13 @@ fn reconcile_augment_match(conn, match_id, puuid, match_end_unix) {
   riot_match.ingest_and_reconcile(
     conn,
     riot_match.RiotMatchPayload(match_id, "19.1", match_end_unix, 1100, [
-      riot_match.RiotParticipant(puuid, 1, [], []),
+      riot_match.RiotParticipant(
+        puuid,
+        1,
+        [],
+        [],
+        riot_match.unknown_participant_stats(),
+      ),
     ]),
     puuid,
     MasterPlus,
@@ -790,4 +796,33 @@ pub fn participant_ingest_is_atomic_test() {
     riot_match.ingest_public_match(conn, payload, fn(_) { domain.AllRanks })
   count("SELECT COUNT(*) FROM match_units WHERE match_id = 'NA1_POS_1'")
   |> should.equal(5)
+}
+
+pub fn an_unreconciled_legacy_game_does_not_take_the_next_games_picks_test() {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let game_a = StagedAugmentPick("session_live_1", Stage21, "game-a", [], 1000)
+  let assert Ok(_) = augment_store.stage_pick(conn, "riot-puuid", game_a)
+  // Game A is never reconciled. Game B starts two hours later.
+  let game_b =
+    StagedAugmentPick(
+      ..game_a,
+      picked_augment_id: "game-b",
+      captured_at_unix: 8200,
+    )
+  let assert Ok(_) = augment_store.stage_pick(conn, "riot-puuid", game_b)
+
+  sqlight.query(
+    "SELECT s.started_at, p.augment_id FROM staged_augment_picks p
+     JOIN local_augment_sessions s ON s.session_id = p.session_id
+     ORDER BY s.started_at",
+    on: conn,
+    with: [],
+    expecting: {
+      use started_at <- decode.field(0, decode.int)
+      use augment_id <- decode.field(1, decode.string)
+      decode.success(#(started_at, augment_id))
+    },
+  )
+  |> should.equal(Ok([#(1000, "game-a"), #(8200, "game-b")]))
 }

@@ -101,6 +101,21 @@ pub fn clear(conn: Connection) -> Result(Nil, Error) {
   sqlight.exec("DELETE FROM account_session", conn)
 }
 
+/// Removes the session only while it still holds `refresh_token`. A refresh
+/// that ran at the same time and rotated the token keeps its new session.
+pub fn clear_if_refresh_token(
+  conn: Connection,
+  refresh_token: String,
+) -> Result(Nil, Error) {
+  sqlight.query(
+    "DELETE FROM account_session WHERE refresh_token = ?",
+    on: conn,
+    with: [sqlight.text(refresh_token)],
+    expecting: decode.dynamic,
+  )
+  |> result.replace(Nil)
+}
+
 /// Stores the one pending browser sign-in, replacing any earlier one.
 pub fn put_pkce(
   conn: Connection,

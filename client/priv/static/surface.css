@@ -6330,3 +6330,54 @@
     }
   }
 }
+
+/* Very short landscape windows: switch the fixed app shell to ordinary
+   document flow so the whole workspace can scroll. The duplicate footer
+   navigation is hidden there; its routes remain available from the topbar. */
+@media (max-height: 360px) {
+  .hg-shell:not(.hg-shell--hud) {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .hg-shell-body {
+    overflow: visible;
+  }
+
+  .hg-shell-body > :last-child {
+    flex: 0 0 auto;
+  }
+
+  .hg-view-frame {
+    display: block;
+  }
+
+  .hg-main,
+  .hg-comps-wrap,
+  .hg-comps-list {
+    overflow: visible;
+  }
+
+  .hg-main {
+    grid-template-rows: auto auto auto;
+  }
+
+  .hg-comps-wrap {
+    grid-template-rows: auto auto;
+  }
+
+  .hg-footer {
+    display: none;
+  }
+
+  .hg-hub-subnav,
+  .hg-comps-toolbar {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .hg-comps-list {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}

@@ -143,8 +143,9 @@ CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puui
 /// challenges (T-131); v4 = migration checksums and the cache split (T-132);
 /// v5 = study groups, members, retired members and bundle chain (T-133);
 /// v6 = which local profiles belong to which groups; v7 = drop the icon
-/// challenges; v8 = community account session.
-pub const schema_version = 9
+/// challenges; v8 = community account session; v9 = group comp shelf;
+/// v10 = Match-v1 participant tempo telemetry.
+pub const schema_version = 10
 
 /// One migration. `sql` is what its checksum covers (T-132): migrations are
 /// immutable once released, and a recorded checksum that no longer matches
@@ -176,6 +177,7 @@ pub fn migrations() -> List(Migration) {
     }),
     Migration(8, "account_session", v8_sql, fn(c) { sqlight.exec(v8_sql, c) }),
     Migration(9, "group_comps", v9_sql, fn(c) { sqlight.exec(v9_sql, c) }),
+    Migration(10, "match_participant_telemetry", v10_sql, v10_steps),
   ]
 }
 
@@ -879,3 +881,42 @@ CREATE TABLE IF NOT EXISTS group_comps (
   added_at INTEGER NOT NULL
 );
 "
+
+const v10_sql =
+  "
+ALTER TABLE matches ADD COLUMN gold_left INTEGER;
+ALTER TABLE matches ADD COLUMN last_round INTEGER;
+ALTER TABLE matches ADD COLUMN level INTEGER;
+ALTER TABLE matches ADD COLUMN time_eliminated REAL;
+ALTER TABLE matches ADD COLUMN players_eliminated INTEGER;
+ALTER TABLE matches ADD COLUMN total_damage_to_players INTEGER;
+"
+
+fn v10_steps(conn: Connection) -> Result(Nil, Error) {
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "matches",
+    "gold_left",
+    "INTEGER",
+  ))
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "matches",
+    "last_round",
+    "INTEGER",
+  ))
+  use _ <- result.try(add_column_if_missing(conn, "matches", "level", "INTEGER"))
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "matches",
+    "time_eliminated",
+    "REAL",
+  ))
+  use _ <- result.try(add_column_if_missing(
+    conn,
+    "matches",
+    "players_eliminated",
+    "INTEGER",
+  ))
+  add_column_if_missing(conn, "matches", "total_damage_to_players", "INTEGER")
+}

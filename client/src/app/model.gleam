@@ -301,6 +301,7 @@ pub type Msg {
   TauriOcrSynced(Bool)
   TauriOcrPrefill
   TauriCollabPrefill
+  TauriGameEnded
   ToggleHudChrome
   SelectScope(DataScope)
   SelectRankFloor(RankTier)

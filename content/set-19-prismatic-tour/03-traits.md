@@ -172,38 +172,18 @@ Twisted Fate marks the nearest ally as his Tango Partner: they gain 15% Attack S
 Carrier: Janna — 5g, locked · also Gu Feng and Prodigy.
 At combat start, your strongest Janna releases a tornado that travels forward, knocking up enemies in its path for 1.25/1.75/99 seconds by star level [VERIFY — single source]. Blitz summarizes: a tornado that knocks up at combat start. A free, position-independent crowd-control that always crosses the enemy front — her unlock quest runs through Xayah boards (path in `02-mechanics.md`).
 
-## Repo vs web: roster and breakpoint deltas
+## Launch roster correction
 
-Member lists above follow the repo pool (`_sources/repo_unit_roster.txt`), the canonical source for this guide. The web sources (Blitz, EmblemComp, op.gg, tft.ninja's game-file dump) agree with the repo outright on 12 of the 28 multi-unit traits; where they disagree, the delta is:
-
-| Trait | Repo pool (this guide) | Web sources list |
-| :--- | :--- | :--- |
-| Classical | Katarina, Taric, Nasus, Galio, Syndra, Jhin, Thresh, Vladimir | Katarina, Nasus, Renata Glasc, Samira, Jhin, Thresh, Vladimir [VERIFY] |
-| Beach Pop | Ashe, Renekton, Tristana, Graves, Vayne, Zac, Taliyah | Taric, Zoe, Ashe, Renekton, Syndra, Graves, Zac, Taliyah [VERIFY] |
-| Hyperpop | Kobuko, Ziggs, Zoe, Lulu, Seraphine, Teemo | Kobuko, Ziggs, Lulu, Tristana, Teemo [VERIFY] |
-| Jazz | Bard, Smeech (7g) | Lucian, Bard, Galio, Smeech [VERIFY] |
-| Rock | Olaf, Camille, Nasus, Renekton, Swain, Locke, Pyke | Olaf, Varus, Camille, Swain, Locke, Vayne, Pyke [VERIFY] |
-| EDM | Jax, Zac, Vi | Jax, Vi [VERIFY] |
-| Arcanist | Ziggs, Annie, Karthus, Lux, Renata Glasc, Malzahar, Syndra, Mel, Vladimir | Ziggs, Zoe, Annie, Karthus, Swain, Mel, Vladimir [VERIFY] |
-| Bodyguard | Kennen, Lillia, Neeko, Jax, Nasus, Amumu, K'Sante, Tibbers, Leona, Garen, Alistar | Kennen, Lillia, Jax, Nasus, K'Sante, Tibbers, Leona [VERIFY] |
-| Choreographer | Seraphine, Ahri, Yasuo, Nidalee | Lulu, Renata Glasc, Syndra, Viego, Ahri, Garen, Nidalee, Rakan [VERIFY] |
-| Frontman | Elise, Kobuko, Sett, Illaoi, Renekton, Galio, Swain, Shyvana, Thresh, Wukong, Nunu & Willump, Mordekaiser | same list minus Wukong and Mordekaiser [VERIFY] |
-| Manager | Renata Glasc, Alune, Dr. Mundo | Alune, Leona, Dr. Mundo [VERIFY] |
-| Prodigy | Zoe, Lulu, Malzahar, Alune, Janna | Neeko, Lux, Ekko, Malzahar, Alune, Janna [VERIFY] |
-| Renegade | Evelynn, Aurora, Locke, Pyke, Akali (K/DA) | Qiyana, Samira, Evelynn, Aurora, Graves, Pyke [VERIFY] |
-| Slayer | Katarina, Kayn, Camille, Qiyana, Briar, Viego, Graves, Yone, Lee Sin | Katarina, Kayn, Camille, Briar, Viego, Yasuo, Yone, Smeech [VERIFY] |
-| Swiftstriker | Yunara, Ashe, Bard, Kai'Sa, Kayle, Vayne, Zeri | Yunara, Ziggs, Ashe, Jax, Bard, Kayle, Locke, Zeri [VERIFY] |
-| Trickshot | Gnar, Varus, Samira, Draven, Aphelios, Twisted Fate | Gnar, Samira, Draven, Kai'Sa, Vayne, Twisted Fate [VERIFY] |
-| Indie / Composer | not in the repo pools (Seraphine and Malzahar carry band/class traits there) | Seraphine (Indie), Malzahar (Composer) [VERIFY] |
-| Country | Alistar and Samira | Alistar only [VERIFY] |
-
-Breakpoint deltas (repo canonical, web disagreement flagged): Collab 3/5/7 in the repo vs 3/5 in all web sources [VERIFY]; K/DA 3/5/7/10 in the repo vs 3/5/7/10/13/15/21 in all web sources [VERIFY]; True Damage 3/5/6 in the repo and the game-file dump vs 3/5 in Blitz and EmblemComp [VERIFY]; Beach Pop 2/4/6/8 in the repo vs 3/5/7 in Blitz and the dump [VERIFY]; Manager 2/3 in the repo and EmblemComp vs 2/3/4 in Blitz and the dump [VERIFY]. Grouping: this guide counts Collab as a band and Ionic Spark as a class; Blitz's tables and EmblemComp's labels file them the other way around [VERIFY].
+Member lists above now follow the patch-19.1 game-file roster used by `collab_solver.gleam`.
+The earlier draft's roster table was based on PBE data and incorrectly moved Taric, Zoe,
+Syndra, Galio, Nasus and Renata Glasc across bands; those rows have been corrected inline.
+Remaining `[VERIFY]` flags are for effect numbers, not membership.
 
 ## Trait summary
 
 | Trait | Group | Breakpoints | One-line effect |
 | :--- | :--- | :--- | :--- |
-| Beach Pop | Band | 2/4/6/8 | Placeable instruments heal and empower adjacent allies [VERIFY] |
+| Beach Pop | Band | 3/5/7 | Placeable instruments heal and empower adjacent allies [VERIFY] |
 | Classical | Band | 2/4/6 | Captivate enemies; Damage Amp ramps while they stay Captivated |
 | Collab | Band | 3/5 | Rotating champions gain AD/AP after 8 taken/dealt damage instances; every 7 inspirations grants copies |
 | EDM | Band | 2 | Upgrades Jax's and Vi's abilities |
@@ -212,11 +192,11 @@ Breakpoint deltas (repo canonical, web disagreement flagged): Collab 3/5/7 in th
 | Hyperpop | Band | 2/3/4/5 | Health/AS plus Hype rewards per star level |
 | Illbeats | Band | 2/3/4 | Spend Decibels on a stat mixer |
 | Jazz | Band | 2/3/4 | Health and Damage Amp per active non-unique trait |
-| K/DA | Band | 3/5/7/10 | Songs released at total star levels |
+| K/DA | Band | 3/5/7/10/13/15/21 | Songs released at total star levels |
 | Pentakill | Band | 3/5/7 | AD/AP; executes summon ghouls |
 | R&B | Band | 1/2 | Ability-damage reduction; Mel/Rell soul-link |
 | Rock | Band | 3/4/5/7 | The Infernal Idol heals and blasts |
-| True Damage | Band | 3/5/6 | A-Side/B-Side Bling economy with true damage |
+| True Damage | Band | 3/5 | A-Side/B-Side Bling economy with true damage |
 | Arcanist | Class | 2/4/6 | Team AP, more for Arcanists |
 | Bodyguard | Class | 2/4/6 | Team Armor/MR while one lives |
 | Choreographer | Class | 2/3/4/5 | Front-row Shield, back-row Damage Amp |

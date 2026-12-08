@@ -419,3 +419,38 @@ pub fn emailed_link_signs_in_through_the_callback_test() {
   |> should.equal(Ok(Nil))
   let assert Ok(Some(_)) = account_store.get(conn)
 }
+
+pub fn a_refused_refresh_keeps_a_session_another_refresh_rotated_test() {
+  let conn = db()
+  signed_in(conn)
+  let assert Ok(Some(old)) = account_store.get(conn)
+  // A second request refreshed first and stored a rotated token. This
+  // request's refresh of the old token is then refused.
+  let racing = fn(req: Request) {
+    case string.contains(req.url, "grant_type=refresh_token") {
+      True -> {
+        let assert Ok(Nil) =
+          account_store.put(
+            conn,
+            account_store.Session(
+              ..old,
+              access_token: "access-race",
+              refresh_token: "refresh-race",
+              expires_at: 20_000,
+            ),
+          )
+        Ok(#(
+          400,
+          "{\"error_code\":\"refresh_token_already_used\",\"msg\":\"Invalid Refresh Token\"}",
+        ))
+      }
+      False -> Error(Nil)
+    }
+  }
+  let #(_, reply) = account.status(conn, cfg(), racing, 9000)
+  json.to_string(reply)
+  |> string.contains("\"signed_in\":true")
+  |> should.be_true
+  let assert Ok(Some(kept)) = account_store.get(conn)
+  kept.refresh_token |> should.equal("refresh-race")
+}

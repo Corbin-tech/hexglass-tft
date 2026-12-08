@@ -357,9 +357,8 @@ pub fn sona_producer_options() -> List(String) {
 /// Adaptive Helm is the premium mana/frontline flex, and Jeweled Gauntlet is
 /// the highest-value damage conversion; Producer's AD/AS-to-AP conversion makes
 /// attack-speed items acceptable filler rather than core BiS.
-pub fn sona_bis_for_trait(_producer_trait: String) -> List(String) {
-  ["Blue Buff", "Adaptive Helm", "Jeweled Gauntlet"]
-}
+/// Sona's items do not depend on the producer trait.
+pub const sona_bis = ["Blue Buff", "Adaptive Helm", "Jeweled Gauntlet"]
 
 /// Concise stage-by-stage coaching tips for reaching Level 10 and unlocking 7-cost Sona.
 pub fn fast10_sona_tips() -> List(String) {
@@ -647,7 +646,6 @@ pub fn build_custom_comps_with_sona(
         "" -> pick_producer_trait(cap_board_without_sona)
         chosen -> chosen
       }
-      let sona_bis = sona_bis_for_trait(producer_trait)
       let sona_unit = CollabCandidate(..sona_capstone(), bis_items: sona_bis)
       let cap_supports = list.append(cap_non_sona_supports, [sona_unit])
       let cap_all = list.append(best_collab, cap_supports)

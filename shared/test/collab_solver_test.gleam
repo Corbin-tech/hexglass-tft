@@ -2,6 +2,7 @@ import gleam/list
 import gleam/string
 import gleeunit/should
 import hexglass/collab_solver
+import hexglass/set19_catalog
 
 fn find_tempo(
   comps: List(collab_solver.CustomCollabComp),
@@ -151,4 +152,21 @@ pub fn collab_solver_supports_forced_sona_producer_trait_and_viability_test() {
     ])
   { strong_viability.grade == "S" || strong_viability.grade == "A" }
   |> should.be_true
+}
+
+/// The comps BiS lookup drops a name that is not in the item catalog. A
+/// typo would then shorten a carry's items with no error.
+pub fn every_collab_bis_item_is_in_the_set19_catalog_test() {
+  let names = list.map(set19_catalog.all_set19_items(), fn(i) { i.name })
+  [
+    #("Sona", collab_solver.sona_bis),
+    ..list.map(collab_solver.set19_collab_pool(), fn(u) {
+      #(u.unit_id, u.bis_items)
+    })
+  ]
+  |> list.each(fn(entry) {
+    let #(unit, items) = entry
+    #(unit, list.filter(items, fn(n) { !list.contains(names, n) }))
+    |> should.equal(#(unit, []))
+  })
 }

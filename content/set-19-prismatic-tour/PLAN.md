@@ -24,7 +24,7 @@ coming back for launch. Assume rules knowledge; explain everything set-specific.
 | Live | **Dec 2 2026, patch 19.1** (some regions Dec 1 evening) | Riot via Mobalytics/EmblemComp |
 | Roster | 94 champions: 15×1g, 18×2g, 16×3g, 22×4g, 19×5g, 4×7g capstones (Smeech, Sona, Baron Nashor, Rakan). No 6-costs. Akali appears twice (K/DA + True Damage) as separate champions | repo `collab_solver.gleam` + Blitz.gg |
 | Traits | 47 total: 14 bands (genres) + 14 classes + 19 single-champion "Solo Artist" traits | Blitz.gg; repo lists 28 multi-unit traits |
-| Locked champions | 32 of 94 start locked (1×1g, 5×2g, 2×3g, 9×4g, 11×5g, 4×7g); complete the quest → unit appears in next shop. Bands built on unlocks: Hyperpop (only Ziggs open), Gu Feng (only Xayah open) | Blitz.gg, MetaTFT |
+| Locked champions | 36 of 94 start locked (1×1g, 7×2g, 4×3g, 9×4g, 11×5g, 4×7g); complete the quest → unit appears in next shop. Bands built on unlocks: Hyperpop (only Ziggs open), Gu Feng (only Xayah open) | Blitz.gg, MetaTFT |
 | Key mechanics | Music Mixer (comp plays its own music; 3 layers; 10,000+ combos; A-Side/B-Side), Prismatic Quests (replace emblem stacking; Heartsteel, K/DA, Pentakill, True Damage, Ionic Spark), champion-unlock system, item refresh, standalone TFT client + missions, level 11 possible via Gu Feng's Scroll of the Beast | Riot overview, OP.GG, Blitz.gg |
 | Augments | ~100 new augments; pool totals 382 (104 Silver / 152 Gold / 126 Prismatic); repo curates 54 with editorial tiers | Blitz.gg, Riot overview, repo `augment_tiers.gleam` |
 | Encounters | 25 Opening Encounters; every game now always has an Opening Encounter | tft-boost.net, tftips.app, 19.1 patch notes |
@@ -40,7 +40,7 @@ All under `content/set-19-prismatic-tour/` — markdown drafts, no code touched.
 | `PLAN.md` | this plan | orchestrator |
 | `STYLE.md` | voice + entry templates + honesty rules | orchestrator |
 | `01-overview.md` | hero intro, quick-facts, what's new, TOC | orchestrator |
-| `02-mechanics.md` | Music Mixer, Prismatic Quests, unlock system + full 32-quest table, 7-cost capstones, client/missions, item refresh | agent |
+| `02-mechanics.md` | Music Mixer, Prismatic Quests, unlock system + full 36-quest table, 7-cost capstones, client/missions, item refresh | agent |
 | `03-traits.md` | all 47 traits, grouped, with breakpoints + effects | agent |
 | `04-units-1-2-cost.md` | 33 units (15×1g, 18×2g) | agent |
 | `05-units-3-4-cost.md` | 38 units (16×3g, 22×4g) | agent |

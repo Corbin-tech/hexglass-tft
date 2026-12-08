@@ -28,13 +28,32 @@ pub type RiotTrait {
   RiotTrait(name: String, tier_current: Int, num_units: Int)
 }
 
+/// Match-v1 participant tempo telemetry. `None` means the payload did not
+/// carry the field, and it is stored as NULL (unknown), never as 0.
+pub type RiotParticipantStats {
+  RiotParticipantStats(
+    gold_left: Option(Int),
+    last_round: Option(Int),
+    level: Option(Int),
+    time_eliminated: Option(Float),
+    players_eliminated: Option(Int),
+    total_damage_to_players: Option(Int),
+  )
+}
+
 pub type RiotParticipant {
   RiotParticipant(
     puuid: String,
     placement: Int,
     units: List(RiotUnit),
     traits: List(RiotTrait),
+    stats: RiotParticipantStats,
   )
+}
+
+/// Participant telemetry with every field unknown.
+pub fn unknown_participant_stats() -> RiotParticipantStats {
+  RiotParticipantStats(None, None, None, None, None, None)
 }
 
 pub type RiotMatchPayload {
@@ -115,7 +134,44 @@ fn participant_decoder() -> decode.Decoder(RiotParticipant) {
   use placement <- decode.field("placement", decode.int)
   use units <- decode.field("units", decode.list(unit_decoder()))
   use traits <- decode.field("traits", decode.list(trait_decoder()))
-  decode.success(RiotParticipant(puuid:, placement:, units:, traits:))
+  let int_stat = decode.optional(decode.int)
+  // JSON may carry a whole number for a float field.
+  let float_stat =
+    decode.optional(
+      decode.one_of(decode.float, [decode.int |> decode.map(int.to_float)]),
+    )
+  use gold_left <- decode.optional_field("gold_left", None, int_stat)
+  use last_round <- decode.optional_field("last_round", None, int_stat)
+  use level <- decode.optional_field("level", None, int_stat)
+  use time_eliminated <- decode.optional_field(
+    "time_eliminated",
+    None,
+    float_stat,
+  )
+  use players_eliminated <- decode.optional_field(
+    "players_eliminated",
+    None,
+    int_stat,
+  )
+  use total_damage_to_players <- decode.optional_field(
+    "total_damage_to_players",
+    None,
+    int_stat,
+  )
+  decode.success(RiotParticipant(
+    puuid:,
+    placement:,
+    units:,
+    traits:,
+    stats: RiotParticipantStats(
+      gold_left:,
+      last_round:,
+      level:,
+      time_eliminated:,
+      players_eliminated:,
+      total_damage_to_players:,
+    ),
+  ))
 }
 
 pub fn decode_match_json(
@@ -386,8 +442,8 @@ fn insert_participant_rows(
     True -> Ok(False)
     False -> {
       use _ <- result.try(sqlight.query(
-        "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, queue_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR IGNORE INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, queue_id, gold_left, last_round, level, time_eliminated, players_eliminated, total_damage_to_players)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         on: conn,
         with: [
           sqlight.text(match_id),
@@ -398,6 +454,15 @@ fn insert_participant_rows(
           sqlight.text(domain.scope_to_string(scope)),
           sqlight.int(played_at),
           sqlight.int(queue_id),
+          sqlight.nullable(sqlight.int, participant.stats.gold_left),
+          sqlight.nullable(sqlight.int, participant.stats.last_round),
+          sqlight.nullable(sqlight.int, participant.stats.level),
+          sqlight.nullable(sqlight.float, participant.stats.time_eliminated),
+          sqlight.nullable(sqlight.int, participant.stats.players_eliminated),
+          sqlight.nullable(
+            sqlight.int,
+            participant.stats.total_damage_to_players,
+          ),
         ],
         expecting: decode.dynamic,
       ))

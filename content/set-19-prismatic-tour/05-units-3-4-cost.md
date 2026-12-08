@@ -205,5 +205,5 @@ Reference entries for Set 19's mid-tier roster. Set 19 — Prismatic Tour has 16
 ## Reading notes
 
 - Numbers are 19.1 PBE values; Riot flagged several abilities for launch hotfixes, and entries carry [VERIFY] where a number could not be confirmed across two sources.
-- Locked champions and their full 32-quest table: see `02-mechanics.md`.
+- Locked champions and their full 36-quest table: see `02-mechanics.md`.
 - Trait breakpoints for every band and class referenced here: see `03-traits.md`.

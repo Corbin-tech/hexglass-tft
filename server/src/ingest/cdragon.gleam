@@ -6,6 +6,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/order
 import gleam/result
 import gleam/string
+import hexglass/set19_catalog
 import sqlight.{type Connection, type Error}
 
 pub type AugmentTier {
@@ -58,32 +59,19 @@ pub fn is_dynamic_collab_trait(api_name: String) -> Bool {
 /// Canonical Set 19: Prismatic Tour unlock conditions for unlockable champions.
 pub fn set19_unlock_condition(api_name: String) -> Option(String) {
   let lower = string.lowercase(api_name)
-  case lower {
-    "tft19_baronnashor" | "tft19_baron" ->
-      Some(
-        "Collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar",
-      )
-    "tft19_rakan" ->
-      Some("Win 4 combats in a row or lose 3 combats in a row at Level 8+")
-    "tft19_smeech" -> Some("Level 9 and activate 9 or more non-unique traits")
-    "tft19_sona" ->
-      Some("Level 10 and inspire Collab champions 20 times in player combat")
-    "tft19_akalitruedamage" ->
-      Some("Earn 320 True Damage Bling without K/DA Akali unlocked")
-    "tft19_akalikda" ->
-      Some("Field 12 unique star levels of K/DA without True Damage Akali")
-    "tft19_aphelios" -> Some("Field 2-star Alune or 2-star Yone")
-    "tft19_gwen" -> Some("Have Ionic Spark fans cheer 250 times")
-    "tft19_janna" -> Some("Earn 25 interest gold while fielding Xayah")
-    "tft19_leesin" -> Some("Deal 40 player damage while fielding Xayah")
-    "tft19_mordekaiser" -> Some("Field 9 unique star levels of Pentakill")
-    "tft19_pyke" -> Some("Level 7 and end combat with 85 or more gold")
-    "tft19_taliyah" ->
-      Some("Start combat with a champion of each cost in a Beach Pop hex")
-    "tft19_teemo" -> Some("Collect 900 Hyperpop Hype")
-    "tft19_vladimir" -> Some("Level 8 with only 1 champion in the front 2 rows")
-    "tft19_alistar" -> Some("Trigger Country Dreadsteed summon threshold")
-    _ -> None
+  case
+    list.find(set19_catalog.unlockable_champions(), fn(u) {
+      string.lowercase(u.unit_id) == lower
+    })
+  {
+    Ok(u) -> {
+      let condition = case string.split_once(u.condition, ": ") {
+        Ok(#(_, rest)) -> rest
+        Error(_) -> u.condition
+      }
+      Some(condition)
+    }
+    Error(Nil) -> None
   }
 }
 

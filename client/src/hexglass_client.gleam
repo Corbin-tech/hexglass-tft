@@ -146,6 +146,12 @@ fn explorer_row_focus() -> #(fn() -> Nil, fn() -> Nil)
 @external(javascript, "./interaction_ffi.mjs", "bookmark_id")
 fn bookmark_id() -> String
 
+@external(javascript, "./interaction_ffi.mjs", "now_unix")
+fn now_unix() -> Int
+
+@external(javascript, "./interaction_ffi.mjs", "augment_session_id")
+fn augment_session_id() -> String
+
 @external(javascript, "./interaction_ffi.mjs", "delay")
 fn delay(milliseconds: Int, callback: fn() -> Nil) -> Nil
 
@@ -184,6 +190,7 @@ fn register_tauri_overlay_events(
   on_collab_prefill: fn() -> Nil,
   on_click_through: fn(Bool) -> Nil,
   on_overlay_config: fn(Int, Bool, Bool) -> Nil,
+  on_game_end: fn() -> Nil,
 ) -> Nil
 
 @external(javascript, "./tauri_event_ffi.mjs", "register_lcu_summoner")
@@ -250,6 +257,7 @@ fn tauri_events_effect() -> Effect(Msg) {
       fn(port, click_through, ocr_enabled) {
         dispatch(TauriOverlayConfig(port, click_through, ocr_enabled))
       },
+      fn() { dispatch(model.TauriGameEnded) },
     )
     register_lcu_summoner(fn(game, tag, puuid) {
       dispatch(LcuSummonerFound(game, tag, puuid))
@@ -474,7 +482,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       logger_unpicked: logger.unpicked,
       logger_has_draft: result.is_ok(saved_logger),
       logger_draft_revision: 0,
-      session_id: "session_live_1",
+      session_id: augment_session_id(),
       session_picks: [],
       fundamentals_section: initial_fund_section,
       fundamentals_mode: "topics",
@@ -2217,7 +2225,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           stage: model.augment_popup_stage,
           picked_augment_id: picked_id,
           offered_augment_ids: offers,
-          captured_at_unix: 0,
+          captured_at_unix: now_unix(),
         )
       let next_picks = list.append(model.session_picks, [pick])
       #(
@@ -2396,7 +2404,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           stage: model.logger_stage,
           picked_augment_id: picked_id,
           offered_augment_ids: offers,
-          captured_at_unix: 0,
+          captured_at_unix: now_unix(),
         )
       let next_picks = list.append(model.session_picks, [pick])
       let next_stage = augment_logger.next_stage(next_picks)
@@ -2514,6 +2522,17 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     TauriOcrSynced(enabled) -> #(
       Model(..model, ocr_opt_in: enabled),
+      effect.none(),
+    )
+
+    model.TauriGameEnded -> #(
+      Model(
+        ..model,
+        session_id: augment_session_id(),
+        session_picks: [],
+        logger_stage: Stage21,
+        augment_popup_stage: Stage21,
+      ),
       effect.none(),
     )
 

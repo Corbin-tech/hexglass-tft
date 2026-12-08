@@ -8,7 +8,7 @@ import gleeunit/should
 import hexglass/codec
 import hexglass/domain.{AllRanks, LocalPersonal}
 import http_testing as testing
-import ingest/riot_match.{RiotMatchPayload, RiotParticipant, RiotUnit}
+import ingest/riot_match.{RiotMatchPayload, RiotUnit}
 import sqlight
 import web/handlers.{type Context, Context}
 import web/router
@@ -48,7 +48,13 @@ pub fn comps_cache_invalidates_after_write_test() {
     riot_match.ingest_and_reconcile(
       ctx.conn,
       RiotMatchPayload("NA1_TEST_CACHE_1", "19.1", 100, 1100, [
-        RiotParticipant("p1", 1, [RiotUnit("ezreal", 2, ["bt"], None)], []),
+        riot_match.RiotParticipant(
+          "p1",
+          1,
+          [RiotUnit("ezreal", 2, ["bt"], None)],
+          [],
+          riot_match.unknown_participant_stats(),
+        ),
       ]),
       "p1",
       AllRanks,

@@ -14,6 +14,10 @@ const legacy_alias = "session_live_1"
 
 const legacy_namespace = "hexglass:legacy-augment:"
 
+/// A legacy session older than one game is not reused: an unreconciled
+/// game must not take the picks of the next one.
+const legacy_reuse_window_seconds = 3600
+
 /// Persists a live in-game augment selection (picked = 1, unpicked offers = 0)
 /// before a Riot Match-v1 match_id exists.
 pub fn stage_pick(
@@ -79,6 +83,7 @@ fn open_legacy_session(
        WHERE owner_profile_id = (SELECT id FROM profiles WHERE is_active = 1)
          AND matched_match_id IS NULL AND puuid IN (?1, 'local_player')
          AND (session_id = ?2 OR instr(session_id, ?3) = 1)
+         AND started_at >= ?4
        ORDER BY (puuid = ?1) DESC, started_at DESC, session_id
        LIMIT 1
      )
@@ -88,6 +93,7 @@ fn open_legacy_session(
       sqlight.text(puuid),
       sqlight.text(legacy_alias),
       sqlight.text(legacy_namespace),
+      sqlight.int(captured_at - legacy_reuse_window_seconds),
     ],
     expecting: decode.at([0], decode.string),
   ))

@@ -175,10 +175,18 @@ pub fn current(
               store_tokens(conn, sender, sb, tokens, Some(s), now)
               |> result.map(Current)
             Error(Rejected(status:, ..)) if status != 429 && status < 500 -> {
+              // Supabase rotates refresh tokens, so a second refresh that
+              // overlaps a first one is refused. Keep the session that the
+              // first refresh stored.
               use _ <- result.try(
-                account_store.clear(conn) |> result.replace_error(Nil),
+                account_store.clear_if_refresh_token(conn, s.refresh_token)
+                |> result.replace_error(Nil),
               )
-              Ok(SignedOut)
+              case account_store.get(conn) {
+                Ok(Some(newer)) -> Ok(Current(newer))
+                Ok(None) -> Ok(SignedOut)
+                Error(_) -> Error(Nil)
+              }
             }
             Error(_) -> Ok(Offline(s))
           }
