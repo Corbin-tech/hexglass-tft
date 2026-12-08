@@ -38,9 +38,9 @@ fn seed_tiers_db() -> sqlight.Connection {
         ('M1', 'local_player', '3-2', 'tft19_augment_pandorasitems', 1),
         ('M2', 'local_player', '2-1', 'tft19_augment_pandorasitems', 0),
         ('M2', 'local_player', '3-2', 'tft19_augment_healingorbsii', 1),
-        ('M3', 'local_player', '2-1', 'tft19_augment_buriedtreasuresii', 1),
+        ('M3', 'local_player', '2-1', 'tft19_augment_buriedtreasuresiii', 1),
         ('M4', 'other_player', '2-1', 'tft19_augment_pandorasitems', 1),
-        ('G1', 'grp_a',        '2-1', 'tft19_augment_cyberneticuplinkiii', 1);
+        ('G1', 'grp_a',        '2-1', 'tft19_augment_cyberneticuplink', 1);
       ",
       conn,
     )
@@ -140,14 +140,14 @@ pub fn augment_tiers_personal_scope_math_test() {
   // Ledger discipline: augments logged only in other scopes carry zero
   // offers here (the curated row still renders, per the merge contract);
   // local rows on other stages / patches DO show in the unfiltered view.
-  let assert Ok(uplink) =
-    find_row(resp.rows, "tft19_augment_cyberneticuplinkiii")
+  let assert Ok(uplink) = find_row(resp.rows, "tft19_augment_cyberneticuplink")
   uplink.offers_n |> should.equal(0)
   uplink.picks_n |> should.equal(0)
   let assert Ok(orbsii) = find_row(resp.rows, "tft19_augment_healingorbsii")
   orbsii.offers_n |> should.equal(1)
   orbsii.picks_n |> should.equal(1)
-  let assert Ok(buried) = find_row(resp.rows, "tft19_augment_buriedtreasuresii")
+  let assert Ok(buried) =
+    find_row(resp.rows, "tft19_augment_buriedtreasuresiii")
   buried.offers_n |> should.equal(1)
   buried.picks_n |> should.equal(1)
 }
@@ -183,8 +183,7 @@ pub fn augment_tiers_group_scope_test() {
     )
 
   resp.scope |> should.equal("group")
-  let assert Ok(uplink) =
-    find_row(resp.rows, "tft19_augment_cyberneticuplinkiii")
+  let assert Ok(uplink) = find_row(resp.rows, "tft19_augment_cyberneticuplink")
   uplink.offers_n |> should.equal(1)
   uplink.picks_n |> should.equal(1)
   uplink.avg_place_picked |> should.equal(4.0)
@@ -207,7 +206,7 @@ pub fn augment_tiers_patch_and_stage_filters_test() {
     )
   patch_resp.patch |> should.equal("19.1")
   let assert Ok(buried) =
-    find_row(patch_resp.rows, "tft19_augment_buriedtreasuresii")
+    find_row(patch_resp.rows, "tft19_augment_buriedtreasuresiii")
   buried.offers_n |> should.equal(0)
 
   // Stage filter: 2-1 only aggregates 2-1 offers.
@@ -311,30 +310,30 @@ pub fn augment_tiers_honesty_re_rank_test() {
         ('R12', 'local_player', '19.1', 3, 4, 'local_personal', 1700, 1100);
 
       INSERT INTO match_augments (match_id, puuid, stage, augment_id, was_picked) VALUES
-        ('R01', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R02', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R03', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R04', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R05', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R06', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R07', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R08', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R09', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R10', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R11', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R12', 'local_player', '2-1', 'tft19_augment_rollingfordaysi', 1),
-        ('R01', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R02', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R03', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R04', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R05', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R06', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R07', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R08', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R09', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R10', 'local_player', '2-1', 'tft19_augment_healingorbsi', 1),
-        ('R11', 'local_player', '2-1', 'tft19_augment_healingorbsi', 0),
-        ('R12', 'local_player', '2-1', 'tft19_augment_healingorbsi', 0),
+        ('R01', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R02', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R03', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R04', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R05', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R06', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R07', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R08', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R09', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R10', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R11', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R12', 'local_player', '2-1', 'tft19_augment_rollingfordays', 1),
+        ('R01', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R02', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R03', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R04', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R05', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R06', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R07', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R08', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R09', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R10', 'local_player', '2-1', 'tft19_augment_healingorbs', 1),
+        ('R11', 'local_player', '2-1', 'tft19_augment_healingorbs', 0),
+        ('R12', 'local_player', '2-1', 'tft19_augment_healingorbs', 0),
         ('R01', 'local_player', '2-1', 'tft19_augment_pandorasitems', 1),
         ('R02', 'local_player', '2-1', 'tft19_augment_pandorasitems', 1),
         ('R03', 'local_player', '2-1', 'tft19_augment_pandorasitems', 1),
@@ -360,10 +359,10 @@ pub fn augment_tiers_honesty_re_rank_test() {
       "2-1",
     )
 
-  let assert Ok(rolling) = find_row(resp.rows, "tft19_augment_rollingfordaysi")
+  let assert Ok(rolling) = find_row(resp.rows, "tft19_augment_rollingfordays")
   rolling.offers_n |> should.equal(12)
   rolling.picks_n |> should.equal(12)
-  let assert Ok(orbs) = find_row(resp.rows, "tft19_augment_healingorbsi")
+  let assert Ok(orbs) = find_row(resp.rows, "tft19_augment_healingorbs")
   orbs.offers_n |> should.equal(12)
   orbs.picks_n |> should.equal(10)
   let assert Ok(pandoras) = find_row(resp.rows, "tft19_augment_pandorasitems")
@@ -373,8 +372,8 @@ pub fn augment_tiers_honesty_re_rank_test() {
   // All three cross the picks_n >= 10 data floor, so the silver A section is
   // ordered by Wilson lower bound: 12/12 > 10/12 > 10/14.
   let section = silver_a_section(resp.rows)
-  let idx_rolling = index_of(section, "tft19_augment_rollingfordaysi")
-  let idx_orbs = index_of(section, "tft19_augment_healingorbsi")
+  let idx_rolling = index_of(section, "tft19_augment_rollingfordays")
+  let idx_orbs = index_of(section, "tft19_augment_healingorbs")
   let idx_pandoras = index_of(section, "tft19_augment_pandorasitems")
   should.be_true(idx_rolling < idx_orbs && idx_orbs < idx_pandoras)
 }

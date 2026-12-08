@@ -136,7 +136,7 @@ pub fn collab_solver_supports_forced_sona_producer_trait_and_viability_test() {
   let sona_cap = find_sona_cap(comps)
   string.contains(sona_cap.name, "Hyperpop Sona") |> should.be_true
   sona_cap.carry_bis
-  |> should.equal(["Spear of Shojin", "Guinsoo's Rageblade", "Nashor's Tooth"])
+  |> should.equal(["Blue Buff", "Adaptive Helm", "Jeweled Gauntlet"])
 
   let low_viability = collab_solver.evaluate_collab_viability(["TFT19_Ahri"])
   low_viability.grade |> should.equal("D")

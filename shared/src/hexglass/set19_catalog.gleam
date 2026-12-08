@@ -421,94 +421,220 @@ pub fn trait_tier_to_string(tier: TraitTierKind) -> String {
 pub fn unlockable_champions() -> List(UnlockableChampion) {
   [
     UnlockableChampion(
+      "TFT19_Kobuko",
+      "Kobuko",
+      1,
+      "Kobuko (1-cost): Get Ziggs to 2 stars holding 1 item.",
+    ),
+    UnlockableChampion(
+      "TFT19_Ashe",
+      "Ashe",
+      2,
+      "Ashe (2-cost): Have a Beach Pop champion hold 2 items.",
+    ),
+    UnlockableChampion(
+      "TFT19_Lulu",
+      "Lulu",
+      2,
+      "Lulu (2-cost): Have Hyperpop champions cast 10 times with Hyperpop active.",
+    ),
+    UnlockableChampion(
+      "TFT19_Nasus",
+      "Nasus",
+      2,
+      "Nasus (2-cost): Have a Classical champion hold 2 items.",
+    ),
+    UnlockableChampion(
+      "TFT19_RenataGlasc",
+      "Renata Glasc",
+      2,
+      "Renata Glasc (2-cost): Have a Classical or Choreographer champion hold 2 items.",
+    ),
+    UnlockableChampion(
+      "TFT19_Samira",
+      "Samira",
+      2,
+      "Samira (2-cost): Have a Classical, Renegade, or Trickshot champion hold 2 items.",
+    ),
+    UnlockableChampion(
       "TFT19_Seraphine",
       "Seraphine",
       2,
-      "Seraphine (2-cost): Field 2 Hyperpop or Choreographer units and cast 12 spells in combat.",
+      "Seraphine (2-cost): Refresh the shop 4 times before the Stage 2 carousel.",
     ),
     UnlockableChampion(
-      "TFT19_AkaliKDA",
-      "Akali (K/DA)",
-      5,
-      "K/DA Akali (5-cost): Field 12 unique star levels of K/DA without True Damage Akali unlocked.",
+      "TFT19_Tristana",
+      "Tristana",
+      2,
+      "Tristana (2-cost): Get 5 kills with Hyperpop active.",
     ),
     UnlockableChampion(
-      "TFT19_AkaliTD",
-      "Akali (TD)",
-      5,
-      "True Damage Akali (5-cost): Field 12 unique star levels of True Damage without K/DA Akali unlocked.",
+      "TFT19_Evelynn",
+      "Evelynn",
+      3,
+      "Evelynn (3-cost): Have 3 unique K/DA or Renegade champions on your board.",
     ),
     UnlockableChampion(
-      "TFT19_Smeech",
-      "Smeech",
-      7,
-      "Smeech (7-cost): Reach Level 9 and activate 9 or more non-unique traits.",
+      "TFT19_Galio",
+      "Galio",
+      3,
+      "Galio (3-cost, Level 7+): Activate any 2 of Bodyguard, Juggernaut, or Frontman.",
     ),
     UnlockableChampion(
-      "TFT19_Sona",
-      "Sona",
-      7,
-      "Sona (7-cost): Reach Level 10 and inspire Collab champions 15+ times in player combat.",
-    ),
-    UnlockableChampion(
-      "TFT19_BaronNashor",
-      "Baron Nashor",
-      7,
-      "Baron Nashor (7-cost): Collect all 5 Mystical Instruments and deal 60,000 damage with Malzahar.",
-    ),
-    UnlockableChampion(
-      "TFT19_Rakan",
-      "Rakan",
-      7,
-      "Rakan (7-cost): Win 4 combats in a row or lose 3 combats in a row at Level 8+.",
-    ),
-    UnlockableChampion(
-      "TFT19_Vladimir",
-      "Vladimir",
-      5,
-      "Vladimir (5-cost): Field a solo front-row Classical unit for 3 player combats.",
-    ),
-    UnlockableChampion(
-      "TFT19_Vi",
-      "Vi",
-      5,
-      "Vi (5-cost): Equip 3 fighter/tank items on an EDM unit and reach Level 8.",
-    ),
-    UnlockableChampion(
-      "TFT19_Zeri",
-      "Zeri",
-      5,
-      "Zeri (5-cost): Reach 3.0+ attack speed on a Swiftstriker unit during player combat.",
+      "TFT19_Syndra",
+      "Syndra",
+      3,
+      "Syndra (3-cost): Reach 5 unique star levels across Beach Pop or Choreographer champions.",
     ),
     UnlockableChampion(
       "TFT19_Tibbers",
       "Tibbers",
       3,
-      "Tibbers (3-cost): Equip 2 AP/mana items on Annie and cast 10 times across player combats.",
+      "Tibbers (3-cost): Get Annie to 2 stars holding 1 item.",
+    ),
+    UnlockableChampion(
+      "TFT19_Alistar",
+      "Alistar",
+      4,
+      "Alistar (4-cost, Level 7+): Equip a Chain Vest on a Caster or Marksman.",
     ),
     UnlockableChampion(
       "TFT19_Alune",
       "Alune",
       4,
-      "Alune (4-cost): Cash out a Heartsteel streak of 100+ Hearts.",
+      "Alune (4-cost, Level 7+): Have 4 unique Heartsteel or Prodigy champions.",
     ),
     UnlockableChampion(
-      "TFT19_Mel",
-      "Mel",
+      "TFT19_Jinx",
+      "Jinx",
       4,
-      "Mel (4-cost): Field 2+ Arcanist units and drop below 50 player HP.",
+      "Jinx (4-cost, Level 7+): Have an Ionic Spark or Hitmaker champion hold 3 items.",
+    ),
+    UnlockableChampion(
+      "TFT19_Kayle",
+      "Kayle",
+      4,
+      "Kayle (4-cost, Level 7+): Have 4 unique Pentakill or Swiftstriker champions.",
+    ),
+    UnlockableChampion(
+      "TFT19_Vayne",
+      "Vayne",
+      4,
+      "Vayne (4-cost, Level 7+): Reach 5 unique star levels across Rock or Trickshot champions.",
+    ),
+    UnlockableChampion(
+      "TFT19_Yasuo",
+      "Yasuo",
+      4,
+      "Yasuo (4-cost, Level 7+): Reach 6 unique star levels across True Damage or Slayer champions.",
+    ),
+    UnlockableChampion(
+      "TFT19_Zac",
+      "Zac",
+      4,
+      "Zac (4-cost, Level 7+): Have 5 unique Beach Pop or Juggernaut champions.",
+    ),
+    UnlockableChampion(
+      "TFT19_Thresh",
+      "Thresh",
+      4,
+      "Thresh (4-cost): Have enemies spend 275 seconds Captivated by Classical.",
+    ),
+    UnlockableChampion(
+      "TFT19_Wukong",
+      "Wukong",
+      4,
+      "Wukong (4-cost): Have allies deal 25,000 damage while Xayah is on the board.",
+    ),
+    UnlockableChampion(
+      "TFT19_AkaliKDA",
+      "Akali (K/DA)",
+      5,
+      "K/DA Akali (5-cost): Reach 12 unique star levels across K/DA champions without unlocking True Damage Akali.",
+    ),
+    UnlockableChampion(
+      "TFT19_AkaliTD",
+      "Akali (TD)",
+      5,
+      "True Damage Akali (5-cost): Earn 320 True Damage Bling without unlocking K/DA Akali.",
+    ),
+    UnlockableChampion(
+      "TFT19_Aphelios",
+      "Aphelios",
+      5,
+      "Aphelios (5-cost): Get Alune or Yone to 2 stars.",
     ),
     UnlockableChampion(
       "TFT19_Gwen",
       "Gwen",
       5,
-      "Gwen (5-cost): Field 5 Ionic Spark units and trigger 20 Ionic Spark shocks.",
+      "Gwen (5-cost): Have Ionic Spark fans cheer 250 times.",
     ),
     UnlockableChampion(
       "TFT19_Janna",
       "Janna",
       5,
-      "Janna (5-cost): Shield allies for 15,000 total damage across player combats.",
+      "Janna (5-cost): Earn 25 interest gold while Xayah is on the board.",
+    ),
+    UnlockableChampion(
+      "TFT19_LeeSin",
+      "Lee Sin",
+      5,
+      "Lee Sin (5-cost): Deal 40 damage to players while Xayah is on the board.",
+    ),
+    UnlockableChampion(
+      "TFT19_Mordekaiser",
+      "Mordekaiser",
+      5,
+      "Mordekaiser (5-cost): Reach 9 unique star levels across Pentakill champions.",
+    ),
+    UnlockableChampion(
+      "TFT19_Pyke",
+      "Pyke",
+      5,
+      "Pyke (5-cost, Level 7+): End a combat with 85 or more gold.",
+    ),
+    UnlockableChampion(
+      "TFT19_Taliyah",
+      "Taliyah",
+      5,
+      "Taliyah (5-cost): Start combat with one champion of each cost on a Beach Pop hex.",
+    ),
+    UnlockableChampion(
+      "TFT19_Teemo",
+      "Teemo",
+      5,
+      "Teemo (5-cost): Collect 900 Hyperpop Hype.",
+    ),
+    UnlockableChampion(
+      "TFT19_Vladimir",
+      "Vladimir",
+      5,
+      "Vladimir (5-cost, Level 8+): Have only 1 champion in your first two rows.",
+    ),
+    UnlockableChampion(
+      "TFT19_BaronNashor",
+      "Baron Nashor",
+      7,
+      "Baron Nashor (7-cost): Collect all 5 members of Baron's ensemble and deal 60,000 damage with your strongest Malzahar.",
+    ),
+    UnlockableChampion(
+      "TFT19_Rakan",
+      "Rakan",
+      7,
+      "Rakan (7-cost, Level 8+): Win 4 combats in a row or lose 3 combats in a row.",
+    ),
+    UnlockableChampion(
+      "TFT19_Smeech",
+      "Smeech",
+      7,
+      "Smeech (7-cost, Level 9+): Have 9 or more non-unique traits active.",
+    ),
+    UnlockableChampion(
+      "TFT19_Sona",
+      "Sona",
+      7,
+      "Sona (7-cost, Level 10): Have Collab champions inspired 20 times during player combat.",
     ),
   ]
 }
@@ -554,7 +680,6 @@ pub fn item_kind(api_name: String) -> ItemKind {
     | "TFT_Item_LastWhisper"
     | "TFT_Item_Bloodthirster"
     | "TFT_Item_Deathblade"
-    | "TFT_Item_PowerGauntlet"
     | "TFT_Item_RunaansHurricane" -> AdItem
     "TFT_Item_JeweledGauntlet"
     | "TFT_Item_RabadonsDeathcap"
@@ -582,10 +707,11 @@ pub fn item_kind(api_name: String) -> ItemKind {
     | "TFT_Item_SteraksGage"
     | "TFT_Item_Quicksilver"
     | "TFT_Item_GuardianAngel"
-    | // Hybrid damage items: Shojin, Giant Slayer and Red Buff serve AD and AP
-      // carries alike, so they do not decide the carry's damage type.
+    | // Hybrid damage items serve AD and AP carries alike, so they do not
+      // decide the carry's damage type.
       "TFT_Item_SpearOfShojin"
     | "TFT_Item_MadredsBloodrazor"
+    | "TFT_Item_PowerGauntlet"
     | "TFT_Item_RapidFireCannon" -> FlexItem
     _ -> OtherItem
   }

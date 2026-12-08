@@ -6,121 +6,94 @@ Set 19 ships the game's deepest augment pool, a full emblem sheet with fixed rec
 
 **SET 19 · AUGMENTS**
 
-Blitz counts 382 augments — 104 Silver, 152 Gold, 126 Prismatic [VERIFY — other trackers show 360–365] — about 100 of them new, on the standard Silver → Gold → Prismatic cadence unless an Opening Encounter overrides it (see `07-encounters.md`).
+TFT Ninja's patch-19.1 sheet lists **365 augments** — 92 Silver, 149 Gold, 124 Prismatic — on the standard Silver → Gold → Prismatic cadence unless an Opening Encounter overrides it (see `07-encounters.md`).
 
-Notable new ones:
+Notable Set 19-specific ones:
 
-- **Cheat Code II** — each stage gives a sequence of actions (buy XP, roll, buy and sell a champion); perform it exactly once for a reward.
-- **Duplicator Deal** — 3 Champion Duplicators now; you can never 3-star a champion again.
-- **Pyramid Scheme** — beat a player outside the scheme to steal 3 gold and hand them a weaker copy; 1 gold per round per member, 10 if all living players join.
-- **Aim High** — the first 2 times you buy a unique unlockable 5-cost, gain a recommended item for them.
-- **Star Power** — gain Lillia and Neeko; every K/DA you 2-star grants a free K/DA champion, and K/DA counts star levels.
-- **reroll.exe** — Hyperpop's band augment: a 2-star Ziggs, 2 free rerolls each stage, plus 1 more per 250 Hype.
+- **Cheat Code II / III** — perform the shown sequence once per stage for escalating rewards.
+- **Duplicator Deal** — gain three Champion Duplicators, but you can never 3-star a champion again.
+- **Pyramid Scheme** — earn gold as more living players join the scheme; beating non-members recruits them.
+- **Aim High** — the first two times you buy a unique unlockable 5-cost, gain a recommended item for them.
+- **Star Power** — gain Lillia and Neeko; every K/DA champion you 2-star grants a free K/DA champion.
+- **reroll.exe** — gain a 2-star Ziggs, two free rerolls each stage, plus one per 250 Hyperpop Hype.
 
-Seven are hero augments: your strongest Elise, Kennen, Lillia, Olaf, Sett, Annie or Renekton keeps its class and gains a carry kit — five Silver, Annie's and Renekton's Gold [VERIFY — one tracker counts 6].
+Seven are hero augments: **Bite Marks** (Elise), **He's Electric** (Kennen), **Dancin' n' Prancin'** (Lillia), **Axe Crescendo** (Olaf), **Punch Line** (Sett), **Tibbers! I Can't See the Stage** (Annie), and **Lifeguard on Duty** (Renekton). The first five are Silver; Annie's and Renekton's are Gold.
 
 ## Hexglass editorial launch tiers
 
 **SET 19 · EDITORIAL TIERS**
 
-Hexglass' curated 54-augment launch catalog: editorial S/A/B/C calls by expected stage and role — not sample-size rankings; no win-rate or pick-rate data exists on launch day. The live ledger re-ranks them (Wilson lower bound, picks ≥ 10) in the in-app [AUGMENTS](#/augments) view as data accumulates.
+Hexglass' curated 54-augment launch catalog uses editorial S/A/B calls by stage and role — not sample-size rankings. The live ledger re-ranks them (Wilson lower bound, picks ≥ 10) in the in-app [AUGMENTS](#/augments) view as data accumulates.
 
-### S tier (16)
-
-| Augment | Why |
-| --- | --- |
-| **Prismatic** | |
-| Cursed Crown | +2 team size; snowballs Fast 8/9 when ahead on HP. |
-| Cybernetic Uplink III | Team mana/HP on itemized units; premier AP and K/DA cap. |
-| Prismatic Ticket | Free rerolls for Level 6–7 reroll carries. |
-| Level Up! | Bonus XP on purchase; fastest path to Level 10 Producer Sona. |
-| Hedge Fund | Uncapped interest for Fast 9/10 caps. |
-| Living Forge | Recurring Ornn Artifacts; enables off-meta carries. |
-| Radiant Relics | Choose 1 of 5 Radiant items + Magnetic Remover. |
-| New Recruit | +1 team size and a Champion Duplicator. |
-| K/DA Crown | K/DA Emblem + Ahri; unlocks 7/10 K/DA. |
-| Heartsteel Crown | Heartsteel Emblem + Ezreal; accelerates 5/7 cashouts. |
-| **Gold** | |
-| Portable Forge | Opens high-delta Artifact lines (Zhonya's Yuumi, Fishbones Ezreal). |
-| Collab Encore | Accelerates the inspiration unlock for 7-cost Sona. |
-| Clear Mind | Bonus XP with an empty bench; best Stage 2–3 econ opener. |
-| True Damage Crest | True Damage Emblem + Senna; unlocks 5/6 True Damage. |
-| Jazz Crest | Jazz Emblem + Bard; fuels 9-trait Smeech unlock boards. |
-| **Silver** | |
-| Component Buffet | Random components become Component Anvils for clean BiS. |
-
-### A tier (35)
+### S tier
 
 | Augment | Why |
 | --- | --- |
-| **Prismatic** | |
-| Jeweled Lotus III | Team-wide spell crit; frees the Jeweled Gauntlet slot. |
-| Lucky Gloves | Thief's Gloves roll ideal items; big tempo on secondary carries. |
-| Golden Egg | High-HP cashout egg; wins lobbies from win-streak spots. |
-| March of Progress | Passive XP every round; 3-star 3-costs at Level 7. |
-| Binary Airdrop | 2-item units gain a completed item at combat start. |
-| Cybernetic Bulk III | Flat HP to itemized units; top frontline stabilizer. |
-| Buried Treasures III | 6 random components over the next 6 rounds. |
-| Spoils of War III | High-roll loot orbs on takedowns for win-streak boards. |
-| **Gold** | |
-| Healing Orbs II | Reliable frontline sustain across melee and EDM comps. |
-| Rich Get Richer | 70g interest cap; smooths Fast 8/9 and 7-cost tempo. |
-| Arcade Overdrive | Tempo spike for vertical Encore Ezreal/Yuumi. |
-| Buried Treasures II | 3 components over the next 3 rounds; smooth slams. |
-| Cluttered Mind | Bonus XP with a full bench; flexible pair-holding. |
-| Patient Study | Extra XP per combat; accelerates Fast 8 and Fast 9. |
-| Pumping Up II | Scaling attack speed every round; premier Guinsoo's/Swiftstriker combat. |
-| Jeweled Lotus II | Abilities can crit; strong on Ahri, Sona, Ezreal. |
-| Harmacist II | Omnivamp; excess healing converts to true damage. |
-| Know Your Enemy | Damage amp that spikes in shared-trait mirror lobbies. |
-| Idealism | Grants Hand of Justice + amp to its holders. |
-| Pentakill Crest | Pentakill Emblem + Viego; accelerates the Mordekaiser unlock. |
-| Illbeats Crest | Illbeats Emblem + Draven; hits 3/4 Illbeats early. |
-| Ionic Spark Crest | Ionic Spark Emblem + Lux; speeds the Gwen cheer unlock. |
-| **Silver** | |
-| Pandora's Items | Guarantees BiS slams without bleeding HP on carousel. |
-| Spoils of War I | 25% loot chance on takedowns; strong with Stage 2 openers. |
-| Unified Resistance I | Bonus Armor/MR when 3+ units share a row. |
-| Silver Veil | CC immunity + attack speed; shields backlines from Thresh/Vi. |
-| Best Friends I | Adjacent pairs gain Attack Speed and Armor. |
-| Cybernetic Bulk I | Flat HP floor for itemized frontliners. |
-| Cybernetic Uplink I | Mana regen + HP on itemized units; AP flex. |
-| Healing Orbs I | Early frontline sustain on enemy deaths. |
-| Item Grab Bag I | 1 completed item + Reforger for immediate tempo. |
-| Good For Something I | Unitemized units drop gold on death; funds early econ. |
-| Ones, Twos, Three | Instant 1g/2g/3g units for early trait webs. |
-| Pumping Up I | Scaling attack speed every round; solid on AD boards. |
-| Rolling For Days I | Free refreshes toward 2-star boards or reroll carries. |
+| **Level Up!** (P) | Bonus XP on purchase plus 10 now; cleanest Fast 8/9/10 tempo. |
+| **Hedge Fund** (P) | 22 gold and 10-interest cap; premium Fast 9/Level 10 economy. |
+| **Shopping Spree** (P) | Leveling converts into level+1 free refreshes; excellent for Level 8/9 caps. |
+| **Birthday Present** (P) | A 2-star unit every level; overwhelming tempo when leveling aggressively. |
+| **Prismatic Ticket** (P) | 45% reroll refund; premier economy for every reroll line. |
+| **Cursed Crown** (P) | +2 team size with severe loss penalty; powerful when HP/economy can absorb variance. |
+| **Portable Forge** (G) | Correct Artifact pairing is a comp-defining spike: Lich Bane Ahri, Manazane Teemo, Fishbones Jinx, RFC Smeech. |
+| **Clear Mind** (G) | Empty-bench XP; best Stage 2 economy opener when the board is already upgraded. |
+| **Cluttered Mind** (G) | Full-bench XP plus four 1-costs; strong pair-holding and trait-web flexibility. |
+| **Patient Study** (G) | 2 XP after wins and 3 after losses; premium passive leveling. |
+| **Pandora's Items II** (G) | Two components plus bench randomization; highest consistency for exact carry BiS. |
+| **Star Power** (G) | Free K/DA copies for every K/DA 2-star; core vertical/reroll engine. |
+| **reroll.exe** (G) | 2-star Ziggs plus Hype-scaling stage refreshes; immediate Hyperpop direction. |
+| **Component Buffet** (S) | Components become four-choice anvils; best generic item-consistency opener. |
+| **Rolling For Days** (S) | Ten free refreshes for upgraded boards and reroll carries. |
 
-### B tier (3)
+### A tier
 
 | Augment | Why |
 | --- | --- |
-| **Gold** | |
-| Tiny Titans | Safety cushion for lose-streak economy lines. |
-| **Silver** | |
-| Iron Assets | Component Anvil + 4 gold; reliable flexible opener. |
-| Partial Ascension | Damage amp after 15s; excels with tanky frontlines. |
+| **Living Forge** (P) | Recurring Artifact anvils; enables off-meta artifact carries. |
+| **Radiant Relics** (P) | Choose 1 of 5 Radiant items plus a Magnetic Remover. |
+| **K/DA Crown** (P) | K/DA Emblem, Needlessly Large Rod, and Neeko for 5/7/10 K/DA boards. |
+| **Heartsteel Crown** (P) | Heartsteel Emblem, Steadfast Heart, and K'Sante; accelerates 5/7 Heartsteel. |
+| **Jeweled Lotus II** (P) | Team crit plus Precision; lets AP carries replace Jeweled Gauntlet with a third scaling item. |
+| **Lucky Gloves** (P) | Ideal Thief's Gloves rolls plus two gloves; strong on secondary carries. |
+| **Buried Treasures III** (P) | Seven total components over seven rounds for multi-carry boards. |
+| **Cybernetic Uplink** (G) | HP and mana regeneration on itemized units; best on multi-item AP boards. |
+| **Healing Orbs II** (G) | 575 healing on nearby ally takedowns; reliable frontline sustain. |
+| **Jeweled Lotus** (G) | Team crit and Precision; flexible spell-crit support. |
+| **Know Your Enemy** (G) | Next-opponent scouting plus damage amp, especially valuable in mirrors. |
+| **Celestial Blessing II** (G) | Omnivamp and overheal shielding for sustained fighters/casters. |
+| **Salvage Bin** (G) | Selling itemized units breaks items into components; preserves clean holder chains. |
+| **Slammin'** (G) | XP when your item bench is empty; rewards correct immediate slams. |
+| **Heroic Grab Bag** (G) | Two Lesser Duplicators plus gold for reroll and 4-cost 2-star plans. |
+| **Aim High** (G) | Recommended items on unique unlockable 5-cost purchases. |
+| **Ascension** (G) | 35% damage amp after 12 seconds for long-fight boards. |
+| **Pandora's Items** (A) | Bench randomization plus a component; long-term access to exact BiS. |
+| **Item Grab Bag** (S) | Immediate completed-item tempo. |
+| **Iron Assets** (S) | Component anvil plus gold; flexible opener. |
+| **Partial Ascension** (S) | 20% damage amp after 12 seconds. |
+| **One Twos Three** (S) | Immediate 1/2/3-cost units for early trait webs and pairs. |
+| **Healing Orbs** (S) | Efficient early sustain on takedowns. |
+| **Celestial Blessing** (S) | Early omnivamp and overheal shielding. |
 
-### C tier
+### B tier
 
-None at launch; the catalog's cautious calls live in B.
+B is mostly situational rather than weak: **The Golden Egg**, trait Crowns outside their natural band, **Calculated Loss**, the seven hero augments, **Good For Something**, and **Branching Out**. Take them when the opener already points at the exact line; do not force a comp because the augment name is exciting.
 
 ## Unlocks and augments
 
 **SET 19 · UNLOCK FEEDERS**
 
-Augments feed both unlock systems — 32 locked champions, 5 Prismatic Quests:
+Augments feed both unlock systems — 35 locked champions/36 quests and 5 Prismatic Quests:
 
 | Augment | Feeds | What it does |
 | --- | --- | --- |
-| Aim High | Locked 5-costs (11) | Recommended item on the first 2 buys of a unique unlockable 5-cost. |
-| Collab Encore | Sona (7-cost) quest | Speeds Collab inspirations toward Sona's Level 10 unlock (15 per catalog and Blitz; the app's notes say 20) [VERIFY]. |
-| Collab Crest | Sona (7-cost) quest | Hits 3 or 5 Collab a stage earlier, stacking inspirations sooner. |
-| K/DA Crown | K/DA verticals | K/DA Emblem + Ahri; opens 7/10 K/DA [VERIFY — Blitz pairs it with Neeko]. |
-| Heartsteel Crown | Heartsteel cashouts | Heartsteel Emblem + Ezreal; speeds 5/7 cashouts [VERIFY — Blitz pairs it with K'Sante]. |
-| Star Power | K/DA star levels | Free K/DA champion per 2-star K/DA; starts Lillia + Neeko. |
-| <Band> Prismatic Tour | The 5 Prismatic Quests | Starts that band's quest; grants 3 of its champions + loot (Heartsteel's: Lucky Item Chest, 7 gold). Prismatic only. |
+| Aim High | Locked 5-costs | Recommended item on the first two unique unlockable 5-cost purchases. |
+| Star Power | K/DA star levels | Free K/DA champion per K/DA 2-star; starts Lillia + Neeko. |
+| K/DA Crown | K/DA verticals | Emblem + Neeko; accelerates 5/7/10 K/DA and star-level access. |
+| Heartsteel Crown | Heartsteel/Aphelios | Emblem + K'Sante; accelerates 5/7 Heartsteel and the four-unique Alune quest. |
+| Pentakill Crown | Mordekaiser | Pentakill Emblem + Gnar; accelerates the nine-star-level Mordekaiser quest. |
+| Ionic Spark Crown | Gwen | Ionic Spark Emblem + Elise; accelerates seven Ionic Spark for cheer generation. |
+| Jazz Crown | Smeech | Adds a non-unique trait toward the nine-trait Level 9 quest. |
+| <Band> Prismatic Tour | The 5 Prismatic Quests | Starts that band's Prismatic quest and grants band units/loot. Prismatic only. |
 
 ## Emblems
 
@@ -155,9 +128,9 @@ Prismatic trait tiers come from quests, not stacked emblems — see `02-mechanic
 
 **SET 19 · ARTIFACTS**
 
-The repo ships 33 Ornn Artifacts: Aegis of Dawn, Blighting Jewel, Dawncore, Death's Defiance, Eternal Pact, Fishbones, Flickerblades, Forbidden Idol, Gambler's Blade, Gold Collector, Hellfire Hatchet, Horizon Focus, Hullcrusher, Infinity Force, Lich Bane, Lightshield Crest, Luden's Tempest, Manazane, Mittens, Mogul's Mail, Prowler's Claw, Rapid Firecannon, Seeker's Armguard, Silvermere Dawn, Sniper's Focus, Spectral Cutlass, Suspicious Trench Coat, Talisman of Ascension, Trickster's Glass, Unending Despair, Vampiric Scepter, Wit's End, Zhonya's Paradox. Blitz's items page agrees on 27 and swaps six — adding Aegis of Dusk, Cappa Juice, The Indomitable, Titanic Hydra, Void Gauntlet and an artifact Statikk Shiv, lacking the repo's Prowler's Claw, Spectral Cutlass, Suspicious Trench Coat, Trickster's Glass, Unending Despair and Vampiric Scepter [VERIFY].
+Set 19 ships 32 Ornn Artifacts in the patch-19.1 catalog: Aegis of Dawn, Aegis of Dusk, Blighting Jewel, Cappa Juice, Dawncore, Death's Defiance, Eternal Pact, Fishbones, Flickerblades, Forbidden Idol, Gambler's Blade, Gold Collector, Hellfire Hatchet, Horizon Focus, Hullcrusher, Infinity Force, Lich Bane, Lightshield Crest, Luden's Tempest, Manazane, Mittens, Mogul's Mail, Rapid Firecannon, Seeker's Armguard, Silvermere Dawn, Statikk Shiv, Talisman of Ascension, The Indomitable, Titanic Hydra, Void Gauntlet, Wit's End, and Zhonya's Paradox. Retired artifacts such as Sniper's Focus, Prowler's Claw, Spectral Cutlass, Suspicious Trench Coat, Trickster's Glass, Unending Despair, and Vampiric Scepter are not part of this set.
 
-Hexglass role defaults: Manazane (instant double-cast opener; rapid utility cast chains), Zhonya's Paradox (stasis through backline dive — AP, utility, frontlines), Sniper's Focus (+1 hex range and distance-scaling amp for corner carries), Gold Collector (execute threshold + gold snowball on AD carries), Death's Defiance (anti-burst bleed + omnivamp for AD carries and frontlines), Hullcrusher (massive HP and resistances for solo frontliners).
+High-signal artifact pairings: Manazane Teemo for repeated Hyperpop casts, Lich Bane Ahri for empowered attacks inside her short cast loop, Fishbones Jinx for random-target backline pressure, Rapid Firecannon Smeech as a luxury AD fighter spike, Mogul's Mail on long-fight tanks such as Dr. Mundo/Thresh/Zac, Zhonya's Paradox on carries vulnerable to dive, Gold Collector on AD finishers, Death's Defiance on fighters, and Hullcrusher on isolated solo frontliners.
 
 ## Radiant items
 

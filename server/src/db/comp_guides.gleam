@@ -8,6 +8,22 @@ import hexglass/domain.{
   SlowRoll6, SlowRoll7, Vertical,
 }
 import hexglass/set19_catalog
+import hexglass/unit_intel
+
+type GuideSpec {
+  GuideSpec(
+    archetype: CompArchetype,
+    tempo_window: String,
+    starting_board: List(String),
+    item_holder: String,
+    item_priority: List(String),
+    tips: List(String),
+    opener_tips: List(String),
+    holder_chains: List(String),
+    max_cap_tips: List(String),
+    unlock_units: List(String),
+  )
+}
 
 /// Resolves a structured Set 19 CompGuide (archetype, starting board, item
 /// priority chain, stage-by-stage tips, Set 19 unlock callouts including
@@ -22,283 +38,856 @@ pub fn guide_for_comp(comp_id: String) -> CompGuide {
 
 fn derived_guide(comp_id: String) -> CompGuide {
   // Authored guides are written for one carry, so match the comp's carry
-  // (the part after "::"). Matching on the trait sent e.g. K/DA Gragas
-  // reroll to the fast-8 K/DA Ahri guide. Other comps get the flex guide,
-  // and the client's data-driven GAME PLAN card covers their leveling.
+  // (the part after "::"). Cost-aware fallback guidance covers the rest of
+  // the roster instead of flattening every line into the same fast-8 plan.
   let carry = case string.split_once(string.lowercase(comp_id), "::") {
     Ok(#(_, c)) -> c
     Error(_) -> string.lowercase(comp_id)
   }
-  let base = case
-    carry == "tft19_ahri",
-    carry == "tft19_smeech",
-    carry == "tft19_vi",
-    carry == "tft19_sona",
-    carry == "tft19_ezreal",
-    carry == "tft19_vladimir"
-  {
-    True, _, _, _, _, _ ->
-      CompGuide(
-        comp_id:,
-        archetype: Fast8,
-        tempo_window: "Roll 4-2 @ Lvl 8",
-        starting_board: ["Lillia", "Evelynn", "Neeko", "Seraphine"],
-        item_holder: "Seraphine",
-        item_priority: [
-          "Tear of the Goddess",
-          "Needlessly Large Rod",
-          "B.F. Sword",
-          "Sparring Gloves",
-        ],
-        tips: [
-          "Stage 2: Play K/DA star-level opener and unlock Seraphine early to hold Spear of Shojin.",
-          "Stage 3: Preserve HP on 3-2 by upgrading frontline; avoid over-rolling before Level 8.",
-          "Stage 4: Roll down at 4-2 for Ahri 2* and Choreographer frontline; position Ahri opposite enemy clump.",
-          "Stage 5+: Push Level 9 to cap around 5-cost K/DA Akali once you hit 12 unique K/DA star levels.",
-        ],
-        unlock_notes: [
-          "K/DA Akali (5-cost): Field 12 unique star levels of K/DA without True Damage Akali unlocked.",
-        ],
-        opener_tips: [
-          "Best Opener: 3 K/DA + 2 Bodyguard (Lillia, Neeko, Evelynn, Seraphine) — stabilizes Stage 2–3 without rolling.",
-          "Flex Opener: 2 Hyperpop + 2 Arcanist (Zoe/Lulu + Annie) if you hit Tear + Rod early.",
-        ],
-        holder_chains: [
-          "AP Carry Chain: Zoe (1g) -> Seraphine (2g) -> Ahri (4g). Sell Seraphine on 4-2 so completed AP items never stall on a 2-cost.",
-          "Tank Chain: Lillia (1g) -> Neeko (3g) -> 2* 4-cost Frontline; hold Ionic Spark on Neeko.",
-        ],
-        max_cap_tips: [
-          "Level 9 Cap: Add 5-cost K/DA Akali (or Sona/Janna utility) — 5-cost odds rise from 15%/slot at Lvl 9 to 25%/slot at Lvl 10.",
-          "Breakpoint Stepper: Drop redundant 1-cost K/DA if you hit K/DA Emblem to fit 2* 5-cost frontline.",
-        ],
-      )
-
-    _, True, _, _, _, _ ->
-      CompGuide(
-        comp_id:,
-        archetype: Fast9,
-        tempo_window: "Push 9 @ 5-1 (70g+)",
-        starting_board: ["Bard", "Ezreal", "Lucian", "Kennen"],
-        item_holder: "Ezreal",
-        item_priority: [
-          "Recurve Bow",
-          "B.F. Sword",
-          "Needlessly Large Rod",
-          "Giant's Belt",
-        ],
-        tips: [
-          "Stage 2: Play strongest tempo AD opener and slam Guinsoo's Rageblade early.",
-          "Stage 3: Prioritize econ augments to skip a deep Level 8 rolldown if healthy.",
-          "Stage 4: Hold cheap dual-trait units (Ezreal, Lucian, Rell) to prep the 9-trait unlock.",
-          "Stage 5+: Hit Level 9 and field 9 non-unique traits for 1 round to unlock 7-cost Smeech, then transfer carry items.",
-        ],
-        unlock_notes: [
-          "Smeech (7-cost): Reach Level 9 and activate 9 or more non-unique traits.",
-        ],
-        opener_tips: [
-          "Best Opener: 3 Heartsteel or 2 Jazz + 2 Swiftstriker with Guinsoo's Rageblade slam for Stage 2 winstreak.",
-          "Econ Rule: Only commit Fast 9 if you have 65+ HP or an XP/econ augment entering Stage 4.",
-        ],
-        holder_chains: [
-          "AD Carry Chain: Ashe/Lucian (2g) -> Ezreal (2g) -> 4-cost AD Bridge -> Smeech (7g). Keep a spare Ezreal copy on bench for clean transfer.",
-          "Utility Chain: Bard (3g) holds Last Whisper / Red Buff through Stage 5+.",
-        ],
-        max_cap_tips: [
-          "Level 9 -> 10 Cap: After unlocking Smeech, drop filler 1-cost trait bots for 2* 5-cost Frontmen + Juggernauts.",
-          "2* 5-Cost Chase: Roll at Level 9 (15% 5-cost/slot) to stabilize 1* Smeech + 2* frontline, then push 10 (25%/slot) to cap.",
-        ],
-      )
-
-    _, _, True, _, _, _ ->
-      CompGuide(
-        comp_id:,
-        archetype: Vertical,
-        tempo_window: "Stabilize 4-1 @ Lvl 8",
-        starting_board: ["Jax", "Lux", "Zac", "Gragas"],
-        item_holder: "Jax",
-        item_priority: [
-          "Giant's Belt",
-          "B.F. Sword",
-          "Negatron Cloak",
-          "Chain Vest",
-        ],
-        tips: [
-          "Stage 2: Open Juggernaut/EDM frontline and slam Warmog's Armor or Bloodthirster on Jax.",
-          "Stage 3: Streak through Stage 3 with 2* frontline; pick combat augments that scale shields and omnivamp.",
-          "Stage 4: Roll on 4-1/4-2 for EDM core and transition tank/fighter items onto 5-cost Vi.",
-          "Stage 5+: Pair EDM Vi with Jazz or Juggernaut capstones for late-game durability.",
-        ],
-        unlock_notes: [],
-        opener_tips: [
-          "Best Opener: 2 EDM + 2 Bodyguard (Jax, Lux, Gragas) with early fighter/bruiser slam to satisfy Vi's 3-item EDM unlock.",
-          "Tempo Check: Level to 6 on 3-2 to preserve winstreak HP into Stage 4.",
-        ],
-        holder_chains: [
-          "Fighter Chain: Jax (2g) -> Zac (4g) -> Vi (5g). Transfer fighter items immediately on hitting Vi at Level 8.",
-          "Utility Chain: Lux (2g) -> secondary caster holds Morellonomicon / Evenshroud.",
-        ],
-        max_cap_tips: [
-          "Level 9 Cap: Add 2* 5-cost Jazz/Juggernaut capstone and drop low-value 1-cost trait bots.",
-          "Breakpoint Stepper: Keep 4 EDM active; flex +2 Bodyguard or +2 Jazz depending on lobby AD vs AP damage.",
-        ],
-      )
-
-    _, _, _, True, _, _ ->
-      CompGuide(
-        comp_id:,
-        archetype: SlowRoll6,
-        tempo_window: "Slow Roll 3-2 @ Lvl 6 -> Cap 10",
-        starting_board: [
-          "Collab Frontliner",
-          "Collab Carry",
-          "Secondary Synergy Unit",
-          "Utility Support",
-        ],
-        item_holder: "Highest-Star Collab Carry",
-        item_priority: [
-          "Tear of the Goddess",
-          "Recurve Bow",
-          "B.F. Sword",
-          "Sparring Gloves",
-        ],
-        tips: [
-          "Stage 1-2: Scout your lobby's randomized Collab champions immediately and lock in the shared trait web.",
-          "Stage 3: Field 3+ Collab units early so combat damage triggers Inspiration stacks every round.",
-          "Stage 4: Stabilize around your upgraded Collab carry and farm free champion copies from Inspiration procs.",
-          "Stage 5+: Push levels once stable; reaching Level 10 with 15+ Collab inspirations unlocks 7-cost Sona.",
-        ],
-        unlock_notes: [
-          "Sona (7-cost): Reach Level 10 and inspire Collab champions 15+ times in player combat.",
-        ],
-        opener_tips: [
-          "Best Opener: Field 3 Collab units by 2-3 to start stacking Inspirations every player combat.",
-          "Econ Rule: Never roll below 50g in Stage 3 unless contesting a 2-cost Collab carry.",
-        ],
-        holder_chains: [
-          "Sona Item Chain: 2-cost AP/Tempo Collab Carry -> 4-cost Bridge -> Sona (7g) at Level 10.",
-          "Utility Chain: Non-carry Collab unit holds Ionic Spark / Statikk Shiv to amplify Sona's Producer casts.",
-        ],
-        max_cap_tips: [
-          "Level 10 Cap: Unlock Producer Sona (7-cost) and align her featured trait to hit the next major band breakpoint.",
-          "5-Cost Odds: Level 10 gives 25% 5-cost/slot — roll leftover gold for 2* 5-cost frontline alongside Sona.",
-        ],
-      )
-
-    _, _, _, _, True, _ ->
-      CompGuide(
-        comp_id:,
-        archetype: SlowRoll6,
-        tempo_window: "Slow Roll 3-2 @ Lvl 6",
-        starting_board: ["Sett", "Kayn", "Ezreal", "Yuumi"],
-        item_holder: "Ezreal",
-        item_priority: [
-          "B.F. Sword",
-          "Sparring Gloves",
-          "Tear of the Goddess",
-          "Recurve Bow",
-        ],
-        tips: [
-          "Stage 2: Field 3 Heartsteel early to bank Hearts while slamming Spear of Shojin + Infinity Edge on Ezreal.",
-          "Stage 3: Slow-roll above 50g at Level 6 for Ezreal 3* and upgraded Heartsteel frontline.",
-          "Stage 4: Cash out your 100+ Heart streak to unlock Alune and spike your Stage 4 board.",
-          "Stage 5+: Push Level 8/9 for 7 Heartsteel and transfer spare AP/utility items to Yuumi or Alune.",
-        ],
-        unlock_notes: [],
-        opener_tips: [
-          "Best Opener: 3 Heartsteel (Sett, Kayn, Ezreal) on 2-1 to stack Hearts for an early Alune cashout.",
-          "Pivot Signal: If Ezreal is heavily contested (3+ players), stop rolling at 2* Ezreal and push Fast 8 for Alune/Yuumi.",
-        ],
-        holder_chains: [
-          "Primary Carry: Ezreal (2g) holds AD/Crit items permanently when 3*; otherwise transfer to 4/5-cost AD capstone.",
-          "Secondary AP/Utility: Yuumi (4g) or Alune (4g) holds Red Buff / Morellonomicon.",
-        ],
-        max_cap_tips: [
-          "Level 8 -> 9 Cap: Add 7 Heartsteel or splash 2* 5-cost Frontmen + Encore support after hitting Ezreal 3*.",
-          "Cashout Discipline: Take a medium 100–160 Heart cashout at 40+ HP rather than greeding to 1 life.",
-        ],
-      )
-
-    _, _, _, _, _, True ->
-      CompGuide(
-        comp_id:,
-        archetype: Fast9,
-        tempo_window: "Stabilize 4-2 @ Lvl 8 -> Cap 9",
-        starting_board: ["Taric", "Katarina", "Seraphine", "Amumu"],
-        item_holder: "Seraphine",
-        item_priority: [
-          "Giant's Belt",
-          "Needlessly Large Rod",
-          "Chain Vest",
-          "Negatron Cloak",
-        ],
-        tips: [
-          "Stage 2: Solo-frontline Taric for 3 player combats early to satisfy Vladimir's unlock condition.",
-          "Stage 3: Hold AP and bruiser/tank components while maintaining 50g economy.",
-          "Stage 4: Roll at Level 8 for Classical core and swap tank/AP items onto Vladimir.",
-          "Stage 5+: Cap around 5-costs and utility shred/anti-heal on secondary casters.",
-        ],
-        unlock_notes: [],
-        opener_tips: [
-          "Best Opener: Solo-frontline Taric (1g) with 2 Classical + 2 Hyperpop backline to unlock Vladimir by Stage 3.",
-          "HP Preservation: Slam Warmog's or Gargoyle on Taric early — transfers cleanly to Vladimir.",
-        ],
-        holder_chains: [
-          "AP/Tank Chain: Taric (1g) / Seraphine (2g) -> Vladimir (5g) at Level 8/9.",
-          "Utility Chain: Secondary Classical/Arcanist unit holds Ionic Spark + Morellonomicon.",
-        ],
-        max_cap_tips: [
-          "Level 9 Cap: Pair 2* Vladimir with 2* 5-cost backline carry (Gwen / Janna / Sona) at 15% 5-cost odds.",
-          "Breakpoint Stepper: Drop 1-cost Classical bots at Level 9 if 4 Classical + 5-cost soup outperforms 6 Classical.",
-        ],
-      )
-
-    _, _, _, _, _, _ ->
-      CompGuide(
-        comp_id:,
-        archetype: Flex,
-        tempo_window: "Stabilize 4-2 @ Lvl 8",
-        starting_board: [
-          "Strongest 2* Frontline",
-          "Matched Backline Item Holder",
-        ],
-        item_holder: "2-Cost Tempo Holder",
-        item_priority: [
-          "B.F. Sword",
-          "Tear of the Goddess",
-          "Recurve Bow",
-          "Giant's Belt",
-        ],
-        tips: [
-          "Stage 2: Play around upgraded 2* pairs and slam flexible carry or tank items early.",
-          "Stage 3: Maintain 50g interest while holding key synergy units on bench.",
-          "Stage 4: Roll at 4-2 on Level 8 to hit your primary 4-cost/5-cost carry and upgraded frontline.",
-          "Stage 5+: Scout top-2 opponents and adjust positioning before pushing Level 9.",
-        ],
-        unlock_notes: [],
-        opener_tips: [
-          "Best Opener: Play 2* frontline + flexible AD or AP backline pair; slam universal items (Shojin, Striker's Flail, Warmog's).",
-        ],
-        holder_chains: [
-          "Transfer Rule: Move completed carry items off <= 2-cost holders onto your 4-cost/5-cost carry on 4-2.",
-        ],
-        max_cap_tips: [
-          "Level 9 Cap: Add 2* 5-cost utility/frontline (15%/slot at Lvl 9, 25%/slot at Lvl 10) over 1-cost trait bots.",
-        ],
-      )
-  }
-
-  let extra_candidates = case
-    carry == "tft19_vi",
-    carry == "tft19_ezreal",
-    carry == "tft19_vladimir"
-  {
-    True, _, _ -> ["Vi"]
-    _, True, _ -> ["Alune"]
-    _, _, True -> ["Vladimir"]
-    _, _, _ -> []
+  let #(base, extra_candidates) = case list.key_find(authored_specs(), carry) {
+    Ok(spec) -> #(build_guide(comp_id, spec), spec.unlock_units)
+    Error(_) -> {
+      let extras = case unit_intel.analyze(carry) {
+        Some(info) -> [info.name]
+        None -> []
+      }
+      #(fallback_guide(comp_id, carry), extras)
+    }
   }
 
   enrich_unlock_notes(base, extra_candidates)
+}
+
+fn build_guide(comp_id: String, spec: GuideSpec) -> CompGuide {
+  CompGuide(
+    comp_id:,
+    archetype: spec.archetype,
+    tempo_window: spec.tempo_window,
+    starting_board: spec.starting_board,
+    item_holder: spec.item_holder,
+    item_priority: spec.item_priority,
+    tips: spec.tips,
+    unlock_notes: [],
+    opener_tips: spec.opener_tips,
+    holder_chains: spec.holder_chains,
+    max_cap_tips: spec.max_cap_tips,
+  )
+}
+
+fn fallback_guide(comp_id: String, carry: String) -> CompGuide {
+  let #(carry_name, cost, role_label, carry_items, partners) = case
+    unit_intel.analyze(carry)
+  {
+    Some(info) -> {
+      let items = case info.best_item_combos {
+        [#(_, bis), ..] -> bis
+        [] -> []
+      }
+      #(info.name, info.cost, info.role_label, items, info.partner_units)
+    }
+    None -> #(carry_name_from_id(carry), 4, "AD CARRY", [], [])
+  }
+  let openers =
+    partners
+    |> list.filter(fn(u) { u.cost <= 3 && shop_unit(u.name) })
+  let holder = case list.first(openers) {
+    Ok(unit) -> unit.name
+    Error(_) -> carry_name
+  }
+  let starting_board = case list.take(openers, 3) {
+    [] -> [carry_name, "strongest 2-star frontliner", "flexible backliner"]
+    units -> list.map(units, fn(u) { u.name })
+  }
+  let item_priority = case role_label {
+    "AP CARRY" | "UTILITY" -> [
+      "Tear of the Goddess", "Needlessly Large Rod", "Sparring Gloves",
+      "Giant's Belt",
+    ]
+    "FRONTLINE" -> [
+      "Giant's Belt", "Chain Vest", "Negatron Cloak", "Sparring Gloves",
+    ]
+    _ -> ["B.F. Sword", "Recurve Bow", "Sparring Gloves", "Negatron Cloak"]
+  }
+  let #(archetype, tempo_window, stage3_tip, stage4_tip) = case cost {
+    1 -> #(
+      SlowRoll5,
+      "Slow roll @ 3-1 (Level 4/5)",
+      "Stage 3: Stay at Level 5 and slow roll above 50g until the 1-cost core is 3*; only push levels after hitting.",
+      "Stage 4: Level to 7 once the reroll is online, then add trait and utility units instead of rolling for expensive copies.",
+    )
+    2 -> #(
+      SlowRoll6,
+      "Slow roll @ 3-2 (Level 6)",
+      "Stage 3: Hit Level 6 at 3-2 and slow roll above 50g for the 2-cost carry plus its paired frontline.",
+      "Stage 4: Push levels after the 2-cost carry is 3*; do not donate your whole economy chasing low-impact supporting 3-stars.",
+    )
+    3 -> #(
+      SlowRoll7,
+      "Slow roll @ 4-1 (Level 7)",
+      "Stage 3: Build economy on a strong item holder, then level to 7 around 3-5/4-1 for the 3-cost reroll window.",
+      "Stage 4: Slow roll at Level 7 for the 3-cost carry 3* while keeping the upgraded frontline in the pool.",
+    )
+    5 | 7 -> #(
+      Fast9,
+      "Stabilize @ 4-2 (Level 8), cap @ Level 9/10",
+      "Stage 3: Preserve HP and economy with the strongest inexpensive board; expensive capstones do not need early copies.",
+      "Stage 4: Hit Level 8 at 4-2, stabilize around the supporting trait shell, then push 9 before hard-rolling for the capstone.",
+    )
+    _ -> #(
+      Fast8,
+      "Roll down @ 4-2 (Level 8)",
+      "Stage 3: Preserve 50g interest behind the strongest upgraded opener; avoid rolling before the Level 8 window unless you are griefing HP.",
+      "Stage 4: Roll at Level 8 on 4-2 for the 4-cost carry 2* and frontline 2*, then stop once the board is stable.",
+    )
+  }
+  let item_line = case carry_items {
+    [] -> "flexible best-in-slot items"
+    items -> string.join(items, " / ")
+  }
+
+  CompGuide(
+    comp_id:,
+    archetype:,
+    tempo_window:,
+    starting_board:,
+    item_holder: holder,
+    item_priority:,
+    tips: [
+      "Stage 2: Play strongest board around "
+        <> holder
+        <> "; slam items that become "
+        <> item_line
+        <> " for "
+        <> carry_name
+        <> ".",
+      stage3_tip,
+      stage4_tip,
+      "Stage 5+: Scout assassins, backline access, and the largest frontline every round; one hex of carry positioning is worth more than forcing a low-value trait.",
+    ],
+    unlock_notes: [],
+    opener_tips: [
+      "Best Opener: Upgrade inexpensive synergy units, use "
+      <> holder
+      <> " as the item holder, and only commit when components match "
+      <> carry_name
+      <> ".",
+    ],
+    holder_chains: [
+      "Transfer Rule: "
+      <> holder
+      <> " holds early completed items; move them to "
+      <> carry_name
+      <> " when the real carry reaches 2*.",
+    ],
+    max_cap_tips: [
+      "Level 9 Cap: Add a 2* 5-cost or unlockable capstone over a low-impact trait bot; Level 10 is reserved for 7-cost win conditions.",
+    ],
+  )
+}
+
+fn carry_name_from_id(carry: String) -> String {
+  carry
+  |> string.replace("tft19_", "")
+  |> string.replace("_", " ")
+}
+
+fn shop_unit(name: String) -> Bool {
+  case set19_catalog.lookup_unlock_condition(name) {
+    Some(_) -> False
+    None -> True
+  }
+}
+
+fn authored_specs() -> List(#(String, GuideSpec)) {
+  [
+    #(
+      "tft19_ahri",
+      GuideSpec(
+        archetype: Fast8,
+        tempo_window: "Roll down @ 4-2 (Level 8)",
+        starting_board: ["Lillia", "Neeko", "Gragas", "Ekko"],
+        item_holder: "Neeko",
+        item_priority: [
+          "Tear of the Goddess", "Needlessly Large Rod", "Sparring Gloves",
+          "B.F. Sword",
+        ],
+        tips: [
+          "Stage 2: Play K/DA or strongest AP opener and put Shojin/Jeweled Gauntlet components on Neeko; do not roll unless you are specifically unlocking Seraphine.",
+          "Stage 3: Preserve 50g interest, hold Heartsteel pieces (Kayn/Sett/K'Sante), and only keep Jazz pieces when Lucian/Bard/Galio naturally upgrade.",
+          "Stage 4: Roll at Level 8 on 4-2 for Ahri 2, Alune 2, and the Leona/Garen/K'Sante frontline; the proven shell is Heartsteel 3, Choreographer 3, and K/DA 4, not forced vertical K/DA.",
+          "Stage 5+: Push 9 only after the 3/4-cost core is upgraded; cap with Smeech or a second AP carry if offered, but the baseline board is Yone/Garen/Leona/K'Sante/Viego/Ahri/Malzahar/Alune.",
+        ],
+        opener_tips: [
+          "Best Opener: Lillia + Neeko + Gragas is the cleanest K/DA AP start; Ekko joins naturally and gives Prodigy/Juggernaut frontline value.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Neeko/Seraphine holds Spear of Shojin, Jeweled Gauntlet, and Striker's Flail until Ahri 2; Lillia/Gragas hands tank items to Garen or Leona.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Complete Ahri/Alune plus Leona/Garen/K'Sante/Yone/Viego/Malzahar before chasing luxury capstones; drop low-value K/DA bots before cutting frontline.",
+        ],
+        unlock_units: ["Seraphine", "Alune", "Smeech", "Akali (K/DA)"],
+      ),
+    ),
+    #(
+      "tft19_jhin",
+      GuideSpec(
+        archetype: Fast8,
+        tempo_window: "Roll down @ 4-2 (Level 8)",
+        starting_board: ["Katarina", "Lucian", "Nasus", "K'Sante"],
+        item_holder: "Lucian",
+        item_priority: [
+          "B.F. Sword", "Sparring Gloves", "Recurve Bow", "Chain Vest",
+        ],
+        tips: [
+          "Stage 2: Open Classical with Katarina/Lucian and itemize Lucian; put two items on Classical units as natural unlock progress for Nasus, Renata Glasc, and Samira.",
+          "Stage 3: Keep every Classical copy and stack Captivate time for Thresh; do not roll unless the opener is collapsing.",
+          "Stage 4: Roll at Level 8 on 4-2 for Jhin 2 + Thresh 2, then fight with exactly one champion in the first two rows when you are ready to unlock Vladimir.",
+          "Stage 5+: Push 9 for Galio/Smeech and four Classical; Vladimir with AP leftovers is usually better than forcing a second AD carry.",
+        ],
+        opener_tips: [
+          "Best Opener: Katarina/Lucian/Nasus gives Classical plus a real AD holder; K'Sante is the strongest early tank bridge into the level-8 shell.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Lucian or Samira holds Infinity Edge/Last Whisper/Deathblade until Jhin 2; Nasus or K'Sante passes tank items to Thresh.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Galio + Smeech is the premium cap because it adds frontline, Jazz, and a second threat without lowering Classical.",
+        ],
+        unlock_units: [
+          "Nasus", "Renata Glasc", "Samira", "Thresh", "Vladimir", "Smeech",
+        ],
+      ),
+    ),
+    #(
+      "tft19_smeech",
+      GuideSpec(
+        archetype: Fast9,
+        tempo_window: "Stabilize @ 4-2 (Level 8), unlock @ Level 9",
+        starting_board: ["Renekton", "Lucian", "Sett", "Ziggs"],
+        item_holder: "Renekton",
+        item_priority: [
+          "B.F. Sword", "Giant's Belt", "Negatron Cloak", "Chain Vest",
+        ],
+        tips: [
+          "Stage 2/3: Treat Smeech as a capstone, not a plan: play strongest multi-trait board, preserve HP, and collect cheap units that turn on extra non-unique traits.",
+          "Stage 4: Stabilize at Level 8 with your real carry; count only active non-unique traits because solo-artist traits do not progress the quest.",
+          "Level 9: Unlock Smeech when nine or more non-unique traits are active; once unlocked he stays available even if you later drop traits.",
+          "Item Rule: Smeech is a melee diver with Sterak's Gage/Bloodthirster/Titan's Resolve, but he is often itemless behind your primary carry rather than a full three-item unit.",
+        ],
+        opener_tips: [
+          "Best Opener: Any upgraded multi-trait board works; Lucian, Ziggs, Sett, and Renekton naturally touch several classes without committing your economy.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Renekton or another fighter holds Sterak's/Bloodthirster/Titan's components; only move them to Smeech if he is actually carrying rather than serving as the ninth-trait cap.",
+        ],
+        max_cap_tips: [
+          "Level 9/10 Cap: Add Smeech after the main carry is stable. If unlocking him costs your frontline or delays Level 9 by a full stage, skip him.",
+        ],
+        unlock_units: ["Smeech", "Galio"],
+      ),
+    ),
+    #(
+      "tft19_sona",
+      GuideSpec(
+        archetype: Fast9,
+        tempo_window: "Stabilize @ 4-2 (Level 8), cap @ Level 10",
+        starting_board: [
+          "game's Collab frontliner", "fast Collab attacker",
+          "utility Collab unit", "strongest tank",
+        ],
+        item_holder: "fast Collab attacker",
+        item_priority: [
+          "Tear of the Goddess", "Needlessly Large Rod", "Negatron Cloak",
+          "Sparring Gloves",
+        ],
+        tips: [
+          "Pre-game: Collab is random every game. Scout which units have the trait before committing; the roster does not stay fixed between lobbies.",
+          "Stage 2/3: Inspirations trigger after a Collab unit takes or deals 8 damage instances in a combat, so use the same units every round and include at least one durable frontliner.",
+          "Stage 4: Stabilize at Level 8 with the random shell and keep feeding inspirations; 20 inspirations plus Level 10 are both required for Sona.",
+          "Stage 5+: Build economy for Level 10 while preserving HP; Sona is a win condition, but dying at Level 9 with 20 inspirations is still a grief.",
+        ],
+        opener_tips: [
+          "Best Opener: Play the exact Collab units offered this game, favoring fast attackers plus one durable unit that can reach 8 taken/dealt damage instances.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Stack attack speed/mana on the fastest Collab attacker first; Sona later wants Blue Buff/Adaptive Helm/Jeweled Gauntlet or strong AP leftovers.",
+        ],
+        max_cap_tips: [
+          "Level 10 Cap: Sona plus Smeech/Rakan/Galio is the ceiling. At Level 9, use Smeech or a 5-cost support instead of rolling for Sona before she is unlocked.",
+        ],
+        unlock_units: ["Sona", "Smeech", "Rakan", "Galio"],
+      ),
+    ),
+    #(
+      "tft19_ziggs",
+      GuideSpec(
+        archetype: SlowRoll5,
+        tempo_window: "Slow roll @ 3-1 (Level 4/5)",
+        starting_board: ["Ziggs", "Kobuko", "Lulu", "Tristana"],
+        item_holder: "Ziggs",
+        item_priority: [
+          "Recurve Bow", "Needlessly Large Rod", "Sparring Gloves",
+          "Tear of the Goddess",
+        ],
+        tips: [
+          "Stage 2: Itemize Ziggs immediately; a 2* Ziggs holding one item unlocks Kobuko and starts the Hyperpop engine.",
+          "Stage 3: Roll at 3-1 on Level 4/5 for Ziggs 3 and Kobuko 3 while collecting Lulu/Tristana; do not level early and dilute the 1-cost pool.",
+          "Stage 4: Push levels after Ziggs 3, then chase 900 Hyperpop Hype for Teemo instead of forcing vertical Hyperpop with weak stars.",
+          "Combat Rule: Ziggs wants Guinsoo's Rageblade/Jeweled Gauntlet/Striker's Flail; Kobuko only needs enough tank items to buy repeated casts.",
+        ],
+        opener_tips: [
+          "Best Opener: Ziggs with any Hyperpop or Arcanist pair; slam one completed item on him early because the Kobuko quest checks a 2* Ziggs holding one item.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Ziggs is the carry, not a holder. Teemo takes utility/AP leftovers late rather than stealing Ziggs' core three items.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Add Teemo after 900 Hype, then Arcanist/Frontman upgrades; Seraphine is a bonus unit generator, not a reason to grief your roll timing.",
+        ],
+        unlock_units: ["Kobuko", "Lulu", "Tristana", "Teemo", "Seraphine"],
+      ),
+    ),
+    #(
+      "tft19_teemo",
+      GuideSpec(
+        archetype: SlowRoll5,
+        tempo_window: "Slow roll @ 3-1 (Level 4/5)",
+        starting_board: ["Ziggs", "Kobuko", "Lulu", "Tristana"],
+        item_holder: "Ziggs",
+        item_priority: [
+          "Tear of the Goddess", "Needlessly Large Rod", "Recurve Bow",
+          "Sparring Gloves",
+        ],
+        tips: [
+          "Stage 2/3: Teemo is the late reward for Hyperpop reroll; the early carry is still Ziggs 3 with Kobuko 3 tanking.",
+          "Stage 3: Roll at Level 5 for the 1-cost core while Hyperpop casts generate Hype toward the 900-point Teemo quest.",
+          "Stage 4+: Level after the core is online, unlock Teemo, and give him Blue Buff/Jeweled Gauntlet/Nashor's Tooth or AP leftovers.",
+          "Positioning: Keep Teemo protected behind Kobuko/frontline; his value is repeated casts, not early tanking or corner greed.",
+        ],
+        opener_tips: [
+          "Best Opener: Ziggs/Kobuko with Lulu as soon as she is unlocked; every Hyperpop cast is both board power and Teemo progress.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Ziggs keeps the primary attack/AP items. Teemo receives the second AP set, so do not strip a 3* Ziggs unless the game is already won.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Teemo plus five Hyperpop is strong only after Ziggs 3; otherwise prefer Arcanist and Frontman upgrades over trait count.",
+        ],
+        unlock_units: ["Kobuko", "Lulu", "Tristana", "Teemo"],
+      ),
+    ),
+    #(
+      "tft19_neeko",
+      GuideSpec(
+        archetype: SlowRoll5,
+        tempo_window: "Slow roll @ 3-1 (Level 4/5)",
+        starting_board: ["Lillia", "Neeko", "Gragas", "Seraphine"],
+        item_holder: "Neeko",
+        item_priority: [
+          "Tear of the Goddess", "Needlessly Large Rod", "Sparring Gloves",
+          "B.F. Sword",
+        ],
+        tips: [
+          "Stage 2: If playing this line intentionally, roll four times before the Stage 2 carousel to unlock Seraphine, then stop rolling and rebuild economy.",
+          "Stage 3: Slow roll at Level 5 for Neeko 3 and Lillia 3; K/DA counts total star levels, so each 3-star is worth more than adding another weak copy.",
+          "Stage 4: Move to Level 6/7 for Gragas/Seraphine/Evelynn upgrades while pushing toward 15 K/DA star levels; K/DA Akali needs 12 unique K/DA star levels.",
+          "Item Rule: Neeko wants Blue Buff/Nashor's Tooth/Striker's Flail; transfer or duplicate onto Evelynn 3 only when Evelynn is the real late carry.",
+        ],
+        opener_tips: [
+          "Best Opener: Lillia + Neeko is the core; Seraphine joins after the four early refreshes and generates extra units as the game progresses.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Neeko usually keeps her items through the midgame. Move Blue Buff/Nashor/Striker's to Evelynn only once Evelynn 3 is realistic.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Add K/DA Akali after unlocking her or cap with Leona/Ekko frontline; chasing 21 K/DA star levels is a high-roll, not the default line.",
+        ],
+        unlock_units: ["Seraphine", "Evelynn", "Akali (K/DA)"],
+      ),
+    ),
+    #(
+      "tft19_evelynn",
+      GuideSpec(
+        archetype: SlowRoll6,
+        tempo_window: "Slow roll @ 3-2/4-1 (Level 6/7)",
+        starting_board: ["Lillia", "Neeko", "Gragas", "Seraphine"],
+        item_holder: "Neeko",
+        item_priority: [
+          "Needlessly Large Rod", "Sparring Gloves", "Tear of the Goddess",
+          "B.F. Sword",
+        ],
+        tips: [
+          "Stage 2/3: Build the K/DA reroll shell first; three unique K/DA or Renegade champions unlock Evelynn, so she is not available on turn one.",
+          "Stage 3: Hit one-cost K/DA 3-stars at Level 5, then move to Level 6/7 and roll for Evelynn 3 without skipping frontline upgrades.",
+          "Item Rule: Evelynn wants Jeweled Gauntlet/Hand of Justice/Spear of Shojin; Neeko can hold the same shell early because both are AP casters.",
+          "Trait Rule: K/DA breakpoints count total star levels. Do not add a 1* K/DA bot over a strong frontliner merely because the trait icon is active.",
+        ],
+        opener_tips: [
+          "Best Opener: Neeko carries AP items inside Lillia/Gragas K/DA while Renegade pieces are benched for the Evelynn quest.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Neeko/Seraphine holds Evelynn's AP items; move them when Evelynn 3 or a pair plus copies makes the reroll real.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: K/DA Akali is the ceiling once 12 unique K/DA star levels are reached; otherwise cap with Leona, Ekko, and K/DA star-level breakpoints.",
+        ],
+        unlock_units: ["Seraphine", "Evelynn", "Akali (K/DA)"],
+      ),
+    ),
+    #(
+      "tft19_renataglasc",
+      GuideSpec(
+        archetype: SlowRoll6,
+        tempo_window: "Slow roll @ 3-2 (Level 6)",
+        starting_board: ["Renata Glasc", "Nasus", "Lillia", "Kennen"],
+        item_holder: "Renata Glasc",
+        item_priority: [
+          "Tear of the Goddess", "Needlessly Large Rod", "B.F. Sword",
+          "Recurve Bow",
+        ],
+        tips: [
+          "Stage 2: Put two items on a Classical or Choreographer unit to unlock Renata; do not force her before the quest is complete.",
+          "Stage 3: Level 6 at 3-2 and slow roll for Renata 3, Jax 2/3, and the Bodyguard shell; this comp is strongest when both sides of the board upgrade together.",
+          "Item Rule: Renata's premium line is Archangel's Staff/Hextech Gunblade/Blue Buff; shorter fights do not justify awkward mixed damage items.",
+          "Stage 4+: Push toward six Bodyguard after hitting Renata 3, and use Annie 2* with one item to unlock Tibbers as an extra wall.",
+        ],
+        opener_tips: [
+          "Best Opener: Nasus/Classical opener with an early itemized Renata once unlocked; Lillia and Kennen bridge Bodyguard before the expensive units appear.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Renata is the AP carry. Jax receives fighter leftovers, while Nasus/Tibbers take the real tank items.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Complete six Bodyguard, then add a second carry or 5-cost utility; do not stay Level 6 so long that you miss the level cap.",
+        ],
+        unlock_units: ["Renata Glasc", "Nasus", "Tibbers"],
+      ),
+    ),
+    #(
+      "tft19_jax",
+      GuideSpec(
+        archetype: SlowRoll6,
+        tempo_window: "Slow roll @ 3-2 (Level 6)",
+        starting_board: ["Jax", "Nasus", "Lillia", "Kennen"],
+        item_holder: "Jax",
+        item_priority: [
+          "B.F. Sword", "Tear of the Goddess", "Recurve Bow", "Negatron Cloak",
+        ],
+        tips: [
+          "Stage 2: Play Jax only with natural pairs and fighter components; he is a reroll carry, not a generic Bodyguard item soak.",
+          "Stage 3: Level 6 at 3-2 and slow roll for Jax 3 plus Nasus/Lillia/Kennen frontline upgrades; Renata joins once her two-item Classical/Choreographer quest is done.",
+          "Item Rule: Jax wants Bloodthirster/Spear of Shojin/Titan's Resolve; do not copy pure tank items onto him just because he is standing near the front.",
+          "Stage 4+: After Jax 3, push levels for six Bodyguard and cap with Vi/Galio or a second carry rather than over-rolling support units.",
+        ],
+        opener_tips: [
+          "Best Opener: Jax + Nasus/Lillia/Kennen gives early Bodyguard while preserving the exact units you want to 3-star.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Jax is the fighter carry from the start. Renata holds AP items later; tank items belong on Nasus, Tibbers, or Vi.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Vi plus six Bodyguard is the clean cap. Galio is excellent when Jazz/other active traits are already online.",
+        ],
+        unlock_units: ["Renata Glasc", "Nasus", "Tibbers", "Galio"],
+      ),
+    ),
+    #(
+      "tft19_renekton",
+      GuideSpec(
+        archetype: SlowRoll6,
+        tempo_window: "Slow roll @ 3-2 (Level 6)",
+        starting_board: ["Renekton", "Taric", "Zoe", "Ashe"],
+        item_holder: "Renekton",
+        item_priority: [
+          "B.F. Sword", "Sparring Gloves", "Giant's Belt", "Recurve Bow",
+        ],
+        tips: [
+          "Stage 2: Play Renekton only from natural pairs and AD/fighter components; put two items on a Beach Pop unit to unlock Ashe.",
+          "Stage 3: Level 6 at 3-2 and slow roll for Renekton 3 plus Ashe/Taric upgrades; do not roll at Level 5 for a 2-cost carry.",
+          "Item Rule: Renekton wants Infinity Edge/Hand of Justice/Bloodthirster. He is a drain-tank fighter, so pure tank items are usually a bait.",
+          "Stage 4+: Push levels after hitting, then unlock Zac with five unique Beach Pop or Juggernaut champions and finish around Galio/Vi-style frontline caps.",
+        ],
+        opener_tips: [
+          "Best Opener: Renekton/Taric/Zoe activates Beach Pop and Juggernaut without spending gold on units outside the reroll pool.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Renekton keeps fighter items; Ashe takes AD leftovers, while Taric/Zac hold real tank items.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Zac plus high-cost Frontman/Juggernaut upgrades is the cap. Seven Beach Pop is a high-roll, not the default target.",
+        ],
+        unlock_units: ["Ashe", "Zac", "Galio"],
+      ),
+    ),
+    #(
+      "tft19_ashe",
+      GuideSpec(
+        archetype: SlowRoll6,
+        tempo_window: "Slow roll @ 3-2 (Level 6)",
+        starting_board: ["Ashe", "Taric", "Zoe", "Renekton"],
+        item_holder: "Ashe",
+        item_priority: [
+          "B.F. Sword", "Recurve Bow", "Sparring Gloves", "Tear of the Goddess",
+        ],
+        tips: [
+          "Stage 2: Ashe must be unlocked first by putting two items on a Beach Pop champion; use Zoe/Renekton as the early holder if needed.",
+          "Stage 3: Level 6 at 3-2 and slow roll for Ashe 3, Renekton 3, and Taric 3 while keeping 50g whenever possible.",
+          "Item Rule: Ashe wants Deathblade/Hand of Justice/Infinity Edge; Swiftstriker makes attack speed useful, but raw AD and crit are cleaner.",
+          "Stage 4+: Push levels after hitting and use Beach Pop hexes deliberately: one champion of each cost on those hexes is the Taliyah quest.",
+        ],
+        opener_tips: [
+          "Best Opener: Taric/Zoe/Renekton starts Beach Pop before Ashe is unlocked, then transfers the two-item quest progress into Ashe's reroll line.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Renekton or Zoe can hold components pre-unlock; Ashe becomes the primary AD carry once available and paired.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Add Zac, Taliyah, or seven Beach Pop only after Ashe 3; before that, vertical trait count is weaker than completing the reroll.",
+        ],
+        unlock_units: ["Ashe", "Zac", "Taliyah"],
+      ),
+    ),
+    #(
+      "tft19_taliyah",
+      GuideSpec(
+        archetype: Vertical,
+        tempo_window: "Stabilize @ 4-2 (Level 8), cap @ Level 9",
+        starting_board: ["Taric", "Zoe", "Renekton", "Ashe"],
+        item_holder: "Zoe",
+        item_priority: [
+          "Tear of the Goddess", "Needlessly Large Rod", "Sparring Gloves",
+          "Giant's Belt",
+        ],
+        tips: [
+          "Stage 2/3: Play Beach Pop early and place units on the Beach hexes; unlocking Taliyah requires one champion of each cost standing on those hexes.",
+          "Stage 4: Stabilize at Level 8 with Zac/frontline and a real AP holder; Taliyah is the vertical cap, not the reason to skip board strength.",
+          "Item Rule: Taliyah wants Spear of Shojin/Jeweled Gauntlet/Striker's Flail; use Zoe or Syndra as the early AP holder.",
+          "Level 9: Seven Beach Pop is strong when Zac/Ashe/Renekton are upgraded; otherwise cut low-value Beach bots for Frontman/Juggernaut.",
+        ],
+        opener_tips: [
+          "Best Opener: Taric/Zoe/Renekton gives cheap Beach Pop and Juggernaut while tracking units of different costs for the eventual Taliyah positioning quest.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Zoe or Syndra holds Shojin/JG/Striker's until Taliyah; Renekton takes AD leftovers and Zac takes tank items.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Taliyah plus seven Beach Pop is the ceiling when the reroll units are upgraded; otherwise cap with 5-cost utility and a stronger frontline.",
+        ],
+        unlock_units: ["Ashe", "Zac", "Taliyah"],
+      ),
+    ),
+    #(
+      "tft19_vayne",
+      GuideSpec(
+        archetype: Fast8,
+        tempo_window: "Roll down @ 4-2 (Level 8)",
+        starting_board: ["Varus", "Gnar", "Camille", "Olaf"],
+        item_holder: "Varus",
+        item_priority: [
+          "Recurve Bow", "B.F. Sword", "Sparring Gloves", "Chain Vest",
+        ],
+        tips: [
+          "Stage 2/3: Play Rock/Trickshot opener and stack star levels; Vayne unlocks at Level 7 from five unique star levels across those traits.",
+          "Stage 4: Roll at Level 8 on 4-2 for Vayne 2 plus a four-Juggernaut or Rock frontline; Vayne is a scaling marksman, not a solo carry behind an empty front.",
+          "Item Rule: Vayne wants Guinsoo's Rageblade/Kraken's Fury/Infinity Edge; transfer exact attack-speed items rather than generic AP caster pieces.",
+          "Stage 5+: Cap with Pyke, Zac, or upgraded Rock units; do not force Trickshot count if it costs a second frontline row.",
+        ],
+        opener_tips: [
+          "Best Opener: Varus/Gnar/Camille naturally builds Rock, Trickshot, and Slayer while holding every Vayne component cleanly.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Varus holds Guinsoo's/Kraken/IE until Vayne 2; Camille can hold fighter overflow but should not steal the marksman core.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Add Pyke or Zac over low-value Rock copies. Vayne 2 with a real frontline beats Vayne plus fragile trait bots.",
+        ],
+        unlock_units: ["Vayne", "Zac", "Pyke"],
+      ),
+    ),
+    #(
+      "tft19_jinx",
+      GuideSpec(
+        archetype: Fast8,
+        tempo_window: "Roll down @ 4-2 (Level 8)",
+        starting_board: ["Yunara", "Annie", "Lux", "Lucian"],
+        item_holder: "Yunara",
+        item_priority: [
+          "Recurve Bow", "B.F. Sword", "Sparring Gloves", "Needlessly Large Rod",
+        ],
+        tips: [
+          "Stage 2/3: Open Ionic Spark with Yunara/Annie/Lux and put three items on an Ionic or Hitmaker unit at Level 7 to unlock Jinx.",
+          "Stage 4: Roll at Level 8 on 4-2 for Jinx 2, a real frontline, and Lucian/Galio when playing the Jazz hybrid version.",
+          "Item Rule: Jinx wants Guinsoo's Rageblade/Infinity Edge/Last Whisper; she is a conventional marksman despite Ionic Spark's AP-flavored splash.",
+          "Stage 5+: Cap with Mel, Yuumi, Galio, or Smeech depending on the exact trait count; Ionic Spark fans progress Gwen but Gwen is not mandatory.",
+        ],
+        opener_tips: [
+          "Best Opener: Yunara is the cleanest holder because she uses Jinx's exact attack-speed/AD package while starting Ionic Spark.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Yunara or Tristana holds Guinsoo's/IE/LW until Jinx unlocks and reaches 2*; Annie/Shyvana take tank items.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Add Smeech when the board naturally has nine non-unique traits; otherwise prioritize upgraded frontline and utility over forcing Gwen.",
+        ],
+        unlock_units: ["Jinx", "Gwen", "Smeech", "Galio"],
+      ),
+    ),
+    #(
+      "tft19_viego",
+      GuideSpec(
+        archetype: SlowRoll7,
+        tempo_window: "Slow roll @ 4-1 (Level 7)",
+        starting_board: ["Gnar", "Olaf", "Karthus", "Briar"],
+        item_holder: "Briar",
+        item_priority: [
+          "B.F. Sword", "Sparring Gloves", "Negatron Cloak", "Recurve Bow",
+        ],
+        tips: [
+          "Stage 2/3: Open Pentakill/Slayer with fighter items on Briar or Camille; Viego is a 3-cost reroll, so preserve economy until Level 7.",
+          "Stage 4: Slow roll at Level 7 for Viego 3 while collecting Pentakill/Slayer pairs; rolling at Level 6 is inefficient for this line.",
+          "Item Rule: Viego wants Hand of Justice/Bloodthirster/Striker's Flail; healing and omnivamp matter because he fights inside the enemy board.",
+          "Quest Rule: Six unique star levels across True Damage or Slayer unlock Yasuo, while nine Pentakill star levels unlock Mordekaiser.",
+        ],
+        opener_tips: [
+          "Best Opener: Gnar/Olaf/Karthus starts Pentakill while Briar or Camille holds the fighter package.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Briar/Camille holds HoJ/BT/Striker's until Viego 2/3; tank items go to Amumu, Yorick, or your upgraded frontline.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Add Mordekaiser or Yasuo only after Viego 3; before that, expensive unlockables are worse than completing the reroll.",
+        ],
+        unlock_units: ["Yasuo", "Mordekaiser"],
+      ),
+    ),
+    #(
+      "tft19_qiyana",
+      GuideSpec(
+        archetype: SlowRoll6,
+        tempo_window: "Slow roll @ 3-2 (Level 6)",
+        starting_board: ["Qiyana", "Kennen", "Gragas", "Evelynn"],
+        item_holder: "Qiyana",
+        item_priority: [
+          "B.F. Sword", "Sparring Gloves", "Negatron Cloak",
+          "Tear of the Goddess",
+        ],
+        tips: [
+          "Stage 2/3: Three unique K/DA or Renegade champions unlock Evelynn, so keep Gragas/Kennen/Qiyana pieces even before they all fit.",
+          "Stage 3: Level 6 at 3-2 and slow roll for Qiyana 3 plus Evelynn upgrades; True Damage/Renegade rewards star quality more than wide boards.",
+          "Item Rule: Qiyana wants Hand of Justice/Edge of Night/Deathblade because she dives; pure ranged crit items leave her too easy to burst.",
+          "Stage 4+: Push levels after hitting and collect True Damage Bling for Akali (TD) or Slayer/True Damage star levels for Yasuo.",
+        ],
+        opener_tips: [
+          "Best Opener: Qiyana/Kennen plus any K/DA or Renegade piece starts the quest web without sacrificing item synergy.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Qiyana keeps fighter/AD items. Evelynn receives AP leftovers; do not mix their item economies unless copies force the pivot.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: True Damage Akali or Yasuo is the high-end cap after their quests; otherwise add a real frontline and Renegade/K/DA breakpoints.",
+        ],
+        unlock_units: ["Evelynn", "Yasuo", "Akali (TD)"],
+      ),
+    ),
+    #(
+      "tft19_mordekaiser",
+      GuideSpec(
+        archetype: Vertical,
+        tempo_window: "Stabilize @ 4-2 (Level 8), cap @ Level 9",
+        starting_board: ["Gnar", "Olaf", "Karthus", "Viego"],
+        item_holder: "Viego",
+        item_priority: [
+          "B.F. Sword", "Recurve Bow", "Sparring Gloves", "Negatron Cloak",
+        ],
+        tips: [
+          "Stage 2/3: Pentakill star levels are the quest: nine unique star levels unlock Mordekaiser, so upgrade core Pentakill units instead of rotating random copies.",
+          "Stage 4: Stabilize at Level 8 with Pentakill/Juggernaut frontline and itemized Viego or Kayle; do not hard-roll for Mordekaiser before the unlock.",
+          "Item Rule: Mordekaiser wants Bloodthirster/Guinsoo's Rageblade/Hand of Justice as a melee fighter, not generic tank items.",
+          "Stage 5+: Finish five/seven Pentakill only when the units are upgraded; otherwise use Yorick/Amumu/Juggernaut shell and treat Mordekaiser as the capstone.",
+        ],
+        opener_tips: [
+          "Best Opener: Gnar/Olaf/Karthus starts Pentakill while Viego or Kayle holds the damage items that later fit Mordekaiser.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Viego holds Bloodthirster/Guinsoo's/HoJ until Mordekaiser 2; if Viego 3 is the real carry, duplicate items instead of stripping him.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Mordekaiser plus high Pentakill and Juggernaut is the ceiling. Vertical Pentakill without upgraded stars is worse than a hybrid frontline.",
+        ],
+        unlock_units: ["Kayle", "Mordekaiser"],
+      ),
+    ),
+    #(
+      "tft19_aphelios",
+      GuideSpec(
+        archetype: Vertical,
+        tempo_window: "Stabilize @ 4-2 (Level 8), cap @ Level 9",
+        starting_board: ["Kayn", "Sett", "Ezreal", "K'Sante"],
+        item_holder: "Ezreal",
+        item_priority: [
+          "Recurve Bow", "B.F. Sword", "Sparring Gloves", "Giant's Belt",
+        ],
+        tips: [
+          "Stage 2/3: Play natural Heartsteel and use Ezreal as the AD holder; Heartsteel is a stat/Bias trait, so there is no reason to grief HP for a cashout that does not exist.",
+          "Quest Rule: Alune unlocks at Level 7 from four unique Heartsteel or Prodigy champions; Aphelios then unlocks from a 2* Alune or 2* Yone.",
+          "Stage 4: Roll at Level 8 for K'Sante 2, Yone 2, and Alune 2 while holding the seven Heartsteel core. Do not over-roll for Aphelios before the unlock is actually complete.",
+          "Bias Rule: Bias Aphelios as the primary carry once unlocked, then Alune or Yone depending on whether the board needs shop value or a second melee threat.",
+        ],
+        opener_tips: [
+          "Best Opener: Kayn/Sett/Ezreal/K'Sante covers early Heartsteel, Slayer/Frontman/Bodyguard, and a clean AD item holder.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Ezreal holds Guinsoo's/Infinity Edge/Kraken's Fury until Aphelios is unlocked; Yone takes fighter leftovers and K'Sante takes tank items.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Seven Heartsteel plus Leona and Dr. Mundo for Manager/frontline; cut Kayn or Ezreal only when they are 1* and you have a stronger 2* legendary replacement.",
+        ],
+        unlock_units: ["Alune", "Aphelios"],
+      ),
+    ),
+    #(
+      "tft19_ezreal",
+      GuideSpec(
+        archetype: SlowRoll6,
+        tempo_window: "Slow roll @ 3-2 (Level 6)",
+        starting_board: ["Ezreal", "Lucian", "Nasus", "Sett"],
+        item_holder: "Ezreal",
+        item_priority: [
+          "Tear of the Goddess", "B.F. Sword", "Sparring Gloves", "Giant's Belt",
+        ],
+        tips: [
+          "Stage 2: Play Ezreal reroll only with natural Ezreal/Lucian/Nasus copies and Tear or Sword start; it is a mid-tier line, not a default Heartsteel fast-8 plan.",
+          "Stage 3: Level 6 at 3-2 and slow roll for Ezreal 3, Lucian 3, and Nasus 3 while holding K'Sante for Bodyguard/Heartsteel.",
+          "Item Rule: Ezreal wants Blue Buff/Infinity Edge/Striker's Flail; four Encore amplifies his repeated casts more than a slow one-cast crit build.",
+          "Heartsteel Rule: Set 19 Heartsteel does not use Hearts or cashouts. Alune unlocks at Level 7 from four unique Heartsteel or Prodigy champions.",
+        ],
+        opener_tips: [
+          "Best Opener: Ezreal/Lucian/Nasus/Sett naturally covers Encore, Heartsteel, and the frontline needed for the reroll.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Ezreal keeps the Blue Buff/IE/Striker's package. Lucian takes AD leftovers and Nasus/K'Sante take tank items.",
+        ],
+        max_cap_tips: [
+          "Level 8/9 Cap: Add Galio, Jhin, and Yuumi for four Encore; Heartsteel Aphelios is a pivot only after Alune/Yone is genuinely online.",
+        ],
+        unlock_units: ["Alune", "Aphelios", "Galio"],
+      ),
+    ),
+    #(
+      "tft19_vladimir",
+      GuideSpec(
+        archetype: Fast8,
+        tempo_window: "Roll down @ 4-2 (Level 8)",
+        starting_board: ["Katarina", "Lucian", "Nasus", "K'Sante"],
+        item_holder: "Katarina",
+        item_priority: [
+          "Needlessly Large Rod", "B.F. Sword", "Tear of the Goddess",
+          "Sparring Gloves",
+        ],
+        tips: [
+          "Quest Rule: Vladimir unlocks at Level 8 or higher after a combat with only one champion in your first two rows; he is not tied to a hero augment or a three-combat solo-Taric loop.",
+          "Stage 2/3: Play Classical/Jazz or strongest AP opener, stack Captivate for Thresh, and preserve economy for the Level 8 roll down.",
+          "Stage 4: Unlock Vladimir while rolling for Jhin/Thresh/Classical shell, then restore a normal frontline after the quest is complete.",
+          "Item Rule: Vladimir is an AP fighter/caster who likes Hextech Gunblade/Jeweled Gauntlet/Spear of Shojin; he is usually the second carry behind Jhin.",
+        ],
+        opener_tips: [
+          "Best Opener: Katarina/Lucian/Nasus bridges Classical and lets you decide between AP Vladimir items and AD Jhin items by components.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Katarina or Mel holds Gunblade/JG/Shojin until Vladimir is unlocked; Lucian holds the separate AD package for Jhin.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Vladimir + Jhin + Thresh + Galio/Smeech is the premium Classical shell; do not cut the frontline permanently to repeat the unlock positioning.",
+        ],
+        unlock_units: ["Nasus", "Thresh", "Vladimir", "Smeech"],
+      ),
+    ),
+    #(
+      "tft19_xayah",
+      GuideSpec(
+        archetype: Fast9,
+        tempo_window: "Stabilize @ 4-2 (Level 8), cap @ Level 9+",
+        starting_board: ["Lillia", "Kennen", "K'Sante", "Lucian"],
+        item_holder: "Lucian",
+        item_priority: [
+          "B.F. Sword", "Sparring Gloves", "Tear of the Goddess", "Recurve Bow",
+        ],
+        tips: [
+          "Stage 2/3: Play Gu Feng Xayah only from an early Xayah or a board strong enough to reach Level 7 without bleeding out; her unlock quests require her to stay fielded.",
+          "Quest Rule: Wukong needs 25,000 allied damage with Xayah fielded, Janna needs 25 interest gold with Xayah fielded, and Lee Sin needs 40 player damage with Xayah fielded.",
+          "Stage 4: Stabilize at Level 8, but do not miss interest breakpoints — Janna's quest is economy timing as much as combat strength.",
+          "Item Rule: Xayah wants Infinity Edge/Spear of Shojin/Last Whisper; Lee Sin takes Sterak's/Bloodthirster/Edge of Night and Janna takes Shojin/Morello/Jeweled Gauntlet.",
+        ],
+        opener_tips: [
+          "Best Opener: Lillia/Kennen/K'Sante/Lucian preserves HP while holding flexible AP/AD pieces until Xayah appears.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Lucian or Ashe can hold IE/Shojin/Last Whisper early; move them to Xayah 2 and give fighter items to Lee Sin rather than splitting AD across three units.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Dr. Mundo/Leona/Wukong/K'Sante front, Lee Sin flank, Xayah/Janna/Miss Fortune back; Gu Feng 4 plus Manager 3 is the proven cap.",
+        ],
+        unlock_units: ["Wukong", "Janna", "Lee Sin", "Alune"],
+      ),
+    ),
+    #(
+      "tft19_zeri",
+      GuideSpec(
+        archetype: Fast9,
+        tempo_window: "Stabilize @ 4-2 (Level 8), cap @ Level 9",
+        starting_board: ["Jax", "Ziggs", "Bard", "Galio"],
+        item_holder: "Jax",
+        item_priority: [
+          "B.F. Sword", "Sparring Gloves", "Tear of the Goddess", "Recurve Bow",
+        ],
+        tips: [
+          "Zeri Rule: Zeri is always available; there is no Zeri unlock quest. Play this as a Fast 9 legendary carry behind a real frontline.",
+          "Stage 2/3: Jax/Ziggs/Bard/Galio is the natural Swiftstriker/Jazz opener and holds every Zeri item without committing to a 5-cost plan too early.",
+          "Stage 4: Stabilize at Level 8 with upgraded frontline and one interim AD carrier; do not hard-roll specifically for Zeri before Level 9 unless the board is dying.",
+          "Item Rule: Zeri wants Infinity Edge/Spear of Shojin/Last Whisper; Dr. Mundo takes tank items and Nunu & Willump takes magic/tank leftovers.",
+        ],
+        opener_tips: [
+          "Best Opener: Jax plus Bard with Ziggs/Galio activates Swiftstriker/Jazz early and keeps the board wide enough for a Level 9 cap.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Jax holds IE/Shojin/Last Whisper until Zeri 2; do not leave the full legendary package on a 2-cost once the real carry is online.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Dr. Mundo/Nunu/Vi/Leona/Rell front with Zeri/Bard back; Swiftstriker 3 and a real five-unit frontline beat forcing extra marksman bots.",
+        ],
+        unlock_units: [],
+      ),
+    ),
+    #(
+      "tft19_vi",
+      GuideSpec(
+        archetype: Fast8,
+        tempo_window: "Roll down @ 4-2 (Level 8)",
+        starting_board: ["Jax", "Nasus", "Lillia", "Kennen"],
+        item_holder: "Jax",
+        item_priority: [
+          "Giant's Belt", "Chain Vest", "Negatron Cloak", "B.F. Sword",
+        ],
+        tips: [
+          "Vi Rule: Vi is a normal 5-cost EDM/Juggernaut unit, not an unlockable champion and not a three-item carry by default.",
+          "Stage 2/3: Play the Bodyguard/Jax shell and preserve economy; Vi is a level-8/9 capstone who adds disruption and frontline, not the reason to open EDM.",
+          "Stage 4: Roll at Level 8 for the real carry and upgraded frontline; take Vi when she appears if she improves Juggernaut/EDM or replaces a weak tank.",
+          "Item Rule: Give Vi one tank or fighter leftover only after your main carry and main tank are complete.",
+        ],
+        opener_tips: [
+          "Best Opener: Jax/Nasus/Lillia/Kennen is the natural Bodyguard shell that actually uses Vi later.",
+        ],
+        holder_chains: [
+          "Transfer Rule: Jax keeps fighter items, Nasus/Tibbers keep tank items, and Vi takes leftovers rather than stripping either core.",
+        ],
+        max_cap_tips: [
+          "Level 9 Cap: Vi 2 plus six Bodyguard or a strong Juggernaut shell is the cap; EDM is a bonus trait, not a vertical build-around.",
+        ],
+        unlock_units: ["Renata Glasc", "Tibbers", "Galio"],
+      ),
+    ),
+  ]
 }
 
 /// Automatically cross-checks early-game starting board units, item holders,
