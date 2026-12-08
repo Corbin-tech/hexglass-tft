@@ -741,6 +741,10 @@
     box-shadow: 0 0 0 2px var(--accent-brass-dim);
   }
 
+  .hg-cmd-input[aria-invalid="true"] {
+    border-color: var(--danger-border);
+  }
+
   .hg-pill-row {
     display: flex;
     flex-wrap: wrap;
@@ -1187,31 +1191,21 @@
     align-items: center;
   }
 
-  /* COMPS toolbar with the game-mode chip row (Scope | Mode | Tier | Patch |
-     Games) — Category 2 audit polish item 1. */
-  .hg-comps-toolbar--modes {
-    display: grid;
-    grid-template-columns: 1fr auto auto auto 1fr;
-    align-items: center;
-  }
-
   .hg-comps-toolbar--4col .hg-baseline-stats {
     justify-content: flex-end;
     min-width: 96px;
   }
 
-  /* Narrow windows: the Comps toolbars (4-col and mode-variant) wrap instead
-     of overflowing horizontally (audit item 2). */
+  /* Narrow windows: the 4-col Comps toolbar wraps instead of overflowing
+     horizontally (audit item 2). */
   @media (max-width: 1120px) {
-    .hg-comps-toolbar--4col,
-    .hg-comps-toolbar--modes {
+    .hg-comps-toolbar--4col {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
     }
 
-    .hg-comps-toolbar--4col .hg-baseline-stats,
-    .hg-comps-toolbar--modes .hg-baseline-stats {
+    .hg-comps-toolbar--4col .hg-baseline-stats {
       min-width: 0;
     }
   }
@@ -1235,14 +1229,6 @@
 
   .hg-comp-card:hover {
     border-color: var(--border-strong);
-  }
-
-  .hg-comp-row {
-    display: grid;
-    grid-template-columns: 200px 1fr auto auto;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 10px;
   }
 
   .hg-comp-identity {
@@ -1425,11 +1411,12 @@
     background: var(--bg-inset);
     padding: 8px 10px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 10px;
   }
 
   .hg-bis-group {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1458,6 +1445,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    min-width: 0;
     color: var(--ink-primary);
   }
 
@@ -1465,6 +1453,8 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .hg-controls-bar {
@@ -1720,10 +1710,6 @@
     background: var(--bg-inset);
   }
 
-  .hg-cond-trigger {
-    font-size: 10px;
-  }
-
   .hg-cond-note {
     font-size: 11px;
     color: var(--ink-secondary);
@@ -1899,10 +1885,18 @@
     align-items: center;
     gap: 8px;
     flex: 1;
+    flex-wrap: wrap;
     max-width: 460px;
   }
 
+  .hg-profile-connect-form .hg-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .hg-profile-id-input {
+    flex: 1 1 160px;
+    min-width: min(100%, 160px);
     max-width: 240px;
     padding: 4px 8px;
     font-size: 11px;
@@ -2256,37 +2250,63 @@
 
   .hg-ladder-toolbar {
     flex-wrap: wrap;
-    gap: 8px;
+    align-items: flex-end;
+    gap: 8px 16px;
   }
 
   .hg-ladder-search {
-    flex: 1;
-    min-width: 240px;
-    max-width: 340px;
+    flex: 1 1 240px;
+    min-width: min(100%, 200px);
+    max-width: 360px;
+    min-height: 28px;
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: var(--text-sm);
+  }
+
+  .hg-ladder-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    min-height: 28px;
+  }
+
+  .hg-ladder-meta .hg-baseline-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+  }
+
+  .hg-ladder-queue {
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
   }
 
   .hg-ladder-scroll {
     overflow-y: auto;
-    padding: 10px;
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     min-height: 0;
   }
 
   .hg-podium-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
     flex-shrink: 0;
   }
 
+  /* One medal cue per card: a 2px top rule and the rank numeral. */
   .hg-podium-card {
     background: var(--bg-panel);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    border-top: 2px solid var(--border-strong);
+    border-radius: var(--radius-xs);
     padding: 12px;
     display: flex;
     flex-direction: column;
@@ -2295,53 +2315,34 @@
     color: var(--ink-primary);
     cursor: pointer;
     font-family: var(--font-ui);
+    min-width: 0;
   }
 
   .hg-podium-card:hover {
     background: var(--bg-elevated);
-    border-color: var(--accent-brass);
   }
 
   .hg-podium-card--1 {
-    border-color: var(--medal-gold);
+    border-top-color: var(--medal-gold);
   }
 
   .hg-podium-card--2 {
-    border-color: var(--medal-silver);
+    border-top-color: var(--medal-silver);
   }
 
   .hg-podium-card--3 {
-    border-color: var(--medal-bronze);
-  }
-
-  .hg-podium-card--1 .hg-podium-crest {
-    color: var(--medal-gold);
-  }
-
-  .hg-podium-card--2 .hg-podium-crest {
-    color: var(--medal-silver);
-  }
-
-  .hg-podium-card--3 .hg-podium-crest {
-    color: var(--medal-bronze);
+    border-top-color: var(--medal-bronze);
   }
 
   .hg-podium-head {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .hg-podium-ident {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
+    gap: 12px;
   }
 
   .hg-podium-rank {
-    font-size: 20px;
+    font-size: var(--type-step-3, 24px);
     font-weight: 800;
     line-height: 1;
     min-width: 16px;
@@ -2360,66 +2361,59 @@
   }
 
   .hg-region-tag {
-    font-size: 9px;
-    font-weight: 700;
-    padding: 2px 5px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--accent-brass);
-    color: var(--accent-brass);
-    background: var(--accent-brass-dim);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-secondary);
     flex-shrink: 0;
   }
 
   .hg-podium-name-col {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
     min-width: 0;
   }
 
-  .hg-podium-name {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink-primary);
+  .hg-podium-name-col > * {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .hg-podium-carry {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
+  .hg-podium-name-col .hg-muted {
+    font-size: var(--text-xs);
+  }
+
+  .hg-podium-name {
+    font-size: var(--text-md);
+    font-weight: 700;
+    color: var(--ink-primary);
   }
 
   .hg-podium-hero {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px 0;
-    border-top: 1px solid var(--border-subtle);
-    border-bottom: 1px solid var(--border-subtle);
+    gap: 6px;
   }
 
   .hg-podium-crest {
-    color: var(--tier-s-plus);
+    color: var(--ink-muted);
     display: inline-flex;
     align-items: center;
   }
 
   .hg-podium-crest .hg-glyph {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
 
   .hg-podium-lp {
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
+    font-size: var(--text-lg);
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--ink-primary);
+    white-space: nowrap;
   }
 
   .hg-podium-foot {
@@ -2428,30 +2422,69 @@
     justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+    min-height: 36px;
   }
 
   .hg-podium-kpis {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
   }
 
+  .hg-ladder-nogames {
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+  }
+
+  /* Rows are one divided list with a single column header, not boxed cards
+     that repeat their labels. */
   .hg-ladder-rows {
     display: flex;
     flex-direction: column;
-    gap: 6px;
     flex-shrink: 0;
-  }
-
-  .hg-ladder-row-card {
-    display: grid;
-    grid-template-columns: 260px 120px 1fr auto;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 12px;
     background: var(--bg-panel);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-xs);
+  }
+
+  .hg-ladder-row-head,
+  .hg-ladder-row-card {
+    display: grid;
+    grid-template-columns:
+      32px 40px minmax(140px, 1.2fr) minmax(0, 1fr)
+      88px 56px 72px 56px;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+  }
+
+  .hg-ladder-row-head {
+    min-height: 28px;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .hg-ladder-row-head > :nth-child(1) {
+    text-align: center;
+  }
+
+  .hg-ladder-row-head > :nth-child(n + 5),
+  .hg-ladder-row-card > .hg-lp-cell,
+  .hg-ladder-stat {
+    text-align: right;
+  }
+
+  .hg-ladder-row-card {
+    min-height: 40px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
     color: var(--ink-primary);
     cursor: pointer;
     text-align: left;
@@ -2459,9 +2492,62 @@
     width: 100%;
   }
 
+  .hg-ladder-row-card:last-child {
+    border-bottom: 0;
+  }
+
   .hg-ladder-row-card:hover {
     background: var(--bg-elevated);
-    border-color: var(--border-strong);
+  }
+
+  .hg-ladder-row-card:focus-visible,
+  .hg-podium-card:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: -2px;
+  }
+
+  .hg-ladder-row-card .hg-lp-cell {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .hg-ladder-stat {
+    font-size: var(--text-sm);
+    color: var(--ink-secondary);
+  }
+
+  .hg-ladder-nostats {
+    grid-column: span 2;
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .hg-ladder-rank-num {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--ink-secondary);
+    text-align: center;
+  }
+
+  /* Narrow windows keep rank, player and LP; ledger columns need the room
+     and stay one click away on the profile. */
+  @media (max-width: 760px) {
+    .hg-ladder-row-head,
+    .hg-ladder-row-card {
+      grid-template-columns: 28px 40px minmax(0, 1fr) 80px;
+    }
+
+    .hg-ladder-row-head > :nth-child(4),
+    .hg-ladder-row-head > :nth-child(n + 6),
+    .hg-ladder-row-card > .hg-ladder-units,
+    .hg-ladder-row-card > .hg-ladder-stat {
+      display: none;
+    }
+
+    .hg-ladder-meta {
+      margin-left: 0;
+    }
   }
 
   /* SOCIAL/LADDER un-slop R2: pagination is an action, not a selected view. */
@@ -2494,25 +2580,11 @@
   /* Narrow-window fallback: ladder rows and match rows collapse their fixed
      grid tracks to a single column below 980px (audit finding 10). */
   @media (max-width: 980px) {
-    .hg-ladder-row-card,
     .hg-match-row {
       grid-template-columns: 1fr;
     }
   }
 
-  .hg-ladder-rank-num {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink-secondary);
-    min-width: 20px;
-    text-align: center;
-  }
-
-  .hg-ladder-lp-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
 
   .hg-explorer-head {
     display: flex;
@@ -3426,7 +3498,6 @@
     background: var(--bg-inset);
     color: var(--ink-secondary);
   }
-}
 
 /* ── Augment Tier List (T-081) ─────────────────────────────────────────── */
   .hg-aug-tiers-wrap {
@@ -3487,14 +3558,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .hg-aug-tier-stats {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-left: auto;
   }
 
   .hg-aug-tier-stat {
@@ -3759,19 +3822,6 @@
   flex-shrink: 0;
 }
 
-
-.hg-cond-row {
-  align-items: start;
-}
-
-.hg-cond-details {
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-inset);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
 .hg-review-finding {
   display: flex;
@@ -4053,18 +4103,6 @@
   }
 }
 
-@media (max-width: 800px) {
-  .hg-comp-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .hg-comp-row .hg-comp-stats,
-  .hg-comp-row .hg-comp-actions {
-    flex-wrap: wrap;
-  }
-}
-
 /* ── T-142: Comp and off-meta cards below 700px ──────────────────────────
    `.hg-card-stack` rows stack: identity and units on top, then labeled
    stats and actions that wrap. Toolbars wrap instead of overflowing. */
@@ -4103,10 +4141,6 @@
 }
 
 /* ── T-143: Narrow-width polish ─────────────────────────────────────────── */
-.hg-label-short {
-  display: none;
-}
-
 .hg-meta-snapshot-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -4150,8 +4184,8 @@
   }
 }
 
-@media (max-width: 640px) {
-  /* The topbar wraps: brand and utilities on row 1, nav tabs on row 2, so
+@media (max-width: 980px) {
+  /* The topbar wraps: brand and nav tabs on row 1, utilities on row 2, so
      the nav is visible instead of squeezed into a hidden scroller. */
   .hg-shell {
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -4164,19 +4198,15 @@
   }
 
   .hg-topbar-nav {
-    order: 2;
     flex-basis: 100%;
     flex-wrap: wrap;
     overflow-x: visible;
     row-gap: 4px;
   }
 
-  .hg-label-long {
-    display: none;
-  }
-
-  .hg-label-short {
-    display: inline;
+  .hg-topbar-utils {
+    order: 2;
+    margin-left: auto;
   }
 }
 
@@ -4247,6 +4277,25 @@
 .hg-nav-more-menu .hg-tab {
   justify-content: flex-start;
   white-space: nowrap;
+}
+
+/* On phones the MORE button can sit near the left edge, so the menu anchors
+   to the right-aligned utilities row instead of the button. */
+@media (max-width: 480px) {
+  .hg-topbar-utils {
+    position: relative;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .hg-nav-more {
+    position: static;
+  }
+
+  .hg-nav-more-menu {
+    top: 100%;
+    max-width: calc(100vw - 20px);
+  }
 }
 
 .hg-explorer-more {
@@ -4389,15 +4438,1477 @@
   overflow-x: auto;
 }
 
-/* Pre-launch audit: between 641px and 980px the topbar nav scrolls with a
-   hidden scrollbar; a thin one shows there is more to scroll. */
-@media (max-width: 980px) {
-  .hg-topbar-nav {
-    scrollbar-width: thin;
+/* ── Meta Comps card ─────────────────────────────────────────────────────
+   Header (identity · headline stat · actions) over a full-width, single-row
+   roster. Type: 10 / 12 / 15 / 18px. Spacing: multiples of 4px. Radius: 2px. */
+
+  .hg-mc-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 0 12px 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
   }
 
-  .hg-topbar-nav::-webkit-scrollbar {
-    display: block;
-    height: 3px;
+  .hg-mc-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .hg-mc-legend .hg-star-target {
+    position: static;
+  }
+
+  .hg-comps-list {
+    gap: 8px;
+  }
+
+  .hg-mc-card {
+    container: mc / inline-size;
+    contain-intrinsic-size: auto 152px;
+  }
+
+  /* Wide cards: identity, roster, stats and actions share one row, and the
+     fixed identity column keeps rosters aligned from card to card. */
+  @container mc (min-width: 1360px) {
+    .hg-mc-body {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr) auto auto;
+      align-items: center;
+      column-gap: 16px;
+      padding: 12px 16px;
+    }
+
+    .hg-mc-body .hg-mc-head {
+      display: contents;
+    }
+
+    .hg-mc-body .hg-mc-identity {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .hg-mc-body .hg-mc-roster {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 0;
+    }
+
+    .hg-mc-body .hg-mc-stats {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .hg-mc-body .hg-comp-actions {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+
+  .hg-mc-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    padding: 12px 16px 8px;
+  }
+
+  .hg-mc-identity {
+    flex: 1 1 280px;
+    gap: 12px;
+  }
+
+  .hg-mc-identity .hg-tier-crest {
+    width: 32px;
+    height: 34px;
+  }
+
+  .hg-mc-identity .hg-tier-crest-label {
+    font-size: var(--text-md);
+  }
+
+  .hg-mc-card .hg-comp-name {
+    margin: 0;
+    font-size: var(--text-md);
+    line-height: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .hg-mc-card .hg-cond-title-line {
+    gap: 8px;
+  }
+
+  .hg-mc-card .hg-arch-badge {
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--ink-secondary);
+    letter-spacing: 0.04em;
+  }
+
+  .hg-mc-stats {
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .hg-mc-stats .hg-comp-stat {
+    gap: 0;
+    min-width: 0;
+    font-size: var(--text-sm);
+    line-height: 16px;
+  }
+
+  .hg-mc-stats .hg-comp-stat .hg-muted,
+  .hg-mc-secondary .hg-comp-stat .hg-muted {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.06em;
+  }
+
+  .hg-mc-stats .hg-comp-stat .num {
+    color: var(--ink-secondary);
+  }
+
+  .hg-mc-stats .hg-mc-stat--hero {
+    padding-right: 16px;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .hg-mc-stats .hg-mc-stat--hero .num {
+    font-size: var(--text-lg);
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .hg-mc-card .hg-low-n-badge {
+    font-size: var(--text-xs);
+    line-height: 12px;
+    padding: 0 4px;
+  }
+
+  .hg-mc-card .hg-comp-actions .hg-tab {
+    min-height: 24px;
+    padding: 4px 8px;
+  }
+
+  .hg-tab--primary {
+    border-color: var(--accent-brass);
+    color: var(--accent-brass);
+  }
+
+  .hg-mc-roster {
+    --comp-col: 64px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0 16px 12px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .hg-mc-roster:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: -2px;
+  }
+
+  .hg-mc-roster .hg-mc-unit {
+    flex: 0 0 var(--comp-col);
+    gap: 4px;
+    padding-top: 0;
+    border-top: none;
+    border-radius: 0;
+  }
+
+  /* A hairline gap separates the core (role) units from the flex slots. */
+  .hg-mc-unit--core + .hg-mc-unit:not(.hg-mc-unit--core) {
+    margin-left: 8px;
+  }
+
+  .hg-mc-unit-role {
+    display: flex;
+    align-items: flex-end;
+    height: 16px;
+    border-bottom: 2px solid transparent;
+  }
+
+  .hg-mc-unit--core .hg-mc-unit-role {
+    border-bottom-color: var(--role-color);
+  }
+
+  .hg-role-heading {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 12px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    color: var(--role-color);
+  }
+
+  .hg-mc-roster .hg-unit-frame {
+    height: 40px;
+  }
+
+  .hg-mc-unit:not(.hg-mc-unit--core) .hg-unit-frame {
+    opacity: 0.86;
+  }
+
+  .hg-mc-unit-name {
+    font-size: var(--text-xs);
+    line-height: 12px;
+    color: var(--ink-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hg-mc-unit--core .hg-mc-unit-name {
+    color: var(--ink-primary);
+  }
+
+  .hg-star-target {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    z-index: 3;
+    padding: 0 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    background: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hg-star-target--max {
+    border-color: var(--accent-brass);
+    background: var(--accent-brass);
+    color: var(--bg-canvas);
+  }
+
+  .hg-mc-secondary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-inset);
+  }
+
+  .hg-mc-secondary .hg-comp-stat {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+
+  .hg-mc-card .hg-comp-drawer {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+
+  @media (max-width: 700px) {
+    .hg-mc-head {
+      padding: 12px 12px 8px;
+    }
+
+    .hg-mc-roster {
+      padding: 0 12px 12px;
+    }
+
+    .hg-mc-card .hg-comp-actions {
+      flex-wrap: wrap;
+    }
+  }
+
+/* ── Meta Comps toolbar: labelled segmented filters ──────────────────────
+   Each group is one control with a caption. Brass is reserved for "where
+   you are" (hub tab); a selected filter is a quiet raised segment. */
+
+  .hg-mc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 8px 24px;
+    padding: 8px 12px 12px;
+  }
+
+  .hg-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hg-filter-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-mc-toolbar .hg-scope-group {
+    gap: 0;
+    flex-wrap: nowrap;
+  }
+
+  .hg-mc-count {
+    margin-left: auto;
+    align-self: flex-end;
+    gap: 16px;
+    min-height: 24px;
+  }
+
+  .hg-mc-count .hg-baseline-metric {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .hg-mc-count .hg-baseline-metric .num {
+    font-size: var(--text-sm);
+  }
+
+  /* ── Off-Meta cards: the condition leads, VS BASE is the headline ───── */
+  .hg-om-card {
+    contain-intrinsic-size: auto 136px;
+  }
+
+  .hg-om-card .hg-cond-row {
+    gap: 8px 24px;
+    padding: 12px 16px;
+  }
+
+  .hg-om-identity {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .hg-om-identity .hg-unit-tile {
+    flex: 0 0 64px;
+    width: 64px;
+  }
+
+  .hg-om-identity .hg-unit-frame {
+    width: 64px;
+    height: 40px;
+  }
+
+  .hg-om-card .hg-comp-title-block {
+    gap: 4px;
+  }
+
+  .hg-om-card .hg-comp-name {
+    margin: 0;
+    font-size: var(--text-md);
+    line-height: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .hg-om-card .hg-cond-title-line {
+    gap: 8px;
+  }
+
+  .hg-om-card .hg-cond-badge {
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.04em;
+  }
+
+  .hg-om-caption {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-om-needs,
+  .hg-om-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .hg-om-pair {
+    margin-left: 8px;
+  }
+
+  .hg-om-trigger {
+    font-size: var(--text-sm);
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .hg-om-card .hg-cond-note {
+    font-size: var(--text-sm);
+    line-height: 16px;
+    color: var(--ink-muted);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .num {
+    font-size: var(--text-lg);
+    line-height: 20px;
+    font-weight: 600;
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--strong-gain {
+    color: var(--delta-strong-gain);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--gain {
+    color: var(--delta-gain);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--neutral {
+    color: var(--delta-neutral);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--loss {
+    color: var(--delta-loss);
+  }
+
+  .hg-om-card .hg-mc-stat--hero .hg-delta--heavy-loss {
+    color: var(--delta-heavy-loss);
+  }
+
+  .hg-om-card .hg-comp-actions .hg-tab {
+    min-height: 24px;
+    padding: 4px 8px;
+  }
+
+  .hg-om-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 32px;
+    padding: 8px 16px 12px 92px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-om-details:empty {
+    display: none;
+  }
+
+  .hg-om-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hg-om-detail--plan {
+    flex: 1 1 320px;
+  }
+
+  .hg-om-detail.hg-mc-secondary {
+    flex-direction: row;
+    gap: 16px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .hg-om-details .hg-tips-list {
+    gap: 2px;
+    padding-left: 16px;
+    font-size: var(--text-sm);
+    line-height: 16px;
+    color: var(--ink-secondary);
+  }
+
+  .hg-om-details .hg-force-chips {
+    margin-top: 0;
+  }
+
+  .hg-om-details .hg-force-chip {
+    font-size: var(--text-xs);
+    line-height: 12px;
+    padding: 1px 4px;
+  }
+
+  @media (max-width: 700px) {
+    .hg-om-details {
+      padding-left: 16px;
+    }
+
+    .hg-om-detail.hg-mc-secondary {
+      margin-left: 0;
+    }
+  }
+
+@media (max-width: 700px) {
+  .hg-mc-toolbar .hg-scope-group {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}
+
+/* Hub sub-navigation reads as page tabs, not filter chips: text tabs with a
+   brass underline on the current page. */
+.hg-hub-subnav {
+  padding: 0 12px;
+  gap: 8px 16px;
+}
+
+.hg-hub-subnav-tabs {
+  gap: 0 4px;
+}
+
+.hg-hub-subnav-tabs > .hg-section-label {
+  margin-right: 12px;
+}
+
+.hg-hub-subnav .hg-tab {
+  padding: 8px 8px 6px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+}
+
+.hg-hub-subnav .hg-tab:hover {
+  border-bottom-color: var(--border-strong);
+}
+
+.hg-hub-subnav .hg-tab--active,
+.hg-hub-subnav .hg-tab--active:hover {
+  border-bottom-color: var(--accent-brass);
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.hg-hub-subnav .hg-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── Home ────────────────────────────────────────────────────────────────
+   One lead (search) with the cohort numbers beside it, then two primary
+   panels and two quieter ones. Rows are hairline-divided lists, not boxes
+   in boxes. Type: 10 / 12 / 15 / 18px. Spacing: multiples of 4px. */
+
+  .hg-home {
+    gap: 12px;
+  }
+
+  .hg-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: 16px 32px;
+    padding: 20px 24px 16px;
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-hm-lead {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .hg-hero-kicker {
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-hero-tagline {
+    font-size: var(--text-md);
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--ink-primary);
+  }
+
+  .hg-hero-ctas {
+    align-items: center;
+    gap: 8px;
+    margin-top: 0;
+  }
+
+  .hg-hero-cta {
+    min-height: 32px;
+    padding: 8px 16px;
+    font-size: var(--text-sm);
+    letter-spacing: 0.06em;
+    background: transparent;
+  }
+
+  .hg-hero-cta--primary {
+    background: var(--accent-brass);
+    border-color: var(--accent-brass);
+    color: var(--bg-canvas);
+    font-weight: 700;
+  }
+
+  .hg-hero-cta--primary:hover {
+    color: var(--bg-canvas);
+    background: color-mix(in srgb, var(--accent-brass) 88%, var(--ink-primary));
+  }
+
+  .hg-hero-ctas .hg-hero-util-links {
+    margin-left: 8px;
+    gap: 4px;
+  }
+
+  .hg-hero-ctas .hg-hero-util-links .hg-nav-divider {
+    display: none;
+  }
+
+  /* The cohort numbers: one hairline-divided block, not four boxes. */
+  .hg-hero .hg-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    gap: 0;
+    max-width: none;
+    margin: 0;
+    border-left: 1px solid var(--border-subtle);
+  }
+
+  .hg-hero .hg-kpi-strip .hg-kpi-tile {
+    gap: 4px;
+    padding: 12px 0 12px 24px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .hg-hero .hg-kpi-strip .hg-kpi-tile:nth-child(n + 3) {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-hero .hg-kpi-label {
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-hero .hg-kpi-value {
+    font-size: var(--text-lg);
+    line-height: 24px;
+    font-weight: 600;
+  }
+
+  .hg-hero .hg-trust-line {
+    grid-column: 1 / -1;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: var(--text-xs);
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-home-grid {
+    gap: 12px;
+  }
+
+  .hg-home-card {
+    gap: 0;
+    padding: 0;
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+  }
+
+  .hg-home-card-head {
+    min-height: 40px;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .hg-home-card-title {
+    font-size: var(--text-sm);
+    letter-spacing: 0.06em;
+    color: var(--ink-primary);
+  }
+
+  .hg-home-card-more {
+    min-height: 24px;
+    padding: 4px 8px;
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-home-card-more:hover {
+    background: var(--accent-brass-dim);
+  }
+
+  .hg-home-comp-list {
+    gap: 0;
+  }
+
+  .hg-home-comp-row {
+    gap: 12px;
+    min-height: 44px;
+    padding: 4px 16px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .hg-home-comp-row + .hg-home-comp-row {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-home-comp-row:hover {
+    background: var(--bg-elevated);
+  }
+
+  .hg-home-comp-row:focus-visible {
+    outline: 2px solid var(--accent-brass);
+    outline-offset: -2px;
+  }
+
+  .hg-home-comp-row .hg-tier-crest {
+    width: 24px;
+    height: 26px;
+  }
+
+  .hg-home-comp-stats {
+    align-items: center;
+    gap: 16px;
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+
+  .hg-home-trend-n {
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+
+  .hg-home-empty {
+    padding: 16px;
+    font-size: var(--text-sm);
+  }
+
+  .hg-home-card .hg-error-strip {
+    margin: 12px 16px;
+  }
+
+  /* Ladder and news are reference panels: no fill, shorter rows. */
+  .hg-home-card--quiet {
+    background: transparent;
+  }
+
+  .hg-home-card--quiet .hg-home-card-title {
+    color: var(--ink-secondary);
+  }
+
+  .hg-home-card--quiet .hg-home-comp-row {
+    min-height: 36px;
+  }
+
+  .hg-home-card--quiet .hg-home-comp-name {
+    font-weight: 500;
+  }
+
+  @media (max-width: 980px) {
+    .hg-hero {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 16px;
+    }
+
+    .hg-hero .hg-kpi-strip {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-left: none;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .hg-hero .hg-kpi-strip .hg-kpi-tile {
+      padding: 12px 8px 0 0;
+    }
+
+    .hg-hero .hg-kpi-strip .hg-kpi-tile:nth-child(n + 3) {
+      border-top: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hg-hero .hg-kpi-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .hg-home-comp-stats {
+      gap: 8px;
+    }
+  }
+
+/* Home hero overrides: these come after the selectors' base rules above. */
+.hg-hero-search {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
+
+.hg-hero-search:focus-visible {
+  outline: 2px solid var(--accent-brass);
+  outline-offset: 2px;
+}
+
+.hg-hero-link {
+  min-height: 24px;
+  padding: 4px 8px;
+}
+
+/* ── Explorer ────────────────────────────────────────────────────────────
+   The query field leads; scope and filters are captioned segmented controls
+   in the same quiet style as Meta Comps; the cohort numbers are one strip.
+   Brass is left for the sorted column and focus. Rows stay 28px. */
+
+  .hg-explorer-head .hg-baseline-bar {
+    gap: 8px 24px;
+    padding: 8px 12px;
+  }
+
+  /* Cohort numbers: one hairline strip, label and value on a line. */
+  .hg-explorer-head .hg-kpi-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 32px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-explorer-head .hg-kpi-tile {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .hg-explorer-head .hg-kpi-tile .hg-muted {
+    font-size: var(--text-xs);
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-explorer-head .hg-kpi-val {
+    font-size: var(--text-md);
+    line-height: 20px;
+    font-weight: 600;
+  }
+
+  .hg-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .hg-filter-bar .hg-dsl-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hg-filter-bar .hg-dsl-form {
+    min-width: min(100%, 200px);
+  }
+
+  .hg-filter-bar .hg-dsl-row > .hg-tab {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
+  .hg-filter-bar .hg-cmd-input {
+    min-height: 36px;
+    padding: 8px 12px;
+    border-color: var(--ink-muted);
+    font-size: var(--text-sm);
+  }
+
+  .hg-filter-bar .hg-controls-bar {
+    justify-content: flex-start;
+    gap: 8px 24px;
+    margin-bottom: 0;
+  }
+
+  .hg-filter-bar .hg-controls-bar > [data-test-id="explorer-more-filters"] {
+    margin-left: auto;
+  }
+
+  .hg-filter-bar > .hg-tab {
+    align-self: flex-start;
+  }
+
+  .hg-filter-bar .hg-preset-row,
+  .hg-filter-bar .hg-pill-row {
+    margin-top: 0;
+  }
+
+  .hg-table th {
+    padding: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .hg-table .hg-entity-cell {
+    font-weight: 500;
+  }
+
+/* The sub-filter row's base rule sets its own margins; reset them here. */
+.hg-filter-bar [data-test-id="explorer-sub-filters"] {
+  margin: 0;
+}
+
+/* ── Segmented control ───────────────────────────────────────────────────
+   One joined set of mutually exclusive filter options (ui/primitives
+   `segmented`, or `hg-segmented` on a button group). The selected option is
+   a quiet raised fill; brass is reserved for location, sort and focus. */
+
+  .hg-segmented {
+    gap: 0;
+  }
+
+  .hg-segmented > .hg-muted {
+    margin-right: 8px;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .hg-segmented .hg-tab {
+    min-height: 24px;
+    padding: 4px 8px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .hg-segmented .hg-tab + .hg-tab {
+    margin-left: -1px;
+  }
+
+  .hg-segmented .hg-tab:first-of-type {
+    border-top-left-radius: var(--radius-xs);
+    border-bottom-left-radius: var(--radius-xs);
+  }
+
+  .hg-segmented .hg-tab:last-of-type {
+    border-top-right-radius: var(--radius-xs);
+    border-bottom-right-radius: var(--radius-xs);
+  }
+
+  .hg-segmented .hg-tab:hover {
+    background: var(--bg-panel);
+  }
+
+  .hg-segmented .hg-tab--active,
+  .hg-segmented .hg-tab--active:hover {
+    position: relative;
+    z-index: 1;
+    border-color: var(--ink-secondary);
+    background: var(--bg-elevated);
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+
+  .hg-segmented .hg-tab:focus-visible {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Fluid pilot (Utopia, 480–1440px): Home and Meta Comps headline text
+     and the Home hero padding. Dense rows, tables and the HUD stay fixed. */
+  .hg-hero-tagline {
+    font-size: var(--type-step-0);
+  }
+
+  .hg-hero .hg-kpi-value,
+  .hg-mc-stats .hg-mc-stat--hero .num {
+    font-size: var(--type-step-1);
+  }
+
+  .hg-hero {
+    padding: var(--space-m) var(--space-m) var(--space-s);
+  }
+
+  /* Profile: identity header with one headline stat, divided lists instead
+     of boxed rows, one match table. */
+  .hg-profile-connect-form {
+    align-items: flex-end;
+    max-width: none;
+  }
+
+  .hg-profile-id-input {
+    flex: none;
+    width: 240px;
+    max-width: 100%;
+    height: 28px;
+    font-size: var(--text-sm);
+  }
+
+  .hg-profile-connect-form > .hg-muted {
+    align-self: center;
+    font-size: var(--text-xs);
+  }
+
+  .hg-profile-kpi-strip {
+    padding: 16px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .hg-pf-name {
+    font-size: var(--type-step-1);
+    line-height: 24px;
+    font-weight: 600;
+  }
+
+  .hg-profile-kpi-strip .hg-mc-stats {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .hg-pf .hg-detail-card {
+    padding: 12px 16px;
+  }
+
+  .hg-pf .hg-hud-card-head {
+    margin-bottom: 8px;
+  }
+
+  .hg-pf .hg-hud-card-head .hg-place-badge {
+    margin-right: auto;
+    margin-left: 8px;
+    width: 24px;
+    height: 20px;
+  }
+
+  .hg-pf .hg-review-grid {
+    gap: 8px;
+    padding: 8px 8px 0;
+  }
+
+  .hg-pf .hg-axis-list,
+  .hg-pf .hg-most-played-list {
+    gap: 0;
+  }
+
+  .hg-pf .hg-axis-row,
+  .hg-pf .hg-played-row {
+    min-height: 32px;
+    padding: 4px 0;
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: none;
+  }
+
+  .hg-pf .hg-axis-row .hg-tab {
+    border-color: transparent;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+  }
+
+  .hg-pf .hg-axis-row .hg-tab:hover,
+  .hg-pf .hg-axis-row .hg-tab:focus-visible {
+    color: var(--accent-brass);
+  }
+
+  .hg-pf .hg-axis-right {
+    min-width: 0;
+  }
+
+  .hg-pf .hg-axis-right > .hg-muted {
+    font-size: var(--text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hg-pf .hg-played-row:hover {
+    background: var(--bg-elevated);
+  }
+
+  .hg-played-metrics {
+    display: inline-grid;
+    grid-template-columns: 48px 48px 64px;
+    gap: 8px;
+    text-align: right;
+    font-size: var(--text-sm);
+  }
+
+  .hg-played-metrics.hg-muted {
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .hg-pf-matches {
+    margin: 8px;
+    padding: 12px 16px 4px;
+    gap: 0;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-pf-match {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hg-pf-match .hg-match-row {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(160px, 280px) auto;
+    gap: 16px;
+    padding: 8px 0;
+  }
+
+  .hg-pf-match .hg-comp-units {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+  }
+
+  .hg-pf-match .hg-comp-unit-col {
+    flex-shrink: 0;
+  }
+
+  .hg-pf-match .hg-match-extras {
+    align-items: flex-start;
+  }
+
+  @media (max-width: 980px) {
+    .hg-pf-match .hg-match-row {
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+    }
+
+    .hg-pf-match .hg-match-extras {
+      grid-column: 2 / -1;
+      grid-row: 2;
+    }
+
+    .hg-pf-match .hg-match-row > button {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    /* The per-axis breakdown drops to its own line instead of hiding. */
+    .hg-pf .hg-axis-row {
+      flex-wrap: wrap;
+    }
+
+    .hg-pf .hg-axis-right {
+      flex: 1 1 100%;
+      justify-content: flex-end;
+    }
+
+    .hg-pf .hg-axis-right > .hg-muted {
+      flex: 1 1 0;
+      white-space: normal;
+    }
+  }
+
+  /* Study Group: same divided lists as Profile; reviews and playbooks are
+     list items, not boxes inside a box. */
+  .hg-sg-metrics {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: var(--text-sm);
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .hg-sg-metric .hg-muted {
+    font-size: var(--text-xs);
+  }
+
+  .hg-sg-note {
+    margin: 0 0 8px;
+    font-size: var(--text-sm);
+  }
+
+  .hg-sg .hg-played-row {
+    cursor: default;
+    flex-wrap: wrap;
+  }
+
+  .hg-sg .hg-played-row:hover {
+    background: none;
+  }
+
+  .hg-sg .hg-aug-card {
+    padding: 12px 0;
+    gap: 8px;
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: none;
+  }
+
+  .hg-sg .hg-aug-card .hg-review-grid {
+    padding: 0;
+  }
+
+  .hg-sg .hg-aug-card .hg-hud-card-head {
+    margin-bottom: 0;
+  }
+
+  .hg-sg .hg-aug-personal-box {
+    padding: 8px 12px;
+    background: var(--bg-inset);
+  }
+
+  .hg-sg .hg-study-form {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .hg-sg .hg-aug-card .hg-study-form {
+    margin-bottom: 0;
+  }
+
+  .hg-sg > .hg-review-grid:last-child {
+    padding-bottom: 8px;
+  }
+
+  /* Collab: quiet tiles so the brass selected state is the only outline;
+     one-line traits keep every tile the same height. */
+  .hg-collab-picker-grid {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 4px;
+  }
+
+  .hg-collab-chip {
+    min-height: 44px;
+    padding: 4px 8px;
+    border-color: transparent;
+    background: none;
+  }
+
+  .hg-collab-chip:hover {
+    border-color: var(--border-subtle);
+  }
+
+  .hg-collab-chip--active,
+  .hg-collab-chip--active:hover {
+    border-color: var(--accent-brass);
+    background: var(--accent-brass-dim);
+  }
+
+  .hg-collab-chip-meta {
+    gap: 0;
+  }
+
+  /* The lobby-rating headline wraps instead of running past the card. */
+  .hg-collab-viability-inline > .hg-scope-group {
+    min-width: 0;
+  }
+
+  .hg-collab-viability .hg-comp-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Generated boards: the lobby score is the one large number; rosters use
+     the Meta Comps tile (heading, portrait, name) on a single row. */
+  .hg-collab-score {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary);
+  }
+
+  .hg-collab-score .hg-muted {
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+
+  .hg-collab-roster {
+    padding: 0;
+  }
+
+  .hg-collab-unit--carry {
+    --role-color: var(--accent-brass);
+  }
+
+  .hg-collab-unit--pick {
+    --role-color: var(--ink-secondary);
+  }
+
+  .hg-collab-comp-head {
+    flex-wrap: wrap;
+    background: none;
+    padding: 8px 12px;
+  }
+
+  .hg-collab-comp-head .hg-arch-badge,
+  .hg-collab-comp-head .hg-tab {
+    white-space: nowrap;
+  }
+
+  .hg-collab-comp-head .hg-comp-identity {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .hg-collab-comp-head .hg-comp-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .hg-collab-comp-body {
+    padding: 12px;
+  }
+
+  .hg-collab-chip-traits {
+    font-size: var(--text-xs);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Augments: captioned filters and one divided table per tier with a
+     single column header. */
+  .hg-aug-tiers-wrap {
+    gap: 0;
+  }
+
+  .hg-aug-tiers-wrap > .hg-comps-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 16px;
+  }
+
+  .hg-aug-tiers-seg.hg-segmented {
+    gap: 0;
+    flex-wrap: nowrap;
+  }
+
+  .hg-aug-tiers-meta {
+    margin-left: auto;
+    min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .hg-aug-tiers-sections {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .hg-aug-tier-section {
+    gap: 8px;
+    padding: 12px 16px 4px;
+    border-radius: var(--radius-xs);
+  }
+
+  .hg-aug-tier-rows {
+    gap: 0;
+  }
+
+  .hg-aug-tier-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) 168px 56px 96px 128px 88px;
+    align-items: center;
+    gap: 16px;
+    min-height: 32px;
+    padding: 4px 0;
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: none;
+  }
+
+  .hg-aug-tier-row--head {
+    min-height: 24px;
+    border-top: none;
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+
+  .hg-aug-tier-row--head > span:not(:first-child),
+  .hg-aug-tier-stat {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .hg-aug-tier-name {
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+
+  .hg-aug-tier-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-sm);
+    color: var(--ink-secondary);
+  }
+
+  .hg-aug-tier-row > .hg-tab,
+  .hg-aug-tier-row > button {
+    justify-self: end;
+  }
+
+  @media (max-width: 860px) {
+    .hg-aug-tier-row {
+      grid-template-columns: minmax(96px, 1fr) 48px 88px 104px 80px;
+      gap: 8px;
+    }
+
+    .hg-aug-col-pick {
+      display: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hg-aug-tier-row {
+      grid-template-columns: minmax(0, 1fr) 56px 92px 80px;
+    }
+
+    .hg-aug-tier-row > :nth-child(3) {
+      display: none;
+    }
+  }
+
+  /* Phones: the name takes its own line so it is never squeezed out. */
+  @media (max-width: 420px) {
+    .hg-aug-tier-row {
+      /* Fixed tracks so the header lines up with every row. */
+      grid-template-columns: minmax(0, 1fr) 108px 84px;
+      column-gap: 8px;
+      row-gap: 4px;
+    }
+
+    .hg-aug-tier-row > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .hg-aug-tier-action {
+    display: flex;
+    justify-content: flex-end;
   }
 }

@@ -39,10 +39,7 @@ pub fn view(cfg: StudyGroupConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-comps-toolbar")], [
         html.div([attribute.class("hg-scope-group")], [
-          html.span([attribute.class("num hg-section-label")], [
-            html.text("STUDY GROUP HUB"),
-          ]),
-          html.span([attribute.class("hg-detail-title")], [
+          html.span([attribute.class("hg-detail-title hg-pf-name")], [
             html.text(cfg.group.group_name),
           ]),
           html.span([attribute.class("num hg-rank-pill")], [
@@ -50,25 +47,18 @@ pub fn view(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           ]),
         ]),
         html.div([attribute.class("hg-scope-group")], [
-          html.button(
-            [
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "study-open-group-explorer"),
-              event.on_click(cfg.on_explore_group_scope),
-            ],
-            [html.text("OPEN GROUP LEDGER IN EXPLORER")],
+          primitives.action_button(
+            "OPEN GROUP LEDGER IN EXPLORER",
+            primitives.PrimaryAction,
+            "study-open-group-explorer",
+            cfg.on_explore_group_scope,
           ),
         ]),
       ]),
-      html.div([attribute.class("hg-profile-body")], [
+      html.div([attribute.class("hg-profile-body hg-pf hg-sg")], [
         html.div([attribute.class("hg-review-grid")], [
           view_group_ladder(ladder),
           view_pooled_augments(cfg.group.pooled_augments),
-        ]),
-        html.p([attribute.class("hg-muted")], [
-          html.text(
-            "New playbooks and review notes appear in this session only. Your latest draft for each stays on this device.",
-          ),
         ]),
         html.div([attribute.class("hg-review-grid")], [
           view_match_reviews_section(cfg),
@@ -90,12 +80,13 @@ fn view_match_reviews_section(cfg: StudyGroupConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-hud-card-head")], [
         html.span([attribute.class("num hg-section-label")], [
-          html.text("COLLABORATIVE MATCH REVIEW & BOARD COMPARE"),
+          html.text("MATCH REVIEWS"),
         ]),
         html.span([attribute.class("num hg-stage-pill hg-stage-pill--done")], [
           html.text("SIGNED GROUP SYNC"),
         ]),
       ]),
+      session_note("Notes you add appear in this session only."),
       html.div(
         [attribute.class("hg-most-played-list")],
         list.map(cfg.group.match_reviews, fn(rev) {
@@ -152,7 +143,7 @@ fn view_match_review_card(
         ]),
         html.div([attribute.class("hg-aug-personal-box")], [
           html.span([attribute.class("num hg-section-label")], [
-            html.text("REFERENCE CAP COMPARE"),
+            html.text("REFERENCE BOARD"),
           ]),
           html.span([attribute.class("hg-cond-note")], [
             html.text(rev.reference_board),
@@ -183,30 +174,27 @@ fn view_match_review_card(
           event.on_submit(fn(_) { cfg.on_add_stage_note(rev.id) }),
         ],
         [
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "review-stage-input"),
-            attribute.attribute("aria-label", "Review stage (e.g. 3-2, 4-2)"),
-            attribute.placeholder("Stage (e.g. 3-2, 4-2, 5-1)"),
-            attribute.value(cfg.review_stage_input),
-            event.on_input(cfg.on_review_stage_input),
-          ]),
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "review-comment-input"),
-            attribute.attribute("aria-label", "Review note"),
-            attribute.placeholder("Add stage-annotated review note..."),
-            attribute.value(cfg.review_comment_input),
-            event.on_input(cfg.on_review_comment_input),
-          ]),
-          html.button(
-            [
-              attribute.type_("submit"),
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "review-note-submit"),
-            ],
-            [html.text("ADD NOTE")],
+          primitives.text_field(
+            primitives.TextField(
+              label: "Review stage (e.g. 3-2, 4-2)",
+              test_id: "review-stage-input",
+              placeholder: "Stage (e.g. 3-2, 4-2, 5-1)",
+              value: cfg.review_stage_input,
+              on_input: cfg.on_review_stage_input,
+            ),
+            "hg-bookmark-input",
           ),
+          primitives.text_field(
+            primitives.TextField(
+              label: "Review note",
+              test_id: "review-comment-input",
+              placeholder: "Add stage-annotated review note...",
+              value: cfg.review_comment_input,
+              on_input: cfg.on_review_comment_input,
+            ),
+            "hg-bookmark-input",
+          ),
+          primitives.submit_button("ADD NOTE", "review-note-submit"),
         ],
       ),
     ],
@@ -222,7 +210,7 @@ fn view_group_ladder(members: List(GroupMember)) -> Element(msg) {
     [
       html.div([attribute.class("hg-hud-card-head")], [
         html.span([attribute.class("num hg-section-label")], [
-          html.text("GROUP CLIMB LADDER"),
+          html.text("GROUP LADDER"),
         ]),
         html.span([attribute.class("num hg-muted")], [
           html.text(int.to_string(list.length(members)) <> " MEMBERS"),
@@ -268,17 +256,11 @@ fn view_group_ladder(members: List(GroupMember)) -> Element(msg) {
                   html.text(m.signature_line),
                 ]),
               ]),
-              html.span([attribute.class("num hg-played-metrics")], [
-                html.text(
-                  int.to_string(m.games)
-                  <> "g · "
-                  <> int.to_string(m.lp)
-                  <> " LP · "
-                  <> primitives.format_2dp(m.avg_place)
-                  <> " avg · "
-                  <> primitives.format_2dp(m.top4_rate)
-                  <> "% T4",
-                ),
+              html.span([attribute.class("num hg-sg-metrics")], [
+                metric(int.to_string(m.lp), "LP"),
+                metric(primitives.format_2dp(m.avg_place), "AVG"),
+                metric(primitives.format_2dp(m.top4_rate) <> "%", "TOP 4"),
+                metric(int.to_string(m.games), "GAMES"),
                 primitives.low_n_badge(m.games),
               ]),
             ],
@@ -298,10 +280,10 @@ fn view_pooled_augments(augments: List(GroupAugmentStat)) -> Element(msg) {
     [
       html.div([attribute.class("hg-hud-card-head")], [
         html.span([attribute.class("num hg-section-label")], [
-          html.text("POOLED OPT-IN GROUP AUGMENT LEDGER"),
+          html.text("GROUP AUGMENTS"),
         ]),
         html.span([attribute.class("num hg-muted")], [
-          html.text("GROUP SYNC ONLY"),
+          html.text("OPT-IN · GROUP ONLY"),
         ]),
       ]),
       html.div(
@@ -317,15 +299,11 @@ fn view_pooled_augments(augments: List(GroupAugmentStat)) -> Element(msg) {
               html.span([attribute.class("hg-comp-name")], [
                 html.text(a.name),
               ]),
-              html.span([attribute.class("num hg-hud-mini-stats")], [
-                html.text(
-                  int.to_string(a.games)
-                  <> "g · "
-                  <> primitives.format_2dp(a.avg_place)
-                  <> " ",
-                ),
-                primitives.low_n_badge(a.games),
+              html.span([attribute.class("num hg-sg-metrics")], [
                 primitives.delta_badge(a.delta),
+                metric(primitives.format_2dp(a.avg_place), "AVG"),
+                metric(int.to_string(a.games), "GAMES"),
+                primitives.low_n_badge(a.games),
               ]),
             ],
           )
@@ -352,36 +330,36 @@ fn view_playbooks_section(cfg: StudyGroupConfig(msg)) -> Element(msg) {
           ),
         ]),
       ]),
+      session_note(
+        "Playbooks you publish appear in this session only. Your latest draft stays on this device.",
+      ),
       html.form(
         [
           attribute.class("hg-study-form"),
           event.on_submit(fn(_) { cfg.on_publish_playbook }),
         ],
         [
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "playbook-title-input"),
-            attribute.attribute("aria-label", "New playbook title"),
-            attribute.placeholder("New playbook title (e.g. Fast 8 Mecha Ahri)"),
-            attribute.value(cfg.title_input),
-            event.on_input(cfg.on_title_input),
-          ]),
-          html.input([
-            attribute.class("hg-cmd-input hg-bookmark-input"),
-            attribute.attribute("data-test-id", "playbook-notes-input"),
-            attribute.attribute("aria-label", "Playbook tempo notes"),
-            attribute.placeholder("Key tempo notes, openers, item priority..."),
-            attribute.value(cfg.notes_input),
-            event.on_input(cfg.on_notes_input),
-          ]),
-          html.button(
-            [
-              attribute.type_("submit"),
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "playbook-publish-btn"),
-            ],
-            [html.text("PUBLISH")],
+          primitives.text_field(
+            primitives.TextField(
+              label: "New playbook title",
+              test_id: "playbook-title-input",
+              placeholder: "New playbook title (e.g. Fast 8 Mecha Ahri)",
+              value: cfg.title_input,
+              on_input: cfg.on_title_input,
+            ),
+            "hg-bookmark-input",
           ),
+          primitives.text_field(
+            primitives.TextField(
+              label: "Playbook tempo notes",
+              test_id: "playbook-notes-input",
+              placeholder: "Key tempo notes, openers, item priority...",
+              value: cfg.notes_input,
+              on_input: cfg.on_notes_input,
+            ),
+            "hg-bookmark-input",
+          ),
+          primitives.submit_button("PUBLISH", "playbook-publish-btn"),
         ],
       ),
       html.div(
@@ -414,16 +392,26 @@ fn view_playbook_row(
             html.text("by " <> pb.author),
           ]),
         ]),
-        html.button(
-          [
-            attribute.class("hg-tab"),
-            attribute.attribute("data-test-id", "playbook-explore-" <> pb.id),
-            event.on_click(on_explore_unit(pb.comp_tag)),
-          ],
-          [html.text("EXPLORE LINE")],
+        primitives.action_button(
+          "EXPLORE LINE",
+          primitives.QuietAction,
+          "playbook-explore-" <> pb.id,
+          on_explore_unit(pb.comp_tag),
         ),
       ]),
       html.div([attribute.class("hg-cond-note")], [html.text(pb.notes)]),
     ],
   )
+}
+
+/// One value with its unit as a quiet suffix, so rows need no column header.
+fn metric(value: String, label: String) -> Element(msg) {
+  html.span([attribute.class("hg-sg-metric")], [
+    html.text(value),
+    html.span([attribute.class("hg-muted")], [html.text(" " <> label)]),
+  ])
+}
+
+fn session_note(text: String) -> Element(msg) {
+  html.p([attribute.class("hg-muted hg-sg-note")], [html.text(text)])
 }

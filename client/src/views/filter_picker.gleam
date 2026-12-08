@@ -18,6 +18,7 @@ import lustre/element/html
 import lustre/element/svg
 import lustre/event
 import ui/icons.{GoldBadge, PrismaticBadge, SilverBadge}
+import ui/primitives
 import views/augment_logger
 
 pub type FilterCategory {
@@ -133,27 +134,23 @@ pub fn view(cfg: PickerConfig(msg)) -> Element(msg) {
             cfg,
           ),
         ]),
-        html.button(
-          [
-            attribute.type_("button"),
-            attribute.class("hg-tab"),
-            attribute.attribute("data-test-id", "picker-close-btn"),
-            event.on_click(cfg.on_close),
-          ],
-          [html.text("CLOSE")],
+        primitives.action_button(
+          "CLOSE",
+          primitives.QuietAction,
+          "picker-close-btn",
+          cfg.on_close,
         ),
       ]),
-      html.input([
-        attribute.class("hg-cmd-input hg-bookmark-input"),
-        attribute.attribute("data-test-id", "picker-search-input"),
-        attribute.attribute(
-          "aria-label",
-          "Search units, items, traits, or augments",
+      primitives.text_field(
+        primitives.TextField(
+          label: "Search units, items, traits, or augments",
+          test_id: "picker-search-input",
+          placeholder: "Search units, items, traits, or augments...",
+          value: cfg.query,
+          on_input: cfg.on_query_input,
         ),
-        attribute.placeholder("Search units, items, traits, or augments..."),
-        attribute.value(cfg.query),
-        event.on_input(cfg.on_query_input),
-      ]),
+        "hg-bookmark-input",
+      ),
       view_picker_results(cfg),
     ],
   )

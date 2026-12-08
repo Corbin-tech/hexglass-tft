@@ -217,7 +217,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
     None -> element.none()
   }
   html.section([attribute.class("hg-comps-wrap")], [
-    html.div([], [view_toolbar(cfg), error_strip, notice]),
+    html.div([], [view_toolbar(cfg), error_strip, notice, view_legend(cfg)]),
     keyed.div(
       [
         attribute.classes([
@@ -239,155 +239,200 @@ fn patch_btn(
   test_id: String,
   on_select: fn(Option(String)) -> msg,
 ) -> Element(msg) {
-  let is_active = case patch, active {
-    Some(p), Some(a) -> p == a
-    None, None -> True
-    _, _ -> False
-  }
-  let cls = case is_active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(is_active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(patch)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, patch == active, test_id, on_select(patch))
 }
 
 fn view_toolbar(cfg: CompsConfig(msg)) -> Element(msg) {
-  html.div([attribute.class("hg-comps-toolbar hg-comps-toolbar--modes")], [
-    html.div([attribute.class("hg-scope-group")], [
-      scope_btn(
-        "PUBLIC RIOT",
-        PublicRiotApi,
-        cfg.scope,
-        "comps-scope-public",
-        cfg.on_select_scope,
-      ),
-      scope_btn(
-        "LOCAL PERSONAL",
-        LocalPersonal,
-        cfg.scope,
-        "comps-scope-local",
-        cfg.on_select_scope,
-      ),
-      scope_btn(
-        "GROUP",
-        GroupSynced,
-        cfg.scope,
-        "comps-scope-group",
-        cfg.on_select_scope,
-      ),
-    ]),
-    // Game-mode chips (Category 2 audit polish item 1): one shared
-    // RANKED | NORMAL | DOUBLE UP filter persisted across reloads.
-    primitives.game_mode_chips(cfg.game_mode, cfg.on_select_mode),
-    html.div([attribute.class("hg-scope-group")], [
-      tier_filter_btn(
-        "ALL",
-        None,
-        cfg.tier_filter,
-        cfg.x_tier_only,
-        "tier-all",
-        cfg.on_select_tier,
-      ),
-      tier_filter_btn(
-        "S",
-        Some(TierS),
-        cfg.tier_filter,
-        cfg.x_tier_only,
-        "tier-s",
-        cfg.on_select_tier,
-      ),
-      tier_filter_btn(
-        "A",
-        Some(TierA),
-        cfg.tier_filter,
-        cfg.x_tier_only,
-        "tier-a",
-        cfg.on_select_tier,
-      ),
-      tier_filter_btn(
-        "B",
-        Some(TierB),
-        cfg.tier_filter,
-        cfg.x_tier_only,
-        "tier-b",
-        cfg.on_select_tier,
-      ),
-      tier_filter_btn(
-        "C",
-        Some(TierC),
-        cfg.tier_filter,
-        cfg.x_tier_only,
-        "tier-c",
-        cfg.on_select_tier,
-      ),
-      html.button(
-        [
-          attribute.class(case cfg.x_tier_only {
-            True -> "hg-tab hg-tab--active"
-            False -> "hg-tab"
-          }),
-          attribute.attribute("aria-pressed", bool_str(cfg.x_tier_only)),
-          attribute.attribute("data-test-id", "tier-x"),
-          event.on_click(cfg.on_select_x_tier),
-        ],
-        [html.text("X")],
-      ),
-      html.button(
-        [
-          attribute.class(case cfg.force_list_only && !cfg.x_tier_only {
-            True -> "hg-tab hg-tab--active"
-            False -> "hg-tab"
-          }),
-          attribute.attribute(
-            "aria-pressed",
-            bool_str(cfg.force_list_only && !cfg.x_tier_only),
+  let shown = comp_count(cfg)
+  html.div(
+    [
+      attribute.class("hg-comps-toolbar hg-mc-toolbar"),
+      // A plain group: every filter stays its own Tab stop.
+      attribute.attribute("role", "group"),
+      attribute.attribute("aria-label", "Comp filters"),
+    ],
+    [
+      primitives.filter_field(
+        "SOURCE",
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
+          scope_btn(
+            "PUBLIC RIOT",
+            PublicRiotApi,
+            cfg.scope,
+            "comps-scope-public",
+            cfg.on_select_scope,
           ),
-          attribute.attribute("data-test-id", "comps-force-list-btn"),
-          event.on_click(cfg.on_toggle_force_list),
-        ],
-        [html.text("FORCE LIST")],
+          scope_btn(
+            "LOCAL PERSONAL",
+            LocalPersonal,
+            cfg.scope,
+            "comps-scope-local",
+            cfg.on_select_scope,
+          ),
+          scope_btn(
+            "GROUP",
+            GroupSynced,
+            cfg.scope,
+            "comps-scope-group",
+            cfg.on_select_scope,
+          ),
+        ]),
       ),
-    ]),
-    html.div([attribute.class("hg-scope-group")], [
-      patch_btn(
-        "LIVE " <> cfg.active_patch,
-        Some(cfg.active_patch),
-        cfg.selected_patch,
-        "comps-patch-live",
-        cfg.on_select_patch,
+      // Game-mode chips (Category 2 audit polish item 1): one shared
+      // RANKED | NORMAL | DOUBLE UP filter persisted across reloads.
+      primitives.filter_field(
+        "QUEUE",
+        primitives.game_mode_chips(cfg.game_mode, cfg.on_select_mode),
       ),
-      patch_btn(
-        "ALL PATCHES",
-        None,
-        cfg.selected_patch,
-        "comps-patch-all",
-        cfg.on_select_patch,
+      primitives.filter_field(
+        "TIER",
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
+          tier_filter_btn(
+            "ALL",
+            None,
+            cfg.tier_filter,
+            cfg.x_tier_only,
+            "tier-all",
+            cfg.on_select_tier,
+          ),
+          tier_filter_btn(
+            "S",
+            Some(TierS),
+            cfg.tier_filter,
+            cfg.x_tier_only,
+            "tier-s",
+            cfg.on_select_tier,
+          ),
+          tier_filter_btn(
+            "A",
+            Some(TierA),
+            cfg.tier_filter,
+            cfg.x_tier_only,
+            "tier-a",
+            cfg.on_select_tier,
+          ),
+          tier_filter_btn(
+            "B",
+            Some(TierB),
+            cfg.tier_filter,
+            cfg.x_tier_only,
+            "tier-b",
+            cfg.on_select_tier,
+          ),
+          tier_filter_btn(
+            "C",
+            Some(TierC),
+            cfg.tier_filter,
+            cfg.x_tier_only,
+            "tier-c",
+            cfg.on_select_tier,
+          ),
+          html.button(
+            [
+              attribute.class(case cfg.x_tier_only {
+                True -> "hg-tab hg-tab--active"
+                False -> "hg-tab"
+              }),
+              attribute.attribute("aria-pressed", bool_str(cfg.x_tier_only)),
+              attribute.attribute("data-test-id", "tier-x"),
+              event.on_click(cfg.on_select_x_tier),
+            ],
+            [html.text("X")],
+          ),
+        ]),
       ),
-    ]),
-    html.div([attribute.class("hg-baseline-stats")], [
-      html.span([attribute.class("hg-baseline-metric")], [
-        html.span([attribute.class("hg-muted")], [html.text("GAMES ")]),
-        html.span([attribute.class("num")], [
-          html.text(case cfg.loading && cfg.response_revision == 0 {
-            True -> "—"
-            False -> int.to_string(cfg.response.total_games)
-          }),
+      primitives.filter_field(
+        "VIEW",
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
+          html.button(
+            [
+              attribute.class(case cfg.force_list_only && !cfg.x_tier_only {
+                True -> "hg-tab hg-tab--active"
+                False -> "hg-tab"
+              }),
+              attribute.attribute(
+                "aria-pressed",
+                bool_str(cfg.force_list_only && !cfg.x_tier_only),
+              ),
+              attribute.attribute("data-test-id", "comps-force-list-btn"),
+              event.on_click(cfg.on_toggle_force_list),
+            ],
+            [html.text("FORCE LIST")],
+          ),
+        ]),
+      ),
+      primitives.filter_field(
+        "PATCH",
+        html.div([attribute.class("hg-scope-group hg-segmented")], [
+          patch_btn(
+            "LIVE " <> cfg.active_patch,
+            Some(cfg.active_patch),
+            cfg.selected_patch,
+            "comps-patch-live",
+            cfg.on_select_patch,
+          ),
+          patch_btn(
+            "ALL PATCHES",
+            None,
+            cfg.selected_patch,
+            "comps-patch-all",
+            cfg.on_select_patch,
+          ),
+        ]),
+      ),
+      html.div([attribute.class("hg-baseline-stats hg-mc-count")], [
+        case cfg.loading && cfg.response_revision > 0 {
+          True -> primitives.refresh_indicator()
+          False -> element.none()
+        },
+        case cfg.x_tier_only {
+          True -> element.none()
+          False ->
+            html.span(
+              [
+                attribute.class("hg-baseline-metric"),
+                attribute.attribute("data-test-id", "comps-result-count"),
+                // Announce the new count when a filter changes it.
+                attribute.attribute("role", "status"),
+              ],
+              [
+                html.span([attribute.class("num")], [
+                  html.text(case cfg.loading && cfg.response_revision == 0 {
+                    True -> "—"
+                    False -> int.to_string(shown)
+                  }),
+                ]),
+                html.span([attribute.class("hg-muted")], [
+                  html.text(" COMPS"),
+                ]),
+              ],
+            )
+        },
+        html.span([attribute.class("hg-baseline-metric")], [
+          html.span([attribute.class("num")], [
+            html.text(case cfg.loading && cfg.response_revision == 0 {
+              True -> "—"
+              False -> int.to_string(cfg.response.total_games)
+            }),
+          ]),
+          html.span([attribute.class("hg-muted")], [html.text(" GAMES")]),
         ]),
       ]),
-    ]),
-    case cfg.loading && cfg.response_revision > 0 {
-      True -> primitives.refresh_indicator()
-      False -> element.none()
-    },
-  ])
+    ],
+  )
+}
+
+/// Comps matching the active tier / force-list filters.
+fn comp_count(cfg: CompsConfig(msg)) -> Int {
+  let tier_filtered = case cfg.tier_filter {
+    None -> cfg.response.comps
+    Some(tier) -> list.filter(cfg.response.comps, fn(c) { c.tier == tier })
+  }
+  case cfg.force_list_only {
+    False -> list.length(tier_filtered)
+    True ->
+      list.count(tier_filtered, fn(c) { c.tier == TierS || c.tier == TierA })
+  }
 }
 
 fn view_comp_card(
@@ -400,142 +445,202 @@ fn view_comp_card(
   html.article(
     [
       attribute.classes([
-        #("hg-comp-card", True),
+        #("hg-mc-card hg-comp-card", True),
         #(primitives.low_sample_row_class(comp.sample_size), True),
         #("hg-rise", True),
       ]),
       attribute.attribute("data-test-id", "comp-card-" <> comp.comp_id),
     ],
     [
-      html.div([attribute.class("hg-comp-row hg-card-stack")], [
-        html.div([attribute.class("hg-comp-identity")], [
-          icons.tier_badge(comp.tier),
-          html.div([attribute.class("hg-comp-title-block")], [
-            html.div([attribute.class("hg-cond-title-line")], [
-              // h2: each comp card is a peer section of the list view.
-              html.h2([attribute.class("hg-comp-name")], [
-                html.text(comp.name),
-              ]),
-              html.span(
-                [
-                  attribute.class("num hg-arch-badge"),
-                  attribute.attribute(
-                    "data-test-id",
-                    "comp-arch-" <> comp.comp_id,
-                  ),
-                ],
-                [html.text(comp_archetype_label(comp))],
-              ),
-              case
-                ratings.is_contested_disagreement(
-                  comp.avg_place,
-                  comp.play_rate,
-                  comp.top4_rate,
-                )
-              {
-                True ->
-                  html.span(
-                    [
-                      attribute.class("num hg-low-n-badge"),
-                      attribute.attribute(
-                        "data-test-id",
-                        "comp-contested-" <> comp.comp_id,
-                      ),
-                      attribute.attribute(
-                        "title",
-                        "Contested: Top-4 Share outperforms raw avg placement due to mirror drag",
-                      ),
-                    ],
-                    [html.text("CONTESTED")],
+      html.div([attribute.class("hg-mc-body")], [
+        html.div([attribute.class("hg-mc-head")], [
+          html.div([attribute.class("hg-comp-identity hg-mc-identity")], [
+            icons.tier_badge(comp.tier),
+            html.div([attribute.class("hg-comp-title-block")], [
+              html.div([attribute.class("hg-cond-title-line")], [
+                // h2: each comp card is a peer section of the list view.
+                html.h2([attribute.class("hg-comp-name")], [
+                  html.text(comp.name),
+                ]),
+                html.span(
+                  [
+                    attribute.class("num hg-arch-badge"),
+                    attribute.attribute(
+                      "data-test-id",
+                      "comp-arch-" <> comp.comp_id,
+                    ),
+                  ],
+                  [html.text(comp_archetype_label(comp))],
+                ),
+                case
+                  ratings.is_contested_disagreement(
+                    comp.avg_place,
+                    comp.play_rate,
+                    comp.top4_rate,
                   )
-                False -> element.none()
+                {
+                  True ->
+                    html.span(
+                      [
+                        attribute.class("num hg-low-n-badge"),
+                        attribute.attribute(
+                          "data-test-id",
+                          "comp-contested-" <> comp.comp_id,
+                        ),
+                        attribute.attribute(
+                          "title",
+                          "Contested: Top-4 Share outperforms raw avg placement due to mirror drag",
+                        ),
+                      ],
+                      [html.text("CONTESTED")],
+                    )
+                  False -> element.none()
+                },
+              ]),
+              html.div(
+                [attribute.class("hg-comp-traits")],
+                list.map(comp.traits, fn(t) {
+                  icons.trait_badge(t.display_name, t.icon_path, t.tier_level)
+                }),
+              ),
+              case cfg.force_list_only, comp.force_conditions {
+                True, [_, ..] ->
+                  html.div(
+                    [attribute.class("hg-force-chips")],
+                    list.map(comp.force_conditions, fn(cond) {
+                      html.span([attribute.class("num hg-force-chip")], [
+                        html.text(cond),
+                      ])
+                    }),
+                  )
+                _, _ -> element.none()
               },
             ]),
+          ]),
+          // Adjusted placement is the card's one headline number; the raw
+          // average, Top-4 share and play rate live in the expanded details.
+          html.div([attribute.class("hg-comp-stats hg-mc-stats")], [
             html.div(
-              [attribute.class("hg-comp-traits")],
-              list.map(comp.traits, fn(t) {
-                icons.trait_badge(t.display_name, t.icon_path, t.tier_level)
-              }),
+              [
+                attribute.class("hg-comp-stat hg-mc-stat--hero"),
+                attribute.attribute(
+                  "title",
+                  "Average placement, adjusted for sample size",
+                ),
+              ],
+              [
+                html.span([attribute.class("hg-muted")], [
+                  html.text("ADJ PLACE"),
+                ]),
+                html.span([attribute.class("num")], [
+                  html.text(primitives.format_2dp(comp.shrunk_place)),
+                ]),
+              ],
             ),
-            case cfg.force_list_only, comp.force_conditions {
-              True, [_, ..] ->
-                html.div(
-                  [attribute.class("hg-force-chips")],
-                  list.map(comp.force_conditions, fn(cond) {
-                    html.span([attribute.class("num hg-force-chip")], [
-                      html.text(cond),
-                    ])
-                  }),
-                )
-              _, _ -> element.none()
-            },
+            stat_pair("TOP 4", primitives.format_2dp(comp.top4_rate) <> "%"),
+            stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
+            sample_stat_pair(comp.sample_size),
+          ]),
+          html.div([attribute.class("hg-comp-actions")], [
+            primitives.action_button(
+              "GUIDE",
+              primitives.PrimaryAction,
+              "comp-guide-" <> comp.comp_id,
+              cfg.on_open_guide(comp),
+            ),
+            html.button(
+              [
+                attribute.class("hg-tab"),
+                attribute.attribute("aria-pressed", bool_str(is_expanded)),
+                attribute.attribute("aria-expanded", bool_str(is_expanded)),
+                attribute.attribute(
+                  "data-test-id",
+                  "comp-expand-" <> comp.comp_id,
+                ),
+                event.on_click(cfg.on_toggle_expand(comp.comp_id)),
+              ],
+              [
+                html.text(case is_expanded {
+                  True -> "HIDE DETAILS"
+                  False -> "DETAILS"
+                }),
+              ],
+            ),
+            primitives.action_button(
+              "EXPLORE",
+              primitives.QuietAction,
+              "comp-explore-" <> comp.comp_id,
+              cfg.on_open_in_explorer(comp),
+            ),
           ]),
         ]),
+        // One row, never wrapped: below the readable minimum only this rail
+        // scrolls sideways. tabindex makes the scroll area keyboard-reachable.
         html.div(
-          [attribute.class("hg-comp-units")],
+          [
+            attribute.class("hg-comp-units hg-mc-roster"),
+            attribute.attribute("role", "group"),
+            attribute.attribute("aria-label", comp.name <> " lineup"),
+            attribute.attribute("tabindex", "0"),
+            attribute.attribute("data-test-id", "comp-roster-" <> comp.comp_id),
+          ],
           comp.units
             |> comp_roles.display_order
             |> list.map(fn(u) { view_comp_unit(u, cost_index) }),
         ),
-        html.div([attribute.class("hg-comp-stats")], [
-          stat_pair("AVG", primitives.format_2dp(comp.avg_place)),
-          stat_pair("ADJUSTED", primitives.format_2dp(comp.shrunk_place)),
-          stat_pair("TOP4", primitives.format_2dp(comp.top4_rate) <> "%"),
-          stat_pair(
-            "T4 SHARE",
-            primitives.format_2dp(ratings.top4_share_pct(
-              comp.play_rate,
-              comp.top4_rate,
-            ))
-              <> "%",
-          ),
-          stat_pair("WIN", primitives.format_2dp(comp.win_rate) <> "%"),
-          stat_pair("PLAY", primitives.format_2dp(comp.play_rate) <> "%"),
-          sample_stat_pair(comp.sample_size),
-        ]),
-        html.div([attribute.class("hg-comp-actions")], [
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "comp-guide-" <> comp.comp_id),
-              event.on_click(cfg.on_open_guide(comp)),
-            ],
-            [html.text("GUIDE")],
-          ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("aria-pressed", bool_str(is_expanded)),
-              attribute.attribute(
-                "data-test-id",
-                "comp-expand-" <> comp.comp_id,
-              ),
-              event.on_click(cfg.on_toggle_expand(comp.comp_id)),
-            ],
-            [
-              html.text(case is_expanded {
-                True -> "HIDE BIS"
-                False -> "BIS"
-              }),
-            ],
-          ),
-          html.button(
-            [
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute(
-                "data-test-id",
-                "comp-explore-" <> comp.comp_id,
-              ),
-              event.on_click(cfg.on_open_in_explorer(comp)),
-            ],
-            [html.text("EXPLORE")],
-          ),
-        ]),
       ]),
       case is_expanded {
-        True -> view_bis_drawer(comp)
+        True ->
+          html.div([], [view_secondary_stats(comp), view_bis_drawer(comp)])
         False -> element.none()
       },
+    ],
+  )
+}
+
+/// One legend for the whole list, so cards do not repeat the explanation.
+fn view_legend(cfg: CompsConfig(msg)) -> Element(msg) {
+  case cfg.x_tier_only {
+    True -> element.none()
+    False ->
+      html.div(
+        [
+          attribute.class("hg-mc-legend"),
+          attribute.attribute("data-test-id", "comps-legend"),
+        ],
+        [
+          html.span([], [html.text("CORE UNITS FIRST")]),
+          html.span([attribute.class("hg-mc-legend-item")], [
+            html.span([attribute.class("hg-star-target")], [html.text("2★")]),
+            html.span([attribute.class("hg-star-target hg-star-target--max")], [
+              html.text("3★"),
+            ]),
+            html.text("UPGRADE TARGET"),
+          ]),
+          html.span([], [html.text("BORDER = COST")]),
+          html.span([], [html.text("ITEMS = BEST IN SLOT")]),
+        ],
+      )
+  }
+}
+
+fn view_secondary_stats(comp: MetaComp) -> Element(msg) {
+  html.div(
+    [
+      attribute.class("hg-mc-secondary"),
+      attribute.attribute("data-test-id", "comp-secondary-" <> comp.comp_id),
+    ],
+    [
+      stat_pair("AVG PLACE", primitives.format_2dp(comp.avg_place)),
+      stat_pair(
+        "T4 SHARE",
+        primitives.format_2dp(ratings.top4_share_pct(
+          comp.play_rate,
+          comp.top4_rate,
+        ))
+          <> "%",
+      ),
+      stat_pair("PLAY RATE", primitives.format_2dp(comp.play_rate) <> "%"),
     ],
   )
 }
@@ -557,8 +662,6 @@ fn view_comp_unit(
   cost_index: Dict(String, Int),
 ) -> Element(msg) {
   let cost = resolve_set19_cost(unit, cost_index)
-  // Only units the comp must upgrade get a star badge (comp_roles).
-  let star_int = unit.star_target
   let show_bis = unit.is_carry || unit.is_tank
   let bis_pairs = case show_bis {
     False -> []
@@ -568,19 +671,35 @@ fn view_comp_unit(
       |> list.map(fn(item) { #(item.display_name, item.icon_path) })
   }
 
+  // Core units (those with a role) carry a role heading above the portrait;
+  // the rest keep an empty heading slot so every portrait shares a baseline.
   let role_class = case unit.role {
-    "" -> ""
-    role -> " hg-role--" <> role
+    "" -> " hg-mc-unit"
+    role -> " hg-role--" <> role <> " hg-mc-unit hg-mc-unit--core"
   }
   html.div([attribute.class("hg-comp-unit-col" <> role_class)], [
-    icons.unit_portrait(unit.display_name, unit.icon_path, cost, star_int),
-    // Carries and the main tank show their BiS strip; the role tag sits below
-    // the items so the colored top bar lines up with the item row edges.
+    html.div([attribute.class("hg-mc-unit-role")], [
+      primitives.role_heading(unit.role),
+    ]),
+    // Only units the comp must upgrade get a star target (comp_roles).
+    icons.unit_target_portrait(
+      unit.display_name,
+      unit.icon_path,
+      cost,
+      unit.star_target,
+    ),
+    html.span(
+      [
+        attribute.class("hg-mc-unit-name"),
+        // Long names ellipsize in the 64px column; hover reveals the rest.
+        attribute.title(unit.display_name),
+      ],
+      [html.text(unit.display_name)],
+    ),
     case bis_pairs != [] {
       True -> icons.bis_item_strip(bis_pairs)
       False -> element.none()
     },
-    primitives.role_tag(unit.role),
   ])
 }
 
@@ -772,7 +891,7 @@ fn sample_stat_pair(n: Int) -> Element(msg) {
       }),
     ],
     [
-      html.span([attribute.class("hg-muted")], [html.text("N")]),
+      html.span([attribute.class("hg-muted")], [html.text("GAMES")]),
       html.span([attribute.class("hg-sample-val")], [
         html.span([attribute.class("num")], [html.text(int.to_string(n))]),
         case is_low {
@@ -794,19 +913,7 @@ fn scope_btn(
   test_id: String,
   on_select: fn(DataScope) -> msg,
 ) -> Element(msg) {
-  let cls = case scope == active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(scope == active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(scope)),
-    ],
-    [html.text(label)],
-  )
+  primitives.choice_button(label, scope == active, test_id, on_select(scope))
 }
 
 fn tier_filter_btn(
@@ -817,19 +924,11 @@ fn tier_filter_btn(
   test_id: String,
   on_select: fn(Option(CompTier)) -> msg,
 ) -> Element(msg) {
-  let is_active = !x_tier_only && target == active
-  let cls = case is_active {
-    True -> "hg-tab hg-tab--active"
-    False -> "hg-tab"
-  }
-  html.button(
-    [
-      attribute.class(cls),
-      attribute.attribute("aria-pressed", bool_str(is_active)),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(on_select(target)),
-    ],
-    [html.text(label)],
+  primitives.choice_button(
+    label,
+    !x_tier_only && target == active,
+    test_id,
+    on_select(target),
   )
 }
 

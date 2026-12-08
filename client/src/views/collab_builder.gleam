@@ -130,12 +130,17 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
       html.div([attribute.class("hg-comps-toolbar")], [
         html.div([attribute.class("hg-scope-group")], [
           html.span([attribute.class("num hg-section-label")], [
-            html.text("SET 19 COLLAB SOLVER"),
+            html.text("COLLAB BUILDER"),
           ]),
           icons.dynamic_trait_tag(),
-          html.span([attribute.class("num hg-muted")], [
-            html.text(int.to_string(selected_count) <> " / 6 SELECTED"),
-          ]),
+          html.span(
+            [
+              attribute.class("num hg-muted"),
+              attribute.attribute("role", "status"),
+              attribute.attribute("aria-atomic", "true"),
+            ],
+            [html.text(int.to_string(selected_count) <> " / 6 SELECTED")],
+          ),
           case selected_count >= 6 {
             True ->
               html.span(
@@ -152,31 +157,24 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
           case cfg.selected_ids {
             [] -> element.none()
             _ ->
-              html.button(
-                [
-                  attribute.class("hg-tab hg-tab--danger"),
-                  attribute.attribute("data-test-id", "collab-clear-btn"),
-                  event.on_click(cfg.on_clear_units),
-                ],
-                [html.text("CLEAR")],
+              primitives.action_button(
+                "CLEAR",
+                primitives.DangerAction,
+                "collab-clear-btn",
+                cfg.on_clear_units,
               )
           },
           case cfg.selected_ids {
             [] -> element.none()
             _ ->
-              html.button(
-                [
-                  attribute.type_("button"),
-                  attribute.class("hg-tab"),
-                  attribute.attribute("data-test-id", "collab-copy-share"),
-                  event.on_click(cfg.on_copy(cfg.share_url)),
-                ],
-                [
-                  html.text(case cfg.last_copied == cfg.share_url {
-                    True -> "COPIED"
-                    False -> "COPY SHARE LINK"
-                  }),
-                ],
+              primitives.action_button(
+                case cfg.last_copied == cfg.share_url {
+                  True -> "COPIED"
+                  False -> "COPY SHARE LINK"
+                },
+                primitives.QuietAction,
+                "collab-copy-share",
+                cfg.on_copy(cfg.share_url),
               )
           },
           case cfg.notice {
@@ -206,29 +204,23 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
             ],
             [html.text(int.to_string(cfg.inspirations) <> "/20")],
           ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "sona-inc-1"),
-              event.on_click(cfg.on_adjust_inspirations(1)),
-            ],
-            [html.text("+1")],
+          primitives.action_button(
+            "+1",
+            primitives.QuietAction,
+            "sona-inc-1",
+            cfg.on_adjust_inspirations(1),
           ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "sona-inc-5"),
-              event.on_click(cfg.on_adjust_inspirations(5)),
-            ],
-            [html.text("+5")],
+          primitives.action_button(
+            "+5",
+            primitives.QuietAction,
+            "sona-inc-5",
+            cfg.on_adjust_inspirations(5),
           ),
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "sona-reset"),
-              event.on_click(cfg.on_adjust_inspirations(-100)),
-            ],
-            [html.text("RESET")],
+          primitives.action_button(
+            "RESET",
+            primitives.QuietAction,
+            "sona-reset",
+            cfg.on_adjust_inspirations(-100),
           ),
         ]),
       ]),
@@ -237,40 +229,47 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
         html.div([attribute.class("hg-detail-card")], [
           html.div([attribute.class("hg-hud-card-head")], [
             html.span([attribute.class("num hg-section-label")], [
-              html.text("LOBBY COLLAB CHAMPIONS (PICK 3-6)"),
+              html.text("PICK 3–6 COLLAB CHAMPIONS"),
             ]),
-            html.div([attribute.class("hg-scope-group")], [
-              primitives.pivot_tab(
-                "ALL",
-                cfg.cost_filter == None,
-                cfg.on_select_cost(None),
-              ),
-              primitives.pivot_tab(
-                "1g",
-                cfg.cost_filter == Some(1),
-                cfg.on_select_cost(Some(1)),
-              ),
-              primitives.pivot_tab(
-                "2g",
-                cfg.cost_filter == Some(2),
-                cfg.on_select_cost(Some(2)),
-              ),
-              primitives.pivot_tab(
-                "3g",
-                cfg.cost_filter == Some(3),
-                cfg.on_select_cost(Some(3)),
-              ),
-              primitives.pivot_tab(
-                "4g",
-                cfg.cost_filter == Some(4),
-                cfg.on_select_cost(Some(4)),
-              ),
-              primitives.pivot_tab(
-                "5g",
-                cfg.cost_filter == Some(5),
-                cfg.on_select_cost(Some(5)),
-              ),
-            ]),
+            html.div(
+              [
+                attribute.class("hg-scope-group hg-segmented"),
+                attribute.attribute("role", "group"),
+                attribute.attribute("aria-label", "Cost"),
+              ],
+              [
+                primitives.pivot_tab(
+                  "ALL",
+                  cfg.cost_filter == None,
+                  cfg.on_select_cost(None),
+                ),
+                primitives.pivot_tab(
+                  "1g",
+                  cfg.cost_filter == Some(1),
+                  cfg.on_select_cost(Some(1)),
+                ),
+                primitives.pivot_tab(
+                  "2g",
+                  cfg.cost_filter == Some(2),
+                  cfg.on_select_cost(Some(2)),
+                ),
+                primitives.pivot_tab(
+                  "3g",
+                  cfg.cost_filter == Some(3),
+                  cfg.on_select_cost(Some(3)),
+                ),
+                primitives.pivot_tab(
+                  "4g",
+                  cfg.cost_filter == Some(4),
+                  cfg.on_select_cost(Some(4)),
+                ),
+                primitives.pivot_tab(
+                  "5g",
+                  cfg.cost_filter == Some(5),
+                  cfg.on_select_cost(Some(5)),
+                ),
+              ],
+            ),
           ]),
           case selected_units {
             [] -> element.none()
@@ -290,19 +289,16 @@ pub fn view(cfg: CollabConfig(msg)) -> Element(msg) {
                 })
               ])
           },
-          html.input([
-            attribute.class("hg-cmd-input"),
-            attribute.attribute("data-test-id", "collab-search-input"),
-            attribute.attribute(
-              "aria-label",
-              "Filter collab champions by name or trait",
+          primitives.text_field(
+            primitives.TextField(
+              label: "Filter collab champions by name or trait",
+              test_id: "collab-search-input",
+              placeholder: "Filter Set 19 champions by name or trait (e.g. Ezreal, Syndra, Rock)...",
+              value: cfg.search_query,
+              on_input: cfg.on_search_input,
             ),
-            attribute.placeholder(
-              "Filter Set 19 champions by name or trait (e.g. Ezreal, Syndra, Rock)...",
-            ),
-            attribute.value(cfg.search_query),
-            event.on_input(cfg.on_search_input),
-          ]),
+            "",
+          ),
           html.div(
             [attribute.class("hg-collab-picker-grid")],
             list.map(visible_pool, fn(u) {
@@ -398,11 +394,13 @@ fn view_compact_summary_card(
       html.div([attribute.class("hg-collab-viability-inline")], [
         html.div([attribute.class("hg-scope-group")], [
           icons.grade_crest(v.grade),
+          html.div([attribute.class("num hg-collab-score")], [
+            html.text(int.to_string(v.score)),
+            html.span([attribute.class("hg-muted")], [html.text("/100")]),
+          ]),
           html.div([], [
             html.div([attribute.class("num hg-section-label")], [
-              html.text(
-                "COLLAB LOBBY RATING · " <> int.to_string(v.score) <> "/100",
-              ),
+              html.text("COLLAB LOBBY RATING"),
             ]),
             html.div([attribute.class("hg-comp-name")], [html.text(v.headline)]),
           ]),
@@ -540,9 +538,13 @@ fn view_unit_toggle(
       ]),
       html.div([attribute.class("hg-collab-chip-meta")], [
         html.span([attribute.class("hg-comp-name")], [html.text(u.name)]),
-        html.span([attribute.class("hg-muted")], [
-          html.text(string.join(u.traits, " · ")),
-        ]),
+        html.span(
+          [
+            attribute.class("hg-muted hg-collab-chip-traits"),
+            attribute.title(string.join(u.traits, " · ")),
+          ],
+          [html.text(string.join(u.traits, " · "))],
+        ),
       ]),
     ],
   )
@@ -553,6 +555,7 @@ fn view_generated_comp(
   cfg: CollabConfig(msg),
 ) -> Element(msg) {
   let all_units = list.append(comp.collab_units, comp.support_units)
+  let picked_ids = list.map(comp.collab_units, fn(u) { u.unit_id })
   let is_reroll = string.contains(comp.archetype_label, "REROLL")
   let is_sona_cap = comp.primary_carry_id == "TFT19_Sona"
   html.article(
@@ -568,13 +571,11 @@ fn view_generated_comp(
           ]),
           html.span([attribute.class("hg-comp-name")], [html.text(comp.name)]),
         ]),
-        html.button(
-          [
-            attribute.class("hg-tab hg-tab--active"),
-            attribute.attribute("data-test-id", "collab-explore-" <> comp.id),
-            event.on_click(cfg.on_open_in_explorer(comp)),
-          ],
-          [html.text("EXPLORE CARRY")],
+        primitives.action_button(
+          "EXPLORE CARRY →",
+          primitives.QuietAction,
+          "collab-explore-" <> comp.id,
+          cfg.on_open_in_explorer(comp),
         ),
       ]),
       html.div([attribute.class("hg-collab-comp-body")], [
@@ -584,17 +585,47 @@ fn view_generated_comp(
             icons.trait_badge(t.trait_name, "", t.count)
           }),
         ),
+        // One row; scrolls sideways when narrow, so it is keyboard-focusable.
         html.div(
-          [attribute.class("hg-comp-units")],
+          [
+            attribute.class("hg-comp-units hg-mc-roster hg-collab-roster"),
+            attribute.attribute("tabindex", "0"),
+            attribute.attribute("role", "group"),
+            attribute.attribute("aria-label", comp.name <> " board"),
+          ],
           list.map(all_units, fn(u) {
             let is_carry = u.unit_id == comp.primary_carry_id
+            let is_pick = list.contains(picked_ids, u.unit_id)
             let star = case is_carry, is_reroll {
               True, True -> 3
               True, False -> 2
-              False, _ -> 1
+              False, _ -> 0
             }
-            html.div([attribute.class("hg-comp-unit-col")], [
-              icons.unit_portrait(u.name, "", u.cost, star),
+            // The carry and your Collab picks get a heading; units the
+            // solver added around them stay plain.
+            let #(heading, cls) = case is_carry, is_pick {
+              True, _ -> #("CARRY", " hg-mc-unit--core hg-collab-unit--carry")
+              False, True -> #(
+                "COLLAB",
+                " hg-mc-unit--core hg-collab-unit--pick",
+              )
+              False, False -> #("", "")
+            }
+            html.div([attribute.class("hg-comp-unit-col hg-mc-unit" <> cls)], [
+              html.div([attribute.class("hg-mc-unit-role")], [
+                case heading {
+                  "" -> element.none()
+                  _ ->
+                    html.span([attribute.class("hg-role-heading")], [
+                      html.text(heading),
+                    ])
+                },
+              ]),
+              icons.unit_target_portrait(u.name, "", u.cost, star),
+              html.span(
+                [attribute.class("hg-mc-unit-name"), attribute.title(u.name)],
+                [html.text(u.name)],
+              ),
               case is_carry {
                 True ->
                   icons.bis_item_strip(

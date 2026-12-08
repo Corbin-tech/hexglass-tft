@@ -7,6 +7,7 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import ui/mascot
+import ui/primitives
 
 /// FUNDAMENTALS field manual: ten Set 19 sections on how TFT is actually won.
 /// Matches the site-wide full-width tactical HUD shell (sticky topbar + filter
@@ -212,14 +213,11 @@ fn view_topbar(cfg: FundConfig(msg)) -> Element(msg) {
     ],
     [
       html.div([attribute.class("hg-comp-identity")], [
-        html.button(
-          [
-            attribute.type_("button"),
-            attribute.class("hg-tab"),
-            attribute.attribute("data-test-id", "fund-back-home"),
-            event.on_click(cfg.on_back_home),
-          ],
-          [html.text("<- HOME")],
+        primitives.action_button(
+          "<- HOME",
+          primitives.QuietAction,
+          "fund-back-home",
+          cfg.on_back_home,
         ),
         html.span([attribute.class("hg-fund-mascot")], [
           mascot.lumen_companion(mascot.LumenFocused),
@@ -436,13 +434,11 @@ fn view_empty_search(cfg: FundConfig(msg)) -> Element(msg) {
           ),
         ]),
       ]),
-      html.button(
-        [
-          attribute.type_("button"),
-          attribute.class("hg-tab"),
-          event.on_click(cfg.on_search_input("")),
-        ],
-        [html.text("CLEAR FILTER")],
+      primitives.action_button(
+        "CLEAR FILTER",
+        primitives.QuietAction,
+        "",
+        cfg.on_search_input(""),
       ),
     ],
   )
@@ -528,15 +524,7 @@ fn find_next(items: List(Section), target: String) -> Option(Section) {
 }
 
 fn cta(test_id: String, label: String, msg: msg) -> Element(msg) {
-  html.button(
-    [
-      attribute.type_("button"),
-      attribute.class("hg-tab"),
-      attribute.attribute("data-test-id", test_id),
-      event.on_click(msg),
-    ],
-    [html.text(label)],
-  )
+  primitives.action_button(label, primitives.QuietAction, test_id, msg)
 }
 
 fn tab_class(active: Bool) -> String {

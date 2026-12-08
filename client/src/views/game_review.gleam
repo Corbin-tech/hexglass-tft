@@ -9,6 +9,7 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import ui/icons
+import ui/primitives
 
 pub type GameReviewConfig(msg) {
   GameReviewConfig(
@@ -34,13 +35,11 @@ pub fn view(cfg: GameReviewConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-detail-topbar")], [
         html.div([attribute.class("hg-scope-group")], [
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "game-review-back-btn"),
-              event.on_click(cfg.on_back),
-            ],
-            [html.text("<- BACK TO PROFILE")],
+          primitives.action_button(
+            "<- BACK TO PROFILE",
+            primitives.QuietAction,
+            "game-review-back-btn",
+            cfg.on_back,
           ),
           html.span([attribute.class(place_cls)], [
             html.text("#" <> int.to_string(cfg.entry.placement)),

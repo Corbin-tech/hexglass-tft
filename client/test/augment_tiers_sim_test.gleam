@@ -75,10 +75,10 @@ pub fn augment_tiers_view_renders_sections_stats_and_chips_test() {
   string.contains(html, "augment-tier-section-a") |> should.be_true
   // Honest stat cells: pick rate point estimate + Wilson lower bound.
   string.contains(html, "40.00%") |> should.be_true
-  string.contains(html, "LB 24.60%") |> should.be_true
+  string.contains(html, " LB 24.60%") |> should.be_true
   string.contains(html, "aug-stat-avg") |> should.be_true
   string.contains(html, "aug-stat-delta") |> should.be_true
-  string.contains(html, "n ") |> should.be_true
+  string.contains(html, "PICKS / OFFERS") |> should.be_true
   // Invariant #4: low-sample rows carry the marker class + LOW badge.
   string.contains(html, "hg-row--low-sample") |> should.be_true
   string.contains(html, "hg-low-n-badge") |> should.be_true

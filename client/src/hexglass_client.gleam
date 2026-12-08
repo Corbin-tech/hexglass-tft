@@ -35,11 +35,10 @@ import app/model.{
   SelectCompsTierFilter, SelectCompsXTier, SelectConditionalKind,
   SelectExplorerRegion, SelectExplorerSubFilter, SelectFundamentalsMode,
   SelectFundamentalsSection, SelectGameMode, SelectHudOpacity,
-  SelectLeaderboardQueue, SelectLeaderboardRegion, SelectLeaderboardSort,
-  SelectMinSample, SelectPatch, SelectPickerCategory, SelectPivot,
-  SelectPositioningVariant, SelectProfileQueue, SelectRankFloor, SelectScope,
-  SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded, StudyGroup,
-  SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
+  SelectLeaderboardRegion, SelectMinSample, SelectPatch, SelectPickerCategory,
+  SelectPivot, SelectPositioningVariant, SelectProfileQueue, SelectRankFloor,
+  SelectScope, SelectSort, SelectViewMode, SetLocalProfile, StatusLoaded,
+  StudyGroup, SubmitCommandFilters, TauriClickThroughSynced, TauriCollabPrefill,
   TauriOcrPrefill, TauriOcrSynced, TauriOverlayConfig, ThemeGraphite,
   ThemeNocturne, ThemeObsidian, ToggleBookmarkFollowLive, ToggleCleanSample,
   ToggleClickThrough, ToggleCollabUnit, ToggleCompExpanded, ToggleCompsForceList,
@@ -305,7 +304,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   }
   let empty_resp = ExplorerResponse(0, 4.5, 50.0, 12.5, [])
   let empty_comps = CompsResponse(0, [])
-  let empty_cond = ConditionalCompsResponse(4.5, [])
+  let empty_cond = ConditionalCompsResponse(0, 4.5, [])
   let fallback = filter_picker.fallback_catalog()
   let saved_theme = parse_theme(load_pref("hexglass_theme", "obsidian"))
   let profile_pref = load_pref("hexglass_profile_id", "")
@@ -1091,7 +1090,9 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let pivot = model.loaded_pivot
       case pivot {
         ByHolder(_)
-          if model.loading || model.error != None || model.query.pivot != pivot
+          if model.loading
+          || model.explorer_fetch_error != None
+          || model.query.pivot != pivot
         -> #(model, effect.none())
         _ -> {
           let query = case pivot {
@@ -1353,6 +1354,7 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           False -> LeaderboardResponse(reg, [], "riot")
         },
         leaderboard_error: None,
+        error: error_without(model.error, model.leaderboard_error),
       ),
       api.fetch_leaderboard(reg, fn(res) {
         LeaderboardLoadedForRegion(reg, res)
@@ -1361,16 +1363,6 @@ fn update_model(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     LeaderboardSearchChanged(val) -> #(
       Model(..model, leaderboard_search: val, leaderboard_visible_count: 20),
-      effect.none(),
-    )
-
-    SelectLeaderboardSort(sort) -> #(
-      Model(..model, leaderboard_sort: sort),
-      effect.none(),
-    )
-
-    SelectLeaderboardQueue(queue) -> #(
-      Model(..model, leaderboard_queue: queue),
       effect.none(),
     )
 
@@ -3267,8 +3259,6 @@ pub fn view(model: Model) -> Element(Msg) {
         response: model.leaderboard_response,
         on_select_region: SelectLeaderboardRegion,
         on_search_input: LeaderboardSearchChanged,
-        on_select_sort: SelectLeaderboardSort,
-        on_select_queue: SelectLeaderboardQueue,
         on_load_more: LoadMoreLeaderboard,
         on_open_player: OpenLeaderboardPlayer,
       ))

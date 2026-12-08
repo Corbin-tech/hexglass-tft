@@ -143,9 +143,7 @@ fn ladder_view_html() -> String {
       ),
       on_select_region: fn(_) { Nil },
       on_search_input: fn(_) { Nil },
-      on_select_sort: fn(_) { Nil },
       on_load_more: Nil,
-      on_select_queue: fn(_) { Nil },
       on_open_player: fn(_, _, _) { Nil },
     )
   leaderboard_view.view(cfg) |> element.to_string
@@ -250,5 +248,5 @@ pub fn study_group_rows_mark_low_sample_test() {
     })
   string.contains(solid_row, "hg-row--low-sample") |> should.be_false
   // The group-ladder rows display n (games count) per invariant #4.
-  string.contains(html, "8g") |> should.be_true
+  string.contains(html, "8<span class=\"hg-muted\"> GAMES") |> should.be_true
 }

@@ -111,138 +111,123 @@ pub fn view(cfg: LoggerConfig(msg)) -> Element(msg) {
       attribute.attribute("data-test-id", "augment-logger-modal"),
     ],
     [
-      html.div(
-        [
-          attribute.class("hg-modal"),
-          attribute.attribute("role", "dialog"),
-          attribute.attribute("aria-modal", "true"),
-          attribute.attribute("aria-label", "Augment logger"),
-        ],
-        [
-          html.div([attribute.class("hg-modal-header")], [
-            html.span([attribute.class("num hg-brand")], [
-              html.text(
-                "AUGMENT LOGGER // " <> domain.stage_to_string(cfg.stage),
-              ),
-            ]),
-            html.div([attribute.class("hg-toolbar")], [
-              html.div(
-                [
-                  attribute.class("hg-stage-tab-group"),
-                  attribute.attribute("role", "group"),
-                  attribute.attribute("aria-label", "Augment stage"),
-                ],
-                [
-                  stage_tab(Stage21, cfg.stage, cfg.on_select_stage),
-                  stage_tab(Stage32, cfg.stage, cfg.on_select_stage),
-                  stage_tab(Stage42, cfg.stage, cfg.on_select_stage),
-                ],
-              ),
-              html.button(
-                [
-                  attribute.class("hg-pill-close"),
-                  attribute.attribute("data-test-id", "logger-close-btn"),
-                  attribute.attribute("aria-label", "Close"),
-                  event.on_click(cfg.on_close),
-                ],
-                [html.text("x")],
-              ),
-            ]),
+      primitives.dialog("Augment logger", "", [
+        html.div([attribute.class("hg-modal-header")], [
+          html.span([attribute.class("num hg-brand")], [
+            html.text("AUGMENT LOGGER // " <> domain.stage_to_string(cfg.stage)),
           ]),
-          html.div([attribute.class("hg-modal-body")], [
-            html.input([
-              attribute.class("hg-cmd-input"),
-              attribute.attribute("data-test-id", "logger-search-input"),
-              attribute.attribute("aria-label", "Search augments"),
-              attribute.placeholder(
-                "Type augment (e.g. pan) -> [Enter] log pick | [Tab] tag unpicked offer | [Esc] close",
-              ),
-              attribute.value(cfg.query),
-              event.on_input(cfg.on_query_input),
-              event.on_keydown(cfg.on_keydown),
-            ]),
-            case cfg.unpicked_offers {
-              [] -> element.none()
-              offers ->
-                html.div(
-                  [
-                    attribute.class("hg-pill-row"),
-                    attribute.attribute("data-test-id", "logger-unpicked-row"),
-                  ],
-                  list.map(offers, fn(offer_id) {
-                    html.span([attribute.class("hg-pill hg-pill--exclude")], [
-                      html.text("unpicked:" <> offer_id),
-                      html.button(
-                        [
-                          attribute.type_("button"),
-                          attribute.class("hg-pill-close"),
-                          attribute.attribute(
-                            "aria-label",
-                            "Remove unpicked offer " <> offer_id,
-                          ),
-                          attribute.attribute(
-                            "data-test-id",
-                            "logger-remove-unpicked-" <> offer_id,
-                          ),
-                          event.on_click(cfg.on_remove_unpicked(offer_id)),
-                        ],
-                        [html.text("×")],
-                      ),
-                    ])
-                  }),
-                )
-            },
+          html.div([attribute.class("hg-toolbar")], [
             html.div(
               [
-                attribute.class("hg-logger-results"),
-                // Results re-render as the query narrows: announce politely.
-                attribute.attribute("aria-live", "polite"),
+                attribute.class("hg-stage-tab-group"),
+                attribute.attribute("role", "group"),
+                attribute.attribute("aria-label", "Augment stage"),
               ],
-              list.map(matches, fn(aug) {
-                html.div([attribute.class("hg-logger-row")], [
-                  html.button(
-                    [
-                      attribute.class("hg-logger-pick-btn"),
-                      attribute.attribute(
-                        "data-test-id",
-                        "logger-pick-" <> aug.api_name,
-                      ),
-                      event.on_click(cfg.on_pick_augment(aug.api_name)),
-                    ],
-                    [
-                      html.span([], [html.text(aug.name)]),
-                      html.span([attribute.class("num hg-muted")], [
-                        html.text(string.uppercase(aug.tier)),
-                      ]),
-                    ],
-                  ),
-                  html.button(
-                    [
-                      attribute.class("hg-tab"),
-                      attribute.attribute(
-                        "data-test-id",
-                        "logger-offer-" <> aug.api_name,
-                      ),
-                      event.on_click(cfg.on_add_unpicked(aug.api_name)),
-                    ],
-                    [html.text("+OFFER")],
-                  ),
-                ])
-              }),
+              [
+                stage_tab(Stage21, cfg.stage, cfg.on_select_stage),
+                stage_tab(Stage32, cfg.stage, cfg.on_select_stage),
+                stage_tab(Stage42, cfg.stage, cfg.on_select_stage),
+              ],
             ),
-            html.div([attribute.class("hg-modal-footer")], [
-              primitives.kbd_hint("Enter"),
-              html.span([attribute.class("hg-muted")], [html.text("Log pick")]),
-              primitives.kbd_hint("Tab"),
-              html.span([attribute.class("hg-muted")], [
-                html.text("Tag unpicked offer"),
-              ]),
-              primitives.kbd_hint("Esc"),
-              html.span([attribute.class("hg-muted")], [html.text("Close")]),
-            ]),
+            html.button(
+              [
+                attribute.class("hg-pill-close"),
+                attribute.attribute("data-test-id", "logger-close-btn"),
+                attribute.attribute("aria-label", "Close"),
+                event.on_click(cfg.on_close),
+              ],
+              [html.text("x")],
+            ),
           ]),
-        ],
-      ),
+        ]),
+        html.div([attribute.class("hg-modal-body")], [
+          html.input([
+            attribute.class("hg-cmd-input"),
+            attribute.attribute("data-test-id", "logger-search-input"),
+            attribute.attribute("aria-label", "Search augments"),
+            attribute.placeholder(
+              "Type augment (e.g. pan) -> [Enter] log pick | [Tab] tag unpicked offer | [Esc] close",
+            ),
+            attribute.value(cfg.query),
+            event.on_input(cfg.on_query_input),
+            event.on_keydown(cfg.on_keydown),
+          ]),
+          case cfg.unpicked_offers {
+            [] -> element.none()
+            offers ->
+              html.div(
+                [
+                  attribute.class("hg-pill-row"),
+                  attribute.attribute("data-test-id", "logger-unpicked-row"),
+                ],
+                list.map(offers, fn(offer_id) {
+                  html.span([attribute.class("hg-pill hg-pill--exclude")], [
+                    html.text("unpicked:" <> offer_id),
+                    html.button(
+                      [
+                        attribute.type_("button"),
+                        attribute.class("hg-pill-close"),
+                        attribute.attribute(
+                          "aria-label",
+                          "Remove unpicked offer " <> offer_id,
+                        ),
+                        attribute.attribute(
+                          "data-test-id",
+                          "logger-remove-unpicked-" <> offer_id,
+                        ),
+                        event.on_click(cfg.on_remove_unpicked(offer_id)),
+                      ],
+                      [html.text("×")],
+                    ),
+                  ])
+                }),
+              )
+          },
+          html.div(
+            [
+              attribute.class("hg-logger-results"),
+              // Results re-render as the query narrows: announce politely.
+              attribute.attribute("aria-live", "polite"),
+            ],
+            list.map(matches, fn(aug) {
+              html.div([attribute.class("hg-logger-row")], [
+                html.button(
+                  [
+                    attribute.class("hg-logger-pick-btn"),
+                    attribute.attribute(
+                      "data-test-id",
+                      "logger-pick-" <> aug.api_name,
+                    ),
+                    event.on_click(cfg.on_pick_augment(aug.api_name)),
+                  ],
+                  [
+                    html.span([], [html.text(aug.name)]),
+                    html.span([attribute.class("num hg-muted")], [
+                      html.text(string.uppercase(aug.tier)),
+                    ]),
+                  ],
+                ),
+                primitives.action_button(
+                  "+OFFER",
+                  primitives.QuietAction,
+                  "logger-offer-" <> aug.api_name,
+                  cfg.on_add_unpicked(aug.api_name),
+                ),
+              ])
+            }),
+          ),
+          html.div([attribute.class("hg-modal-footer")], [
+            primitives.kbd_hint("Enter"),
+            html.span([attribute.class("hg-muted")], [html.text("Log pick")]),
+            primitives.kbd_hint("Tab"),
+            html.span([attribute.class("hg-muted")], [
+              html.text("Tag unpicked offer"),
+            ]),
+            primitives.kbd_hint("Esc"),
+            html.span([attribute.class("hg-muted")], [html.text("Close")]),
+          ]),
+        ]),
+      ]),
     ],
   )
 }

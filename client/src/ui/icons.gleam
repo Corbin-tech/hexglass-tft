@@ -281,28 +281,7 @@ fn view_unit_portrait(
   star_level: Int,
   img_attributes: List(attribute.Attribute(msg)),
 ) -> Element(msg) {
-  let media = case resolved_url {
-    "" ->
-      html.span([attribute.class("hg-unit-fallback")], [
-        html.text(monogram(name)),
-      ])
-    url -> {
-      // Bundled art is pre-cropped to the tile aspect (face centered); remote
-      // Data Dragon squares keep the legacy upper-face crop.
-      let img_class = case string.starts_with(url, "/") {
-        True -> "hg-unit-img"
-        False -> "hg-unit-img hg-unit-img--remote"
-      }
-      html.img([
-        attribute.class(img_class),
-        attribute.src(url),
-        attribute.alt(name),
-        attribute.attribute("loading", "lazy"),
-        attribute.attribute("decoding", "async"),
-        ..img_attributes
-      ])
-    }
-  }
+  let media = resolved_unit_media(name, resolved_url, img_attributes)
 
   let stars = case star_level {
     s if s >= 3 ->
@@ -333,6 +312,82 @@ fn view_unit_portrait(
     [
       html.div([attribute.class(cost_frame_class(cost))], [media]),
       stars,
+    ],
+  )
+}
+
+fn unit_media(name: String, icon_url: String) -> Element(msg) {
+  let resolved_url = case is_renderable_url(icon_url) {
+    True -> string.trim(icon_url)
+    False -> unit_image_url(name)
+  }
+  resolved_unit_media(name, resolved_url, [])
+}
+
+/// `resolved_url` is used as given: "" renders the monogram.
+fn resolved_unit_media(
+  name: String,
+  resolved_url: String,
+  img_attributes: List(attribute.Attribute(msg)),
+) -> Element(msg) {
+  case resolved_url {
+    "" ->
+      html.span([attribute.class("hg-unit-fallback")], [
+        html.text(monogram(name)),
+      ])
+    url -> {
+      // Bundled art is pre-cropped to the tile aspect (face centered); remote
+      // Data Dragon squares keep the legacy upper-face crop.
+      let img_class = case string.starts_with(url, "/") {
+        True -> "hg-unit-img"
+        False -> "hg-unit-img hg-unit-img--remote"
+      }
+      html.img([
+        attribute.class(img_class),
+        attribute.src(url),
+        attribute.alt(name),
+        attribute.attribute("loading", "lazy"),
+        attribute.attribute("decoding", "async"),
+        ..img_attributes
+      ])
+    }
+  }
+}
+
+/// Portrait for a recommended lineup: `star_target` is the upgrade goal, shown
+/// as a numeric corner chip (`2★` outlined, `3★` filled). 0 or 1 = no target.
+pub fn unit_target_portrait(
+  name: String,
+  icon_url: String,
+  cost: Int,
+  star_target: Int,
+) -> Element(msg) {
+  let target = case star_target {
+    s if s >= 3 -> Ok(#("3", "hg-star-target hg-star-target--max"))
+    2 -> Ok(#("2", "hg-star-target"))
+    _ -> Error(Nil)
+  }
+  html.div(
+    [
+      attribute.class("hg-unit-tile"),
+      attribute.attribute("data-cost", int.to_string(cost)),
+    ],
+    [
+      html.div([attribute.class(cost_frame_class(cost))], [
+        unit_media(name, icon_url),
+      ]),
+      case target {
+        Ok(#(n, class)) ->
+          html.span(
+            [
+              attribute.class(class),
+              attribute.attribute("role", "img"),
+              attribute.attribute("aria-label", "Target: " <> n <> " stars"),
+            ],
+            [html.text(n <> "★")],
+          )
+        Error(Nil) -> element.none()
+      },
     ],
   )
 }

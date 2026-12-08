@@ -132,7 +132,11 @@ pub fn list_conditional_comps(
         top4_rate: stats.rate_pct(top4, n),
         win_rate: stats.rate_pct(wins, n),
         play_rate: stats.rate_pct(n, int.max(total_games, 1)),
-        note: "Observed conditional spike in local/synced match telemetry.",
+        note: "Measured from matches where "
+          <> carry_name
+          <> " held "
+          <> trigger_label
+          <> ".",
         paired_bis_items: role_bis,
         early_holders:,
         play_tips: [
@@ -155,7 +159,11 @@ pub fn list_conditional_comps(
 
   let sorted = list.sort(filtered, fn(a, b) { float.compare(a.delta, b.delta) })
 
-  Ok(ConditionalCompsResponse(baseline_avg_place: baseline_avg, comps: sorted))
+  Ok(ConditionalCompsResponse(
+    baseline_games: total_games,
+    baseline_avg_place: baseline_avg,
+    comps: sorted,
+  ))
 }
 
 /// T-120: replaces an authored comp's stats with the ledger rows for its

@@ -408,21 +408,27 @@ pub fn comp_units_show_role_highlight_test() {
     |> element.to_string
   string.contains(html, "hg-comp-unit-col hg-role--ap_carry")
   |> should.be_true
-  string.contains(html, "title=\"AP carry\"") |> should.be_true
-  string.contains(html, "hg-role-pip") |> should.be_true
-  string.contains(html, ">AP</span>") |> should.be_true
+  // The role is spelled out as text above the portrait, not color alone.
+  string.contains(html, "hg-role-heading") |> should.be_true
+  string.contains(html, ">AP CARRY</span>") |> should.be_true
   string.contains(html, "hg-role--tank") |> should.be_false
 }
 
-// T-142: comp card rows carry the stacking hook used at ≤700px.
-pub fn comp_rows_carry_stack_hook_test() {
-  simulate.start(hexglass_client.app(), Nil)
-  |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
-  |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
-  |> simulate.view
-  |> element.to_string
-  |> string.contains("hg-comp-row hg-card-stack")
-  |> should.be_true
+// Comp cards keep the lineup on a single dedicated rail at every width.
+pub fn comp_rows_keep_lineup_on_one_rail_test() {
+  let html =
+    simulate.start(hexglass_client.app(), Nil)
+    |> simulate.message(app_model.SelectViewMode(app_model.MetaComps))
+    |> simulate.message(app_model.CompsLoaded(Ok(sample_comps())))
+    |> simulate.view
+    |> element.to_string
+  // The lineup is its own labelled, keyboard-reachable rail under the header.
+  string.contains(html, "hg-comp-units hg-mc-roster") |> should.be_true
+  string.contains(html, "data-test-id=\"comp-roster-") |> should.be_true
+  string.contains(html, "tabindex=\"0\"") |> should.be_true
+  // Adjusted placement is the headline; secondary stats wait in details.
+  string.contains(html, "hg-mc-stat--hero") |> should.be_true
+  string.contains(html, "T4 SHARE") |> should.be_false
 }
 
 // T-143: a short list (fewer than 6 cards) gains the meta snapshot block.

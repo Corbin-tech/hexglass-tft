@@ -81,27 +81,20 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-detail-topbar")], [
         html.div([attribute.class("hg-comp-identity")], [
-          html.button(
-            [
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "comp-detail-back-btn"),
-              event.on_click(cfg.on_back),
-            ],
-            [html.text("<- BACK")],
+          primitives.action_button(
+            "<- BACK",
+            primitives.QuietAction,
+            "comp-detail-back-btn",
+            cfg.on_back,
           ),
-          html.button(
-            [
-              attribute.type_("button"),
-              attribute.class("hg-tab"),
-              attribute.attribute("data-test-id", "comp-detail-copy-link"),
-              event.on_click(cfg.on_copy(cfg.share_url)),
-            ],
-            [
-              html.text(case cfg.last_copied == cfg.share_url {
-                True -> "COPIED"
-                False -> "COPY LINK"
-              }),
-            ],
+          primitives.action_button(
+            case cfg.last_copied == cfg.share_url {
+              True -> "COPIED"
+              False -> "COPY LINK"
+            },
+            primitives.QuietAction,
+            "comp-detail-copy-link",
+            cfg.on_copy(cfg.share_url),
           ),
           icons.tier_badge(comp.tier),
           // h2: the comp name is the page heading of the detail view.
@@ -131,13 +124,11 @@ pub fn view(cfg: DetailConfig(msg)) -> Element(msg) {
           },
         ]),
         html.div([attribute.class("hg-comp-actions")], [
-          html.button(
-            [
-              attribute.class("hg-tab hg-tab--active"),
-              attribute.attribute("data-test-id", "comp-detail-explore-btn"),
-              event.on_click(cfg.on_open_in_explorer(comp)),
-            ],
-            [html.text("OPEN IN EXPLORER")],
+          primitives.action_button(
+            "OPEN IN EXPLORER",
+            primitives.PrimaryAction,
+            "comp-detail-explore-btn",
+            cfg.on_open_in_explorer(comp),
           ),
         ]),
       ]),

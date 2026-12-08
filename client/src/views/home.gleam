@@ -69,7 +69,6 @@ pub fn view(cfg: HomeConfig(msg)) -> Element(msg) {
   html.main([attribute.class("hg-main hg-home")], [
     view_hero(cfg),
     view_fetch_error(cfg),
-    view_kpi_strip(cfg),
     view_home_grid(cfg),
     view_snapshot_grid(cfg),
   ])
@@ -91,7 +90,18 @@ fn view_fetch_error(cfg: HomeConfig(msg)) -> Element(msg) {
     })
   case failures {
     [] -> element.none()
-    [#(_, first_error), ..] ->
+    _ -> {
+      // Show the first error the user has not dismissed, so dismissing one
+      // failure does not take Retry away from the others.
+      let shown =
+        list.find(failures, fn(failure) {
+          Some(failure.1) != cfg.error_controls.hidden
+        })
+      let message = case shown, failures {
+        Ok(#(_, error)), _ -> error
+        Error(Nil), [#(_, error), ..] -> error
+        Error(Nil), [] -> ""
+      }
       html.div([], [
         html.p([attribute.class("hg-home-empty")], [
           html.text(
@@ -100,8 +110,20 @@ fn view_fetch_error(cfg: HomeConfig(msg)) -> Element(msg) {
             <> ".",
           ),
         ]),
-        primitives.error_strip(first_error, cfg.on_retry, cfg.error_controls),
+        primitives.error_strip(message, cfg.on_retry, cfg.error_controls),
+        // Every failure shares the dismissed message: keep a way to retry.
+        case shown {
+          Ok(_) -> element.none()
+          Error(Nil) ->
+            primitives.action_button(
+              "RETRY",
+              primitives.QuietAction,
+              "home-retry",
+              cfg.on_retry,
+            )
+        },
       ])
+    }
   }
 }
 
@@ -112,60 +134,60 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
       attribute.attribute("data-test-id", "home-hero"),
     ],
     [
-      html.div([attribute.class("hg-hero-top")], [
-        html.span([attribute.class("hg-hero-kicker")], [
-          html.span([attribute.class("hg-hero-kicker-dot")], [html.text("■")]),
-          html.text(
-            "TFT SET 19 · PRISMATIC TOUR · PATCH "
-            <> cfg.active_patch
-            <> case cfg.demo_data {
-              True -> " · DEMO DATA (sample rows until live data syncs)"
-              False -> " · LIVE DATA"
-            },
-          ),
-        ]),
-        html.div([attribute.class("hg-hero-util-links")], [
-          html.button(
-            [
-              attribute.class("hg-hero-link num"),
-              attribute.attribute("data-test-id", "home-cta-set-up-profile"),
-              event.on_click(cfg.on_open_profile),
-            ],
-            [html.text("SET UP PROFILE")],
-          ),
-          html.span([attribute.class("hg-nav-divider")], []),
-          html.button(
-            [
-              attribute.type_("button"),
-              attribute.class("hg-hero-link hg-tab--glyph num"),
-              attribute.attribute("data-test-id", "home-cta-read-fundamentals"),
-              event.on_click(cfg.on_open_fundamentals),
-            ],
-            [glyphs.icon(glyphs.GlyphFundamentals), html.text("FIELD MANUAL")],
-          ),
-        ]),
-      ]),
-      html.div([attribute.class("hg-hero-main")], [
-        html.div([attribute.class("hg-hero-brand-col")], [
-          html.div([attribute.class("hg-hero-lockup")], [
-            html.span([attribute.class("hg-hero-wordmark num")], [
-              html.span([attribute.class("hg-hero-word-hex")], [
-                html.text("HEX"),
-              ]),
-              html.span([attribute.class("hg-hero-word-glass")], [
-                html.text("GLASS"),
-              ]),
-            ]),
-            html.span([attribute.class("hg-hero-mascot")], [
-              mascot.lumen_companion(mascot.LumenObservant),
-            ]),
-          ]),
-          html.h1([attribute.class("hg-hero-tagline")], [
+      html.div([attribute.class("hg-hm-lead")], [
+        html.div([attribute.class("hg-hero-top")], [
+          html.span([attribute.class("hg-hero-kicker")], [
+            html.span([attribute.class("hg-hero-kicker-dot")], [html.text("■")]),
             html.text(
-              "Compare TFT comps and items. See what worked in your matches.",
+              "TFT SET 19 · PRISMATIC TOUR · PATCH "
+              <> cfg.active_patch
+              <> case cfg.demo_data {
+                True -> " · DEMO DATA (sample rows until live data syncs)"
+                False -> " · LIVE DATA"
+              },
             ),
           ]),
         ]),
+        html.div([attribute.class("hg-hero-main")], [
+          html.div([attribute.class("hg-hero-brand-col")], [
+            html.div([attribute.class("hg-hero-lockup")], [
+              html.span([attribute.class("hg-hero-wordmark num")], [
+                html.span([attribute.class("hg-hero-word-hex")], [
+                  html.text("HEX"),
+                ]),
+                html.span([attribute.class("hg-hero-word-glass")], [
+                  html.text("GLASS"),
+                ]),
+              ]),
+              html.span([attribute.class("hg-hero-mascot")], [
+                mascot.lumen_companion(mascot.LumenObservant),
+              ]),
+            ]),
+            html.h1([attribute.class("hg-hero-tagline")], [
+              html.text(
+                "Compare TFT comps and items. See what worked in your matches.",
+              ),
+            ]),
+          ]),
+        ]),
+        html.button(
+          [
+            attribute.class("hg-hero-search"),
+            attribute.attribute("data-test-id", "home-search-trigger"),
+            event.on_click(cfg.on_open_omnibox),
+          ],
+          [
+            html.span([attribute.class("hg-hero-search-left")], [
+              glyphs.icon(glyphs.GlyphSearch),
+              html.span([], [
+                html.text(
+                  "Search Set 19 champions, meta comps, or Challenger players...",
+                ),
+              ]),
+            ]),
+            primitives.kbd_hint("/"),
+          ],
+        ),
         html.div([attribute.class("hg-hero-ctas")], [
           hero_cta(
             "hg-hero-cta hg-hero-cta--primary",
@@ -179,26 +201,32 @@ fn view_hero(cfg: HomeConfig(msg)) -> Element(msg) {
             "OPEN EXPLORER",
             cfg.on_open_explorer,
           ),
+          html.div([attribute.class("hg-hero-util-links")], [
+            html.button(
+              [
+                attribute.class("hg-hero-link num"),
+                attribute.attribute("data-test-id", "home-cta-set-up-profile"),
+                event.on_click(cfg.on_open_profile),
+              ],
+              [html.text("SET UP PROFILE")],
+            ),
+            html.span([attribute.class("hg-nav-divider")], []),
+            html.button(
+              [
+                attribute.type_("button"),
+                attribute.class("hg-hero-link hg-tab--glyph num"),
+                attribute.attribute(
+                  "data-test-id",
+                  "home-cta-read-fundamentals",
+                ),
+                event.on_click(cfg.on_open_fundamentals),
+              ],
+              [glyphs.icon(glyphs.GlyphFundamentals), html.text("FIELD MANUAL")],
+            ),
+          ]),
         ]),
       ]),
-      html.button(
-        [
-          attribute.class("hg-hero-search"),
-          attribute.attribute("data-test-id", "home-search-trigger"),
-          event.on_click(cfg.on_open_omnibox),
-        ],
-        [
-          html.span([attribute.class("hg-hero-search-left")], [
-            glyphs.icon(glyphs.GlyphSearch),
-            html.span([], [
-              html.text(
-                "Search Set 19 champions, meta comps, or Challenger players...",
-              ),
-            ]),
-          ]),
-          primitives.kbd_hint("/"),
-        ],
-      ),
+      view_kpi_strip(cfg),
       html.span([attribute.class("hg-trust-line num")], [
         html.text(
           "RIOT-API COMPLIANT · ZERO MEMORY READS · NO OVERWOLF · UPDATED EVERY PATCH",
@@ -227,11 +255,11 @@ fn hero_cta(
 fn view_kpi_strip(cfg: HomeConfig(msg)) -> Element(msg) {
   let comps_indexed = list.length(cfg.comps_response.comps)
   let games_unavailable =
-    cfg.explorer_error != None
-    || { cfg.loading && cfg.response.baseline_games == 0 }
+    { cfg.explorer_error != None || cfg.loading }
+    && cfg.response.baseline_games == 0
   let empty_cohort = games_unavailable || cfg.response.baseline_games == 0
   let comps_unavailable =
-    cfg.comps_error != None || { cfg.comps_loading && comps_indexed == 0 }
+    { cfg.comps_error != None || cfg.comps_loading } && comps_indexed == 0
   html.section(
     [
       attribute.class("hg-kpi-strip"),
@@ -314,13 +342,13 @@ fn view_top_comps_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.comps_error, cfg.comps_loading, top_comps {
-        Some(_), _, _ -> snapshot_message("Comps couldn’t be loaded.")
+        Some(_), _, [] -> snapshot_message("Comps couldn’t be loaded.")
         None, True, [] -> snapshot_message("Loading comps…")
         None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No comps indexed yet — Lumen is listening."),
           ])
-        None, _, comps ->
+        _, _, comps ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(comps, fn(comp) {
@@ -413,14 +441,14 @@ fn view_trending_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.explorer_error, cfg.loading, trending {
-        Some(_), _, _ ->
+        Some(_), _, [] ->
           snapshot_message("Games and trends couldn’t be loaded.")
         None, True, [] -> snapshot_message("Loading trends…")
         None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No match data to show yet."),
           ])
-        None, _, rows ->
+        _, _, rows ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(row) {
@@ -513,7 +541,7 @@ fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
   let leaders = list.take(cfg.leaderboard_response.entries, 3)
   html.div(
     [
-      attribute.class("hg-home-card"),
+      attribute.class("hg-home-card hg-home-card--quiet"),
       attribute.attribute("data-test-id", "home-ladder-card"),
     ],
     [
@@ -531,7 +559,7 @@ fn view_ladder_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.leaderboard_error, cfg.leaderboard_loading, leaders {
-        Some(_), _, _ -> snapshot_message("Ladder couldn’t be loaded.")
+        Some(_), _, [] -> snapshot_message("Ladder couldn’t be loaded.")
         None, True, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("Loading regional Challenger standings..."),
@@ -608,7 +636,7 @@ fn view_news_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
   let items = list.take(cfg.news_response.items, 3)
   html.div(
     [
-      attribute.class("hg-home-card"),
+      attribute.class("hg-home-card hg-home-card--quiet"),
       attribute.attribute("data-test-id", "home-news-card"),
     ],
     [
@@ -626,13 +654,13 @@ fn view_news_snapshot_card(cfg: HomeConfig(msg)) -> Element(msg) {
         ),
       ]),
       case cfg.news_error, cfg.news_loading, items {
-        Some(_), _, _ -> snapshot_message("News couldn’t be loaded.")
+        Some(_), _, [] -> snapshot_message("News couldn’t be loaded.")
         None, True, [] -> snapshot_message("Loading news…")
         None, False, [] ->
           html.p([attribute.class("hg-home-empty")], [
             html.text("No patch updates loaded yet."),
           ])
-        None, _, rows ->
+        _, _, rows ->
           html.div(
             [attribute.class("hg-home-comp-list")],
             list.map(rows, fn(item) { home_news_row(item, cfg.on_open_news) }),
