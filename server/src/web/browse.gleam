@@ -606,12 +606,15 @@ pub fn add_group_comp(
       use viewer <- with_viewer(conn, cfg, sender, now)
       let full = case group_comps_store.list(conn) {
         Ok(ids) ->
-          list.length(ids) >= group_comps_store.max_comps
-          && !list.contains(ids, comp_id)
-        Error(_) -> False
+          Ok(
+            list.length(ids) >= group_comps_store.max_comps
+            && !list.contains(ids, comp_id),
+          )
+        Error(_) -> Error(web.error(500, "Couldn't read the group's comps."))
       }
       case full, shared_rows(sender, viewer, comp_id) {
-        True, _ ->
+        Error(failure), _ -> failure
+        Ok(True), _ ->
           web.error(409, "The group shelf is full. Remove a comp first.")
         _, Error(failure) -> failure
         _, Ok([]) ->

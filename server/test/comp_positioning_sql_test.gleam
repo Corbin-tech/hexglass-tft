@@ -1,7 +1,6 @@
 import config
 import db/comp_guides
 import db/comp_positioning_sql
-import db/comps_sql
 import db/migrate
 import gleam/float
 import gleam/int
@@ -94,31 +93,6 @@ fn seed_positioning_db() -> sqlight.Connection {
 
 fn int_to_string(n: Int) -> String {
   int.to_string(n)
-}
-
-pub fn positioning_matches_clustering_trait_priority_test() {
-  let assert Ok(conn) = sqlight.open(":memory:")
-  let assert Ok(Nil) = migrate.up(conn)
-  let assert Ok(Nil) =
-    sqlight.exec(
-      "INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, queue_id)
-         VALUES ('TRAITS', 'p1', '19.1', 3, 2, 'public_riot', 100, 1100);
-       INSERT INTO match_units (match_id, puuid, unit_id, star_level, item_count, board_row, board_col)
-         VALUES ('TRAITS', 'p1', 'TFT19_Smeech', 2, 3, 0, 0);
-       INSERT INTO match_traits (match_id, puuid, trait_id, tier_level, num_units) VALUES
-         ('TRAITS', 'p1', 'TFT19_KDA', 2, 5),
-         ('TRAITS', 'p1', 'TFT19_Jazz', 4, 3),
-         ('TRAITS', 'p1', 'TFT19_Unique', 6, 8);",
-      conn,
-    )
-  let assert Ok(comps) =
-    comps_sql.list_comps(conn, None, domain.AllRanks, domain.PublicRiotApi)
-  let assert [comp] = comps.comps
-  comp.comp_id |> should.equal("TFT19_KDA::TFT19_Smeech")
-
-  let assert Ok(positioning) =
-    comp_positioning_sql.positioning_for_comp(conn, comp.comp_id, None)
-  positioning.sample_games |> should.equal(1)
 }
 
 fn int_pad(n: Int) -> String {

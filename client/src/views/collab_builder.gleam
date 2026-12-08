@@ -385,7 +385,7 @@ fn view_compact_summary_card(
     "" -> "Auto Best"
     t -> t
   }
-  let bis = collab_solver.sona_bis_for_trait(cfg.sona_producer_trait)
+  let bis = collab_solver.sona_bis
   html.div(
     [
       attribute.class("hg-detail-card hg-collab-viability"),

@@ -1,5 +1,5 @@
-//// `/api/comps` response memoization. `list_comps_for_mode` scans four
-//// tables into memory per request and the SPA calls it at boot plus every
+//// `/api/comps` response memoization. `list_curated_comps` reads match
+//// tables per request and the SPA calls it at boot plus every
 //// patch/mode/scope change, so encoded payloads are cached in ETS keyed by
 //// the parsed request parameters. A single generation counter is bumped after
 //// every successful write transaction (and after seeding), invalidating all
