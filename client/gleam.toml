@@ -29,7 +29,8 @@ meta = [
   { name = "twitter:card", content = "summary" },
 ]
 links = [
-  { rel = "icon", href = "/img/icon.png" },
+  { rel = "icon", type = "image/svg+xml", href = "/img/lumen.svg" },
+  { rel = "apple-touch-icon", href = "/img/icon.png" },
   { rel = "alternate", type = "application/rss+xml", title = "Hexglass TFT News", href = "/rss.xml" },
 ]
 

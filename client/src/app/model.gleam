@@ -41,6 +41,7 @@ pub type ViewMode {
   Fundamentals
   ExplorerWorkspace
   TrustView
+  AboutView
   CompactOverlayHud
 }
 
