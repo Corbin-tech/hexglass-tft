@@ -210,3 +210,69 @@ pub fn a_signed_out_bookmarks_shelf_never_shows_the_public_list_test() {
   s.items |> should.equal(Some([]))
   s.notice |> should.equal(Some("Sign in to like and bookmark comps."))
 }
+
+const code = "0b0e7a52-5d1c-4c57-9b8e-3f6f0f0a1c11"
+
+pub fn a_share_code_is_found_inside_pasted_text_test() {
+  comp_browse.share_code(code) |> should.equal(Ok(code))
+  comp_browse.share_code("try this one: " <> code <> " (fast 8)")
+  |> should.equal(Ok(code))
+  comp_browse.share_code("0B0E7A52-5D1C-4C57-9B8E-3F6F0F0A1C11")
+  |> should.equal(Ok(code))
+  comp_browse.share_code("jazz ahri") |> should.equal(Error(Nil))
+  comp_browse.share_code("") |> should.equal(Error(Nil))
+}
+
+pub fn the_group_shelf_adds_by_share_code_and_removes_test() {
+  let #(s, action) =
+    comp_browse.update(
+      comp_browse.init(),
+      comp_browse.ShelfChosen(comp_browse.Group),
+      [],
+    )
+  action |> should.equal(comp_browse.LoadGroup(s.request))
+
+  // Something that isn't a code is explained, not sent.
+  let #(s, _) = comp_browse.update(s, comp_browse.CodeTyped("jazz ahri"), [])
+  let #(s, action) = comp_browse.update(s, comp_browse.GroupAdded, [])
+  action |> should.equal(NoAction)
+  s.notice |> should.not_equal(None)
+
+  let #(s, _) = comp_browse.update(s, comp_browse.CodeTyped(code), [])
+  let #(s, action) = comp_browse.update(s, comp_browse.GroupAdded, [])
+  action |> should.equal(comp_browse.AddToGroup(code))
+  // Once added the box clears and the shelf is read again.
+  let #(s, action) =
+    comp_browse.update(s, comp_browse.GroupChanged(Ok(Nil)), [])
+  s.code |> should.equal("")
+  action |> should.equal(comp_browse.LoadGroup(s.request))
+
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.Loaded(s.request, Ok([listing("a", 1)])),
+      [],
+    )
+  let #(s, action) =
+    comp_browse.update(s, comp_browse.GroupRemoved(listing("a", 1).comp.id), [])
+  s.items |> should.equal(Some([]))
+  action |> should.equal(comp_browse.RemoveFromGroup(listing("a", 1).comp.id))
+}
+
+pub fn a_refused_share_code_keeps_what_was_typed_test() {
+  let #(s, _) =
+    comp_browse.update(
+      comp_browse.init(),
+      comp_browse.ShelfChosen(comp_browse.Group),
+      [],
+    )
+  let #(s, _) = comp_browse.update(s, comp_browse.CodeTyped(code), [])
+  let #(s, _) =
+    comp_browse.update(
+      s,
+      comp_browse.GroupChanged(Error("No comp with that share code.")),
+      [],
+    )
+  s.code |> should.equal(code)
+  s.notice |> should.equal(Some("No comp with that share code."))
+}

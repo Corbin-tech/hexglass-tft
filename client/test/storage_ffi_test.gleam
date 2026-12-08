@@ -24,14 +24,7 @@ pub fn drafts_survive_reload_and_logger_clears_only_on_success_test() {
   with_storage(fn() {
     let #(initial, _) = hexglass_client.init(Nil)
     let #(edited, _) =
-      hexglass_client.update(initial, model.PlaybookTitleChanged("Board notes"))
-    let #(edited, _) =
-      hexglass_client.update(
-        edited,
-        model.PlaybookNotesChanged("First line\nSecond line"),
-      )
-    let #(edited, _) =
-      hexglass_client.update(edited, model.ReviewStageChanged("3-2"))
+      hexglass_client.update(initial, model.ReviewStageChanged("3-2"))
     let #(edited, _) =
       hexglass_client.update(
         edited,
@@ -45,8 +38,6 @@ pub fn drafts_survive_reload_and_logger_clears_only_on_success_test() {
       hexglass_client.update(edited, model.LoggerQueryChanged("search text"))
 
     let #(loaded, _) = hexglass_client.init(Nil)
-    loaded.playbook_title_input |> should.equal("Board notes")
-    loaded.playbook_notes_input |> should.equal("First line\nSecond line")
     loaded.review_stage_input |> should.equal("3-2")
     loaded.review_comment_input |> should.equal("Save this review")
     let #(open, _) = hexglass_client.update(loaded, model.OpenAugmentLogger)
@@ -146,19 +137,13 @@ pub fn session_only_study_submissions_keep_text_recoverable_after_reload_test() 
     let sim = simulate.start(hexglass_client.app(), Nil)
     let submitted =
       sim
-      |> simulate.message(model.PlaybookTitleChanged("Board notes"))
-      |> simulate.message(model.PlaybookNotesChanged("Keep this playbook"))
-      |> simulate.message(model.PublishPlaybook)
       |> simulate.message(model.ReviewStageChanged("5-1"))
       |> simulate.message(model.ReviewCommentChanged("Keep this review note"))
       |> simulate.message(model.AddMatchStageNote("rev_na1_s19_001"))
     let submitted = simulate.model(submitted)
-    submitted.playbook_title_input |> should.equal("")
     submitted.review_comment_input |> should.equal("")
     let #(reloaded, _) = hexglass_client.init(Nil)
     reloaded.study_group |> should.equal(simulate.model(sim).study_group)
-    reloaded.playbook_title_input |> should.equal("Board notes")
-    reloaded.playbook_notes_input |> should.equal("Keep this playbook")
     reloaded.review_stage_input |> should.equal("5-1")
     reloaded.review_comment_input |> should.equal("Keep this review note")
     let #(stage_changed, _) =
@@ -209,7 +194,6 @@ pub fn only_named_drafts_roundtrip_under_their_caps_test() {
   list.each(
     [
       #("hexglass_logger_draft", 16_384),
-      #("hexglass_playbook_draft", 262_144),
       #("hexglass_review_draft", 262_144),
     ],
     fn(entry) {
@@ -252,19 +236,15 @@ fn build_filter_token() -> String {
 
 pub fn long_study_and_review_drafts_come_back_after_reload_test() {
   with_storage(fn() {
-    let notes = string.repeat("Scout the lobby, then \"roll\" at 4-1.\n", 1500)
-    let comment = string.repeat("Held econ too long. ", 2000)
+    let comment =
+      string.repeat("Held econ too long, then \"rolled\" at 4-1.\n", 2000)
     let sim =
       simulate.start(hexglass_client.app(), Nil)
-      |> simulate.message(model.PlaybookTitleChanged("Long notes"))
-      |> simulate.message(model.PlaybookNotesChanged(notes))
       |> simulate.message(model.ReviewStageChanged("4-1"))
       |> simulate.message(model.ReviewCommentChanged(comment))
     simulate.model(sim).action_notice |> should.equal(None)
 
     let reloaded = simulate.start(hexglass_client.app(), Nil) |> simulate.model
-    reloaded.playbook_title_input |> should.equal("Long notes")
-    reloaded.playbook_notes_input |> should.equal(notes)
     reloaded.review_stage_input |> should.equal("4-1")
     reloaded.review_comment_input |> should.equal(comment)
   })
@@ -274,16 +254,16 @@ pub fn a_draft_too_long_to_store_is_reported_not_silently_dropped_test() {
   with_storage(fn() {
     let sim =
       simulate.start(hexglass_client.app(), Nil)
-      |> simulate.message(model.PlaybookNotesChanged("kept"))
+      |> simulate.message(model.ReviewCommentChanged("kept"))
       |> simulate.message(
-        model.PlaybookNotesChanged(string.repeat("x", 262_145)),
+        model.ReviewCommentChanged(string.repeat("x", 262_145)),
       )
     simulate.model(sim).action_notice
     |> should.equal(Some(hexglass_client.draft_not_saved_notice_text))
     let shortened =
-      sim |> simulate.message(model.PlaybookNotesChanged("short again"))
+      sim |> simulate.message(model.ReviewCommentChanged("short again"))
     simulate.model(shortened).action_notice |> should.equal(None)
     let reloaded = simulate.start(hexglass_client.app(), Nil) |> simulate.model
-    reloaded.playbook_notes_input |> should.equal("short again")
+    reloaded.review_comment_input |> should.equal("short again")
   })
 }

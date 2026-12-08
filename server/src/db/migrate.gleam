@@ -144,7 +144,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_open      ON local_augment_sessions(puui
 /// v5 = study groups, members, retired members and bundle chain (T-133);
 /// v6 = which local profiles belong to which groups; v7 = drop the icon
 /// challenges; v8 = community account session.
-pub const schema_version = 8
+pub const schema_version = 9
 
 /// One migration. `sql` is what its checksum covers (T-132): migrations are
 /// immutable once released, and a recorded checksum that no longer matches
@@ -175,6 +175,7 @@ pub fn migrations() -> List(Migration) {
       sqlight.exec(v7_sql, c)
     }),
     Migration(8, "account_session", v8_sql, fn(c) { sqlight.exec(v8_sql, c) }),
+    Migration(9, "group_comps", v9_sql, fn(c) { sqlight.exec(v9_sql, c) }),
   ]
 }
 
@@ -868,3 +869,13 @@ fn add_column_if_missing(
     _ -> Ok(Nil)
   }
 }
+
+const v9_sql =
+  "
+-- Community comps added to the study group shelf, by share code (comp id).
+-- Only the id is kept; the comp itself is read from the comp service.
+CREATE TABLE IF NOT EXISTS group_comps (
+  comp_id  TEXT PRIMARY KEY,
+  added_at INTEGER NOT NULL
+);
+"

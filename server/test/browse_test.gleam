@@ -470,6 +470,73 @@ pub fn browse_is_off_without_a_comp_service_test() {
   reply.0 |> should.equal(503)
 }
 
+pub fn a_link_only_comp_joins_the_group_shelf_by_share_code_test() {
+  let conn = db()
+  let shared =
+    sender(
+      [
+        #(
+          "GET /rest/v1/rpc/shared_comp?target="
+            <> comp_a
+            <> "&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey(handle,display_name)",
+          #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 9) <> "]"),
+        ),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+        #("GET /rest/v1/comps?id=in.", #(200, "[]")),
+      ],
+      quiet,
+    )
+  browse.add_group_comp(conn, cfg(), shared, comp_a, 1000).0
+  |> should.equal(200)
+  // Adding it twice is fine and keeps one copy.
+  browse.add_group_comp(conn, cfg(), shared, comp_a, 1001).0
+  |> should.equal(200)
+  // A private or deleted comp is refused and never stored.
+  browse.add_group_comp(conn, cfg(), shared, comp_b, 1002).0
+  |> should.equal(404)
+  browse.add_group_comp(conn, cfg(), shared, "not-a-code", 1003).0
+  |> should.equal(400)
+  names(browse.group_comps(conn, cfg(), shared, 1004))
+  |> should.equal(["Jazz Ahri"])
+
+  browse.remove_group_comp(conn, comp_a).0 |> should.equal(200)
+  names(browse.group_comps(conn, cfg(), shared, 1005)) |> should.equal([])
+}
+
+pub fn a_comp_deleted_after_sharing_drops_off_the_group_shelf_test() {
+  let conn = signed_in(db())
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 1), ('"
+        <> comp_b
+        <> "', 2)",
+      conn,
+    )
+  let reply =
+    browse.group_comps(
+      conn,
+      cfg(),
+      sender(
+        [
+          #(
+            "GET /rest/v1/rpc/shared_comp?target=" <> comp_b,
+            #(
+              200,
+              "[" <> comp_row(comp_b, "Neeko Reroll", "TFT19_Neeko", 2) <> "]",
+            ),
+          ),
+          #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+          #("GET /rest/v1/comps?id=in.", #(200, "[]")),
+        ],
+        quiet,
+      ),
+      1000,
+    )
+  names(reply) |> should.equal(["Neeko Reroll"])
+}
+
 pub fn a_name_with_punctuation_still_finds_the_comp_test() {
   let path =
     browse.browse_path(Filters(
@@ -511,4 +578,138 @@ pub fn a_trending_comp_outside_the_most_liked_page_is_still_listed_test() {
       1000,
     )
   names(reply) |> should.equal(["Rising Idea", "Jazz Ahri", "Neeko Reroll"])
+}
+
+pub fn a_link_only_comps_guide_is_read_through_its_share_code_test() {
+  let conn = db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 10)",
+      conn,
+    )
+  let reply =
+    browse.group_comps(
+      conn,
+      cfg(),
+      sender(
+        [
+          #(
+            "GET /rest/v1/rpc/shared_comp_guide?target=" <> comp_a,
+            #(
+              200,
+              "[{\"comp_id\":\""
+                <> comp_a
+                <> "\",\"tempo_window\":\"Roll at 4-1\"}]",
+            ),
+          ),
+          #(
+            "GET /rest/v1/rpc/shared_comp?target=" <> comp_a,
+            #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]"),
+          ),
+          #("GET /rest/v1/comps?id=in.", #(200, "[]")),
+        ],
+        quiet,
+      ),
+      1000,
+    )
+  string.contains(json.to_string(reply.1), "Roll at 4-1") |> should.be_true
+}
+
+pub fn the_shelf_reads_listed_comps_at_once_and_drops_dead_codes_test() {
+  let conn = signed_in(db())
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 20), ('"
+        <> comp_b
+        <> "', 10)",
+      conn,
+    )
+  let shared =
+    sender(
+      [
+        #(
+          "GET /rest/v1/comps?id=in.("
+            <> comp_a
+            <> ","
+            <> comp_b
+            <> ")&is_hidden=eq.false&select=*,guide:comp_guides(*),profiles!comps_owner_id_fkey(handle,display_name)",
+          #(200, "[" <> comp_row(comp_a, "Jazz Ahri", "TFT19_Ahri", 4) <> "]"),
+        ),
+        // Asking for the listed comp one at a time would fail the read.
+        #("GET /rest/v1/rpc/shared_comp?target=" <> comp_a, #(500, "{}")),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+      ],
+      quiet,
+    )
+  names(browse.group_comps(conn, cfg(), shared, 1000))
+  |> should.equal(["Jazz Ahri"])
+  // The dead code no longer counts towards the shelf limit.
+  sqlight.query(
+    "SELECT comp_id FROM group_comps",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok([comp_a]))
+}
+
+pub fn a_visitor_read_keeps_codes_it_cannot_see_test() {
+  // Signed out (or a session that could not refresh): the player's own
+  // private comp reads as empty, but its code must stay on the shelf.
+  let conn = db()
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 1)",
+      conn,
+    )
+  let shared =
+    sender(
+      [
+        #("GET /rest/v1/comps?id=in.", #(200, "[]")),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+      ],
+      quiet,
+    )
+  names(browse.group_comps(conn, cfg(), shared, 1000)) |> should.equal([])
+  sqlight.query(
+    "SELECT comp_id FROM group_comps",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok([comp_a]))
+}
+
+pub fn a_failed_shelf_read_keeps_every_code_test() {
+  let conn = signed_in(db())
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO group_comps (comp_id, added_at) VALUES ('"
+        <> comp_a
+        <> "', 1)",
+      conn,
+    )
+  let failing =
+    sender(
+      [
+        #("GET /rest/v1/comps?id=in.", #(503, "{}")),
+        #("GET /rest/v1/rpc/shared_comp", #(200, "[]")),
+      ],
+      quiet,
+    )
+  { browse.group_comps(conn, cfg(), failing, 1000).0 >= 500 }
+  |> should.be_true
+  sqlight.query(
+    "SELECT comp_id FROM group_comps",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> should.equal(Ok([comp_a]))
 }

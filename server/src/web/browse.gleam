@@ -7,6 +7,7 @@ import account/supabase.{type Sender}
 import config.{type Config, type Supabase}
 import db/account_store.{type Session}
 import db/community_stats_sql
+import db/group_comps_store
 import gleam/dynamic/decode
 import gleam/int
 import gleam/json.{type Json}
@@ -456,6 +457,178 @@ pub fn set_mark(
       }
     }
   }
+}
+
+fn shared_rows(
+  sender: Sender,
+  viewer: Viewer,
+  comp_id: String,
+) -> Result(List(Row), #(Int, Json)) {
+  // `shared_comp` also returns link-only comps, which table reads never do.
+  use rows <- result.map(fetch_rows(
+    sender,
+    viewer,
+    "rpc/shared_comp?target="
+      <> comp_id
+      <> "&"
+      <> web.select
+      <> ","
+      <> string.replace(creator_select, "!inner", ""),
+  ))
+  list.map(rows, fn(row) {
+    case row.comp.draft.guide == community.empty_guide() {
+      False -> row
+      True -> Row(..row, comp: with_shared_guide(sender, viewer, row.comp))
+    }
+  })
+}
+
+/// A link-only comp's guide can't be read from the guides table by anyone
+/// but its author, so it is asked for through `shared_comp_guide`.
+fn with_shared_guide(sender: Sender, viewer: Viewer, comp: Comp) -> Comp {
+  let guide =
+    supabase.rest(
+      sender,
+      viewer.sb,
+      viewer.token,
+      "GET",
+      "rpc/shared_comp_guide?target=" <> comp.id,
+      "",
+      "",
+    )
+    |> result.replace_error(Nil)
+    |> result.try(fn(body) {
+      json.parse(body, decode.list(community.guide_decoder()))
+      |> result.replace_error(Nil)
+    })
+  case guide {
+    Ok([guide, ..]) ->
+      community.Comp(..comp, draft: community.Draft(..comp.draft, guide:))
+    _ -> comp
+  }
+}
+
+/// The comps on the study group shelf, newest first. A comp that was
+/// deleted or made private since it was added is taken off the shelf.
+pub fn group_comps(
+  conn: Connection,
+  cfg: Config,
+  sender: Sender,
+  now: Int,
+) -> #(Int, Json) {
+  use viewer <- with_viewer(conn, cfg, sender, now)
+  case group_comps_store.list(conn) {
+    Error(_) -> web.error(500, "Couldn't read the group's comps.")
+    Ok(ids) -> {
+      let ids = list.filter(ids, web.valid_id)
+      // Public comps and the player's own come back in one read, guides
+      // included; only link-only comps are then asked for one at a time.
+      let batch = case ids {
+        [] -> Ok([])
+        _ ->
+          fetch_rows(
+            sender,
+            viewer,
+            "comps?id=in.("
+              <> string.join(ids, ",")
+              <> ")&is_hidden=eq.false&"
+              <> web.select
+              <> ","
+              <> string.replace(creator_select, "!inner", ""),
+          )
+      }
+      let rows = {
+        use listed_rows <- result.try(batch)
+        list.try_map(ids, fn(id) {
+          case list.find(listed_rows, fn(row) { row.comp.id == id }) {
+            Ok(row) -> Ok([row])
+            Error(Nil) -> {
+              use rows <- result.map(shared_rows(sender, viewer, id))
+              // The comp service says it is gone or private: drop the
+              // code so it stops taking up room on the shelf. A visitor
+              // (signed out, or a session that could not refresh) cannot
+              // see the player's own private comps, so only a signed-in
+              // read may drop a code.
+              case rows, viewer.session {
+                [], Some(_) -> {
+                  let _ = group_comps_store.remove(conn, id)
+                  Nil
+                }
+                _, _ -> Nil
+              }
+              rows
+            }
+          }
+        })
+      }
+      case rows {
+        Error(failure) -> failure
+        Ok(rows) -> listed(listings(conn, sender, viewer, list.flatten(rows)))
+      }
+    }
+  }
+}
+
+/// Adds a comp to the group shelf by its share code. The comp has to be
+/// one this player can open.
+pub fn add_group_comp(
+  conn: Connection,
+  cfg: Config,
+  sender: Sender,
+  comp_id: String,
+  now: Int,
+) -> #(Int, Json) {
+  case web.valid_id(comp_id) {
+    False -> web.error(400, "That isn't a comp share code.")
+    True -> {
+      use viewer <- with_viewer(conn, cfg, sender, now)
+      let full = case group_comps_store.list(conn) {
+        Ok(ids) ->
+          list.length(ids) >= group_comps_store.max_comps
+          && !list.contains(ids, comp_id)
+        Error(_) -> False
+      }
+      case full, shared_rows(sender, viewer, comp_id) {
+        True, _ ->
+          web.error(409, "The group shelf is full. Remove a comp first.")
+        _, Error(failure) -> failure
+        _, Ok([]) ->
+          web.error(
+            404,
+            "No comp with that share code. It may be private or deleted.",
+          )
+        _, Ok(_) ->
+          case group_comps_store.add(conn, comp_id, now) {
+            Ok(Nil) -> #(200, json.object([#("on", json.bool(True))]))
+            Error(_) -> web.error(500, "Couldn't save the comp to the group.")
+          }
+      }
+    }
+  }
+}
+
+pub fn remove_group_comp(conn: Connection, comp_id: String) -> #(Int, Json) {
+  case web.valid_id(comp_id), group_comps_store.remove(conn, comp_id) {
+    False, _ -> web.error(400, "That isn't a comp share code.")
+    True, Ok(Nil) -> #(200, json.object([#("on", json.bool(False))]))
+    True, Error(_) -> web.error(500, "Couldn't remove the comp.")
+  }
+}
+
+pub fn handle_group_comps(conn: Connection, cfg: Config) -> Response {
+  web.reply(group_comps(conn, cfg, supabase.live_sender, now_unix()))
+}
+
+pub fn handle_add_group_comp(
+  conn: Connection,
+  cfg: Config,
+  comp_id: String,
+) -> Response {
+  web.reply(add_group_comp(conn, cfg, supabase.live_sender, comp_id, now_unix()))
+}
+
+pub fn handle_remove_group_comp(conn: Connection, comp_id: String) -> Response {
+  web.reply(remove_group_comp(conn, comp_id))
 }
 
 pub fn handle_browse(req: Request, conn: Connection, cfg: Config) -> Response {

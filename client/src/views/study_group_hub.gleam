@@ -1,8 +1,8 @@
 import gleam/int
 import gleam/list
 import hexglass/study_group.{
-  type GroupAugmentStat, type GroupMember, type GroupPlaybook,
-  type SharedMatchReview, type StudyGroupState,
+  type GroupAugmentStat, type GroupMember, type SharedMatchReview,
+  type StudyGroupState,
 }
 import lustre/attribute
 import lustre/element.{type Element}
@@ -13,13 +13,9 @@ import ui/primitives
 pub type StudyGroupConfig(msg) {
   StudyGroupConfig(
     group: StudyGroupState,
-    title_input: String,
-    notes_input: String,
     review_stage_input: String,
     review_comment_input: String,
-    on_title_input: fn(String) -> msg,
-    on_notes_input: fn(String) -> msg,
-    on_publish_playbook: msg,
+    on_open_group_comps: msg,
     on_review_stage_input: fn(String) -> msg,
     on_review_comment_input: fn(String) -> msg,
     on_add_stage_note: fn(String) -> msg,
@@ -322,84 +318,20 @@ fn view_playbooks_section(cfg: StudyGroupConfig(msg)) -> Element(msg) {
     [
       html.div([attribute.class("hg-hud-card-head")], [
         html.span([attribute.class("num hg-section-label")], [
-          html.text("SHARED COMP PLAYBOOKS"),
-        ]),
-        html.span([attribute.class("num hg-muted")], [
-          html.text(
-            int.to_string(list.length(cfg.group.playbooks)) <> " PLAYBOOKS",
-          ),
-        ]),
-      ]),
-      session_note(
-        "Playbooks you publish appear in this session only. Your latest draft stays on this device.",
-      ),
-      html.form(
-        [
-          attribute.class("hg-study-form"),
-          event.on_submit(fn(_) { cfg.on_publish_playbook }),
-        ],
-        [
-          primitives.text_field(
-            primitives.TextField(
-              label: "New playbook title",
-              test_id: "playbook-title-input",
-              placeholder: "New playbook title (e.g. Fast 8 Mecha Ahri)",
-              value: cfg.title_input,
-              on_input: cfg.on_title_input,
-            ),
-            "hg-bookmark-input",
-          ),
-          primitives.text_field(
-            primitives.TextField(
-              label: "Playbook tempo notes",
-              test_id: "playbook-notes-input",
-              placeholder: "Key tempo notes, openers, item priority...",
-              value: cfg.notes_input,
-              on_input: cfg.on_notes_input,
-            ),
-            "hg-bookmark-input",
-          ),
-          primitives.submit_button("PUBLISH", "playbook-publish-btn"),
-        ],
-      ),
-      html.div(
-        [attribute.class("hg-most-played-list")],
-        list.map(cfg.group.playbooks, fn(pb) {
-          view_playbook_row(pb, cfg.on_explore_unit)
-        }),
-      ),
-    ],
-  )
-}
-
-fn view_playbook_row(
-  pb: GroupPlaybook,
-  on_explore_unit: fn(String) -> msg,
-) -> Element(msg) {
-  html.article(
-    [
-      attribute.class("hg-aug-card"),
-      attribute.attribute("data-test-id", "playbook-" <> pb.id),
-    ],
-    [
-      html.div([attribute.class("hg-hud-card-head")], [
-        html.div([attribute.class("hg-scope-group")], [
-          html.span([attribute.class("num hg-arch-badge")], [
-            html.text(pb.archetype),
-          ]),
-          html.span([attribute.class("hg-comp-name")], [html.text(pb.title)]),
-          html.span([attribute.class("hg-muted")], [
-            html.text("by " <> pb.author),
-          ]),
+          html.text("GROUP COMPS"),
         ]),
         primitives.action_button(
-          "EXPLORE LINE",
-          primitives.QuietAction,
-          "playbook-explore-" <> pb.id,
-          on_explore_unit(pb.comp_tag),
+          "OPEN GROUP COMPS",
+          primitives.PrimaryAction,
+          "study-open-group-comps",
+          cfg.on_open_group_comps,
         ),
       ]),
-      html.div([attribute.class("hg-cond-note")], [html.text(pb.notes)]),
+      html.p([attribute.class("hg-muted")], [
+        html.text(
+          "Comps and guides the group is working on. A member writes a comp in MY COMPS, copies its share code and sends it to the group; everyone pastes the code to add it. Stats come from your synced games.",
+        ),
+      ]),
     ],
   )
 }

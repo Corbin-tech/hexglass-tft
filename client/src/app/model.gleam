@@ -189,8 +189,6 @@ pub type Model {
     augment_popup_stage: AugmentStage,
     augment_popup_offers: List(String),
     study_group: StudyGroupState,
-    playbook_title_input: String,
-    playbook_notes_input: String,
     review_stage_input: String,
     review_comment_input: String,
     hud_recipe_query: String,
@@ -274,6 +272,7 @@ pub type Msg {
   AccountSignOut
   CompEditorMsg(comp_editor.Msg)
   CompBrowseMsg(comp_browse.Msg)
+  OpenGroupComps
   /// A reply from the comp service, with the editor's `account_session`
   /// at the time the request was sent.
   CompEditorReply(account_session: Int, reply: comp_editor.Msg)
@@ -371,9 +370,6 @@ pub type Msg {
   OpenAugmentPopup(List(String))
   CloseAugmentPopup
   PopupPickAugment(String)
-  PlaybookTitleChanged(String)
-  PlaybookNotesChanged(String)
-  PublishPlaybook
   ReviewStageChanged(String)
   ReviewCommentChanged(String)
   AddMatchStageNote(String)

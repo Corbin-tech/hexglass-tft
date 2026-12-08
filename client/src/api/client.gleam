@@ -635,6 +635,30 @@ pub fn fetch_comp_bookmarks(
   )
 }
 
+/// Comps on the study group shelf.
+pub fn fetch_group_comps(
+  on_response: fn(Result(List(community.Listing), rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  transport.get(
+    api_base() <> "/api/community/group",
+    transport.expect_json(listings_decoder(), on_response),
+  )
+}
+
+/// Adds a comp to the study group shelf by share code, or removes it.
+pub fn set_group_comp(
+  comp_id: String,
+  on: Bool,
+  on_response: fn(Result(Nil, rsvp.Error)) -> msg,
+) -> Effect(msg) {
+  let url = api_base() <> "/api/community/group/" <> comp_id
+  let handler = transport.expect_json(decode.success(Nil), on_response)
+  case on {
+    True -> transport.post(url, json.object([]), handler)
+    False -> transport.delete(url, json.object([]), handler)
+  }
+}
+
 /// Adds or removes the player's like (`kind` "like") or bookmark
 /// ("bookmark") on a comp.
 pub fn set_comp_mark(

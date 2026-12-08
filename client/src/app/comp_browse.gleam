@@ -9,6 +9,8 @@ import hexglass/community.{type Listing, type Sort, Comp, Listing}
 pub type Shelf {
   Everyone
   Bookmarked
+  /// Comps the study group added by share code, kept on this device.
+  Group
 }
 
 pub type Mark {
@@ -26,6 +28,8 @@ pub type State {
     creator: String,
     /// Playstyle key, "" for any.
     archetype: String,
+    /// Share code box on the group shelf.
+    code: String,
     items: Option(List(Listing)),
     loading: Bool,
     notice: Option(String),
@@ -52,6 +56,10 @@ pub type Msg {
   Searched
   Cleared
   GuideToggled(String)
+  CodeTyped(String)
+  GroupAdded
+  GroupRemoved(comp_id: String)
+  GroupChanged(result: Result(Nil, String))
   MarkToggled(Mark, String)
   Loaded(request: Int, result: Result(List(Listing), String))
   Marked(Mark, comp_id: String, on: Bool, result: Result(Nil, String))
@@ -64,6 +72,9 @@ pub type Action {
   /// `champion_id` is "" when the champion box is empty or matches nothing.
   Load(request: Int, query: List(#(String, String)))
   LoadBookmarks(request: Int)
+  LoadGroup(request: Int)
+  AddToGroup(comp_id: String)
+  RemoveFromGroup(comp_id: String)
   SetMark(mark: Mark, comp_id: String, on: Bool)
 }
 
@@ -75,6 +86,7 @@ pub fn init() -> State {
     champion: "",
     creator: "",
     archetype: "",
+    code: "",
     items: None,
     loading: False,
     notice: None,
@@ -103,6 +115,28 @@ pub fn champion_id(
         _, _ -> ""
       }
   }
+}
+
+/// The comp id inside whatever was pasted: a bare share code or text
+/// around one. Ids are 36 characters of hex and dashes.
+pub fn share_code(typed: String) -> Result(String, Nil) {
+  let is_code = fn(word: String) {
+    string.length(word) == 36
+    && list.map(string.split(word, "-"), string.length) == [8, 4, 4, 4, 12]
+    && string.to_graphemes(word)
+    |> list.all(string.contains("0123456789abcdef-", _))
+  }
+  string.lowercase(typed)
+  |> string.to_graphemes
+  |> list.map(fn(g) {
+    case string.contains("0123456789abcdef-", g) {
+      True -> g
+      False -> " "
+    }
+  })
+  |> string.concat
+  |> string.split(" ")
+  |> list.find(is_code)
 }
 
 /// True when a filter narrows the list.
@@ -136,6 +170,7 @@ fn reload(
   let next = State(..state, request:, loading: True, notice: None)
   case state.shelf, typed_champion, champion_id(state.champion, champions) {
     Bookmarked, _, _ -> #(next, LoadBookmarks(request))
+    Group, _, _ -> #(next, LoadGroup(request))
     // Nothing to ask for: no champion has that name.
     Everyone, True, "" -> #(
       State(
@@ -225,6 +260,45 @@ pub fn update(
       }),
       NoAction,
     )
+    CodeTyped(code) -> #(State(..state, code:), NoAction)
+    GroupAdded ->
+      case share_code(state.code) {
+        Ok(id) -> #(State(..state, notice: None), AddToGroup(id))
+        Error(Nil) -> #(
+          State(
+            ..state,
+            notice: Some(
+              "That isn't a share code. Copy one from My Comps with COPY SHARE CODE.",
+            ),
+          ),
+          NoAction,
+        )
+      }
+    GroupRemoved(id) -> #(
+      State(
+        ..state,
+        notice: None,
+        items: option.map(
+          state.items,
+          list.filter(_, fn(l) { l.comp.id != id }),
+        ),
+      ),
+      RemoveFromGroup(id),
+    )
+    GroupChanged(Ok(Nil)) ->
+      case state.shelf {
+        Group -> reload(State(..state, code: ""), champions)
+        _ -> #(State(..state, code: ""), NoAction)
+      }
+    GroupChanged(Error(message)) ->
+      case state.shelf {
+        // A refused removal puts the comp back.
+        Group -> {
+          let #(next, action) = reload(state, champions)
+          #(State(..next, notice: Some(message)), action)
+        }
+        _ -> #(State(..state, notice: Some(message)), NoAction)
+      }
     MarkToggled(mark, id) -> {
       let everything = case state.featured {
         Some(f) -> [f, ..option.unwrap(state.items, [])]

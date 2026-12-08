@@ -122,6 +122,12 @@ fn route(req: Request, ctx: Context) -> Response {
       account.handle_sign_out(ctx.conn, ctx.config)
     Get, ["api", "community", "comps"] ->
       browse.handle_browse(req, ctx.conn, ctx.config)
+    Get, ["api", "community", "group"] ->
+      browse.handle_group_comps(ctx.conn, ctx.config)
+    Post, ["api", "community", "group", comp_id] ->
+      browse.handle_add_group_comp(ctx.conn, ctx.config, comp_id)
+    Delete, ["api", "community", "group", comp_id] ->
+      browse.handle_remove_group_comp(ctx.conn, comp_id)
     Get, ["api", "community", "bookmarks"] ->
       browse.handle_bookmarks(ctx.conn, ctx.config)
     Post, ["api", "community", "comps", comp_id, "like"] ->

@@ -16,7 +16,7 @@ For storage: keep **one WAL-mode SQLite DB for user data**, split the volatile `
 - **E.4 (Cache split, connection PRAGMAs, backups — DONE):** `hexglass-cache.db` is attached as `cache` with `cdragon_meta` moved there (v4); `migrate.configure` applies per-connection WAL tuning including `PRAGMA synchronous = NORMAL`; startup runs `quick_check` + `foreign_key_check`; pre-migration and weekly `VACUUM main INTO` snapshots keep the 4 newest backups.
 - **E.5 (Study-group privacy — DONE):** HKDF + HMAC-SHA256 per-group `member_id`, v2 `BundleHeader` (`secret_version`, `prev_bundle_hash` chain), raw identity field rejection, `retired_member_ids`, `profile_groups` visibility scoping, and config-only group secrets are implemented in `group_store.gleam` and `signed_sync.gleam`.
 - **E.6 (DuckDB analytics adapter — OPTIONAL/DEFERRED):** `server/src/db/duckdb_adapter.gleam` holds the `AnalyticsBackend` interface with SQLite as the active default; DuckDB remains opt-in until scan queries outgrow SQLite.
-- **Client identity decoupling — DONE:** `PublishPlaybook` and `AddMatchStageNote` use the verified `local_profile_name` rather than the last publicly looked-up `player_riot_id` (`hexglass_profile_id` remains purely a last-searched input convenience).
+- **Client identity decoupling — DONE:** `AddMatchStageNote` uses the verified `local_profile_name` rather than the last publicly looked-up `player_riot_id` (`hexglass_profile_id` remains purely a last-searched input convenience).
 
 ---
 

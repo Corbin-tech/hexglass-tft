@@ -200,7 +200,6 @@ fn study_group_view_html() -> String {
             signature_line: "sig-b",
           ),
         ],
-        playbooks: [],
         pooled_augments: [
           study_group.GroupAugmentStat(
             augment_id: "aug-low",
@@ -212,13 +211,9 @@ fn study_group_view_html() -> String {
         ],
         match_reviews: [],
       ),
-      title_input: "",
-      notes_input: "",
       review_stage_input: "",
       review_comment_input: "",
-      on_title_input: fn(_) { Nil },
-      on_notes_input: fn(_) { Nil },
-      on_publish_playbook: Nil,
+      on_open_group_comps: Nil,
       on_review_stage_input: fn(_) { Nil },
       on_review_comment_input: fn(_) { Nil },
       on_add_stage_note: fn(_) { Nil },
