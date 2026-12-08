@@ -29,6 +29,8 @@ import ui/primitives
 
 pub type CompsConfig(msg) {
   CompsConfig(
+    /// Shown above the first comp (the most liked community comp).
+    featured: Element(msg),
     scope: DataScope,
     response: CompsResponse,
     tier_filter: Option(CompTier),
@@ -196,6 +198,7 @@ pub fn view(cfg: CompsConfig(msg)) -> Element(msg) {
     True -> [#("x-tier", view_x_tier_section(cfg))]
     False ->
       list.flatten([
+        [#("featured", cfg.featured)],
         list.map(force_banner, fn(banner) { #("force", banner) }),
         comp_cards,
         load_more,

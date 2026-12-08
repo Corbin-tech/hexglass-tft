@@ -22,13 +22,13 @@ import wisp.{type Request, type Response}
 @external(erlang, "hexglass_http_ffi", "now_unix")
 fn now_unix() -> Int
 
-const select = "select=*,guide:comp_guides(*)"
+pub const select = "select=*,guide:comp_guides(*)"
 
-fn error(status: Int, message: String) -> #(Int, Json) {
+pub fn error(status: Int, message: String) -> #(Int, Json) {
   #(status, json.object([#("error", json.string(message))]))
 }
 
-fn db_error(err: AuthError) -> #(Int, Json) {
+pub fn db_error(err: AuthError) -> #(Int, Json) {
   case err {
     Network ->
       error(
@@ -368,7 +368,7 @@ pub fn delete(
 
 // ── HTTP wrappers ───────────────────────────────────────────────────────────
 
-fn reply(pair: #(Int, Json)) -> Response {
+pub fn reply(pair: #(Int, Json)) -> Response {
   pair.1 |> json.to_string |> wisp.json_response(pair.0)
 }
 

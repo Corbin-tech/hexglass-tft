@@ -8,6 +8,7 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
 import web/account
+import web/browse
 import web/community
 import web/handlers.{type Context}
 import wisp.{type Request, type Response}
@@ -119,6 +120,18 @@ fn route(req: Request, ctx: Context) -> Response {
       account.handle_update_profile(req, ctx.conn, ctx.config)
     Post, ["api", "account", "signout"] ->
       account.handle_sign_out(ctx.conn, ctx.config)
+    Get, ["api", "community", "comps"] ->
+      browse.handle_browse(req, ctx.conn, ctx.config)
+    Get, ["api", "community", "bookmarks"] ->
+      browse.handle_bookmarks(ctx.conn, ctx.config)
+    Post, ["api", "community", "comps", comp_id, "like"] ->
+      browse.handle_mark(ctx.conn, ctx.config, browse.Like, comp_id, True)
+    Delete, ["api", "community", "comps", comp_id, "like"] ->
+      browse.handle_mark(ctx.conn, ctx.config, browse.Like, comp_id, False)
+    Post, ["api", "community", "comps", comp_id, "bookmark"] ->
+      browse.handle_mark(ctx.conn, ctx.config, browse.Bookmark, comp_id, True)
+    Delete, ["api", "community", "comps", comp_id, "bookmark"] ->
+      browse.handle_mark(ctx.conn, ctx.config, browse.Bookmark, comp_id, False)
     Get, ["api", "community", "comps", "mine"] ->
       community.handle_list_mine(ctx.conn, ctx.config)
     Post, ["api", "community", "comps"] ->

@@ -106,3 +106,23 @@ pub fn comp_reads_a_database_row_with_embedded_guide_test() {
   c.draft.visibility |> should.equal(community.Private)
   community.guide_is_empty(c.draft.guide) |> should.be_true
 }
+
+pub fn played_counts_top4_and_wins_test() {
+  community.played_from_placements([])
+  |> should.equal(community.never_played)
+  community.played_from_placements([1, 4, 5, 8])
+  |> should.equal(community.Played(4, 4.5, 0.5, 0.25))
+}
+
+pub fn sort_round_trips_and_defaults_to_most_liked_test() {
+  [
+    community.MostLiked,
+    community.Trending,
+    community.Newest,
+    community.MostPlayed,
+  ]
+  |> list.each(fn(s) {
+    community.sort_from_string(community.sort_to_string(s)) |> should.equal(s)
+  })
+  community.sort_from_string("nonsense") |> should.equal(community.MostLiked)
+}
