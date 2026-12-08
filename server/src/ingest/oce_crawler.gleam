@@ -3,11 +3,12 @@ import gleam/erlang/process
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import hexglass/domain
 import ingest/riot_http
 import ingest/riot_match
-import sqlight.{type Connection}
+import sqlight.{type Connection, type Error}
 
 /// Crawl-wide HTTP 429 retry budget (Category 2 audit polish item 5). A sync
 /// request sleeps at most `max_rate_limit_retries * backoff_cap_secs` seconds
@@ -170,9 +171,18 @@ pub fn decode_match_ids(raw: String) -> Result(List(String), json.DecodeError) {
   json.parse(raw, decode.list(decode.string))
 }
 
-/// True when the match belongs to TFT Set 19 (Prismatic Tour).
-pub fn is_set19_match(set_number: Int, patch: String) -> Bool {
-  set_number == 19 || string.starts_with(string.trim(patch), "19.")
+/// An explicitly different set is skipped even if the patch decoder fell
+/// back to the active Set 19 patch.
+pub fn ingest_live_match(
+  conn: Connection,
+  decoded: #(Int, riot_match.RiotMatchPayload),
+  rank_of: fn(String) -> domain.RankTier,
+) -> Result(Option(Int), Error) {
+  case decoded {
+    #(19, payload) ->
+      riot_match.ingest_public_match(conn, payload, rank_of) |> result.map(Some)
+    _ -> Ok(None)
+  }
 }
 
 /// Crawls top active players on the requested Riot platform (automatically
@@ -460,9 +470,9 @@ fn fetch_and_ingest_matches(
                 False,
                 retries_used,
               )
-            Ok(#(set_num, payload)) ->
-              case is_set19_match(set_num, payload.patch) {
-                False ->
+            Ok(decoded) ->
+              case ingest_live_match(conn, decoded, rank_of) {
+                Ok(None) ->
                   fetch_and_ingest_matches(
                     conn,
                     platform,
@@ -474,33 +484,30 @@ fn fetch_and_ingest_matches(
                     False,
                     retries_used,
                   )
-                True ->
-                  case riot_match.ingest_public_match(conn, payload, rank_of) {
-                    Ok(added) ->
-                      fetch_and_ingest_matches(
-                        conn,
-                        platform,
-                        rank_of,
-                        rest,
-                        fetched + 1,
-                        ingested + added,
-                        skipped,
-                        False,
-                        retries_used,
-                      )
-                    Error(_) ->
-                      fetch_and_ingest_matches(
-                        conn,
-                        platform,
-                        rank_of,
-                        rest,
-                        fetched + 1,
-                        ingested,
-                        skipped,
-                        False,
-                        retries_used,
-                      )
-                  }
+                Ok(Some(added)) ->
+                  fetch_and_ingest_matches(
+                    conn,
+                    platform,
+                    rank_of,
+                    rest,
+                    fetched + 1,
+                    ingested + added,
+                    skipped,
+                    False,
+                    retries_used,
+                  )
+                Error(_) ->
+                  fetch_and_ingest_matches(
+                    conn,
+                    platform,
+                    rank_of,
+                    rest,
+                    fetched + 1,
+                    ingested,
+                    skipped,
+                    False,
+                    retries_used,
+                  )
               }
           }
       }

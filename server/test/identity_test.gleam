@@ -177,6 +177,16 @@ pub fn forget_puuid_drops_every_association_test() {
       "INSERT INTO riot_names (puuid, game_name, tag_line, fetched_at) VALUES ('gone', 'G', 'NA1', 1)",
       conn,
     )
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "CREATE TRIGGER reject_forget BEFORE DELETE ON riot_names
+     BEGIN SELECT RAISE(ABORT, 'test failure'); END;",
+      conn,
+    )
+  let assert Error(_) = identity_store.forget_puuid(conn, "gone")
+  let assert Ok([_]) = identity_store.accounts(conn, "local")
+  count(conn, "SELECT COUNT(*) FROM riot_names") |> should.equal(1)
+  let assert Ok(Nil) = sqlight.exec("DROP TRIGGER reject_forget", conn)
   let assert Ok(Nil) = identity_store.forget_puuid(conn, "gone")
   identity_store.accounts(conn, "local") |> should.equal(Ok([]))
   count(conn, "SELECT COUNT(*) FROM riot_names") |> should.equal(0)

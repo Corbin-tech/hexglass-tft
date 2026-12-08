@@ -5,6 +5,24 @@ import hexglass/domain.{MatchHistoryEntry, MatchHistoryTrait, MatchHistoryUnit}
 import hexglass/game_review
 import hexglass/player_review
 
+pub fn player_review_counts_unit_once_per_match_test() {
+  let ahri = MatchHistoryUnit("TFT19_Ahri", "Ahri", 4, 2, [])
+  let review =
+    player_review.analyze(
+      [
+        MatchHistoryEntry("first", "19.1", 1, 100, [ahri, ahri], [], [], 1100),
+        MatchHistoryEntry("last", "19.1", 8, 200, [ahri], [], [], 1100),
+      ],
+      0,
+    )
+  let assert [unit] = review.top_units
+  unit.unit_id |> should.equal("TFT19_Ahri")
+  unit.games |> should.equal(2)
+  unit.avg_place |> should.equal(4.5)
+  unit.top4_rate |> should.equal(50.0)
+  unit.win_rate |> should.equal(50.0)
+}
+
 pub fn game_review_detects_econ_items_and_tempo_verdicts_test() {
   let strong_match =
     MatchHistoryEntry(

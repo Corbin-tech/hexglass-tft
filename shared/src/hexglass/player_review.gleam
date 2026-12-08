@@ -2,6 +2,7 @@ import gleam/float
 import gleam/int
 import gleam/list
 import gleam/order
+import gleam/set
 import gleam/string
 import hexglass/domain.{type MatchHistoryEntry, type MatchHistoryUnit}
 
@@ -304,7 +305,18 @@ fn build_review_axes(matches: List(MatchHistoryEntry)) -> List(ReviewAxis) {
 fn aggregate_units(matches: List(MatchHistoryEntry)) -> List(PlayedUnitStat) {
   let rows =
     list.flat_map(matches, fn(m) {
-      list.map(m.units, fn(u) { #(u.unit_id, u.name, u.cost, m.placement) })
+      let #(_, rows) =
+        list.fold(m.units, #(set.new(), []), fn(acc, u) {
+          let #(seen, rows) = acc
+          case set.contains(seen, u.unit_id) {
+            True -> acc
+            False -> #(set.insert(seen, u.unit_id), [
+              #(u.unit_id, u.name, u.cost, m.placement),
+              ..rows
+            ])
+          }
+        })
+      list.reverse(rows)
     })
 
   let unit_ids =

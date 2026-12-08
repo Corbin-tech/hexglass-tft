@@ -1,4 +1,5 @@
 import config
+import db/comps_cache
 import db/migrate
 import db/seed
 import gleam/json
@@ -20,7 +21,11 @@ fn ctx_with_seed() -> Context {
 }
 
 fn comps_total_games(ctx: Context) -> Int {
-  let req = testing.get("/api/comps?scope=local_personal", [])
+  total_games_for(ctx, "scope=local_personal")
+}
+
+fn total_games_for(ctx: Context, query: String) -> Int {
+  let req = testing.get("/api/comps?" <> query, [])
   let resp = router.handle_request(req, ctx)
   should.equal(resp.status, 200)
   let assert Ok(decoded) =
@@ -54,4 +59,40 @@ pub fn comps_cache_invalidates_after_write_test() {
 
   // A second read with no writes in between stays stable (cache hit).
   should.equal(comps_total_games(ctx), 1)
+}
+
+fn ctx_with_live_matches() -> Context {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = migrate.up(conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "INSERT INTO matches (match_id, puuid, patch, rank_tier, placement, source_scope, played_at, queue_id, is_demo) VALUES
+         ('CACHE_PUBLIC_1', 'p1', '19.1a', 0, 1, 'public_riot', 100, 1100, 0),
+         ('CACHE_PUBLIC_2', 'p1', '19.1a', 0, 2, 'public_riot', 200, 1100, 0),
+         ('CACHE_LOCAL_1', 'local_player', '19.1a', 0, 3, 'local_personal', 300, 1100, 0);",
+      conn,
+    )
+  comps_cache.bump()
+  Context(conn: conn, local_puuid: "local_player", config: config.local())
+}
+
+pub fn comps_cache_distinguishes_public_scope_from_local_fallback_test() {
+  let ctx = ctx_with_live_matches()
+  should.equal(total_games_for(ctx, "scope=public_riot"), 2)
+  should.equal(total_games_for(ctx, "scope=PUBLIC_RIOT"), 1)
+  should.equal(total_games_for(ctx, "scope=public_riot"), 2)
+
+  comps_cache.reset()
+  should.equal(total_games_for(ctx, "scope=PUBLIC_RIOT"), 1)
+  should.equal(total_games_for(ctx, "scope=public_riot"), 2)
+  should.equal(total_games_for(ctx, "scope=PUBLIC_RIOT"), 1)
+}
+
+pub fn comps_cache_distinguishes_rank_filter_and_exact_patch_test() {
+  let ctx = ctx_with_live_matches()
+
+  should.equal(total_games_for(ctx, "scope=public_riot&rank=MASTER_PLUS"), 2)
+  should.equal(total_games_for(ctx, "scope=public_riot&rank=master_plus"), 0)
+  should.equal(total_games_for(ctx, "scope=public_riot&patch=19.1A"), 0)
+  should.equal(total_games_for(ctx, "scope=public_riot&patch=19.1a"), 2)
 }
